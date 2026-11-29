@@ -36,9 +36,16 @@
     animation: none;
   }
 
-  :global(body.in-background) & {
+  :global(body.in-background) &,
+  .paused & {
     animation-play-state: paused;
   }
+}
+
+// Covers how far symbols move and scale past the root, so a probe out of view means no symbol is visible
+.viewportProbe {
+  position: absolute;
+  inset: calc(-10% - 0.75rem) -0.75rem -0.75rem;
 }
 
 @keyframes sparkle {

@@ -86,4 +86,8 @@
   .indicatorInner:nth-child(even) {
     animation: bar-animation-transform-1 3.2s normal infinite;
   }
+
+  &.paused .indicatorInner {
+    animation-play-state: paused;
+  }
 }
