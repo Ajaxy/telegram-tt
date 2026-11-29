@@ -4,7 +4,7 @@ import {
   type Node as ProseMirrorNode,
   Slice,
 } from '@tiptap/pm/model';
-import { Plugin } from '@tiptap/pm/state';
+import { AllSelection, Plugin, type Selection } from '@tiptap/pm/state';
 
 import {
   buildBotApiHtmlSerializer,
@@ -33,13 +33,28 @@ export const RichEditorBotApiHtml = Extension.create({
         clipboardSerializer: buildBotApiHtmlSerializer(this.editor.schema),
         clipboardTextSerializer: ({ content }) => serializeTiptapPlainText(content),
         transformCopied: (slice, view) => replaceEmojiNodes(
-          preserveCopiedRichEditorTable(slice, view.state.selection),
+          preserveCopiedRichEditorTable(openAllSelectionParagraphs(slice, view.state.selection), view.state.selection),
         ),
         transformPastedHTML: normalizeBotApiHtml,
       },
     })];
   },
 });
+
+function openAllSelectionParagraphs(slice: Slice, selection: Selection) {
+  if (!(selection instanceof AllSelection)) return slice;
+
+  const { content } = slice;
+  const openStart = isFilledParagraph(content.firstChild) ? 1 : 0;
+  const openEnd = isFilledParagraph(content.lastChild) ? 1 : 0;
+  return new Slice(content, openStart, openEnd);
+}
+
+function isFilledParagraph(node: ProseMirrorNode | null) {
+  if (node?.type.name !== 'paragraph') return false;
+
+  return node.childCount > (node.lastChild?.type.name === 'hardBreak' ? 1 : 0);
+}
 
 function replaceEmojiNodes(slice: Slice) {
   return new Slice(
