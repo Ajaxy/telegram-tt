@@ -160,6 +160,11 @@ function renderWithVirtual<T extends VirtualElement | undefined>(
   }
 
   if ($current === $new) {
+    // A memo component that skips its render, or JSX rendered again as is, still moves where its list needs it
+    if ($current && (nextSibling || options.forceMoveToEnd)) {
+      moveNodes(parentEl, $current, nextSibling);
+    }
+
     return $new;
   }
 
@@ -464,6 +469,22 @@ function unmountRealTree($element: VirtualElement) {
   for (const $child of $element.children) {
     unmountRealTree($child);
   }
+}
+
+function moveNodes(parentEl: DOMElement, $element: VirtualElement, nextSibling?: ChildNode) {
+  if ($element.type === VirtualType.Component || $element.type === VirtualType.Fragment) {
+    if ($element.type === VirtualType.Fragment && $element.placeholderTarget) {
+      insertBefore(parentEl, $element.placeholderTarget, nextSibling);
+    }
+
+    for (const $child of $element.children) {
+      moveNodes(parentEl, $child, nextSibling);
+    }
+
+    return;
+  }
+
+  insertBefore(parentEl, $element.target!, nextSibling);
 }
 
 function insertBefore(parentEl: DOMElement | DocumentFragment, node: Node, nextSibling?: ChildNode) {

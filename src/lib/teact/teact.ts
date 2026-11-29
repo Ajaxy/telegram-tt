@@ -195,10 +195,9 @@ function cloneElement($element: VirtualElement): VirtualElement {
         children: $element.children.map(cloneElement),
         [ELEMENT_BRAND]: true,
       };
-    case VirtualType.Component: {
-      const { componentInstance } = $element;
-      return createComponentInstance(componentInstance.Component, componentInstance.props, []);
-    }
+    case VirtualType.Component:
+      // The element keeps the props it was declared with, while its mounted instance takes the props of later renders
+      return createComponentInstance($element.componentInstance.Component, $element.props, []);
     case VirtualType.Fragment:
       return {
         type: VirtualType.Fragment,
