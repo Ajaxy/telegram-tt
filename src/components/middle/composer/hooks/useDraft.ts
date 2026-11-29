@@ -7,9 +7,7 @@ import type { Signal } from '../../../../util/signals';
 import { ApiMessageEntityTypes } from '../../../../api/types';
 
 import { DRAFT_DEBOUNCE, EDITABLE_INPUT_CSS_SELECTOR } from '../../../../config';
-import {
-  requestMeasure, requestNextMutation,
-} from '../../../../lib/fasterdom/fasterdom';
+import { requestMeasure } from '../../../../lib/fasterdom/fasterdom';
 import { areDeepEqual } from '../../../../util/areDeepEqual';
 import focusEditableElement from '../../../../util/focusEditableElement';
 import {
@@ -131,7 +129,7 @@ const useDraft = ({
     }
 
     if (shouldUpdateSuggestedPost) {
-      requestNextMutation(() => {
+      requestMeasure(() => {
         const messageInput = document.querySelector<HTMLDivElement>(EDITABLE_INPUT_CSS_SELECTOR);
         if (messageInput) {
           focusEditableElement(messageInput, true);

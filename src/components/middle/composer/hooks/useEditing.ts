@@ -9,7 +9,7 @@ import type { Signal } from '../../../../util/signals';
 import { ApiMessageEntityTypes } from '../../../../api/types';
 
 import { EDITABLE_INPUT_CSS_SELECTOR } from '../../../../config';
-import { requestMeasure, requestNextMutation } from '../../../../lib/fasterdom/fasterdom';
+import { requestMeasure } from '../../../../lib/fasterdom/fasterdom';
 import { hasMessageMedia } from '../../../../global/helpers';
 import focusEditableElement from '../../../../util/focusEditableElement';
 import { buildRichMessageFromFormatted, getRichInputAsFormatted } from '../../../ui/textInput/richText';
@@ -68,7 +68,7 @@ const useEditing = (
     replaceRichMessage(nextRichMessage);
     setShouldForceShowEditing(true);
 
-    requestNextMutation(() => {
+    requestMeasure(() => {
       const messageInput = document.querySelector<HTMLDivElement>(EDITABLE_INPUT_CSS_SELECTOR);
       if (messageInput) {
         focusEditableElement(messageInput, true);
@@ -150,7 +150,7 @@ const useEditing = (
       replaceRichMessage(draft.richMessage || buildRichMessageFromFormatted(draft.text));
 
       // Wait one more frame until new editor content is rendered
-      requestNextMutation(() => {
+      requestMeasure(() => {
         const messageInput = document.querySelector<HTMLDivElement>(EDITABLE_INPUT_CSS_SELECTOR);
         if (messageInput) {
           focusEditableElement(messageInput, true);
