@@ -105,7 +105,7 @@
     }
 
     .voice-duration.unread::after {
-      background-color: var(--accent-color);
+      background-color: var(--message-accent);
     }
   }
 
@@ -228,12 +228,12 @@
       border-radius: var(--border-radius-default-tiny);
 
       font-size: 1.25rem;
-      color: var(--accent-color);
+      color: var(--message-accent);
 
       background: var(--color-voice-transcribe);
 
       &:hover {
-        background: var(--accent-background-active-color) !important;
+        background: var(--message-tint-hover) !important;
       }
     }
   }
