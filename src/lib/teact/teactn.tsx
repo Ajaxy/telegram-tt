@@ -138,23 +138,37 @@ let isDrainingActions = false;
 
 function handleAction(name: string, payload?: ActionPayload, options?: ActionOptions): Promise<void> {
   const deferred = new Deferred<void>();
+  // The dispatch settles once every handler is done. It rejects with the failure of the earliest added handler that
+  // failed, which does not depend on when the handlers finish, and the other failures go to `handleError`. A failure
+  // stays inside its action, so the actions queued behind it still run.
   const runAction = () => {
+    const results: Promise<unknown>[] = [];
+
     actionHandlers[name]?.forEach((handler) => {
-      const result = handler(DEBUG ? getUntypedGlobal() : currentGlobal, actions, payload);
-      if (!result) {
+      try {
+        const result = handler(DEBUG ? getUntypedGlobal() : currentGlobal, actions, payload);
+        if (!result) return;
+
+        if (typeof result.then === 'function') {
+          results.push(result as Promise<void>);
+          return;
+        }
+
+        setUntypedGlobal(result, options);
+      } catch (err) {
+        results.push(Promise.reject(err));
+      }
+    });
+
+    void Promise.allSettled(results).then((outcomes) => {
+      const failures = outcomes.filter((outcome) => outcome.status === 'rejected');
+      if (!failures.length) {
         deferred.resolve();
         return;
       }
 
-      if (typeof result.then === 'function') {
-        result.then(() => {
-          deferred.resolve();
-        });
-        return;
-      }
-
-      setUntypedGlobal(result, options);
-      deferred.resolve();
+      failures.slice(1).forEach(({ reason }) => handleError(reason));
+      deferred.reject(failures[0].reason);
     });
   };
 
