@@ -433,8 +433,7 @@
 
   color: var(--color-text);
 
-  background-color: var(--color-background);
-  box-shadow: 0 0.25rem 0.5rem var(--color-default-shadow);
+  @include mixins.glass-fill;
 }
 
 .mediaReloadPanelFullscreen {

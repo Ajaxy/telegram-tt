@@ -22,7 +22,7 @@ export interface SharedSettings {
   instantViewFontSizeAdjust: number;
   animationLevel: AnimationLevel;
   foldersPosition: FoldersPosition;
-  // This can be deleted after September 2025, along with the corresponding migration
+  // Set once the user picks an animation level or a performance option, so that migrations of the defaults keep it
   wasAnimationLevelSetManually?: boolean;
   messageSendKeyCombo: 'enter' | 'ctrl-enter';
   keyboardShortcuts: Partial<Record<KeyboardShortcutId, string | false>>;

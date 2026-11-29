@@ -4,6 +4,11 @@
   :global(.modal-dialog) {
     overflow: clip;
     background: #232E3F;
+
+    // The opaque craft surface replaces the dialog glass
+    &::before {
+      content: none;
+    }
   }
 
   :global(.modal-content) {

@@ -33,6 +33,11 @@
       max-height: min(var(--max-height), 100vh);
 
       background: var(--group-call-background-color);
+
+      // The opaque call surface replaces the dialog glass
+      &::before {
+        content: none;
+      }
     }
 
     .modal-content {

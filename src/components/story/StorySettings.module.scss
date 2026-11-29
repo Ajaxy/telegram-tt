@@ -1,8 +1,10 @@
 @use "../../styles/mixins";
 
 .modal :global(.modal-dialog) {
+  // The dialog glass takes the secondary surface, so the cards on it stand out
+  --modal-surface-color: var(--color-background-secondary);
+
   max-width: 28rem;
-  background-color: var(--color-background-secondary);
 }
 
 .modal :global(.modal-content) {
@@ -87,6 +89,9 @@
 }
 
 .submit {
+  // The fade takes the color of the dialog glass
+  --_fade-color: color-mix(in srgb, var(--color-background-secondary) var(--modal-glass-tint), transparent);
+
   position: sticky;
   z-index: 1;
   bottom: 0;
@@ -97,8 +102,8 @@
   background:
     linear-gradient(
       to top,
-      var(--color-background-secondary) 0%,
-      var(--color-background-secondary) 70%,
+      var(--_fade-color) 0%,
+      var(--_fade-color) 70%,
       transparent 100%
     );
 }

@@ -3,8 +3,10 @@
 $header-title-scale: 0.75;
 $content-padding-bottom: 1rem;
 
+// The header and tab strips paint the panel color, so the panel stays opaque
 .dialog {
   --modal-content-block-padding: 0;
+  --modal-glass-tint: 100%;
 }
 
 .header {

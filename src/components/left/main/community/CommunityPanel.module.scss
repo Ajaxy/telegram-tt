@@ -1,12 +1,16 @@
 @use "../../../../styles/mixins";
 
 .root {
+  // Rows lie on the glass sheet, so hover fills are translucent
+  --color-chat-hover: var(--color-interactive-element-hover);
+
   position: absolute;
   z-index: var(--z-forum-panel);
   top: 0;
   right: 0;
   left: 0;
-  transform: translate3d(100%, 0, 0);
+  // Hidden past the reach of its shadow, which would edge the column otherwise
+  transform: translate3d(calc(100% + #{mixins.$glass-shadow-reach}), 0, 0);
 
   overflow: hidden;
   display: flex;
@@ -14,22 +18,32 @@
 
   height: 100%;
 
-  background-color: var(--color-background-secondary);
+  // A dense glass sheet over the chat list
+  @include mixins.glass-surface(
+    var(--color-background-secondary), $tint: max(var(--left-column-glass-tint), 90%), $isFillOnHost: true
+  );
 
   transition: transform var(--layer-transition);
 
   &.rtl {
-    transform: translateX(-100%);
+    transform: translateX(calc(-100% - #{mixins.$glass-shadow-reach}));
   }
 
   &.noAnimation {
     transition: none;
   }
+
+  // The full-screen column is opaque, and so is the sheet
+  @media (max-width: 600px) {
+    &::before {
+      backdrop-filter: none;
+      box-shadow: none;
+    }
+  }
 }
 
 .header {
   flex-shrink: 0;
-  background-color: var(--color-background-secondary);
 }
 
 .headerTransition {
@@ -92,6 +106,8 @@
 
 .surface {
   height: 100%;
+  // Shows the panel glass through the gili `Surface` fill
+  background-color: transparent;
 }
 
 .content {
@@ -163,7 +179,8 @@
   color: var(--color-text-secondary);
 }
 
+// A lighter glass band, which turns opaque with the column
 .scrolled .header {
-  background-color: var(--color-background);
+  background-color: color-mix(in srgb, var(--color-background) var(--left-column-glass-tint), transparent);
   box-shadow: inset 0 -0.0625rem 0 var(--color-borders);
 }

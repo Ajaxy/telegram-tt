@@ -8,6 +8,8 @@
   height: 0.0625rem;
 }
 
+// Sections part with more space around the same hairline, so no band cuts through the menu glass
 .thick {
-  height: 0.375rem;
+  height: 0.0625rem;
+  margin-block: 0.5rem;
 }

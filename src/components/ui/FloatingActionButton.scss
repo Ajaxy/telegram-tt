@@ -1,3 +1,5 @@
+@use '../../styles/mixins';
+
 .FloatingActionButton {
   --transition:
     transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1),
@@ -29,5 +31,10 @@
   &[dir="rtl"] {
     right: auto;
     left: 1rem;
+  }
+
+  #LeftColumn &,
+  #RightColumn & {
+    @include mixins.glass-accent-button;
   }
 }

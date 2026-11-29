@@ -4,7 +4,11 @@
   overflow-x: hidden;
   display: flex;
   flex-direction: column;
+
   height: 100%;
+
+  // The profile shows the column glass instead of the `Surface` color
+  background-color: transparent;
 
   :global(.FloatingActionButton) {
     z-index: 3;
@@ -30,10 +34,8 @@
 }
 
 .profileInfo {
-  background-color: var(--color-background-secondary);
-
   :global(.ProfileInfo) {
-    --profile-info-bg: var(--color-background-secondary);
+    --profile-info-bg: transparent;
   }
 
   :global(.ChatInfo) {
@@ -72,7 +74,9 @@
 }
 
 .sharedMediaTabs {
-  --fade-mask-color: var(--color-background-secondary);
+  // Content under the tabs fades into an opaque column. Over glass, a tint would stack into a lighter band even when
+  // nothing scrolls under the tabs, so the mix keeps the color only at a `100%` column tint and the band just blurs.
+  --fade-mask-color: #{mixins.opaque-fill(var(--color-background-secondary), var(--right-column-glass-tint))};
 
   position: sticky;
   z-index: 2;
@@ -104,6 +108,11 @@
       backdrop-filter: blur(1rem);
       mask-image: linear-gradient(to bottom, black 85%, transparent 100%);
     }
+  }
+
+  // The capsule hosts no blurred or fixed-position descendants, so it carries the glass itself
+  > :global(.TabList) {
+    @include mixins.glass-fill;
   }
 }
 
@@ -290,8 +299,10 @@
 
   &.similarBotsList,
   &.similarChannelsList {
+    // Fades out under the button, so the translucent card shows through
     :global(.ListItem.blured) {
       filter: opacity(0.8);
+      mask-image: linear-gradient(to bottom, black, transparent);
     }
 
     .showMoreBots,
@@ -302,8 +313,6 @@
       margin: 0 auto;
       margin-top: -1.8125rem;
       border-radius: var(--border-radius-default-small);
-
-      box-shadow: -1rem 0 1rem 1rem var(--color-background), -1rem 0 1rem 0.3125rem var(--color-background);
     }
 
     .moreSimilar {

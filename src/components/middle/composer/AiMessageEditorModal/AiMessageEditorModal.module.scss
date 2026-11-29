@@ -5,9 +5,12 @@
 }
 
 .modalDialog {
+  --modal-surface-color: var(--color-background-secondary);
+  // Fades take the color of the dialog glass
+  --_fade-color: color-mix(in srgb, var(--color-background-secondary) var(--modal-glass-tint), transparent);
+
   overflow: hidden;
   height: min(38rem, 80vh);
-  background-color: var(--color-background-secondary);
 }
 
 .transitionWrapper {
@@ -30,17 +33,19 @@
 }
 
 .fadeMask {
-
-  --fade-mask-color: var(--color-background-secondary);
+  --fade-mask-color: var(--_fade-color);
 
   position: absolute;
   z-index: 2;
   width: 100%;
 }
 
+// The capsule floats over the scrolling editor, so it blurs what passes under it
 .tabList {
   margin: 0.5rem 1rem;
   margin-bottom: 0;
+
+  @include mixins.glass-fill($tint: var(--modal-glass-tint));
 }
 
 .tab {
@@ -74,8 +79,8 @@
   padding-bottom: 1.75rem;
   border-radius: 1.5rem;
 
-  background: var(--color-background);
-  box-shadow: 0 1px 4px 0 rgba(0, 0, 0, 0.05);
+  background: var(--color-island);
+  box-shadow: var(--shadow-island);
 }
 
 .promptOnly {
@@ -105,7 +110,7 @@
     height: 1.5rem;
     margin-inline: 1rem;
 
-    background: linear-gradient(to top, var(--color-background-secondary) 0%, transparent 100%);
+    background: linear-gradient(to top, var(--_fade-color) 0%, transparent 100%);
   }
 }
 

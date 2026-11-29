@@ -10,10 +10,12 @@
   align-items: center;
   justify-content: space-between;
 
+  // On the forum panel glass the pill is a card
   &.standalone-pill {
     border-radius: var(--border-radius-pane);
     opacity: 1;
-    box-shadow: var(--shadow-pane);
+    background-color: var(--color-island, var(--color-background));
+    box-shadow: var(--shadow-island);
   }
 
   .info {

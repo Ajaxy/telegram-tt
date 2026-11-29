@@ -1,13 +1,13 @@
 .root {
-  background-color: var(--color-background-secondary);
+  --modal-surface-color: var(--color-background-secondary);
 }
 
 .island {
   padding: 1rem;
   border-radius: var(--border-radius-island);
 
-  background-color: var(--color-background);
-  box-shadow: 0px 1px 4px 0px #0000000D;
+  background-color: var(--color-island);
+  box-shadow: var(--shadow-island);
 
   corner-shape: squircle;
 }

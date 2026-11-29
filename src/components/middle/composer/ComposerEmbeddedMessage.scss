@@ -14,6 +14,14 @@
     display: none;
   }
 
+  // Leaving select mode shows it again while the composer glass fades in, so it fades in too. Opening a chat shows it
+  // without animation, so the fade waits for `animated`.
+  &.animated {
+    @starting-style {
+      opacity: 0;
+    }
+  }
+
   &:not(.open) {
     max-height: 0;
     margin-bottom: 0;

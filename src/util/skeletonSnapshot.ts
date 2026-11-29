@@ -32,21 +32,19 @@ function buildSkeletonCss(systemTheme?: ThemeKey) {
   // Narrow layouts slide the left column out of view
   if (!leftColumnRect || !getIsInView(leftColumnRect, width)) return undefined;
 
-  const rules = [buildIslandRule(
-    `${HOST_SELECTOR} .initial-left-column`, leftColumnRect, height, buildSurfaceStyles(leftColumn!),
-  )];
+  const rules = [buildIslandRule(`${HOST_SELECTOR} .initial-left-column`, leftColumnRect, height, {
+    ...buildSurfaceStyles(leftColumn!),
+    // The column glass takes the surface color of the shown screen, while page loads open the chat list. The column
+    // cards keep its glass on every screen.
+    'background-color': getComputedStyle(leftColumn!).getPropertyValue('--color-island'),
+  })];
 
   const foldersSidebar = document.getElementById('FoldersSidebar');
   const foldersSidebarRect = foldersSidebar?.getBoundingClientRect();
   if (foldersSidebarRect && getIsInView(foldersSidebarRect, width)) {
-    const foldersSidebarStyle = getComputedStyle(foldersSidebar!);
-    // The sidebar tints and blurs the wallpaper with its pseudo-elements
-    rules.push(buildIslandRule(`${HOST_SELECTOR} .initial-folders-sidebar`, foldersSidebarRect, height, {
-      'background-color': getComputedStyle(foldersSidebar!, '::before').backgroundColor,
-      'backdrop-filter': getComputedStyle(foldersSidebar!, '::after').backdropFilter,
-      'border-radius': foldersSidebarStyle.borderRadius,
-      'corner-shape': foldersSidebarStyle.getPropertyValue('corner-shape'),
-    }));
+    rules.push(buildIslandRule(
+      `${HOST_SELECTOR} .initial-folders-sidebar`, foldersSidebarRect, height, buildSurfaceStyles(foldersSidebar!),
+    ));
   }
 
   const rightColumn = document.getElementById('RightColumn');
@@ -71,14 +69,27 @@ function getIsInView(rect: DOMRect, viewportWidth: number) {
   return rect.left >= 0 && rect.right <= viewportWidth;
 }
 
+// Glass islands paint their tint, rim and blur on `::before`, under an outer shadow on the island itself
 function buildSurfaceStyles(element: HTMLElement) {
   const style = getComputedStyle(element);
+  const glassStyle = getComputedStyle(element, '::before');
 
   return {
-    'background-color': style.backgroundColor,
-    'box-shadow': style.boxShadow,
+    'background-color': glassStyle.backgroundColor,
+    'box-shadow': [glassStyle.boxShadow, style.boxShadow].filter((value) => value !== 'none').join(', '),
     'border-radius': style.borderRadius,
     'corner-shape': style.getPropertyValue('corner-shape'),
+    ...buildBackdropFilterStyles(glassStyle),
+  };
+}
+
+// Runtime CSS skips Autoprefixer, while Safari before 18 reads and applies only the prefixed property
+function buildBackdropFilterStyles(style: CSSStyleDeclaration) {
+  const backdropFilter = style.getPropertyValue('backdrop-filter') || style.getPropertyValue('-webkit-backdrop-filter');
+
+  return {
+    'backdrop-filter': backdropFilter,
+    '-webkit-backdrop-filter': backdropFilter,
   };
 }
 

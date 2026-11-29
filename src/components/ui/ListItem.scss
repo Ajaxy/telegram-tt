@@ -21,22 +21,11 @@
       --divider-shift: -1rem;
     }
 
+    // Selected and last items, and the item above the selected one, have no divider
     &.selected::after,
-    &:last-of-type::after {
+    &:last-of-type::after,
+    &:has(+ .selected)::after {
       display: none;
-    }
-
-    // Conceal above item divider
-    &.selected::before {
-      content: "";
-
-      position: absolute;
-      inset-inline: calc(4.5rem + var(--divider-shift, 0rem)) 0;
-      top: -0.0625rem;
-
-      height: 0.0625rem;
-      /* stylelint-disable-next-line plugin/whole-pixel */
-      box-shadow: inset 0 -0.03125rem 0 0 var(--color-background);
     }
 
     &:last-of-type::after {

@@ -37,7 +37,7 @@
     color: white;
     text-align: center;
 
-    background: var(--color-gray);
+    background: var(--color-badge-muted);
   }
 
   &.compact .right-badge {
@@ -147,14 +147,15 @@
 
     @media (hover: hover) {
       &:hover,
-      &:focus,
-      &:active {
+      &:focus {
         text-decoration: none;
-        background: var(--color-background-compact-menu-hover);
+        background: var(--color-interactive-element-hover);
       }
 
       &:active {
         transform: scale(0.98);
+        text-decoration: none;
+        background: var(--color-interactive-element-active);
       }
     }
   }

@@ -11,13 +11,8 @@
     height: var(--column-header-height);
     padding: 0.5rem 0.8125rem 0.5rem 0.8125rem;
 
-    background-color: var(--color-background);
-
+    // Headers show the glass under them, and this animates the fills that screens add on scroll
     transition: background-color 150ms;
-
-    &.secondary {
-      background-color: var(--color-background-secondary);
-    }
 
     h3 {
       user-select: none;

@@ -39,7 +39,6 @@ const ChatFolderTabList = ({
       <TabList
         tabs={tabs}
         activeTab={activeTab}
-        withFadeMask
         renderExtra={renderExtra}
         className={buildClassName(styles.tabList, className)}
         onSwitchTab={onSwitchTab}

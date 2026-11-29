@@ -5,6 +5,7 @@ import type { SharedState } from '../types';
 import { deepDiff } from '../../util/deepDiff';
 import { deepMerge } from '../../util/deepMerge';
 import { throttleWithTickEnd } from '../../util/schedulers';
+import { migrateSharedCache } from '../cache';
 import { INITIAL_SHARED_STATE } from '../initialState';
 import { getGlobal, setGlobal } from '..';
 import {
@@ -46,13 +47,22 @@ function onMessage(event: MessageEvent<ClientBoundMessageEvent>) {
       updateGlobal(state);
       break;
     }
-    case 'fullState':
+    case 'fullState': {
       synced = true;
+      // A worker kept alive from an older version holds its state from before the newer migrations
+      const state = migrateSharedCache(data.state, undefined, INITIAL_SHARED_STATE);
       updateGlobal({
-        ...data.state,
-        settings: { ...INITIAL_SHARED_STATE.settings, ...data.state.settings },
+        ...state,
+        settings: { ...INITIAL_SHARED_STATE.settings, ...state.settings },
       });
+
+      // Later updates are diffs against the migrated state, so the worker and the other tabs take it too
+      const migrationDiff = deepDiff(data.state, state);
+      if (typeof migrationDiff !== 'symbol') {
+        sendToWorker({ type: 'reqUpdateState', update: migrationDiff });
+      }
       break;
+    }
   }
 }
 

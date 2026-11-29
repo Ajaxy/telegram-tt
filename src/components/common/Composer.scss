@@ -10,14 +10,6 @@
     bottom: 0;
     padding-right: 2rem;
 
-    &::before {
-      right: 2.125rem;
-
-      @media (max-width: 600px) {
-        right: 1rem;
-      }
-    }
-
     @media (max-width: 600px) {
       bottom: env(safe-area-inset-bottom);
       padding-right: 1rem;
@@ -40,14 +32,13 @@
 
     width: 1.5rem;
     height: 1.5rem;
-    border: 1px solid var(--color-borders);
     border-radius: 50%;
 
     font-size: 1rem;
     line-height: 1;
     color: var(--color-text);
 
-    background-color: var(--color-background);
+    @include mixins.glass-fill;
 
     & > .emoji {
       width: 1rem !important;
@@ -160,6 +151,8 @@
     left: 50%;
     transform: translate(-50%, -100%);
 
+    @include mixins.glass-parts-fade;
+
     .ReactionSelector__bubble-small,
     .ReactionSelector__bubble-big {
       display: none;
@@ -176,6 +169,9 @@
   }
 
   .composer-action-buttons-container {
+    // The buttons slide over the glass pill
+    --slide-background-color: transparent;
+
     position: relative;
     width: auto;
   }
@@ -293,53 +289,30 @@
         height: var(--rich-editor-scroller-height) !important;
 
         /* stylelint-disable-next-line plugin/no-low-performance-animation-properties */
-        transition: height var(--layer-transition) !important;
+        transition: height var(--layer-transition), mask-size 200ms ease, mask-position 200ms ease !important;
 
+        // Text scrolled under the header is hidden and fades in below it, so the glass pill shows through.
+        // Each fade slides out of the box through its outset while that edge cannot scroll.
         &.with-scrollable-hint {
-          mask-image: none;
-
-          &::before {
-            pointer-events: none;
-            content: "";
-
-            position: sticky;
-            z-index: 1;
-            top: 0;
-
-            display: block;
-
-            height: var(--rich-editor-scroller-height);
-            margin-bottom: calc(-1 * var(--rich-editor-scroller-height));
-
-            background:
-              linear-gradient(
-                to bottom,
-                var(--color-background) 0,
-                var(--color-background) var(--rich-editor-header-height),
-                transparent 100%
-              ),
-              linear-gradient(to bottom, transparent, var(--color-background));
-            background-repeat: no-repeat;
-            background-position:
-              left 0 top calc(-1 * var(--scrollable-hint-top-mask-outset)),
-              left 0 bottom calc(-1 * var(--scrollable-hint-bottom-mask-outset));
-            background-size:
-              100% var(--scrollable-hint-size),
-              100% var(--rich-editor-bottom-mask-size);
-
-            /* stylelint-disable-next-line plugin/no-low-performance-animation-properties */
-            transition: background-position 200ms ease;
-          }
+          mask-image:
+            linear-gradient(
+              to bottom,
+              transparent 0,
+              transparent var(--rich-editor-header-height),
+              #000 var(--scrollable-hint-size),
+              #000 calc(100% - var(--rich-editor-bottom-mask-size)),
+              transparent 100%
+            );
+          mask-position: 0 calc(-1 * var(--scrollable-hint-top-mask-outset));
+          mask-size:
+            100% calc(
+              100% + var(--scrollable-hint-top-mask-outset) + var(--scrollable-hint-bottom-mask-outset)
+            );
         }
 
         .input-scroller-content {
           min-height: 100%;
           padding-top: var(--rich-editor-header-height);
-
-          // Custom emoji stay under the scroll hint, which covers the header
-          > .shared-canvas {
-            z-index: 0;
-          }
         }
 
         .form-control {
@@ -377,12 +350,18 @@
   --composer-main-button-gap: 0.75rem;
 
   @include mixins.composer-pill;
+  @include mixins.glass-surface($pseudo: after);
 
   // `ComposerEmbeddedMessage` / `WebPagePreview` are full-width flex children that
   // wrap into their own row above the input row
   flex-wrap: wrap;
   margin-bottom: 0;
-  box-shadow: var(--shadow-footer);
+  background: none;
+
+  // The expanded rich input covers the message list, so denser glass keeps its text readable
+  &:has(> .rich-input-expanded) {
+    @include mixins.glass-surface($pseudo: after, $tint: max(var(--glass-tint), 90%));
+  }
 
   .select-mode-active + .middle-column-footer & {
     position: relative;
@@ -429,13 +408,17 @@
       --icon-width: var(--composer-icon-size);
 
       margin-bottom: 0;
+      box-shadow: mixins.$glass-accent-edge;
     }
 
     .bot-commands {
       width: var(--composer-main-button-height);
       height: var(--composer-main-button-height);
+
       color: var(--color-primary-foreground) !important;
+
       background: var(--color-primary) !important;
+      box-shadow: mixins.$glass-accent-edge;
 
       &.activated {
         background: var(--color-primary-shade) !important;
@@ -494,7 +477,7 @@
     z-index: 2;
     overflow: hidden;
     margin-left: var(--composer-main-button-gap);
-    box-shadow: none;
+    box-shadow: mixins.$glass-accent-edge;
 
     .icon {
       color: var(--color-primary-foreground);
@@ -917,6 +900,8 @@
     position: relative;
     // The custom emoji canvas inside, while resized after the text, must not add to the scrolled height
     overflow: clip;
+    // The one-line placeholder stays whole while the editor has no line yet, as in `MessageInputAsync`
+    min-height: var(--base-height, 3rem);
   }
 
   body.no-message-composer-animations & {

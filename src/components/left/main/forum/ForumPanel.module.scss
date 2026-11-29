@@ -1,28 +1,28 @@
+@use "../../../../styles/mixins";
+
 .root {
   position: absolute;
   z-index: var(--z-forum-panel);
   top: 0;
   right: 0;
   left: 4.75rem;
-  transform: translate3d(100%, 0, 0);
+  // Hidden past the reach of its shadow, which would edge the column otherwise
+  transform: translate3d(calc(100% + #{mixins.$glass-shadow-reach}), 0, 0);
 
   display: flex;
   flex-direction: column;
 
   height: 100%;
-  border-left: 1px solid var(--color-borders);
 
-  background-color: var(--color-background);
+  // A dense glass sheet over the chat list, edged by its rim and shadow
+  @include mixins.glass-surface($tint: max(var(--left-column-glass-tint), 90%), $isFillOnHost: true);
 
   transition: transform var(--layer-transition);
 
   &.rtl {
     right: 4.75rem;
     left: 0;
-    transform: translateX(-100%);
-
-    border-right: 1px solid var(--color-borders);
-    border-left: none;
+    transform: translateX(calc(-100% - #{mixins.$glass-shadow-reach}));
   }
 
   &.no-animation {
@@ -44,6 +44,12 @@
 
   @media (max-width: 600px) {
     left: 4.3125rem;
+
+    // The full-screen column is opaque, and so is the sheet
+    &::before {
+      backdrop-filter: none;
+      box-shadow: none;
+    }
   }
 }
 

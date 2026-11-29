@@ -1,3 +1,5 @@
+@use '../../../styles/mixins';
+
 $button-height: 2.5rem;
 $button-radius: 0.625rem;
 $row-gap: 0.25rem;
@@ -37,13 +39,9 @@ $scrollbar-inset: clamp(0px, (#{$content-height} - #{$max-height}) * 1000, var(-
   margin-inline: calc(-1 * var(--footer-side-inset));
 
   /* stylelint-disable-next-line plugin/no-low-performance-animation-properties */
-  transition: height var(--layer-transition), padding-top var(--layer-transition), opacity var(--select-transition);
+  transition: height var(--layer-transition), padding-top var(--layer-transition);
 
   @include root-height(var(--composer-bottom-gap));
-
-  :global(.select-mode-active) + :global(.middle-column-footer) & {
-    opacity: 0;
-  }
 
   :global(body.no-message-composer-animations) & {
     transition: none;
@@ -66,14 +64,20 @@ $scrollbar-inset: clamp(0px, (#{$content-height} - #{$max-height}) * 1000, var(-
   margin: $top-gap var(--footer-side-inset) 0;
   border-radius: var(--composer-pill-radius);
 
-  background-color: var(--color-background);
-  box-shadow: var(--shadow-footer);
+  // The root's `overflow: hidden` clips the outer glass shadow at the side insets and the bottom gap,
+  // where it has mostly faded
+  @include mixins.glass-fill;
 
   /* stylelint-disable-next-line plugin/no-low-performance-animation-properties */
-  transition: height var(--layer-transition);
+  transition: height var(--layer-transition), opacity var(--select-transition);
 
   .fullSize & {
     height: $max-height;
+  }
+
+  // The glass fades itself, as opacity on the root would cut it off from the backdrop
+  :global(.select-mode-active) + :global(.middle-column-footer) & {
+    opacity: 0;
   }
 
   :global(body.no-message-composer-animations) & {

@@ -1,3 +1,5 @@
+@use "../../../styles/mixins";
+
 @layer ui.modal {
   .dialog {
     --modal-max-width: 35rem;
@@ -7,6 +9,8 @@
     --modal-scroll-fade-size: 0rem;
     --modal-border-radius: var(--border-radius-modal);
     --modal-background-color: var(--color-background-secondary);
+    // Denser glass keeps the content readable and blends in its opaque fields
+    --modal-glass-tint: max(var(--glass-tint), 90%);
 
     user-select: none;
 
@@ -66,8 +70,10 @@
     background-color: transparent;
   }
 
+  // Full-screen panels cover the app, so they stay opaque
   .fullscreen {
     --_dialog-padding: 0;
+    --modal-glass-tint: 100%;
 
     .panel {
       border-radius: 0;
@@ -123,6 +129,12 @@
   }
 
   .panel {
+    // Cards and row fills lie on the glass as translucent layers of it
+    --color-island: color-mix(in srgb, var(--color-background) var(--modal-glass-tint), transparent);
+    --shadow-island: var(--shadow-glass-edge), 0 1px 4px 0 #0000000D;
+    --color-chat-hover: var(--color-interactive-element-hover);
+    --color-item-active: var(--color-interactive-element-active);
+
     position: relative;
 
     overflow: hidden;
@@ -134,24 +146,30 @@
     max-height: min(100%, var(--modal-max-height));
     border-radius: var(--modal-border-radius);
 
-    background-color: var(--modal-background-color);
+    // Inline menus keep their fixed backdrops over the whole window
+    @include mixins.glass-surface(var(--modal-background-color), $tint: var(--modal-glass-tint));
+
     box-shadow: 0 0.625rem 2rem rgb(0 0 0 / 18%);
 
     corner-shape: squircle;
 
     &:has(.scrollMask) {
       --modal-scroll-fade-size: 1rem;
+    }
 
-      .withHeader {
-        mask-image:
-        linear-gradient(
-          to bottom,
-          transparent 0,
-          transparent calc(var(--modal-header-height) - var(--modal-scroll-fade-size)),
-          black calc(var(--modal-header-height) + var(--modal-scroll-fade-size)),
-          black 100%
-        );
-      }
+    // Headers stay clear over the panel glass, so the content under them hides. A masking header fades it out, and an
+    // unmasked one cuts off scrolling content at its edge. Modals with an unmasked header over content that does not
+    // scroll arrange that content themselves.
+    &:has(.scrollMask) .withHeader,
+    .scrollable.withHeader {
+      mask-image:
+      linear-gradient(
+        to bottom,
+        transparent 0,
+        transparent calc(var(--modal-header-height) - var(--modal-scroll-fade-size)),
+        black calc(var(--modal-header-height) + var(--modal-scroll-fade-size)),
+        black 100%
+      );
     }
   }
 
@@ -179,6 +197,7 @@
     --modal-max-width: 100dvw;
     --modal-max-height: 100dvh;
     --modal-border-radius: 0;
+    --modal-glass-tint: 100%;
 
     padding: 0;
 
@@ -283,12 +302,6 @@
 
     min-height: var(--modal-header-height);
     padding: 0.75rem;
-
-    background-color: var(--color-background-secondary);
-  }
-
-  .scrollMask {
-    background-color: transparent;
   }
 
   .headerWithSubtitle {

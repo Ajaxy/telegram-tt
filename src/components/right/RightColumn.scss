@@ -1,4 +1,15 @@
+@use "../../styles/mixins";
+
 #RightColumn {
+  // Tint of the column glass, also for content that fades into it
+  --right-column-glass-tint: var(--glass-tint);
+  // Cards lie on the glass as a lighter layer of it, with its lit edges
+  --color-island: color-mix(in srgb, var(--color-background) var(--right-column-glass-tint), transparent);
+  --shadow-island: var(--shadow-glass-edge), 0 1px 4px 0 #0000000D;
+  // Rows lie on translucent cards, so hover and pressed fills are translucent too
+  --color-chat-hover: var(--color-interactive-element-hover);
+  --color-item-active: var(--color-interactive-element-active);
+
   position: absolute;
   z-index: var(--z-right-column);
   top: 1rem;
@@ -11,8 +22,7 @@
   width: var(--right-column-content-width);
   border-radius: var(--border-radius-island);
 
-  background: var(--color-background-secondary);
-  box-shadow: var(--shadow-island);
+  @include mixins.glass-surface(var(--color-background-secondary), $tint: var(--right-column-glass-tint));
 
   transition: transform var(--layer-transition);
 
@@ -24,10 +34,21 @@
   }
 
   > .Transition {
-    --slide-background-color: var(--color-background-secondary);
+    // Sliding screens cover each other with the opaque column surface and show the glass under them
+    --slide-background-color: #{mixins.opaque-fill(var(--color-background-secondary), var(--right-column-glass-tint))};
 
     overflow: hidden;
     height: calc(100% - var(--column-header-height));
+
+    // The screen an iOS slide covers fades out instead of dimming over black
+    @media (min-width: 601px) {
+      &.Transition-slideLayers,
+      &.Transition-slideLayersBackwards {
+        --layer-blackout-opacity: 1;
+
+        background: none !important;
+      }
+    }
   }
 
   .panel-content {
@@ -80,7 +101,15 @@
     }
   }
 
+  // Over the live chat of the overlay layout, a denser tint keeps the column readable
+  @media (max-width: 1275px) {
+    --right-column-glass-tint: max(var(--glass-tint), 90%);
+  }
+
+  // The full-screen column covers the chat, so it stays opaque
   @media (max-width: 600px) {
+    --right-column-glass-tint: 100%;
+
     top: 0;
     right: 0;
     bottom: 0;
@@ -90,7 +119,12 @@
     height: 100%;
     border-radius: 0;
 
+    background: var(--color-background-secondary);
     box-shadow: none;
+
+    &::before {
+      content: none;
+    }
   }
 }
 

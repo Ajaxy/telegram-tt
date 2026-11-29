@@ -154,12 +154,10 @@ const StarsGiftModal = ({
       isOpen={isOpen}
       hasAbsoluteCloseButton
     >
-      <div className={buildClassName(styles.main, 'custom-scroll')} onScroll={handleScroll}>
-        <div className={buildClassName(styles.header, isHeaderHidden && styles.hiddenHeader)}>
-          <h2 className={styles.starHeaderText}>
-            {user ? lang('GiftStarsTitle') : lang('StarListGetStars')}
-          </h2>
-        </div>
+      <div
+        className={buildClassName(styles.main, !isHeaderHidden && styles.withHeader, 'custom-scroll')}
+        onScroll={handleScroll}
+      >
         <div className={styles.headerInfo}>
           {user ? (
             <>
@@ -194,6 +192,11 @@ const StarsGiftModal = ({
             {bottomText}
           </div>
         </div>
+      </div>
+      <div className={buildClassName(styles.header, isHeaderHidden && styles.hiddenHeader)}>
+        <h2 className={styles.starHeaderText}>
+          {user ? lang('GiftStarsTitle') : lang('StarListGetStars')}
+        </h2>
       </div>
     </Modal>
   );

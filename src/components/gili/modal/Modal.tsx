@@ -560,6 +560,7 @@ const Modal = ({
               className={buildClassName(
                 styles.content,
                 shouldShowHeader && styles.withHeader,
+                !frozenProps.noScrollable && styles.scrollable,
                 frozenProps.contentClassName,
               )}
             >

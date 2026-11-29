@@ -41,13 +41,20 @@
   overflow-x: auto;
   overflow-y: hidden;
   height: 2rem;
+  transition: opacity 0.3s ease;
+}
+
+// The link input takes the place of the buttons, which would show through it on a translucent formatter
+.linkControlShown > .buttons {
+  pointer-events: none;
+  opacity: 0;
 }
 
 .divider {
   width: 0.0625rem;
   height: 1.75rem;
   margin: 0 0.25rem;
-  background-color: var(--color-borders);
+  background-color: var(--color-background-menu-separator);
 }
 
 .inputWrapper {
@@ -75,6 +82,12 @@
   box-shadow: 0 0.0625rem 0.125rem var(--color-default-shadow);
 }
 
+// In the chat composer the formatter lies on the glass of its tooltip panel
+:global(.Composer.is-chat-composer) :is(.root, .inputPopup) {
+  background: none;
+  box-shadow: none;
+}
+
 .inputField {
   --scrollable-hint-size: 1rem;
 
@@ -83,7 +96,7 @@
 
   color: var(--color-text);
 
-  background-color: var(--color-background);
+  background-color: transparent;
   outline: none !important;
 }
 

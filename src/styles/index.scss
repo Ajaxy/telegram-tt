@@ -2,6 +2,7 @@
 /* stylelint-disable @stylistic/declaration-colon-newline-after */
 @use "reboot";
 @use "variables";
+@use "mixins";
 @use "spacing";
 @use "forms";
 @use "icons.css";
@@ -529,7 +530,6 @@ body:not(.is-ios) {
 .component-theme-dark {
   --color-background: rgb(33, 33, 33);
   --color-background-compact-menu: rgb(33, 33, 33, 0.867);
-  --color-background-compact-menu-reactions: rgb(33, 33, 33, 0.867);
   --color-background-compact-menu-hover: rgb(0, 0, 0, 0.4);
   --color-background-menu-separator: rgba(255, 255, 255, 0.102);
   --color-web-app-placeholder: #333334;
@@ -590,7 +590,12 @@ body:not(.is-ios) {
   --color-topic-rose: rgb(255, 147, 178);
   --color-topic-red: rgb(251, 111, 95);
   --color-topic-grey: rgb(153, 153, 153);
-  --color-forum-unread-topic-hover: rgb(54, 54, 54);
-  --color-forum-hover-unread-topic-hover: rgb(63, 63, 63);
   --color-chat-username: rgb(233, 238, 244);
+  --color-interactive-element-hover: rgba(var(--color-text-secondary-rgb), 0.08);
+  --color-interactive-element-active: rgba(var(--color-text-secondary-rgb), 0.16);
+  --color-interactive-element-rest: rgba(var(--color-text-secondary-rgb), 0.12);
+  --color-badge-muted: var(--color-gray);
+
+  @include mixins.glass-light-dark;
+  @include mixins.glass-light-shadows;
 }

@@ -1,7 +1,17 @@
 @use "../../../styles/mixins";
 
 #Settings {
+  // Rows lie on translucent cards, so hover and pressed fills are translucent too
+  --color-chat-hover: var(--color-interactive-element-hover);
+  --color-item-active: var(--color-interactive-element-active);
+
   height: 100%;
+
+  // Chat previews outside the content keep the opaque `--color-item-hover` for their avatar cut-out rings
+  .settings-content,
+  .settings-picker-islands {
+    --color-item-hover: var(--color-interactive-element-hover);
+  }
 
   .multiline-item .title-with-date {
     display: flex;
@@ -39,9 +49,11 @@
   .left-header {
     padding-right: 0.8125rem;
 
+    // The profile and scrolled headers lift as a lighter glass band, which turns opaque with the column
+    &:not(.secondary),
     &:has(~ .scrolled),
     &:has(~ .settings-fab-wrapper .scrolled) {
-      background-color: var(--color-background);
+      background-color: color-mix(in srgb, var(--color-background) var(--left-column-glass-tint), transparent);
     }
   }
 }
@@ -96,6 +108,11 @@
   background-color: var(--color-background-secondary);
 
   @include mixins.adapt-padding-to-scrollbar(1rem);
+
+  // Shows the column glass, also through the gili `Surface` fill
+  #Settings & {
+    background-color: transparent;
+  }
 
   &.password-form .input-group.error label::first-letter {
     text-transform: uppercase;
@@ -344,11 +361,11 @@
 
 .settings-picker-islands {
   padding: 1rem;
-  background-color: var(--color-background-secondary);
 }
 
 .settings-input {
-  padding: 0.125rem;
+  // Floated labels and length counters stand out of their fields, so they keep clear of the island edges
+  padding: 0.5rem 0.125rem;
 }
 
 .settings-input > :last-child {

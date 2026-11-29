@@ -186,7 +186,6 @@ const ReactionSelector = ({
     <div className={buildClassName(cn('&'), className)} ref={ref}>
       <div className={cn('bubble-small', lang.isRtl && 'isRtl')} />
       <div className={cn('items-wrapper')}>
-        <div className={cn('bubble-big', lang.isRtl && 'isRtl')} />
         <div className={cn('items')}>
           {Boolean(hintText) && <div className={cn('hint')}>{hintText}</div>}
           <div className={cn('reactions')} dir={lang.isRtl ? 'rtl' : undefined}>
@@ -227,6 +226,7 @@ const ReactionSelector = ({
           </div>
         </div>
       </div>
+      <div className={cn('bubble-big', lang.isRtl && 'isRtl')} />
     </div>
   );
 };

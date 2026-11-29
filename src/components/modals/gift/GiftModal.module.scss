@@ -4,13 +4,21 @@
   z-index: calc(var(--z-modal-low-priority) + 1);
 }
 
-.root :global(.modal-content) {
-  padding: 0;
-  background-color: var(--color-background);
-
+// The glass and the bars on it take the darker surface of the gift picker
+.root :global(.modal-dialog) {
   :global(html.theme-dark) & {
     --color-background: #181818;
   }
+}
+
+.root :global(.modal-content) {
+  padding: 0;
+}
+
+// Screens slide clear over the glass, as on the columns, and cover each other with the dialog color once the glass
+// turns opaque
+.root .transition {
+  --slide-background-color: #{mixins.opaque-fill(var(--color-background), var(--modal-glass-tint))};
 }
 
 .root :global(.modal-dialog),

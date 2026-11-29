@@ -1,3 +1,5 @@
+@use '../../styles/mixins';
+
 .root {
   pointer-events: auto;
   user-select: none;
@@ -21,10 +23,22 @@
 
 .button {
   color: var(--color-composer-button);
-  box-shadow: 0 1px 2px var(--color-default-shadow);
+
+  @include mixins.glass-fill;
 
   &:hover, &:active, &:focus {
     color: revert-layer;
+  }
+
+  // Hovered and pressed buttons keep the accent fill of the layered `secondary` color
+  &:active, &:focus {
+    background-color: revert-layer;
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      background-color: revert-layer;
+    }
   }
 
   @media (max-width: 600px) {
@@ -47,7 +61,8 @@
   min-width: 1.5rem;
   height: 1.5rem;
   padding: 0 0.4375rem;
-  border: 1px solid var(--color-background);
+  // The ring takes the glass tint of the button it cuts into
+  border: 1px solid color-mix(in srgb, var(--color-background) var(--glass-tint), transparent);
   border-radius: 0.75rem;
 
   font-size: 0.875rem;
@@ -57,6 +72,7 @@
   text-align: center;
 
   background-color: var(--color-active);
+  background-clip: padding-box;
 
   @media (max-width: 600px) {
     top: -0.6875rem;

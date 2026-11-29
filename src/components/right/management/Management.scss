@@ -7,11 +7,8 @@
   & > .panel-content {
     overflow-x: hidden;
     overflow-y: scroll;
-
     height: 100%;
     padding: 1rem;
-
-    background-color: var(--color-background-secondary);
 
     @include mixins.adapt-padding-to-scrollbar(1rem);
   }
@@ -277,50 +274,28 @@
   width: 100%;
   padding: 0 0.5rem 0 2.875rem;
 
-  background: var(--color-background);
-
   transition: 0.25s ease-in-out transform;
 
   &--open {
-    transform: translateY(0.025rem);
+    transform: translateY(0);
   }
 }
 
+// Hides the list sliding in from above, without covering it with an opaque fill that would show on glass
 .DropdownListTrap {
   width: 100%;
   height: 0;
+  clip-path: inset(0);
 
   /* stylelint-disable-next-line plugin/no-low-performance-animation-properties */
   transition: height 0.25s ease-in-out;
-
-  &::before {
-    content: "";
-
-    position: absolute;
-    z-index: 1;
-    top: 0;
-    right: 0;
-    left: 0;
-
-    height: calc(var(--before-shift-height) + 2.5rem);
-
-    background: var(--color-background);
-  }
 }
 
 .with-shifted-dropdown {
-  .ListItem, .section-heading {
-    position: relative;
-    z-index: 2;
-  }
-
   .without-bottom-shadow {
-    --before-shift-height: 48px;
-
     position: relative;
     overflow: hidden;
     padding: 0.5rem 0.5rem 0;
-    box-shadow: none;
 
     &.dropdown-open .DropdownListTrap {
       height: var(--shift-height);
@@ -337,6 +312,7 @@
 }
 
 .settings-edit {
-  padding: 0.125rem;
+  // A floated label stands out of its field, so the first one keeps clear of the island edge
+  padding: 0.5rem 0.125rem;
   padding-bottom: 0 !important;
 }

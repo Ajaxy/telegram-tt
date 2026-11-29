@@ -1,3 +1,5 @@
+@use "../../styles/mixins";
+
 .MenuPortal {
   position: absolute;
   inset: 0;
@@ -23,6 +25,9 @@
     --offset-y: calc(100% + 0.5rem);
     --offset-x: 0;
     --animation-start-scale: 0.85;
+    // Rows lie on the menu glass, so hover and pressed fills are translucent
+    --color-chat-hover: var(--color-interactive-element-hover);
+    --color-item-active: var(--color-interactive-element-active);
 
     position: absolute;
     z-index: var(--z-menu-bubble);
@@ -40,12 +45,11 @@
     color: var(--color-text);
     list-style: none;
 
-    background-color: var(--color-background);
-    box-shadow: 0 0.25rem 0.5rem 0.125rem var(--color-default-shadow);
-
     transition: opacity 150ms cubic-bezier(0.2, 0, 0.2, 1), transform 150ms cubic-bezier(0.2, 0, 0.2, 1) !important;
 
     corner-shape: squircle;
+
+    @include mixins.glass-menu;
 
     &.open {
       transform: scale(1);
@@ -94,6 +98,17 @@
       padding-bottom: 0;
     }
 
+    // Touch screens blur menus only with the Glass Effect setting, as the blur is costly on lower-end phones. The
+    // opaque bubble also drops the translucent `--color-background` that the reaction and status pickers redeclare.
+    @media (pointer: coarse) {
+      body.no-glass-effect & {
+        --color-background: inherit;
+
+        background: var(--color-background);
+        backdrop-filter: none;
+      }
+    }
+
     @media (display-mode: picture-in-picture) {
       overflow-y: auto;
       max-height: calc(100dvh - 2rem);
@@ -111,29 +126,10 @@
     line-height: 1.25;
     color: var(--color-text-secondary);
     text-align: center;
-
-    background: var(--color-chat-hover);
   }
 
-  &.compact {
-    .bubble {
-      padding: 0.25rem 0;
-      background: var(--color-background-compact-menu);
-      backdrop-filter: blur(10px);
-
-      body.no-menu-blur & {
-        background: var(--color-background);
-        backdrop-filter: none;
-      }
-    }
-
-    .footer {
-      background: none;
-    }
-
-    &.no-blur .bubble {
-      background: var(--color-background);
-    }
+  &.compact .bubble {
+    padding: 0.25rem 0;
   }
 
   .menu-loading-row {

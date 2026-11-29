@@ -27,6 +27,7 @@ export const INITIAL_PERFORMANCE_STATE_MAX: PerformanceType = {
   autoplayVideos: true,
   contextMenuAnimations: true,
   contextMenuBlur: true,
+  glassEffect: true,
   loopAnimatedStickers: true,
   mediaViewerAnimations: true,
   messageComposerAnimations: true,
@@ -45,6 +46,7 @@ export const INITIAL_PERFORMANCE_STATE_MED: PerformanceType = {
   autoplayVideos: true,
   contextMenuAnimations: true,
   contextMenuBlur: true,
+  glassEffect: false,
   loopAnimatedStickers: true,
   mediaViewerAnimations: true,
   messageComposerAnimations: true,
@@ -63,6 +65,7 @@ export const INITIAL_PERFORMANCE_STATE_MIN: PerformanceType = {
   autoplayVideos: false,
   contextMenuAnimations: false,
   contextMenuBlur: false,
+  glassEffect: false,
   loopAnimatedStickers: false,
   mediaViewerAnimations: false,
   messageComposerAnimations: false,
@@ -75,7 +78,7 @@ export const INITIAL_PERFORMANCE_STATE_MIN: PerformanceType = {
   textStreaming: false,
 };
 
-export const SHARED_STATE_CACHE_VERSION = 5;
+export const SHARED_STATE_CACHE_VERSION = 6;
 
 const PREFERS_REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -103,7 +106,7 @@ export const INITIAL_SHARED_STATE: SharedState = {
     messageSendKeyCombo: 'enter',
     keyboardShortcuts: {},
     shouldReplaceTextShortcuts: true,
-    performance: PREFERS_REDUCED_MOTION ? INITIAL_PERFORMANCE_STATE_MIN : INITIAL_PERFORMANCE_STATE_MAX,
+    performance: PREFERS_REDUCED_MOTION ? INITIAL_PERFORMANCE_STATE_MIN : INITIAL_PERFORMANCE_STATE_MED,
     shouldSkipBrowserCloseConfirmation: false,
     language: 'en',
     timeFormat: '24h',

@@ -191,6 +191,7 @@ const GiftModal = ({
       setShouldShowMainScreenHeader(false);
       setGiftModalSelectedGift({ gift: undefined });
       setSelectedCategory('all');
+      unpinCategoryList();
     }
   }, [isOpen]);
 
@@ -212,18 +213,19 @@ const GiftModal = ({
         const { top: transitionTop } = transitionRef.current.getBoundingClientRect();
         setIsMainScreenHeaderForStarGifts(headerTop - transitionTop <= 0);
       }
-
-      if (categoryListRef.current && scrollerRef.current) {
-        const { top: listTop } = categoryListRef.current.getBoundingClientRect();
-        const { top: scrollerTop } = scrollerRef.current.getBoundingClientRect();
-        const isPinned = listTop - scrollerTop <= CATEGORY_LIST_STICKY_TOP;
-        if (isPinned) {
-          pinCategoryList();
-        } else {
-          unpinCategoryList();
-        }
-      }
     });
+
+    // The pinned category list covers the gifts under it, so it follows every scroll event without a throttle
+    if (categoryListRef.current && scrollerRef.current) {
+      const { top: listTop } = categoryListRef.current.getBoundingClientRect();
+      const { top: scrollerTop } = scrollerRef.current.getBoundingClientRect();
+      const isPinned = listTop - scrollerTop <= CATEGORY_LIST_STICKY_TOP;
+      if (isPinned) {
+        pinCategoryList();
+      } else {
+        unpinCategoryList();
+      }
+    }
   });
 
   const giftPremiumDescription = lang('GiftPremiumDescription', {

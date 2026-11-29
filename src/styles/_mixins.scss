@@ -177,16 +177,17 @@
   padding: 0.5625rem;
 
   opacity: 0;
-  background-color: var(--color-background);
 
   transition:
     transform var(--pane-slide-transition, var(--slide-transition)),
     opacity var(--pane-slide-transition, var(--slide-transition));
 }
 
+// The gap under a section shows the secondary surface the section lies on
 @mixin side-panel-section {
-  border-bottom: 0.625rem solid var(--color-background-secondary);
-  background-color: var(--color-background);
+  border-bottom: 0.625rem solid transparent;
+  background-color: var(--color-island, var(--color-background));
+  background-clip: padding-box;
   box-shadow: inset 0 -0.0625rem 0 0 var(--color-background-secondary-accent);
 
   &:last-child {
@@ -206,6 +207,223 @@
 @mixin with-vt-type($type) {
   :global(.active-vt-#{$type}) & {
     view-transition-name: var(--_vtn);
+  }
+}
+
+// Glass shadows take the light colors and `--glass-light-strength` of the scope declaring them, so each scope with its
+// own colors, and the scope where the Glass Effect setting turns the light off, redeclares them
+@mixin glass-light-shadows {
+  $highlight: color-mix(in srgb, var(--color-glass-highlight) var(--glass-light-strength), transparent);
+  $reflection: color-mix(in srgb, var(--color-glass-reflection) var(--glass-light-strength), transparent);
+  $rim: color-mix(in srgb, var(--color-glass-rim) var(--glass-light-strength), transparent);
+
+  --shadow-glass-edge: inset 0 1px 0 0 #{$highlight}, inset 0 -1px 0 0 #{$reflection};
+  --shadow-glass-light:
+    var(--shadow-glass-edge),
+    inset 0 0.625rem 0.75rem -0.625rem color-mix(in srgb, #{$highlight} 70%, transparent),
+    inset 0 -0.625rem 0.75rem -0.625rem color-mix(in srgb, #{$reflection} 70%, transparent),
+    inset 0 0 0 1px #{$rim};
+}
+
+@mixin glass-light-dark {
+  --color-glass-highlight: rgba(255, 255, 255, 0.1);
+  --color-glass-reflection: rgba(255, 255, 255, 0.05);
+  --color-glass-rim: rgba(255, 255, 255, 0.03);
+  --shadow-glass: 0 0.25rem 1.25rem -0.25rem rgba(0, 0, 0, 0.48);
+}
+
+// Blur and saturation of the backdrop behind glass. Surfaces take it through `--glass-filter`, which the Glass Effect
+// setting turns off, while menus take it directly, so that the Context Menu Blur setting governs them.
+$glass-filter: blur(1.25rem) saturate(180%);
+
+// How far the outer glass shadow reaches past the surface edge, so surfaces parked off-screen can clear it
+$glass-shadow-reach: 2rem;
+
+// A fill that keeps its color only where a glass tint turns `100%`. It covers what lies under it on an opaque surface,
+// and over glass it stays clear instead of stacking a tint into a lighter band.
+@function opaque-fill($color, $tint) {
+  @return color-mix(in srgb, #{$color} max(0%, (#{$tint} - 99%) * 100), transparent);
+}
+
+// Text on glass keeps `--glass-tint` of its color and takes the rest, the share of backdrop the glass lets through,
+// from the primary text. It stays legible where a dark backdrop dims light glass or a light one brightens dark glass,
+// and keeps its own color where `--glass-tint` turns `100%`. Surfaces made opaque by a local tint, such as the
+// full-screen columns and opaque modals, keep the mix.
+@mixin glass-text-color($color) {
+  color: color-mix(in srgb, #{$color} var(--glass-tint), var(--color-text));
+}
+
+// Liquid glass on a pseudo-element, so the positioned host stays neither the backdrop root of nested blurred menus
+// nor the containing block of their fixed backdrops. The blurred pseudo-element is a compositor layer of its own,
+// which can show up frames after its host starts sliding in. Sheets that slide in pass `$isFillOnHost`, so the host
+// paints the tint under the blur and their content never slides in bare. A neutral tint looks the same either way.
+@mixin glass-surface(
+  $color: var(--color-background), $pseudo: before, $tint: var(--glass-tint), $isFillOnHost: false
+) {
+  $fill: color-mix(in srgb, #{$color} #{$tint}, transparent);
+
+  isolation: isolate;
+  box-shadow: var(--shadow-glass);
+
+  @if $isFillOnHost {
+    background-color: $fill;
+  }
+
+  &::#{$pseudo} {
+    pointer-events: none;
+    content: "";
+
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+
+    border-radius: inherit;
+
+    @if not $isFillOnHost {
+      background-color: $fill;
+    }
+
+    backdrop-filter: var(--glass-filter);
+    box-shadow: var(--shadow-glass-light);
+
+    corner-shape: inherit;
+  }
+}
+
+// Glass that stays dark in both app themes. It lets through 2.5 times as much backdrop as other glass, so both turn
+// opaque together. Its edges take the light of dark glass, while the outer shadow on the host follows the app theme.
+@mixin glass-surface-dark {
+  @include glass-surface(#212121, $tint: calc(var(--glass-tint) * 2.5 - 150%));
+
+  &::before {
+    @include glass-light-dark;
+    @include glass-light-shadows;
+  }
+}
+
+// Liquid glass on the element itself, for leaves without blurred or fixed-position descendants
+@mixin glass-fill($color: var(--color-background), $tint: var(--glass-tint)) {
+  background-color: color-mix(in srgb, #{$color} #{$tint}, transparent);
+  backdrop-filter: var(--glass-filter);
+  box-shadow: var(--shadow-glass-light), var(--shadow-glass);
+}
+
+// Specular top edge of accent controls on glass. The light of glass suits its neutral fill and all but vanishes on
+// the accent in the dark theme, so accent controls take a fixed white, which goes out with the glass light.
+$glass-accent-edge:
+  inset 0 1px 0 color-mix(in srgb, rgba(255, 255, 255, 0.25) var(--glass-light-strength), transparent);
+
+// Accent glass of floating `primary` buttons. A white label over any content needs denser glass, as on toasts.
+// Hovered and pressed buttons keep the solid shade of the layered color.
+@mixin glass-accent-button {
+  --button-background-color: color-mix(in srgb, var(--color-primary) max(var(--glass-tint), 80%), transparent);
+
+  backdrop-filter: var(--glass-filter);
+  box-shadow: $glass-accent-edge, var(--shadow-glass);
+}
+
+// Scroll-in modal headers stay clear over the dialog glass, as gili modal headers do, so their scroller fades out the
+// content under a shown header. The fade slides in and out with the header.
+@mixin scroll-header-mask($shown, $height: 3.5rem, $fade: 1rem) {
+  $reach: calc(#{$height} + #{$fade});
+
+  mask-image: linear-gradient(to bottom, transparent calc(#{$height} - #{$fade}), #000 #{$reach});
+  mask-repeat: no-repeat;
+  mask-position: 0 calc(#{$reach} * -1);
+  mask-size: 100% calc(100% + #{$reach});
+
+  /* stylelint-disable-next-line plugin/no-low-performance-animation-properties */
+  transition: mask-position 0.25s ease-out;
+
+  &#{$shown} {
+    mask-position: 0 0;
+  }
+}
+
+// Liquid glass of floating menus. They keep the compact menu fill of the theme, which stays readable over any content.
+@mixin glass-menu {
+  background: var(--color-background-compact-menu);
+  backdrop-filter: $glass-filter;
+  box-shadow: var(--shadow-glass-light), var(--shadow-glass);
+
+  :global(body.no-menu-blur) & {
+    background: var(--color-background);
+    backdrop-filter: none;
+  }
+
+  @supports not (backdrop-filter: blur(0)) {
+    background: var(--color-background);
+  }
+}
+
+// Fade of a `useShowTransition` element that holds separate glass parts, such as a bare menu bubble with a reaction
+// bar over its item list. Below full opacity the element would be the backdrop root of the parts and cut their glass
+// off from the backdrop for the whole fade, so it stays opaque and its children fade with its timing instead.
+// `$host` names a child that only holds glass parts, so that its own children fade in its place.
+@mixin glass-parts-fade($host: null) {
+  > * {
+    transition: inherit;
+  }
+
+  &:global(.not-open) {
+    opacity: 1;
+
+    > * {
+      opacity: 0;
+    }
+  }
+
+  @if $host {
+    > #{$host} > * {
+      transition: inherit;
+    }
+
+    &:global(.not-open) > #{$host} {
+      opacity: 1;
+
+      > * {
+        opacity: 0;
+      }
+    }
+  }
+}
+
+// Rows of a pane island lie on its glass. A row slides in and out under the open rows above it, so it fades with
+// the slide to keep their contents from showing through each other.
+@mixin glass-pane-rows {
+  > * {
+    background-color: transparent;
+    animation: var(--pane-slide-transition, var(--slide-transition)) forwards;
+    animation-name: rowHide;
+  }
+
+  > [data-is-panel-open] {
+    animation-name: rowShow;
+  }
+
+  // Rows placed without a slide, and rows that slide in from above the clipped top edge with no open row above, show
+  // at once. The flag stays until the row closes, so the duration of a running animation never changes.
+  > [data-is-panel-snapped] {
+    animation-duration: 0s;
+  }
+}
+
+// Keyframes of `glass-pane-rows`, included at the top level of the same module so their names resolve together.
+// Animations override the inline `opacity` that `applyAnimationState` sets on rows. An entering row stays hidden
+// while it is still mostly under the row above, and a leaving one fades out before it gets there.
+@mixin glass-pane-row-keyframes {
+  @keyframes rowShow {
+    0%,
+    40% {
+      opacity: 0;
+    }
+  }
+
+  @keyframes rowHide {
+    20%,
+    100% {
+      opacity: 0;
+    }
   }
 }
 

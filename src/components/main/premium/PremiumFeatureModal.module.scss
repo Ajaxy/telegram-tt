@@ -1,5 +1,7 @@
 .root {
   padding: 1rem;
+  // The previews, header and footer paint the panel color, so the screen covers the dialog glass with it
+  background: var(--color-background);
 }
 
 .button {

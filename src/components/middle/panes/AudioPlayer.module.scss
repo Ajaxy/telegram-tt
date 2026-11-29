@@ -175,8 +175,8 @@
 
     visibility: hidden;
     opacity: 0;
-    background: var(--color-background);
-    box-shadow: 0 1px 2px var(--color-default-shadow);
+
+    @include mixins.glass-fill;
 
     transition: opacity 0.2s ease-in-out, visibility 0.2s ease-in-out;
 
@@ -351,20 +351,47 @@
   margin: var(--middle-panel-inline-padding) auto 0;
 
   opacity: 1;
+  background: none;
+
+  // On a pseudo-element, as the playback rate and order menus inside it blur and have fixed backdrops
+  @include mixins.glass-surface;
 
   /* stylelint-disable plugin/no-low-performance-animation-properties */
   transition:
     top var(--top-stack-transition),
     var(--player-transform-transition),
-    opacity var(--top-stack-transition);
+    box-shadow var(--top-stack-transition);
   /* stylelint-enable plugin/no-low-performance-animation-properties */
 
   :global(body.no-right-column-animations) & {
     --player-transform-transition: transform 0s;
   }
 
+  // The glass, shadow and content fade separately, as opacity on the player would cut its glass off
+  // from the backdrop. The contents take the fade only while closing and keep their own transitions otherwise.
   &.islandPlayerClosing {
-    opacity: 0;
+    box-shadow: none;
+
+    &::before,
+    > :not(:global(.Button)) {
+      opacity: 0;
+      transition: opacity var(--top-stack-transition);
+
+      :global(body.no-page-transitions) & {
+        transition: none;
+      }
+    }
+
+    // Buttons fade through a filter, as disabled ones keep the layered `!important` opacity of `.Button.disabled`,
+    // and through keyframes, as pressed ones, the close button included, drop their transitions
+    > :global(.Button) {
+      filter: opacity(0);
+      animation: island-player-button-fade-out var(--top-stack-transition);
+
+      :global(body.no-page-transitions) & {
+        animation: none;
+      }
+    }
   }
 
   @media (min-width: 1276px) {
@@ -391,5 +418,11 @@
   :global(.icon-placeholder) {
     margin-right: 0.25rem;
     margin-left: 0.25rem;
+  }
+}
+
+@keyframes island-player-button-fade-out {
+  from {
+    filter: opacity(1);
   }
 }

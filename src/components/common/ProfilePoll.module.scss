@@ -10,8 +10,9 @@
   padding: 0.5rem var(--poll-card-inline-padding) 0;
   border-radius: var(--border-radius-messages);
 
+  // Tints the card fill instead of replacing it
   &.hasMenuOpen {
-    background-color: var(--color-chat-hover);
+    background-image: linear-gradient(var(--color-chat-hover), var(--color-chat-hover));
   }
 
   // Fills the card like in a message bubble, so narrow media is centered over its blurred background

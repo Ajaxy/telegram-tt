@@ -208,6 +208,7 @@ export function applyAnimationState({
         transition: 'none',
       });
       element.dataset.isPanelOpen = 'true';
+      element.dataset.isPanelSnapped = 'true';
     } else if (isEntrance) {
       setExtraStyles(element, {
         transform: `translateY(calc(${shiftPx} - 100%))`,
@@ -216,12 +217,16 @@ export function applyAnimationState({
         transition: 'none',
       });
       element.dataset.isPanelOpen = 'true';
+      // With no open row above, the row enters from above the clipped top edge and shows at once
+      if (!cumulativeHeight) element.dataset.isPanelSnapped = 'true';
       requestNextMutation(applyDeferred);
     } else if (state.isOpen) {
       element.dataset.isPanelOpen = 'true';
+      if (noTransition) element.dataset.isPanelSnapped = 'true';
       apply();
     } else {
       delete element.dataset.isPanelOpen;
+      delete element.dataset.isPanelSnapped;
       apply();
     }
 

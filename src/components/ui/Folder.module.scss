@@ -81,6 +81,11 @@
     color: var(--color-white);
 
     background: var(--color-text-secondary);
+
+    // The capsule stays dark in both app themes, so white text needs the darker muted badge gray of the dark theme
+    :global(html.theme-dark) &:not(.badgeActive) {
+      background: var(--color-badge-muted);
+    }
   }
 
   .badgeActive {

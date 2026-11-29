@@ -9,7 +9,12 @@ import { ApiMediaFormat } from '../../api/types';
 import { FOLDERS_POSITION_LEFT } from '../../config';
 import { getChatAvatarHash } from '../../global/helpers/chats'; // Direct import for better module splitting
 import {
-  selectAreFoldersPresent, selectIsRightColumnShown, selectTabState, selectTheme, selectThemeValues,
+  selectAreFoldersPresent,
+  selectIsRightColumnShown,
+  selectPerformanceSettingsValue,
+  selectTabState,
+  selectTheme,
+  selectThemeValues,
 } from '../../global/selectors';
 import { selectSharedSettings } from '../../global/selectors/sharedState';
 import buildClassName from '../../util/buildClassName';
@@ -58,6 +63,7 @@ type StateProps = Pick<TabState, 'uiReadyState' | 'shouldSkipHistoryAnimations'>
   theme: ThemeKey;
   themeSettings?: IThemeSettings;
   shouldUseSystemTheme?: boolean;
+  isGlassEffectEnabled?: boolean;
 };
 
 const MAX_PRELOAD_DELAY = 700;
@@ -133,6 +139,7 @@ const UiLoader = ({
   theme,
   themeSettings,
   shouldUseSystemTheme,
+  isGlassEffectEnabled,
 }: OwnProps & StateProps) => {
   const { setIsUiReady } = getActions();
 
@@ -196,10 +203,14 @@ const UiLoader = ({
     if (!canSaveSkeleton) return undefined;
 
     let timeout: number | undefined;
+    let isCancelled = false;
     const scheduleSave = () => {
       window.clearTimeout(timeout);
       // Waits out layout and theme transitions
       timeout = window.setTimeout(() => onFullyIdle(() => {
+        // `onFullyIdle` cannot be cancelled, so a save still waiting at cleanup skips
+        if (isCancelled) return;
+
         saveSkeletonSnapshot(shouldUseSystemTheme ? theme : undefined);
       }), SKELETON_SAVE_DELAY);
     };
@@ -208,12 +219,13 @@ const UiLoader = ({
     window.addEventListener('resize', scheduleSave);
 
     return () => {
+      isCancelled = true;
       window.clearTimeout(timeout);
       window.removeEventListener('resize', scheduleSave);
     };
   }, [
     canSaveSkeleton, theme, themeSettings, shouldUseSystemTheme,
-    leftColumnWidth, isFoldersSidebarShown, isRightColumnShown,
+    leftColumnWidth, isFoldersSidebarShown, isRightColumnShown, isGlassEffectEnabled,
   ]);
 
   return (
@@ -260,6 +272,7 @@ export default withGlobal<OwnProps>(
       theme,
       themeSettings: selectThemeValues(global, theme),
       shouldUseSystemTheme,
+      isGlassEffectEnabled: selectPerformanceSettingsValue(global, 'glassEffect'),
     };
   },
 )(UiLoader);

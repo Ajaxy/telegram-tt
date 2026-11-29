@@ -32,6 +32,10 @@
   box-shadow: none;
 
   transition: none;
+
+  &::before {
+    content: none;
+  }
 }
 
 // The card flies in from the profile, far outside the dialog

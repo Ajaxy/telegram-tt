@@ -16,6 +16,17 @@
     flex-shrink: 0;
     margin-right: 0.5rem;
   }
+
+  // The story ring cuts its gap out of the row instead of covering it with the surface color
+  :global(.Avatar.with-story-solid) {
+    &::before {
+      mask-image: radial-gradient(closest-side, transparent calc(100% - 0.125rem), black calc(100% - 0.125rem + 0.5px));
+    }
+
+    &::after {
+      content: none;
+    }
+  }
 }
 
 .title {

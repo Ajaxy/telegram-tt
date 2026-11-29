@@ -51,7 +51,6 @@ type StateProps = {
 };
 
 const ITEM_HEIGHT = 48;
-const BEFORE_ITEMS_COUNT = 2;
 
 function getLangKeyForBannedRightKey(key: keyof ApiChatBannedRights) {
   switch (key) {
@@ -223,8 +222,7 @@ const ManageGroupPermissions = ({
   return (
     <div
       className="Management with-shifted-dropdown"
-      style={`--shift-height: ${MEDIA_DROPDOWN_ROW_COUNT * ITEM_HEIGHT}px;`
-        + `--before-shift-height: ${BEFORE_ITEMS_COUNT * ITEM_HEIGHT}px;`}
+      style={`--shift-height: ${MEDIA_DROPDOWN_ROW_COUNT * ITEM_HEIGHT}px;`}
     >
       <div className="panel-content custom-scroll">
         <IslandTitle dir="auto">{lang('ChannelPermissionsHeader')}</IslandTitle>

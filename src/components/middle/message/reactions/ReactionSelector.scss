@@ -1,3 +1,5 @@
+@use "../../../../styles/mixins";
+
 .ReactionSelector {
   position: relative;
   top: -0.5rem;
@@ -6,23 +8,33 @@
   min-width: 3rem;
   max-width: fit-content;
 
+  // The tail bubbles continue the glass of the bar, without its lit edges
   &__bubble-big,
-  &__bubble-small,
-  &__items-wrapper {
-    background: var(--color-background);
-    box-shadow: 0 0.25rem 0.125rem var(--color-default-shadow);
+  &__bubble-small {
+    background: var(--color-background-compact-menu);
+    backdrop-filter: mixins.$glass-filter;
+    box-shadow: var(--shadow-glass);
 
-    body:not(.no-menu-blur) & {
-      background: var(--color-background-compact-menu);
-      backdrop-filter: blur(25px);
+    body.no-menu-blur & {
+      background: var(--color-background);
+      backdrop-filter: none;
+    }
+
+    @supports not (backdrop-filter: blur(0)) {
+      background: var(--color-background);
     }
   }
 
+  &__items-wrapper {
+    @include mixins.glass-menu;
+  }
+
+  // The big tail is the next sibling of the bar, not its child, so the bar is not the backdrop root of the tail's blur
+  // and the tail paints over the bar's shadow
   &__bubble-big {
     content: "";
 
     position: absolute;
-    z-index: -1;
     right: 1.125rem;
     bottom: -0.5rem;
 

@@ -1,3 +1,5 @@
+@use "../../styles/mixins";
+
 @layer ui.modal {
   .Modal {
     position: relative;
@@ -91,7 +93,17 @@
     }
 
     .modal-dialog {
-      isolation: isolate;
+      // Dialogs on another surface color set it here instead of a background, so their glass takes it
+      --modal-surface-color: var(--color-background);
+      // Denser glass keeps the content readable and blends in its opaque fields
+      --modal-glass-tint: max(var(--glass-tint), 90%);
+      // Cards and row fills lie on the glass as translucent layers of it
+      --color-island: color-mix(in srgb, var(--color-background) var(--modal-glass-tint), transparent);
+      --shadow-island: var(--shadow-glass-edge), 0 1px 4px 0 #0000000D;
+      --color-chat-hover: var(--color-interactive-element-hover);
+      --color-item-hover: var(--color-interactive-element-hover);
+      --color-item-active: var(--color-interactive-element-active);
+
       position: relative;
       transform: translate3d(0, -1rem, 0);
 
@@ -104,7 +116,8 @@
       margin: 2rem auto;
       border-radius: var(--border-radius-modal);
 
-      background-color: var(--color-background);
+      @include mixins.glass-surface(var(--modal-surface-color), $tint: var(--modal-glass-tint));
+
       box-shadow: 0 0.25rem 0.5rem 0.125rem var(--color-default-shadow);
 
       transition:
@@ -131,8 +144,11 @@
         }
       }
 
+      // The full-screen premium dialog covers the app, so its glass stays opaque
       @media (max-width: 600px) {
         &.premium-main-modal-dialog {
+          --modal-glass-tint: 100%;
+
           width: 100% !important;
           max-width: 100% !important;
           height: 100%;

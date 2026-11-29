@@ -160,6 +160,11 @@
   .SearchInput {
     transition: opacity var(--layer-transition);
 
+    // The picked chip blends into the field fill
+    &:not(.has-focus) .left-search-picker-item:not(:hover) {
+      background-color: transparent;
+    }
+
     &--hidden {
       pointer-events: none;
       opacity: 0;

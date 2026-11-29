@@ -29,6 +29,12 @@
       display: none;
     }
   }
+
+  // Leaving select mode shows it again while the composer glass fades in, so it fades in too. It mounts transparent
+  // anyway, so the starting style changes nothing else.
+  @starting-style {
+    opacity: 0;
+  }
 }
 
 .inner {

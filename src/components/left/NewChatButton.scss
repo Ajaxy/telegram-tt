@@ -1,3 +1,5 @@
+@use '../../styles/mixins';
+
 .NewChatButton {
   position: absolute;
   z-index: var(--z-chat-float-button);
@@ -27,6 +29,8 @@
   }
 
   > .Button {
+    @include mixins.glass-accent-button;
+
     .icon-new-chat-filled,
     .icon-close {
       position: absolute;

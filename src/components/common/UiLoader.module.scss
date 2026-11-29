@@ -1,3 +1,5 @@
+@use "../../styles/mixins";
+
 .mask {
   position: fixed;
   z-index: var(--z-ui-loader-mask);
@@ -38,13 +40,15 @@
   }
 }
 
+// Matches the dark glass capsule of `FoldersSidebar`
 .foldersSidebar {
+  position: relative;
+
   width: var(--folders-sidebar-width);
   margin: 1rem 0 1rem 1rem;
   border-radius: var(--border-radius-island);
 
-  background-color: rgba(0, 0, 0, 0.2);
-  backdrop-filter: blur(25px);
+  @include mixins.glass-surface-dark;
 
   corner-shape: squircle;
 }
@@ -58,8 +62,7 @@
   margin: 1rem;
   border-radius: var(--border-radius-island);
 
-  background: var(--color-background);
-  box-shadow: var(--shadow-island);
+  @include mixins.glass-fill;
 
   corner-shape: squircle;
 
@@ -96,6 +99,8 @@
     margin: 0;
     border-radius: 0;
 
+    background-color: var(--color-background);
+    backdrop-filter: none;
     box-shadow: none;
   }
 }
@@ -118,10 +123,20 @@
   width: var(--right-column-content-width);
   border-radius: var(--border-radius-island);
 
-  background: var(--color-background-secondary);
-  box-shadow: var(--shadow-island);
+  @include mixins.glass-fill(var(--color-background-secondary));
 
   corner-shape: squircle;
+
+  // Matches the denser tint of the column overlaying the chat
+  @media (max-width: 1275px) {
+    background-color: color-mix(in srgb, var(--color-background-secondary) max(var(--glass-tint), 90%), transparent);
+  }
+
+  // Matches the opaque full-screen column
+  @media (max-width: 600px) {
+    background-color: var(--color-background-secondary);
+    backdrop-filter: none;
+  }
 }
 
 .blank {

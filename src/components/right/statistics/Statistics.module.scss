@@ -1,11 +1,10 @@
+@use "../../../styles/mixins";
+
 .root {
   overflow-x: hidden;
   overflow-y: hidden;
-
   height: 100%;
   padding: 1rem;
-
-  background-color: var(--color-background-secondary);
 
   :global(.lovely-chart--container) {
     font: inherit !important;
@@ -26,6 +25,12 @@
   :global(.lovely-chart--tooltip-dataset-value),
   :global(.lovely-chart--percentage-title) {
     font-weight: var(--font-weight-medium) !important;
+  }
+
+  // The tooltip floats over the chart as glass. Its own fade keeps the blur, and the extra class outweighs the dark
+  // theme rule of the chart that drops the shadow.
+  :global(.lovely-chart--tooltip .lovely-chart--tooltip-balloon) {
+    @include mixins.glass-fill;
   }
 
   :global(.lovely-chart--container-type-pie) {
@@ -69,7 +74,7 @@
   border-radius: var(--border-radius-island);
 
   opacity: 1;
-  background-color: var(--color-background);
+  background-color: var(--color-island, var(--color-background));
   box-shadow: var(--shadow-island);
 
   transition: opacity 0.3s ease;

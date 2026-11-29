@@ -1,3 +1,5 @@
+@use '../../../styles/mixins';
+
 .root {
   position: absolute;
   inset-inline: var(--footer-side-inset);
@@ -22,8 +24,7 @@
   padding: var(--composer-pill-padding);
   border-radius: var(--composer-pill-radius);
 
-  background-color: var(--color-background);
-  box-shadow: var(--shadow-footer);
+  @include mixins.glass-fill;
 
   transition: opacity var(--select-transition);
 
@@ -39,6 +40,15 @@
   .centerButton {
     flex: 1 1 auto;
     border-radius: calc(var(--composer-pill-radius) - var(--composer-pill-padding));
+
+    // A filled `secondary` button would read as an opaque pill inside the glass plate
+    &:global(.secondary) {
+      --ripple-color: var(--color-interactive-element-hover);
+      --button-background-color: transparent;
+      --button-active-text-color: var(--color-text);
+      --button-active-background-color: var(--color-interactive-element-hover);
+      --button-no-ripple-background-color: rgba(var(--color-text-secondary-rgb), 0.16);
+    }
   }
 
   .sideSlot {

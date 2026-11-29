@@ -149,6 +149,19 @@
     @include mixins.adapt-padding-to-scrollbar(0.5rem);
   }
 
+  // Lists lie on the left column glass, so hover and pressed fills are translucent
+  #LeftColumn & {
+    --color-chat-hover: var(--color-interactive-element-hover);
+    --color-item-active: var(--color-interactive-element-active);
+
+    background: transparent;
+  }
+
+  // The right column aliases the hover fills for all its rows
+  #RightColumn & {
+    background: transparent;
+  }
+
   &.forum-panel-open {
     .info {
       transform: translateX(-20%);

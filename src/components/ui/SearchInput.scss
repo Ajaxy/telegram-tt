@@ -1,3 +1,5 @@
+@use "../../styles/mixins";
+
 .SearchInput {
   position: relative;
 
@@ -6,12 +8,13 @@
 
   width: 100%;
   padding-inline-end: 0.1875rem;
-  border: 2px solid var(--color-chat-hover);
+  // The fill shows through the border, so a translucent fill does not double at the edge
+  border: 2px solid transparent;
   border-radius: 1.375rem;
 
   color: rgba(var(--color-text-secondary-rgb), 0.5);
 
-  background-color: var(--color-chat-hover);
+  background-color: var(--color-interactive-element-rest);
 
   transition: border-color 0.15s ease;
 
@@ -36,7 +39,8 @@
 
   &.has-focus {
     border-color: var(--color-primary);
-    background-color: var(--color-background);
+    // On glass the focused field rises to the translucent island fill, which turns opaque with the glass
+    background-color: var(--color-island, var(--color-background));
 
     .search-icon {
       color: var(--color-primary);
@@ -45,16 +49,11 @@
 
   &.island {
     border-color: transparent;
-    background-color: var(--color-background);
+    background-color: var(--color-island, var(--color-background));
     box-shadow: var(--shadow-island);
 
     &.has-focus {
       border-color: transparent;
-    }
-
-    .theme-dark & {
-      border-color: var(--color-borders);
-      box-shadow: none;
     }
   }
 
@@ -71,7 +70,7 @@
     box-shadow: none !important;
 
     &::placeholder {
-      color: var(--color-placeholders);
+      @include mixins.glass-text-color(var(--color-placeholders));
     }
   }
 

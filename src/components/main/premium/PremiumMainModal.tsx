@@ -439,58 +439,63 @@ const PremiumMainModal = ({
     >
       <Transition name="slide" activeKey={currentSection ? 1 : 0} className={styles.transition}>
         {!currentSection ? (
-          <div className={buildClassName(styles.main, 'custom-scroll')} onScroll={handleScroll}>
-            {renderHeader()}
-            {!isPremium && !isGift && renderSubscriptionOptions()}
+          <>
+            <div
+              className={buildClassName(styles.main, !isHeaderHidden && styles.withHeader, 'custom-scroll')}
+              onScroll={handleScroll}
+            >
+              {renderHeader()}
+              {!isPremium && !isGift && renderSubscriptionOptions()}
+              <div className={buildClassName(styles.list, isPremium && styles.noButton)}>
+                {filteredSections.map((section, index) => {
+                  return (
+                    <PremiumFeatureItem
+                      key={section}
+                      title={lang(PREMIUM_FEATURE_TITLES[section])}
+                      text={section === 'double_limits'
+                        ? lang(PREMIUM_FEATURE_DESCRIPTIONS[section], {
+                          limit1: limitChannels,
+                          limit2: limitFolders,
+                          limit3: limitPins,
+                          limit4: limitLinks,
+                          limit5: LIMIT_ACCOUNTS,
+                        })
+                        : lang(PREMIUM_FEATURE_DESCRIPTIONS[section])}
+                      icon={PREMIUM_FEATURE_COLOR_ICONS[section]}
+                      index={index}
+                      count={filteredSections.length}
+                      section={section}
+                      onClick={handleOpenSection}
+                    />
+                  );
+                })}
+                <div
+                  className={buildClassName(styles.footerText, styles.primaryFooterText)}
+                  dir={lang.isRtl ? 'rtl' : undefined}
+                >
+                  <p>
+                    {renderText(lang('AboutPremiumDescription'), ['simple_markdown'])}
+                  </p>
+                  <p>
+                    {renderText(lang('AboutPremiumDescription2'), ['simple_markdown'])}
+                  </p>
+                </div>
+                {renderFooterText()}
+              </div>
+              {!isPremium && selectedSubscriptionOption && (
+                <div className={styles.footer}>
+                  <Button className={styles.button} isShiny withPremiumGradient onClick={handleClick}>
+                    {lang('SubscribeToPremium', { price: subscribeButtonText }, { withNodes: true })}
+                  </Button>
+                </div>
+              )}
+            </div>
             <div className={buildClassName(styles.header, isHeaderHidden && styles.hiddenHeader)}>
               <h2 className={styles.premiumHeaderText}>
                 {lang('TelegramPremium')}
               </h2>
             </div>
-            <div className={buildClassName(styles.list, isPremium && styles.noButton)}>
-              {filteredSections.map((section, index) => {
-                return (
-                  <PremiumFeatureItem
-                    key={section}
-                    title={lang(PREMIUM_FEATURE_TITLES[section])}
-                    text={section === 'double_limits'
-                      ? lang(PREMIUM_FEATURE_DESCRIPTIONS[section], {
-                        limit1: limitChannels,
-                        limit2: limitFolders,
-                        limit3: limitPins,
-                        limit4: limitLinks,
-                        limit5: LIMIT_ACCOUNTS,
-                      })
-                      : lang(PREMIUM_FEATURE_DESCRIPTIONS[section])}
-                    icon={PREMIUM_FEATURE_COLOR_ICONS[section]}
-                    index={index}
-                    count={filteredSections.length}
-                    section={section}
-                    onClick={handleOpenSection}
-                  />
-                );
-              })}
-              <div
-                className={buildClassName(styles.footerText, styles.primaryFooterText)}
-                dir={lang.isRtl ? 'rtl' : undefined}
-              >
-                <p>
-                  {renderText(lang('AboutPremiumDescription'), ['simple_markdown'])}
-                </p>
-                <p>
-                  {renderText(lang('AboutPremiumDescription2'), ['simple_markdown'])}
-                </p>
-              </div>
-              {renderFooterText()}
-            </div>
-            {!isPremium && selectedSubscriptionOption && (
-              <div className={styles.footer}>
-                <Button className={styles.button} isShiny withPremiumGradient onClick={handleClick}>
-                  {lang('SubscribeToPremium', { price: subscribeButtonText }, { withNodes: true })}
-                </Button>
-              </div>
-            )}
-          </div>
+          </>
         ) : (
           <PremiumFeatureModal
             initialSection={currentSection}

@@ -16,10 +16,6 @@
     font-size: 1.5rem;
     line-height: 3rem;
 
-    &.with-text {
-      background-color: var(--color-background-secondary);
-    }
-
     img:not(.emoji) {
       width: 100%;
       object-fit: cover;
@@ -30,6 +26,10 @@
       height: 1.5rem;
       margin: 0.75rem 0 0;
     }
+  }
+
+  &.with-text .thumb {
+    background-color: var(--color-interactive-element-hover);
   }
 
   .content-inner {

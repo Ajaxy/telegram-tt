@@ -76,8 +76,6 @@
   padding-block: 0;
   border-radius: var(--pane-content-radius);
 
-  background-color: var(--color-background);
-
   transition: background-color var(--message-color-transition-duration, 0.2s);
 
   &:hover:not(.no-hover) {

@@ -1,3 +1,5 @@
+@use '../../styles/mixins';
+
 #MiddleColumn {
   --app-slide-transition: var(--slide-transition);
 
@@ -51,21 +53,12 @@
       transform: scaleX(1) translateX(0);
       transition: transform var(--select-transition), border-bottom-right-radius var(--select-transition);
 
-      &::before {
-        transform: scaleX(-1) translateX(0);
-        transition: transform var(--select-transition);
-      }
-
       body.no-message-composer-animations & {
-        &,
-        &::before {
-          transition: none !important;
-        }
+        transition: none !important;
       }
     }
 
-    .message-input-wrapper,
-    &::before {
+    .message-input-wrapper {
       opacity: 1;
       transition: opacity var(--select-transition);
 
@@ -78,6 +71,7 @@
       --composer-button-transition:
         border-radius 0.15s,
         opacity var(--select-transition),
+        filter var(--select-transition),
         transform var(--select-transition),
         background-color var(--message-color-transition-duration, 0.15s),
         color var(--message-color-transition-duration, 0.15s);
@@ -109,34 +103,45 @@
 
       .composer-wrapper {
         border-bottom-right-radius: var(--border-radius-messages);
-
-        &::before {
-          transform: scaleX(-1) translateX(200%);
-        }
       }
 
       #editable-message-text {
         height: var(--base-height) !important;
       }
 
-      .message-input-wrapper,
-      &::before {
+      .message-input-wrapper {
         opacity: 0;
       }
 
       > .Button {
         transform: scale(0.5);
         opacity: 0 !important;
+
+        // Disabled buttons keep the layered `!important` opacity of `.Button.disabled`, so they fade through a filter
+        &.disabled {
+          filter: opacity(0);
+        }
       }
     }
   }
 
   .Composer.is-chat-composer {
     transform: scaleX(1) translateX(0);
-    transition: transform var(--select-transition), opacity var(--select-transition);
+    transition: transform var(--select-transition), box-shadow var(--select-transition);
+
+    // The glass, shadow and content fade separately, as opacity on the composer would cut its glass off
+    // from the backdrop. The input and the buttons fade as in every composer.
+    &::after,
+    .effect-icon {
+      transition: opacity var(--select-transition);
+    }
 
     body.no-message-composer-animations & {
-      transition: none !important;
+      &,
+      &::after,
+      .effect-icon {
+        transition: none !important;
+      }
     }
 
     .composer-wrapper {
@@ -146,7 +151,17 @@
 
     &:not(.shown) {
       transform: none;
-      opacity: 0;
+      box-shadow: none;
+
+      &::after,
+      .effect-icon {
+        opacity: 0;
+      }
+
+      // Suggestions typed into the hidden input stay hidden with it
+      > .rich-editor-tooltips-host {
+        visibility: hidden;
+      }
 
       .composer-wrapper {
         transform: none;
@@ -159,27 +174,35 @@
   }
 
   .messaging-disabled {
-    transition: opacity var(--select-transition);
-
-    body.no-page-transitions & {
-      transition: none !important;
-    }
-
     &:not(.shown) {
       pointer-events: none;
-      opacity: 0;
+
+      // The glass fades itself, as opacity on the wrapper would cut it off from the backdrop
+      .messaging-disabled-inner {
+        opacity: 0;
+      }
     }
 
     &-inner {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+
       width: 100%;
+      min-height: var(--composer-height);
       padding: 0.75rem;
-      border-radius: 2.5rem;
+      border-radius: var(--composer-pill-radius);
 
       color: var(--color-text-secondary);
       text-align: center;
 
-      background: var(--color-background);
-      box-shadow: var(--shadow-footer);
+      @include mixins.glass-fill;
+
+      transition: opacity var(--select-transition);
+
+      body.no-page-transitions & {
+        transition: none !important;
+      }
     }
   }
 
@@ -265,19 +288,6 @@
   display: flex;
   justify-content: center;
   width: 100%;
-}
-
-.MessageSelectToolbar-inner {
-  .mask-image-disabled & {
-    border-radius: var(--composer-pill-radius);
-    box-shadow: var(--shadow-footer);
-  }
-}
-
-.messaging-disabled {
-  .mask-image-disabled & {
-    border-radius: var(--border-radius-messages);
-  }
 }
 
 .resize-handle {

@@ -14,8 +14,9 @@
 
 .islands {
   :global(.modal-dialog) {
+    --modal-surface-color: var(--color-background-secondary);
+
     border-radius: 2.5rem;
-    background-color: var(--color-background-secondary);
   }
 
   .content {

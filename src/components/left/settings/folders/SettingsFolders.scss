@@ -161,8 +161,7 @@
   background-color: currentColor;
   box-shadow: none;
 
-  /* stylelint-disable-next-line plugin/no-low-performance-animation-properties */
-  transition: border 100ms ease-in-out, box-shadow 100ms ease-in-out;
+  transition: box-shadow 100ms ease-in-out;
 }
 
 .color-picker-item-disabled {
@@ -189,7 +188,8 @@
   &:focus,
   &:hover,
   &:active {
-    border: 0.125rem solid var(--color-background);
+    // The gap under the transparent border shows the surface behind the swatch
+    background-clip: padding-box;
     outline: none;
     box-shadow: 0 0 0 0.125rem currentColor;
   }
@@ -266,6 +266,6 @@
 .settings-folders-icon-picker-menu-folders {
   display: flex;
   justify-content: space-between;
-  border-bottom: 1px solid var(--color-borders);
+  border-bottom: 0.0625rem solid var(--color-background-menu-separator);
   color: var(--color-text-secondary);
 }

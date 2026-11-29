@@ -1,3 +1,5 @@
+@use "../../styles/mixins";
+
 .root {
   position: relative;
 
@@ -11,29 +13,9 @@
   margin: 1rem 0 1rem 1rem;
   border-radius: var(--border-radius-island);
 
+  @include mixins.glass-surface-dark;
+
   corner-shape: squircle;
-
-  &::before {
-    pointer-events: none;
-    content: '';
-
-    position: absolute;
-    z-index: -1;
-    inset: 0;
-
-    background: rgba(0, 0, 0, 0.2);
-  }
-
-  &::after {
-    pointer-events: none;
-    content: '';
-
-    position: absolute;
-    z-index: -1;
-    inset: 0;
-
-    backdrop-filter: blur(25px);
-  }
 
   :global {
     .Menu .bubble {

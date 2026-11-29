@@ -24,7 +24,13 @@
       margin: 0;
       border: none;
 
+      background-color: var(--color-background);
       box-shadow: none;
+
+      // The single-page browser stays opaque, and the multi-tab window sets up its own glass
+      &::before {
+        content: none;
+      }
     }
 
     .resizeHandle {
@@ -124,7 +130,6 @@
         max-width: 100% !important;
         height: 100%;
         border-radius: 0;
-        background-color: var(--color-background);
       }
 
       .modal-content {
@@ -143,9 +148,11 @@
       height: 100%;
       max-height: min(42.5rem, 85vh);
 
-      background-color: var(--color-web-app-browser);
-      backdrop-filter: blur(1.5625rem);
-      box-shadow: var(--modal-shadow);
+      // Inline menus in the window blur and have fixed backdrops, so the glass lies on a pseudo-element under the
+      // dialog background, which stays clear
+      background-color: transparent;
+
+      @include mixins.glass-surface;
 
       /* stylelint-disable @stylistic/value-list-comma-newline-after */
       /* stylelint-disable plugin/no-low-performance-animation-properties */
@@ -168,12 +175,6 @@
 
       background-color: var(--color-background);
       box-shadow: var(--modal-shadow);
-    }
-
-    @media (max-width: 600px) {
-      .modal-dialog {
-        background-color: var(--color-web-app-browser);
-      }
     }
   }
 
@@ -203,10 +204,16 @@
 
 .fullScreen {
   :global {
+    // The full-screen window covers the app, so it stays opaque
     .modal-dialog {
       max-width: 100%;
       max-height: 100%;
       border-radius: 0;
+      background-color: var(--color-background);
+
+      &::before {
+        content: none;
+      }
     }
     .modal-content {
       border-radius: 0;

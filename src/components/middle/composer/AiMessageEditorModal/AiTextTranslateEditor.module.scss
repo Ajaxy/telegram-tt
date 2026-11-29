@@ -1,3 +1,5 @@
+@use "../../../../styles/mixins";
+
 .section {
   margin-bottom: 0;
 }
@@ -45,6 +47,8 @@
   background: none !important;
   backdrop-filter: none !important;
   box-shadow: none !important;
+
+  @include mixins.glass-parts-fade(":global(.TranslationToneSelector)");
 }
 
 .languageMenu :global(.TranslationToneSelector) {
@@ -56,16 +60,9 @@
 
 .languageItems {
   overflow: auto;
-
   max-height: 16rem;
   padding: 0.25rem 0;
   border-radius: var(--border-radius-default);
 
-  background: var(--color-background);
-  box-shadow: 0 0.25rem 0.5rem 0.125rem var(--color-default-shadow);
-
-  body:not(.no-menu-blur) & {
-    background: var(--color-background-compact-menu);
-    backdrop-filter: blur(10px);
-  }
+  @include mixins.glass-menu;
 }

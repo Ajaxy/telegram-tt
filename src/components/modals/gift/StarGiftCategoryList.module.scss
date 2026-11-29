@@ -12,24 +12,22 @@
   align-items: center;
   justify-content: center;
 
-  // Prevent first item from being always partially obscured
-  margin-left: -0.5rem;
-  padding-left: 0.5rem;
+  // The list spans the scroller padding, so the first item is never partially obscured and the pinned bar reaches
+  // both edges of the glass
+  margin-inline: -0.5rem calc(-1 * max(0.5rem - var(--scrollbar-width), 0px));
   padding-block: 0.25rem;
+  padding-inline: 0.5rem max(0.5rem - var(--scrollbar-width), 0px);
   border-bottom: 0.0625rem solid transparent;
 
   font-size: 0.875rem;
 
-  background-color: var(--color-background);
-
   transition: border-color 0.2s ease;
 
-  :global(html.theme-dark) & {
-    background-color: #181818;
-  }
-
+  // The list covers the gifts with the bar color only while pinned under the header, and stays clear on the glass.
+  // The color comes at once, as a fading one would let the gifts show through.
   &.pinned {
     border-bottom-color: var(--color-borders);
+    background-color: var(--color-background);
   }
 }
 

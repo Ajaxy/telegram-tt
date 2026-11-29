@@ -2,13 +2,12 @@
 
 .ChatOrUserPicker {
   .modal-dialog {
-    overflow: hidden;
+    --modal-surface-color: var(--color-background-secondary);
 
+    overflow: hidden;
     max-width: 26.25rem;
     height: 38.75rem;
     max-height: 80%;
-
-    background-color: var(--color-background-secondary);
 
     @media (max-width: 600px) {
       height: 90%;
@@ -65,7 +64,7 @@
       padding-inline: 0.5rem;
       border-radius: 1.5rem;
 
-      background-color: var(--color-background);
+      background-color: var(--color-island);
 
       @include mixins.adapt-padding-to-scrollbar(0.5rem, 0.125rem);
 
@@ -121,8 +120,9 @@
     }
 
     @media (hover: hover) {
+      // The row hover fill is translucent on the dialog glass, so the ring takes its opaque equivalent
       &:hover .forum-badge {
-        outline-color: var(--color-item-hover);
+        outline-color: color-mix(in srgb, var(--color-text-secondary) 8%, var(--color-background));
       }
     }
   }
@@ -236,6 +236,9 @@
   }
 
   .picker-footer {
+    // The fade takes the color of the dialog glass
+    --_fade-color: color-mix(in srgb, var(--color-background-secondary) var(--modal-glass-tint), transparent);
+
     position: absolute;
     z-index: 3;
     right: 1rem;
@@ -247,8 +250,8 @@
     background:
       linear-gradient(
         to top,
-        var(--color-background-secondary) 0%,
-        var(--color-background-secondary) 70%,
+        var(--_fade-color) 0%,
+        var(--_fade-color) 70%,
         transparent 100%
       );
   }
@@ -263,8 +266,8 @@
     padding-inline-start: 1rem;
     border-radius: 1.5rem;
 
-    background-color: var(--color-background);
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
+    background-color: var(--color-island);
+    box-shadow: var(--shadow-island);
   }
 
   .picker-caption-input {

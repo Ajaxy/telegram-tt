@@ -4,7 +4,6 @@
   overflow-x: hidden;
   overflow-y: scroll;
   padding: 1rem;
-  background-color: var(--color-background-secondary);
 }
 
 .noResults {
@@ -100,6 +99,18 @@
 .boostSection {
   display: flex;
   flex-direction: column-reverse;
+
+  // The sticky tabs blur the list scrolling under them. Over glass, a tint would stack on the card into a lighter
+  // band even when nothing scrolls under the tabs, so the mix keeps the color only at a `100%` column tint.
+  :global(.SquareTabList) {
+    background-color: #{mixins.opaque-fill(var(--color-background), var(--right-column-glass-tint))};
+    backdrop-filter: var(--glass-filter);
+
+    // The full-screen column is opaque, and so is the band
+    @media (max-width: 600px) {
+      backdrop-filter: none;
+    }
+  }
 }
 
 .primaryLink {

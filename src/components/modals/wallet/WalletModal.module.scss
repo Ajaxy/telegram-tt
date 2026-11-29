@@ -1,7 +1,9 @@
 @use '../../../styles/mixins';
 
+// The wallet screens keep opaque surfaces
 .dialog {
   --modal-content-block-padding: 0;
+  --modal-glass-tint: 100%;
 }
 
 .shielded {

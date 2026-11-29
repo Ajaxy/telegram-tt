@@ -153,12 +153,8 @@
     --offset-y: 3.5rem;
 
     overflow: hidden;
-
     width: calc(var(--symbol-menu-width) + var(--scrollbar-width));
     padding: 0;
-
-    background-color: var(--color-background);
-
     transition-duration: 200ms !important;
   }
 

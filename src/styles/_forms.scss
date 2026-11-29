@@ -44,6 +44,7 @@
     color: var(--color-placeholders);
     white-space: nowrap;
 
+    // The floated label takes the opaque field fill, so on glass it continues the field as a tab over its border
     background-color: var(--color-background);
 
     transition: transform 0.15s ease-out, color 0.15s ease-out;
@@ -189,6 +190,11 @@
 
   &:disabled {
     background: none !important;
+
+    // On translucent cards a disabled field stays filled, so its opaque label and counter blend in
+    :where(#LeftColumn, #RightColumn) & {
+      background-color: var(--color-background) !important;
+    }
   }
 
   .error & {

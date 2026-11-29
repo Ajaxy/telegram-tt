@@ -23,7 +23,7 @@
     border-radius: 1.5rem;
 
     opacity: 0;
-    background-color: var(--color-background);
+    background-color: var(--color-island, var(--color-background));
     box-shadow: var(--shadow-island);
 
     transition: opacity 150ms;

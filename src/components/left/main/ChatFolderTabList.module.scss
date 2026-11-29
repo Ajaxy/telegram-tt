@@ -1,7 +1,7 @@
+@use "../../../styles/mixins";
+
 @layer component.chatFolderTabList {
   .root {
-    --fade-mask-height: 2.625rem;
-
     position: absolute;
     z-index: 12;
     inset-inline: var(--chat-list-inline-inset);
@@ -25,19 +25,15 @@
     color: white;
     text-align: center;
 
-    background: var(--color-gray);
+    background: var(--color-badge-muted);
   }
 
   .badgeActive {
     background: var(--color-primary);
   }
 
+  // The capsule blurs the rows scrolling under it
   .tabList {
-    box-shadow: var(--shadow-chat-list-panel);
-  }
-
-  :global(html.theme-dark) .tabList {
-    border: 1px solid var(--color-borders);
-    box-shadow: none;
+    @include mixins.glass-fill;
   }
 }

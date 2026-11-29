@@ -1,3 +1,5 @@
+@use '../../styles/mixins';
+
 .MessageSelectToolbar {
   position: absolute;
   z-index: 20;
@@ -10,10 +12,6 @@
   width: auto;
   margin: 0;
 
-  opacity: 1;
-
-  transition: opacity var(--select-transition);
-
   &::before {
     z-index: -1;
     inset-inline: auto;
@@ -25,13 +23,13 @@
     inset-inline: auto !important;
   }
 
-  body.no-page-transitions & {
-    transition: none !important;
-  }
-
   &:not(.shown) {
     pointer-events: none;
-    opacity: 0;
+
+    // The glass fades itself, as opacity on the toolbar would cut it off from the backdrop
+    .MessageSelectToolbar-inner {
+      opacity: 0;
+    }
   }
 
   &-inner {
@@ -46,10 +44,13 @@
 
     font-weight: var(--font-weight-medium);
 
-    background: var(--color-background);
-    box-shadow: var(--shadow-footer);
+    @include mixins.glass-fill;
 
     transition: transform var(--select-transition), opacity var(--select-transition);
+
+    body.no-page-transitions & {
+      transition: none !important;
+    }
 
     @media (max-width: 600px) {
       max-width: none;
@@ -140,14 +141,14 @@
     }
 
     &:not(.disabled):active {
-      background-color: var(--color-item-active);
+      background-color: rgba(var(--color-text-secondary-rgb), 0.16);
       transition: none !important;
     }
 
     @media (hover: hover) {
       &:hover, &:focus {
         text-decoration: none;
-        background-color: var(--color-chat-hover);
+        background-color: var(--color-interactive-element-hover);
       }
     }
   }

@@ -23,14 +23,56 @@
   padding-left: max(0.25rem, env(safe-area-inset-left));
   border-radius: 2rem;
 
-  background: var(--color-background);
-  box-shadow: var(--shadow-pane);
+  @include mixins.glass-surface;
 
-  /* stylelint-disable-next-line plugin/no-low-performance-animation-properties */
-  transition: var(--header-transform-transition), margin-top var(--top-stack-transition);
+  /* stylelint-disable plugin/no-low-performance-animation-properties */
+  transition:
+    var(--header-transform-transition),
+    margin-top var(--top-stack-transition),
+    box-shadow 200ms ease-in-out;
+  /* stylelint-enable plugin/no-low-performance-animation-properties */
+
+  // The glass, shadow and content fade out while the middle search capsule covers the header. They fade
+  // separately, as opacity on the header would cut its glass off from the backdrop. Faded content turns hidden
+  // once the fade ends, which takes its controls out of keyboard focus.
+  &::before,
+  > .Transition,
+  > .header-tools {
+    transition: opacity 200ms ease-in-out, visibility 200ms;
+  }
+
+  &.search-active {
+    box-shadow: none;
+
+    &::before,
+    > .Transition,
+    > .header-tools {
+      visibility: hidden;
+      opacity: 0;
+    }
+
+    // An opaque fill stays under the capsule, as two opaque fills fading in opposite directions show the chat
+    // through the pill midway
+    body.no-glass-effect &::before {
+      visibility: visible;
+      opacity: 1;
+    }
+
+    @supports not (backdrop-filter: blur(0)) {
+      &::before {
+        visibility: visible;
+        opacity: 1;
+      }
+    }
+  }
 
   body.no-page-transitions & {
-    transition: none !important;
+    &,
+    &::before,
+    > .Transition,
+    > .header-tools {
+      transition: none !important;
+    }
   }
 
   body.no-right-column-animations & {
@@ -72,7 +114,7 @@
       color: white;
       text-align: center;
 
-      background: var(--color-gray);
+      background: var(--color-badge-muted);
 
       &.active {
         background: var(--color-primary);
@@ -98,18 +140,8 @@
     justify-content: flex-end;
 
     margin-left: auto;
-    border-radius: 2rem;
-
-    background-color: var(--color-background);
 
     body.no-page-transitions & {
-      &,
-      .HeaderActions {
-        transition: none !important;
-      }
-    }
-
-    body.no-right-column-animations & {
       &,
       .HeaderActions {
         transition: none !important;
@@ -174,15 +206,15 @@
       }
     }
 
+    // Cuts a 2px gap around the overlay avatar (2.5rem, 2.125rem to the right) out of the saved messages avatar, so the
+    // glass shows through instead of an opaque ring
     .saved-dialog-avatar {
       position: absolute;
+      mask-image: radial-gradient(circle at 3.375rem 50%, transparent 1.375rem, #000 calc(1.375rem + 0.5px));
     }
 
     .overlay-avatar {
       margin-left: 2.125rem;
-      .inner {
-        outline: 2px solid var(--color-background);
-      }
     }
 
     .status,
@@ -235,7 +267,7 @@
     }
 
     &.general-forum-icon {
-      color: var(--color-text-secondary);
+      @include mixins.glass-text-color(var(--color-text-secondary));
     }
   }
 
@@ -244,7 +276,8 @@
   }
 
   .status {
-    color: var(--color-text-secondary);
+    @include mixins.glass-text-color(var(--color-text-secondary));
+
     &.online {
       color: var(--color-primary);
     }

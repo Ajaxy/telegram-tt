@@ -9,12 +9,13 @@
   height: var(--column-header-height);
   padding: 0.5rem 0.8125rem;
 
-  background-color: var(--color-background);
+  // Over scrolled content the header lifts as a lighter glass band, which turns opaque with the column
+  background-color: color-mix(in srgb, var(--color-background) var(--right-column-glass-tint), transparent);
 
   transition: background-color 150ms;
 
   &.secondary {
-    background-color: var(--color-background-secondary);
+    background-color: transparent;
   }
 
   @include mixins.with-vt-type('rightColumn');

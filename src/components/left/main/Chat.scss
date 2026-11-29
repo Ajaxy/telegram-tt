@@ -1,7 +1,8 @@
 @use "../../../styles/mixins";
 
 .Chat {
-  --background-color: var(--color-background);
+  // Rows show the surface they lie on, which is the glass in the left column
+  --background-color: transparent;
   --thumbs-background: var(--background-color);
 
   --z-forum-indicator: 2;
@@ -40,18 +41,19 @@
     transition: transform var(--chat-transform-transition);
   }
 
+  // `--color-chat-hover` is translucent in the left column list, and `--color-item-hover` is its opaque equivalent
   &:hover,
   &.ListItem.has-menu-open {
     .avatar-badge {
-      --_color-outline: var(--color-chat-hover);
+      --_color-outline: var(--color-item-hover);
     }
 
     .avatar-badge-wrapper {
-      --outline-color: var(--color-chat-hover);
+      --outline-color: var(--color-item-hover);
     }
 
     .ChatCallStatus {
-      border-color: var(--color-chat-hover);
+      border-color: var(--color-item-hover);
     }
   }
 
@@ -108,10 +110,6 @@
       }
     }
 
-    .status {
-      background-color: var(--background-color);
-    }
-
     @media (max-width: 600px) {
       &::before {
         left: 0;
@@ -154,6 +152,7 @@
     align-self: stretch;
   }
 
+  // Avatar cut-out rings keep the opaque surface color, which reads as a light rim on the glass
   .avatar-wrapper {
     --outline-color: var(--color-background);
 
@@ -179,9 +178,7 @@
 
     color: var(--color-text-secondary);
 
-    background-color: var(--color-background-compact-menu);
-    backdrop-filter: blur(0.625rem);
-    box-shadow: 0 0 0.125rem rgb(0 0 0 / 15%), 0 0 0.625rem rgb(0 0 0 / 10%);
+    @include mixins.glass-fill;
 
     .icon {
       font-size: 0.875rem;
@@ -367,11 +364,11 @@
       --background-color: var(--color-chat-hover) !important;
 
       .avatar-badge {
-        --_color-outline: var(--color-chat-hover);
+        --_color-outline: var(--color-item-hover);
       }
 
       .ChatCallStatus {
-        border-color: var(--color-chat-hover);
+        border-color: var(--color-item-hover);
       }
     }
   }

@@ -143,7 +143,7 @@ const SettingsPasskeys = ({
           {lang('SettingsPasskeyInfo')}
         </p>
       </div>
-      <Island className="settings-item">
+      <Island>
         {passkeys?.map(renderPasskey)}
         {canAddPasskey && (
           <Button

@@ -896,6 +896,7 @@
 "SettingsPerformanceComposer" = "Message Composer Animations";
 "SettingsPerformanceContextAnimation" = "Context Menu Animation";
 "SettingsPerformanceContextBlur" = "Context Menu Blur";
+"SettingsPerformanceGlassEffect" = "Glass Effect";
 "SettingsPerformanceRightColumn" = "Right Column Animation";
 "SettingsPerformanceTextStreaming" = "Text Streaming";
 "SettingsPerformanceAnimatedEmoji" = "Allow Animated Emoji";

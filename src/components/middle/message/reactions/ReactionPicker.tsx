@@ -225,7 +225,7 @@ const ReactionPicker = ({
     <Menu
       isOpen={isOpen}
       ref={menuRef}
-      className={buildClassName(styles.menu, 'ReactionPicker')}
+      className={buildClassName(styles.menu, 'ReactionPicker', Boolean(renderedStoryId) && 'component-theme-dark')}
       bubbleClassName={buildClassName(
         styles.menuContent,
         !shouldUseFullPicker && !renderedStoryId && styles.onlyReactions,

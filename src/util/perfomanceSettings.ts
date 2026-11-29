@@ -10,6 +10,7 @@ export function applyPerformanceSettings(performanceType: PerformanceType) {
     messageComposerAnimations,
     contextMenuAnimations,
     contextMenuBlur,
+    glassEffect,
     rightColumnAnimations,
   } = performanceType;
 
@@ -21,6 +22,7 @@ export function applyPerformanceSettings(performanceType: PerformanceType) {
   root.classList.toggle('no-message-composer-animations', !messageComposerAnimations);
   root.classList.toggle('no-context-menu-animations', !contextMenuAnimations);
   root.classList.toggle('no-menu-blur', !contextMenuBlur);
+  root.classList.toggle('no-glass-effect', !glassEffect);
   root.classList.toggle('no-right-column-animations', !rightColumnAnimations);
   // Without animations, spoiler particles keep a single frame
   setGpuCanvasAnimated(pageTransitions);

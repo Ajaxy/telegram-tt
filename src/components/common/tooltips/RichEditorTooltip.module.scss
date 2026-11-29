@@ -14,4 +14,13 @@
   box-shadow: 0 0.0625rem 0.125rem var(--color-default-shadow);
 
   @include mixins.adapt-padding-to-scrollbar(0.5rem);
+
+  // Chat composer suggestions lie on the glass of their panel, with translucent hovered and keyboard-selected rows
+  :global(.Composer.is-chat-composer) & {
+    --color-chat-hover: var(--color-interactive-element-hover);
+    --color-item-active: var(--color-interactive-element-active);
+
+    background: none;
+    box-shadow: none;
+  }
 }

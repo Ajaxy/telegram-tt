@@ -1,3 +1,8 @@
+@use "../../styles/mixins";
+
+// A transition slide being shown or coming in
+$shown-slide: ":is(.Transition_slide-active, .Transition_slide-to)";
+
 #Main {
   isolation: isolate;
   position: relative;
@@ -76,7 +81,14 @@
 #LeftColumn {
   --left-column-min-width: 16rem;
   --left-column-max-width: 26.5rem;
-  --slide-background-color: transparent;
+  // Screens are transparent, so the column glass takes the surface color of the shown screen
+  --left-column-surface-color: var(--color-background);
+  // Tint of the column glass, also for the bands and sheets on it that must turn opaque with it
+  --left-column-glass-tint: var(--glass-tint);
+  // Cards lie on the glass as a lighter layer of it, with its lit edges. Their fill equals the chat list glass on
+  // every screen, so the skeleton snapshot records it for the chat list that page loads open.
+  --color-island: color-mix(in srgb, var(--color-background) var(--left-column-glass-tint), transparent);
+  --shadow-island: var(--shadow-glass-edge), 0 1px 4px 0 #0000000D;
 
   position: relative;
 
@@ -91,13 +103,56 @@
   margin-inline-end: 0;
   border-radius: var(--border-radius-island);
 
-  background-color: var(--color-background);
-  box-shadow: var(--shadow-island);
+  @include mixins.glass-surface(var(--left-column-surface-color), $tint: var(--left-column-glass-tint));
 
   corner-shape: squircle;
 
+  &::before {
+    transition: background-color 0.25s ease-in-out;
+  }
+
+  // Settings and search lay their cards on the secondary surface, which follows the slides being shown, not the ones
+  // leaving or kept under another screen
+  &:has(
+    > #{$shown-slide} > #Settings,
+    > #LeftColumn-main#{$shown-slide} > .Transition > #{$shown-slide} > .LeftSearch
+  ) {
+    --left-column-surface-color: var(--color-background-secondary);
+  }
+
+  // Screens are transparent, so sliding screens, including the nested ones, cover each other with the surface they lie
+  // on once the column turns opaque. Settings keep theirs while they leave. On the glass the slides stay clear.
+  &,
+  #NewChat {
+    --slide-background-color: #{mixins.opaque-fill(var(--left-column-surface-color), var(--left-column-glass-tint))};
+  }
+
+  > .Transition_slide:has(> #Settings),
+  #Settings {
+    --slide-background-color: #{mixins.opaque-fill(var(--color-background-secondary), var(--left-column-glass-tint))};
+  }
+
+  // The screen an iOS slide covers fades out instead of dimming over black
+  &,
+  #Settings,
+  #NewChat {
+    @media (min-width: 601px) {
+      &.Transition-slideLayers,
+      &.Transition-slideLayersBackwards {
+        background: none !important;
+
+        > .Transition_slide {
+          --layer-blackout-opacity: 1;
+        }
+      }
+    }
+  }
+
   @media (min-width: 926px) {
     --left-column-max-width: 40vw;
+
+    // Keeps the fixed backdrops of non-portaled menus stacked above `#MiddleColumn`
+    isolation: auto;
 
     .folders-sidebar-visible & {
       --left-column-max-width: calc(40vw - var(--folders-sidebar-width));
@@ -121,7 +176,8 @@
     position: fixed;
     top: 1rem;
     left: 1rem;
-    transform: translate3d(calc(-100% - 1rem), 0, 0);
+    // Hidden past the reach of its shadow, which would edge the chat otherwise
+    transform: translate3d(calc(-100% - 1rem - #{mixins.$glass-shadow-reach}), 0, 0);
 
     width: 26.5rem !important;
     height: calc(var(--vh, 1vh) * 100 - 2rem);
@@ -188,6 +244,8 @@
 
   @media (max-width: 600px) {
     --left-column-max-width: calc(100vw - env(safe-area-inset-left));
+    // The full-screen column stays opaque
+    --left-column-glass-tint: 100%;
 
     top: 0;
     bottom: 0;
@@ -201,18 +259,15 @@
 
     box-shadow: none;
 
+    // An opaque surface needs no blur, and it has no edge for the rim
+    &::before {
+      backdrop-filter: none;
+      box-shadow: none;
+    }
+
     // Fix: when opening the SymbolMenu, the chat list flashes in the background
     body.is-symbol-menu-open &::before {
-      content: '';
-
-      position: absolute;
       z-index: 1;
-      top: 0;
-      right: 0;
-      bottom: 0;
-      left: 0;
-
-      background: var(--color-background);
     }
   }
 }

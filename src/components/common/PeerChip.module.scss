@@ -13,7 +13,7 @@
   padding-right: 0.75rem;
   border-radius: 1rem;
 
-  background: var(--color-chat-hover);
+  background: var(--color-interactive-element-rest);
 
   transition: background-color 0.15s ease;
 
@@ -22,7 +22,7 @@
   }
 
   &:hover {
-    background-color: var(--color-item-active);
+    background-color: var(--color-interactive-element-active);
   }
 
   &.closeable:hover {
@@ -39,7 +39,7 @@
     }
 
     &:hover {
-      background: var(--color-chat-hover);
+      background: var(--color-interactive-element-rest);
     }
   }
 

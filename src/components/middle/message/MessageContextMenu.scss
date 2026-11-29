@@ -1,3 +1,5 @@
+@use "../../../styles/mixins";
+
 .MessageContextMenu {
   user-select: none;
   position: absolute;
@@ -23,23 +25,18 @@
   &.with-reactions .bubble {
     background: none !important;
     backdrop-filter: none !important;
-    box-shadow: none;
+    box-shadow: none !important;
+
+    @include mixins.glass-parts-fade(".ReactionSelector");
   }
 
   &.with-reactions &_items {
     padding: 0.25rem 0;
     border-radius: var(--border-radius-menu);
 
-    background: var(--color-background-compact-menu);
-    backdrop-filter: blur(10px);
-    box-shadow: 0 0.25rem 0.5rem 0.125rem var(--color-default-shadow);
-
     corner-shape: squircle;
 
-    body.no-menu-blur & {
-      background: var(--color-background);
-      backdrop-filter: none;
-    }
+    @include mixins.glass-menu;
 
     @media (min-width: 600px) {
       margin-inline-end: 2.75rem;

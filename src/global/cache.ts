@@ -38,6 +38,7 @@ import {
 } from '../config';
 import { buildColor, serializeColor } from '../lib/color';
 import { toRawAddress } from '../lib/ton/address';
+import { areDeepEqual } from '../util/areDeepEqual';
 import { MAIN_IDB_STORE } from '../util/browser/idb';
 import { isUserId } from '../util/entities/ids';
 import { getOrderedIds } from '../util/folderManager';
@@ -57,7 +58,7 @@ import { buildPageAudioById } from './helpers/buildPageAudioById';
 import { selectSharedSettings } from './selectors/sharedState';
 import { selectThreadInfo } from './selectors/threads';
 import { addActionHandler, getGlobal } from './index';
-import { INITIAL_GLOBAL_STATE, SHARED_STATE_CACHE_VERSION } from './initialState';
+import { INITIAL_GLOBAL_STATE, INITIAL_PERFORMANCE_STATE_MAX, SHARED_STATE_CACHE_VERSION } from './initialState';
 import { clearGlobalForLockScreen, updatePasscodeSettings } from './reducers';
 import {
   selectChatLastMessageId,
@@ -298,9 +299,11 @@ export function migrateSharedCache(
   let migrated = cached || initialState;
 
   if (cacheVersion < SHARED_STATE_CACHE_VERSION) {
-    const { messageBlur, snapEffect, ...performance } = settings.performance as PerformanceType & {
+    // `liquidGlass` is the former key of `glassEffect` saved by early builds of the glass design
+    const { messageBlur, snapEffect, liquidGlass, ...performance } = settings.performance as PerformanceType & {
       messageBlur?: boolean;
       snapEffect?: boolean;
+      liquidGlass?: boolean;
     };
 
     migrated = {
@@ -355,6 +358,26 @@ export function migrateSharedCache(
       settings: {
         ...migrated.settings,
         themes,
+      },
+    };
+  }
+
+  const migratedSettings = migrated.settings;
+  if (migratedSettings.performance.glassEffect === undefined) {
+    // Users who never picked an animation level get the default level and its options
+    const { animationLevel, performance } = migratedSettings.wasAnimationLevelSetManually
+      ? migratedSettings
+      : initialState.settings;
+    migrated = {
+      ...migrated,
+      settings: {
+        ...migratedSettings,
+        animationLevel,
+        performance: {
+          ...performance,
+          // The glass effect belongs to the highest animation level only, so the other levels keep matching their presets
+          glassEffect: areDeepEqual({ ...performance, glassEffect: true }, INITIAL_PERFORMANCE_STATE_MAX),
+        },
       },
     };
   }

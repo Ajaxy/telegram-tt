@@ -127,7 +127,6 @@ const LeftSearch = ({
         activeTab={activeTab}
         tabs={tabs}
         onSwitchTab={handleSwitchTab}
-        withFadeMask
       />
       <Transition
         name={resolveTransitionName('slideOptimized', animationLevel, undefined, lang.isRtl)}

@@ -38,9 +38,6 @@ type StateProps = {
 };
 
 const ITEM_HEIGHT = 48;
-const SHIFT_HEIGHT_MINUS = 1;
-const BEFORE_ITEMS_COUNT = 2;
-const BEFORE_USER_INFO_HEIGHT = 96;
 
 const ManageGroupUserPermissions = ({
   chat,
@@ -127,8 +124,7 @@ const ManageGroupUserPermissions = ({
   return (
     <div
       className="Management with-shifted-dropdown"
-      style={`--shift-height: ${MEDIA_DROPDOWN_ROW_COUNT * ITEM_HEIGHT - SHIFT_HEIGHT_MINUS}px;`
-        + `--before-shift-height: ${BEFORE_ITEMS_COUNT * ITEM_HEIGHT + BEFORE_USER_INFO_HEIGHT}px;`}
+      style={`--shift-height: ${MEDIA_DROPDOWN_ROW_COUNT * ITEM_HEIGHT}px;`}
     >
       <div className="custom-scroll">
         <Island className={buildClassName('without-bottom-shadow', isMediaDropdownOpen && 'dropdown-open')}>

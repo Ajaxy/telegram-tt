@@ -1,3 +1,5 @@
+@use "../../styles/mixins";
+
 .Notification-container {
   position: relative;
   z-index: var(--z-notification);
@@ -24,18 +26,25 @@
 .Notification {
   --color-toast-action: var(--color-primary);
 
+  // Toasts stay dark in both themes, so their glass takes the dark lighting
+  @include mixins.glass-light-dark;
+  @include mixins.glass-light-shadows;
+
   display: flex;
   align-items: center;
 
   margin: 0 0.5rem;
   padding: 0.9375rem;
-  border-radius: var(--border-radius-toast);
+  border-radius: var(--border-radius-island);
 
   color: #fff;
 
-  background-color: var(--color-toast-background);
   background-size: 1.5rem;
-  backdrop-filter: blur(0.5rem);
+
+  // White text over any content needs denser glass
+  @include mixins.glass-fill(var(--color-toast-background), $tint: max(var(--glass-tint), 80%));
+
+  corner-shape: squircle;
 
   .text-entity-link,
   .text-entity-link:hover,

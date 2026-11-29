@@ -1,3 +1,5 @@
+@use "../../../styles/mixins";
+
 .DropTarget {
   pointer-events: auto;
 
@@ -12,12 +14,15 @@
   margin-bottom: 0.3125rem;
   margin-left: auto;
   padding: 1.25rem;
-  border-radius: var(--border-radius-default);
+  border-radius: var(--border-radius-island);
 
-  color: #a4acb3;
+  color: var(--color-text-secondary);
 
-  background: var(--color-background);
-  box-shadow: 0 1px 2px var(--color-default-shadow);
+  @include mixins.glass-fill($tint: max(var(--glass-tint), 90%));
+
+  transition: opacity 0.15s ease;
+
+  corner-shape: squircle;
 
   &.hovered {
     .target-content {

@@ -75,6 +75,7 @@
   .MiddleHeader .back-button,
   .header-tools,
   .MiddleHeaderPanesIsland,
+  #MiddleSearch,
   .ScrollDownButton,
   .middle-column-footer,
   .bubble-canvas,
@@ -123,6 +124,17 @@
     padding-bottom: 0.5rem !important;
     border-bottom: 1px solid #000 !important;
     color: #000 !important;
+
+    // The static header would stretch its glass layer over the page
+    &::before {
+      display: none !important;
+    }
+
+    // Prints the chat title, which the open middle search hides on screen
+    > .Transition {
+      visibility: visible !important;
+      opacity: 1 !important;
+    }
   }
 
   .messages-container {

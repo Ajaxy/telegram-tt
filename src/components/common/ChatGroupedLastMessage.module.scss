@@ -1,6 +1,7 @@
 .root {
   --radius: 0.75rem;
-  --first-column-background-color: var(--color-background-selected);
+  // Translucent chips darken whatever lies under them, the column glass and the row hover fill alike
+  --first-column-background-color: var(--color-interactive-element-hover);
 
   pointer-events: none;
 
@@ -18,22 +19,14 @@
   transition: 0.25s ease-out background-color;
 
   @media (hover: hover) {
-    :global(.ListItem-button:hover) & {
-      --first-column-background-color: var(--color-forum-unread-topic-hover);
-    }
-
     &:hover {
-      --first-column-background-color: var(--color-forum-hover-unread-topic-hover) !important;
+      --first-column-background-color: var(--color-interactive-element-active);
     }
   }
 
   @media not (hover: hover) {
-    :global(.ListItem-button:active) & {
-      --first-column-background-color: var(--color-forum-unread-topic-hover);
-    }
-
     &:active {
-      --first-column-background-color: var(--color-forum-hover-unread-topic-hover) !important;
+      --first-column-background-color: var(--color-interactive-element-active);
     }
   }
 }
@@ -64,8 +57,13 @@
     padding: 0 0.3125rem;
   }
 
-  &.main-column, &.last-message, .after-wrapper {
+  &.main-column, &.last-message {
     background: var(--first-column-background-color);
+  }
+
+  // Carves the concave corner with a spread shadow, so it needs no row color and works on glass
+  .after {
+    box-shadow: 0 0 0 var(--radius) var(--first-column-background-color);
   }
 }
 
@@ -90,6 +88,8 @@
     inset-inline-end: calc(var(--radius) * -1);
     bottom: 0;
 
+    overflow: hidden;
+
     width: var(--radius);
     height: var(--radius);
   }
@@ -98,7 +98,6 @@
     width: 100%;
     height: 100%;
     border-end-start-radius: var(--radius);
-    background: var(--background-color);
   }
 }
 
@@ -154,6 +153,8 @@
     inset-inline-end: calc(var(--radius) * -1);
     top: 0;
 
+    overflow: hidden;
+
     width: var(--radius);
     height: var(--radius);
   }
@@ -162,7 +163,6 @@
     width: 100%;
     height: 100%;
     border-start-start-radius: var(--radius);
-    background: var(--background-color);
   }
 
   :global(.last-message) {

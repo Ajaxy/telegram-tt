@@ -42,7 +42,7 @@
 
   white-space: nowrap;
 
-  background-color: var(--color-background);
+  background-color: var(--color-island, var(--color-background));
   box-shadow: var(--shadow-island);
 }
 

@@ -3,6 +3,12 @@
   overflow: hidden;
   height: 100%;
 
+  // The member picker and its chips lie on the left column glass, so their fills are translucent
+  #LeftColumn & {
+    --color-chat-hover: var(--color-interactive-element-hover);
+    --color-item-hover: var(--color-interactive-element-hover);
+  }
+
   &-inner {
     overflow: hidden;
     height: calc(100% - var(--column-header-height));

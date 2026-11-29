@@ -3,10 +3,15 @@
     padding: 0.5rem;
     border-radius: var(--border-radius-island);
 
-    background-color: var(--color-background);
-    box-shadow: 0px 1px 4px 0px #0000000D;
+    background-color: var(--color-island, var(--color-background));
+    box-shadow: var(--shadow-island);
 
     corner-shape: squircle;
+
+    // A floated label stands out of its field, so a labeled field opening the island keeps clear of its edge
+    > :global(.input-group):has(> label):first-child {
+      margin-top: 0.5rem;
+    }
   }
 
   .description {

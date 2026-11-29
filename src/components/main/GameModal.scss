@@ -9,6 +9,11 @@
 
     background-color: transparent;
     box-shadow: none;
+
+    // The game frame fills the dialog without glass around it
+    &::before {
+      content: none;
+    }
   }
 
   .modal-header {

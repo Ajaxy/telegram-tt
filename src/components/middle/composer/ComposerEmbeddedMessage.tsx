@@ -297,7 +297,7 @@ const ComposerEmbeddedMessage = (props: OwnProps & StateProps) => {
     }
   }, [handleContextMenuClose, handleContextMenuHide, shouldRender]);
 
-  const className = buildClassName('ComposerEmbeddedMessage', transitionClassNames);
+  const className = buildClassName('ComposerEmbeddedMessage', transitionClassNames, shouldAnimate && 'animated');
 
   const { className: peerColorClass, style: peerColorStyle } = usePeerColor({
     peer: sender,

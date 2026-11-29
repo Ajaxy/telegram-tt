@@ -135,7 +135,7 @@ const EditTopic = ({
         {!topic && <Loading />}
         {topic && (
           <>
-            <Island className={buildClassName(styles.top, isGeneral && styles.general)}>
+            <Island className={styles.top}>
               <span className={styles.heading}>{lang(isGeneral ? 'CreateGeneralTopicTitle' : 'CreateTopicTitle')}</span>
               <Transition
                 name="zoomFade"

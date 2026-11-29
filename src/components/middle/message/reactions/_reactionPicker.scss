@@ -5,10 +5,12 @@
   height: var(--symbol-menu-height);
   padding: 0 !important;
 
+  // Fills of the background color, such as the focused search field, stay translucent on the menu glass, which needs
+  // the Context Menu Blur setting and `backdrop-filter` support
   :global(body:not(.no-menu-blur)) & {
-    --color-background: var(--color-background-compact-menu);
-
-    backdrop-filter: blur(25px);
+    @supports (backdrop-filter: blur(0)) {
+      --color-background: var(--color-background-compact-menu);
+    }
   }
 }
 

@@ -13,7 +13,7 @@
   padding-top: 0.875rem;
   border-radius: 0.625rem;
 
-  background-color: var(--color-background);
+  background-color: var(--color-island, var(--color-background));
 
   &::before {
     pointer-events: none;

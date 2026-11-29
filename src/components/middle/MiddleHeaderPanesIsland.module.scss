@@ -1,3 +1,5 @@
+@use "../../styles/mixins";
+
 .root {
   --panes-top-base: calc(var(--middle-header-height) + var(--middle-panel-inline-padding) + var(--middle-header-gap));
   --island-transform-transition: transform var(--layer-transition);
@@ -16,8 +18,9 @@
   margin: 0 auto;
   border-radius: var(--border-radius-pane);
 
-  background-color: var(--color-background);
-  box-shadow: var(--shadow-pane);
+  // On the island itself rather than a pseudo-element: rows stack with negative `z-index` and would sink under it,
+  // and the island's own `opacity` fades keep the blur
+  @include mixins.glass-fill;
 
   /* stylelint-disable plugin/no-low-performance-animation-properties */
   transition:
@@ -27,8 +30,10 @@
     top var(--top-stack-transition);
   /* stylelint-enable plugin/no-low-performance-animation-properties */
 
+  @include mixins.glass-pane-rows;
+
   > [data-is-panel-open] ~ [data-is-panel-open] {
-    box-shadow: inset 0 1px var(--color-borders);
+    box-shadow: inset 0 1px color-mix(in srgb, var(--color-text) 8%, transparent);
   }
 
   :global(body.no-page-transitions) & {
@@ -59,3 +64,5 @@
     width: calc(100% - var(--middle-panel-inline-padding) * 2 - var(--safe-insets));
   }
 }
+
+@include mixins.glass-pane-row-keyframes;
