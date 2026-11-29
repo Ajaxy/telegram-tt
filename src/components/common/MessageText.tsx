@@ -3,15 +3,15 @@ import {
 } from '../../lib/teact/teact';
 
 import type {
-  ApiFormattedText, ApiMessage, ApiMessageEntity, ApiStory,
+  ApiFormattedText, ApiMessage, ApiStory,
 } from '../../api/types';
 import type { ObserveFn } from '../../hooks/useIntersectionObserver';
 import type { ThreadId } from '../../types';
+import type { PreviewEntity } from '../../types/preview';
 import { ApiMessageEntityTypes } from '../../api/types';
 
 import { getIsGpuCanvasAvailable } from '../../lib/gpuCanvas/gpuCanvas';
 import { extractMessageText, stripCustomEmoji } from '../../global/helpers';
-import trimText from '../../util/text/trimText';
 import { renderTextWithEntities } from './helpers/renderTextWithEntities';
 
 import useDerivedState from '../../hooks/useDerivedState';
@@ -29,14 +29,11 @@ interface OwnProps {
   forcedText?: ApiFormattedText;
   isForAnimation?: boolean;
   emojiSize?: number;
-  asPreview?: boolean;
-  truncateLength?: number;
   isProtected?: boolean;
   observeIntersectionForLoading?: ObserveFn;
   observeIntersectionForPlaying?: ObserveFn;
   withTranslucentThumbs?: boolean;
   shouldRenderAsHtml?: boolean;
-  inChatList?: boolean;
   forcePlayback?: boolean;
   isInSelectMode?: boolean;
   canBeEmpty?: boolean;
@@ -54,14 +51,11 @@ function MessageText({
   forcedText,
   isForAnimation,
   emojiSize,
-  asPreview,
-  truncateLength,
   isProtected,
   observeIntersectionForLoading,
   observeIntersectionForPlaying,
   withTranslucentThumbs,
   shouldRenderAsHtml,
-  inChatList,
   forcePlayback,
   isInSelectMode,
   canBeEmpty,
@@ -76,7 +70,7 @@ function MessageText({
 
   const lang = useLang();
 
-  const formattedText = forcedText || extractMessageText(messageOrStory, inChatList);
+  const formattedText = forcedText || extractMessageText(messageOrStory);
   const adaptedFormattedText = isForAnimation && formattedText ? stripCustomEmoji(formattedText) : formattedText;
   const { text, entities } = adaptedFormattedText || {};
 
@@ -86,22 +80,11 @@ function MessageText({
     textCacheBusterRef.current += 1;
   }, [text, entities]);
 
-  // Spoilers in previews cannot be revealed, so they keep static dots
-  const canUseGpuCanvas = useDerivedState(getIsGpuCanvasAvailable) && !asPreview && !shouldRenderAsHtml;
+  const canUseGpuCanvas = useDerivedState(getIsGpuCanvasAvailable) && !shouldRenderAsHtml;
 
-  const withSharedCanvas = useMemo(() => {
-    if (shouldAnimateTyping) {
-      return false;
-    }
-
-    const customEmojisCount = countCustomEmojis(entities);
-    if (canUseGpuCanvas) {
-      return customEmojisCount >= MIN_CUSTOM_EMOJIS_FOR_SHARED_CANVAS || hasSpoilers(entities);
-    }
-
-    return customEmojisCount >= MIN_CUSTOM_EMOJIS_FOR_SHARED_CANVAS
-      && !hasSpoileredCustomEmojis(entities);
-  }, [entities, shouldAnimateTyping, canUseGpuCanvas]);
+  const withSharedCanvas = useMemo(() => (
+    !shouldAnimateTyping && getShouldUseSharedCanvas(entities, canUseGpuCanvas)
+  ), [entities, shouldAnimateTyping, canUseGpuCanvas]);
   const isGpuCanvas = withSharedCanvas && canUseGpuCanvas;
 
   const renderText = useLastCallback((t: ApiFormattedText) => {
@@ -111,7 +94,6 @@ function MessageText({
       emojiSize,
       shouldRenderAsHtml,
       containerId,
-      asPreview,
       isProtected,
       observeIntersectionForLoading,
       observeIntersectionForPlaying,
@@ -131,7 +113,7 @@ function MessageText({
   }
 
   const textToRender: ApiFormattedText = {
-    text: trimText(text || '', truncateLength),
+    text: text || '',
     entities,
   };
   const shouldRenderTypingPlaceholder = !('previousLocalId' in messageOrStory) || !messageOrStory.previousLocalId;
@@ -161,15 +143,25 @@ function MessageText({
   return <>{renderText(textToRender)}</>;
 }
 
-function countCustomEmojis(entities?: ApiMessageEntity[]) {
+export function getShouldUseSharedCanvas(entities: PreviewEntity[] | undefined, canUseGpuCanvas: boolean) {
+  const customEmojisCount = countCustomEmojis(entities);
+  if (canUseGpuCanvas) {
+    return customEmojisCount >= MIN_CUSTOM_EMOJIS_FOR_SHARED_CANVAS || hasSpoilers(entities);
+  }
+
+  return customEmojisCount >= MIN_CUSTOM_EMOJIS_FOR_SHARED_CANVAS
+    && !hasSpoileredCustomEmojis(entities);
+}
+
+function countCustomEmojis(entities?: PreviewEntity[]) {
   return entities?.filter((entity) => entity.type === ApiMessageEntityTypes.CustomEmoji).length || 0;
 }
 
-function hasSpoilers(entities?: ApiMessageEntity[]) {
+function hasSpoilers(entities?: PreviewEntity[]) {
   return Boolean(entities?.some((entity) => entity.type === ApiMessageEntityTypes.Spoiler));
 }
 
-function hasSpoileredCustomEmojis(entities?: ApiMessageEntity[]) {
+function hasSpoileredCustomEmojis(entities?: PreviewEntity[]) {
   const spoilers = entities?.filter((entity) => entity.type === ApiMessageEntityTypes.Spoiler);
   if (!spoilers?.length) {
     return false;

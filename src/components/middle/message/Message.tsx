@@ -127,6 +127,7 @@ import {
   selectUser,
 } from '../../../global/selectors';
 import {
+  selectIsChatMediaNsfw,
   selectIsMediaNsfw,
   selectMessageDownloadableMedia,
   selectMessageLastPlaybackTimestamp,
@@ -2372,7 +2373,10 @@ export default memo(withGlobal<OwnProps>(
     const minFutureTime = global.appConfig.starsSuggestedPostFutureMin;
 
     const isMediaNsfw = selectIsMediaNsfw(global, message);
-    const isReplyMediaNsfw = replyMessage && selectIsMediaNsfw(global, replyMessage);
+    // A reply snapshot from another chat follows the restriction of that chat
+    const isReplyMediaNsfw = replyMessage
+      ? selectIsMediaNsfw(global, replyMessage)
+      : Boolean(replyToPeerId && selectIsChatMediaNsfw(global, replyToPeerId));
 
     const summary = !message.isEphemeral
       ? selectMessageSummary(global, chatId, message.id, requestedTranslationLanguage) : undefined;

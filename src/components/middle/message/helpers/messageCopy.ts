@@ -6,9 +6,11 @@ import type { GlobalState } from '../../../../global/types';
 import type { MessageList } from '../../../../types';
 import type { ClipboardTextContent, MessageCopyRequest } from '../../../../types/messageCopy';
 
-import { isChatChannel } from '../../../../global/helpers';
+import { getMessageStatefulContent, isChatChannel } from '../../../../global/helpers';
 import { getPeerTitle } from '../../../../global/helpers/peers';
-import { renderMessageSummaryHtml } from '../../../../global/helpers/renderMessageSummaryHtml';
+import {
+  getMessagePreviewEmoji, getMessagePreviewKind, getMessagePreviewLabel,
+} from '../../../../global/helpers/preview/messagePreview';
 import {
   selectAllowedMessageActionsSlow,
   selectChat,
@@ -95,16 +97,18 @@ function buildMessagesDoc(
 
     if (richMessage) {
       content.push(...(buildTiptapJsonFromRichMessage(richMessage, { isForCopy: true }).content || []));
-    } else if (!request.withSenderHeaders) {
-      content.push(...(buildTiptapJsonFromRichMessage(
-        buildRichMessageFromFormatted(translatedText || message.content.text),
-      ).content || []));
     } else {
-      const copyMessage = translatedText === message.content.text ? message : {
-        ...message,
-        content: { ...message.content, text: translatedText },
-      };
-      content.push(...(parseMessageCopyHtml(renderMessageSummaryHtml(lang, copyMessage, true)).content || []));
+      // Copied messages keep the media label, so the context stays clear without the media
+      if (request.withSenderHeaders && getMessagePreviewKind(message) !== 'text') {
+        const label = getMessagePreviewLabel(lang, message, getMessageStatefulContent(global, message));
+        const labelText = [getMessagePreviewEmoji(message), label].filter(Boolean).join(' ');
+        if (labelText) content.push({ type: 'paragraph', content: [{ type: 'text', text: labelText }] });
+      }
+
+      const text = translatedText || message.content.text;
+      if (text?.text) {
+        content.push(...(buildTiptapJsonFromRichMessage(buildRichMessageFromFormatted(text)).content || []));
+      }
     }
 
     if (index < messages.length - 1) content.push(EMPTY_PARAGRAPH);

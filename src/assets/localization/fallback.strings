@@ -1440,6 +1440,16 @@
 "AttachLiveLocation" = "Live Location";
 "AttachGiveaway" = "Giveaway";
 "AttachGiveawayResults" = "Giveaway Results";
+"PreviewSelfDestructPhoto" = "Self-Destructing Photo";
+"PreviewSelfDestructVideo" = "Self-Destructing Video";
+"PreviewAlbumPhotos_one" = "{count} Photo";
+"PreviewAlbumPhotos_other" = "{count} Photos";
+"PreviewAlbumVideos_one" = "{count} Video";
+"PreviewAlbumVideos_other" = "{count} Videos";
+"PreviewAlbumFiles_one" = "{count} File";
+"PreviewAlbumFiles_other" = "{count} Files";
+"PreviewAlbumMusic_one" = "{count} Audio File";
+"PreviewAlbumMusic_other" = "{count} Audio Files";
 "ServiceNotifications" = "service notifications";
 "Bot" = "bot";
 "BotStatusApp" = "App";

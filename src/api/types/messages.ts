@@ -494,6 +494,8 @@ export interface ApiMessageReplyInfo {
   replyToPeerId?: string;
   replyFrom?: ApiMessageForwardInfo;
   replyMedia?: MediaContent;
+  // A snapshot of the replied link preview, kept apart from the shared pages so it never replaces a fresher one
+  replyWebPage?: ApiWebPage;
   replyToTopId?: number;
   isForumTopic?: true;
   isQuote?: true;

@@ -84,6 +84,7 @@ import {
   buildMessageContent,
   buildMessageMediaContent,
   buildMessageTextContent,
+  buildWebPageFromMedia,
 } from './messageContent';
 import { buildApiRestrictionReasons } from './misc';
 import { buildApiPeerColor, buildApiPeerId, getApiChatIdFromMtpPeer } from './peers';
@@ -447,6 +448,7 @@ function buildApiReplyInfo(
       };
     }
 
+    const replyWebPage = replyMedia && buildWebPageFromMedia(replyMedia);
     const serializedPollOption = pollOption && serializeBytes(pollOption);
     const replyPollAnswer = serializedPollOption !== undefined && replyMedia instanceof GramJs.MessageMediaPoll
       ? replyMedia.poll.answers.find((answer) => (
@@ -461,6 +463,7 @@ function buildApiReplyInfo(
       replyFrom: replyFrom && buildApiMessageForwardInfo(replyFrom),
       replyToPeerId: replyToPeerId && getApiChatIdFromMtpPeer(replyToPeerId),
       replyMedia: replyMedia && buildMessageMediaContent(replyMedia, context),
+      replyWebPage: replyWebPage?.webpageType === 'full' ? replyWebPage : undefined,
       isQuote: quote,
       todoItemId,
       pollOption: serializedPollOption,

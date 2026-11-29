@@ -20,6 +20,7 @@ import {
   isChatSuperGroup,
 } from '../../../global/helpers';
 import { getPeerTitle } from '../../../global/helpers/peers';
+import { getPinnedMediaLabel } from '../../../global/helpers/preview/messagePreview';
 import { getMessageReplyInfo } from '../../../global/helpers/replies';
 import {
   selectChat,
@@ -45,7 +46,6 @@ import renderText from '../../common/helpers/renderText';
 import { renderTextWithEntities } from '../../common/helpers/renderTextWithEntities';
 import {
   getCallMessageKey,
-  getPinnedMediaValue,
   renderMessageLink,
   renderPeerLink,
   renderTopicLink,
@@ -146,7 +146,7 @@ const ActionMessageText = ({
             );
           }
 
-          const mediaValue = getPinnedMediaValue(lang, replyMessage);
+          const mediaValue = getPinnedMediaLabel(lang, replyMessage);
           if (mediaValue) {
             const messageLink = renderMessageLink(replyMessage, mediaValue, asPreview);
             return translateWithYou(
@@ -994,7 +994,7 @@ const ActionMessageText = ({
 
         return lang(key, {
           stars: formatStarsAsText(lang, stars),
-          user: renderPeerLink(user?.id, userTitle),
+          user: renderPeerLink(user?.id, userTitle, asPreview),
         }, { withNodes: true, withMarkdown: true });
       }
 

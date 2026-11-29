@@ -98,12 +98,6 @@ export function getMessageVideo(message: MediaContainer) {
   return message.content.video;
 }
 
-export function getMessageRoundVideo(message: MediaContainer) {
-  const { video } = message.content;
-
-  return video?.isRound ? video : undefined;
-}
-
 export function getMessageAction(message: MediaContainer) {
   return message.content.action;
 }

@@ -662,6 +662,10 @@ export interface ActionPayloads {
     messageId: number;
     replyOriginForId?: number;
   };
+  loadMessageAlbum: {
+    chatId: string;
+    messageId: number;
+  };
   loadRichMessage: {
     chatId: string;
     messageId: number;

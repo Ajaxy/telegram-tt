@@ -90,10 +90,6 @@
     .message-title {
       padding-inline-end: 0.75rem;
     }
-
-    .message-text .embedded-text-wrapper {
-      white-space: normal;
-    }
   }
 
   &.with-thumb {
@@ -192,19 +188,21 @@
       }
     }
 
-    .multiline.has-rich-quote {
-      white-space: pre-wrap;
-    }
-
     .multiline {
       display: -webkit-box;
       flex: 1;
       -webkit-box-orient: vertical;
       -webkit-line-clamp: 5;
 
+      height: auto;
       padding-bottom: 0.0625rem;
 
       line-height: 1.0625rem;
+      white-space: pre-wrap;
+    }
+
+    .multiline.expanded {
+      display: block;
     }
 
     .emoji {

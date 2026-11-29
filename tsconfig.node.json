@@ -14,6 +14,7 @@
   ],
   // Checked by `tsconfig.test.json`: they import app code or use WebAssembly, which TypeScript types only in `lib.dom`
   "exclude": [
+    "dev/createSession.ts",
     "dev/generateInitialLangFallback.ts",
     "dev/generateLangTypes.ts",
     "dev/tgsToAvif.ts"

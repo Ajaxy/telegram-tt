@@ -20,7 +20,6 @@ import { unique } from '../../../util/iteratees';
 import { parseSearchResultKey, type SearchResultKey } from '../../../util/keys/searchResultKey';
 import { MEMO_EMPTY_ARRAY } from '../../../util/memo';
 import { throttle } from '../../../util/schedulers';
-import { renderMessageSummary } from '../../common/helpers/renderMessageText';
 import sortChatIds from '../../common/helpers/sortChatIds';
 
 import useAppLayout from '../../../hooks/useAppLayout';
@@ -316,10 +315,9 @@ const ChatResults: FC<OwnProps & StateProps> = ({
   function renderFoundMessage(message: ApiMessage) {
     const chatsById = getGlobal().chats.byId;
 
-    const text = renderMessageSummary(lang, message);
     const chat = chatsById[message.chatId];
 
-    if (!text || !chat) {
+    if (!chat) {
       return undefined;
     }
 

@@ -8,7 +8,6 @@ import { selectTabState } from '../../../global/selectors';
 import { parseSearchResultKey, type SearchResultKey } from '../../../util/keys/searchResultKey';
 import { MEMO_EMPTY_ARRAY } from '../../../util/memo';
 import { throttle } from '../../../util/schedulers';
-import { renderMessageSummary } from '../../common/helpers/renderMessageText';
 
 import useAppLayout from '../../../hooks/useAppLayout';
 import useLang from '../../../hooks/useLang';
@@ -95,10 +94,9 @@ const ChatMessageResults = ({
   }, [foundIds, globalMessagesByChatId]);
 
   function renderFoundMessage(message: ApiMessage) {
-    const text = renderMessageSummary(lang, message);
     const chat = chatsById[message.chatId];
 
-    if (!text || !chat) {
+    if (!chat) {
       return undefined;
     }
 

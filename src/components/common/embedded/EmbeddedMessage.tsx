@@ -1,4 +1,6 @@
-import { Fragment, useCallback, useMemo } from '../../../lib/teact/teact';
+import {
+  Fragment, useCallback, useEffect, useMemo, useRef, useState,
+} from '../../../lib/teact/teact';
 
 import type {
   ApiChat,
@@ -11,35 +13,36 @@ import type { TranslatedMessage, TranslationTone } from '../../../types';
 import type { IconName } from '../../../types/icons';
 
 import { TON_CURRENCY_CODE } from '../../../config';
+import { requestMeasure } from '../../../lib/fasterdom/fasterdom';
 import {
-  getMessageIsSpoiler,
-  getMessageRoundVideo,
   isChatChannel,
   isChatGroup,
   isMessageTranslatable,
 } from '../../../global/helpers';
-import { getMediaContentTypeDescription } from '../../../global/helpers/messageSummary';
 import { getPeerTitle } from '../../../global/helpers/peers';
-import { getRichMessagePreviewText } from '../../../global/helpers/richMessage';
-import { selectReplyOptionText } from '../../../global/selectors';
+import { filterPreviewEntities, getMessagePreviewMedia } from '../../../global/helpers/preview/messagePreview';
+import { selectReplyOptionText, selectWebPageFromMessage } from '../../../global/selectors';
 import buildClassName from '../../../util/buildClassName';
 import { isUserId } from '../../../util/entities/ids';
 import { formatCalendarDate, secondsToDate } from '../../../util/localization/dateFormat';
 import { formatStarsAsIcon, formatTonAsIcon } from '../../../util/localization/format';
 import { normalizeRichQuote } from '../../../util/text/richQuote';
+import sliceFormattedText from '../../../util/text/sliceFormattedText';
 import renderText from '../helpers/renderText';
 import { renderTextWithEntities } from '../helpers/renderTextWithEntities';
 
 import useSelector from '../../../hooks/data/useSelector';
 import useLang from '../../../hooks/useLang';
+import useLastCallback from '../../../hooks/useLastCallback';
+import useResizeObserver from '../../../hooks/useResizeObserver';
 import useUniqueId from '../../../hooks/useUniqueId';
 import useMessageTranslation from '../../middle/message/hooks/useMessageTranslation';
 
 import RichText from '../../iv/RichText';
 import RippleEffect from '../../ui/RippleEffect';
-import CompactMediaPreview, { canRenderCompactMediaPreview } from '../CompactMediaPreview';
+import CompactMediaPreview from '../CompactMediaPreview';
 import Icon from '../icons/Icon';
-import MessageSummary from '../MessageSummary';
+import MessagePreview from '../MessagePreview';
 import PeerColorWrapper from '../PeerColorWrapper';
 
 import './EmbeddedMessage.scss';
@@ -73,6 +76,10 @@ type OwnProps = {
 
 const NBSP = '\u00A0';
 const EMOJI_SIZE = 17;
+
+function selectQuoteLengthMax(global: GlobalState) {
+  return global.appConfig.quoteLengthMax;
+}
 
 const EmbeddedMessage = ({
   className,
@@ -123,21 +130,66 @@ const EmbeddedMessage = ({
     replyInfo.pollOption !== undefined
     || optionMedia?.content.todo?.completions?.some((completion) => completion.itemId === replyInfo.todoItemId)
   );
-  const hasPictogram = canRenderCompactMediaPreview(containedMedia?.content);
+  const selectContainedWebPage = useCallback((global: GlobalState) => (
+    containedMedia ? selectWebPageFromMessage(global, containedMedia) : undefined
+  ), [containedMedia]);
+  const replyWebPage = replyInfo?.type === 'message' ? replyInfo.replyWebPage : undefined;
+  const webPage = useSelector(selectContainedWebPage);
+  const previewMedia = useMemo(() => (
+    containedMedia && getMessagePreviewMedia(containedMedia, { webPage: replyWebPage || webPage })
+  ), [containedMedia, replyWebPage, webPage]);
+  const hasPictogram = Boolean(previewMedia);
 
-  const isRoundVideo = Boolean(containedMedia && getMessageRoundVideo(containedMedia));
-  const isSpoiler = Boolean(containedMedia && getMessageIsSpoiler(containedMedia)) || isMediaNsfw;
+  const isSpoiler = previewMedia?.isSpoiler || isMediaNsfw;
   const isQuote = Boolean(replyInfo?.type === 'message' && replyInfo.isQuote);
   const replyForwardInfo = replyInfo?.type === 'message' ? replyInfo.replyFrom : undefined;
+  const isMultiline = isQuote || Boolean(replyForwardInfo);
+  const quoteLengthMax = useSelector(selectQuoteLengthMax);
+
+  // A rebuilt reply info is still the same reply, so only its target and quote reset the expansion
+  const replyToMsgId = replyInfo?.type === 'message' ? replyInfo.replyToMsgId : undefined;
+  const replyQuoteText = replyInfo?.type === 'message' ? replyInfo.quoteText?.text : undefined;
+
+  const textRef = useRef<HTMLParagraphElement>();
+  const [isClamped, setIsClamped] = useState(false);
+  const [isExpanded, setIsExpanded] = useState(false);
+  const checkIsClamped = useLastCallback(() => {
+    requestMeasure(() => {
+      const element = textRef.current;
+      if (element) setIsClamped(element.scrollHeight > element.clientHeight);
+    });
+  });
+  useResizeObserver(textRef, checkIsClamped, !isMultiline || isExpanded);
+
+  // The component is reused when the composer switches to another reply
+  useEffect(() => {
+    setIsExpanded(false);
+    setIsClamped(false);
+    if (isMultiline) checkIsClamped();
+  }, [isMultiline, message?.id, replyToMsgId, replyQuoteText, checkIsClamped]);
+
+  const canExpand = isMultiline && isClamped && !isExpanded;
+
+  const handleClick = useLastCallback((e: React.MouseEvent) => {
+    if (canExpand) {
+      e.stopPropagation();
+      setIsExpanded(true);
+      return;
+    }
+
+    onClick?.(e);
+  });
 
   const shouldTranslate = message && isMessageTranslatable(message);
   const { translatedText, translatedRichMessage } = useMessageTranslation(
     translation, message?.chatId, shouldTranslate ? message?.id : undefined,
     requestedChatTranslationLanguage, requestedChatTranslationTone,
   );
-  const translatedPreview = useMemo(() => translatedRichMessage
-    ? { text: getRichMessagePreviewText(translatedRichMessage) } : translatedText,
-  [translatedRichMessage, translatedText]);
+
+  // Edits and translations can grow the text without resizing the clamped box
+  useEffect(() => {
+    if (isMultiline) checkIsClamped();
+  }, [isMultiline, message, translatedText, translatedRichMessage, checkIsClamped]);
 
   const lang = useLang();
 
@@ -204,7 +256,7 @@ const EmbeddedMessage = ({
             className={buildClassName('embedded-option-icon in-text-icon', !isReplyOptionCompleted && 'is-incomplete')}
           />
           {renderTextWithEntities({
-            ...replyOptionText,
+            ...filterPreviewEntities(replyOptionText),
             asPreview: true,
             emojiSize: EMOJI_SIZE,
             observeIntersectionForLoading,
@@ -231,16 +283,29 @@ const EmbeddedMessage = ({
     }
 
     if (replyInfo?.type === 'message' && replyInfo.quoteText) {
+      const quoteText = sliceFormattedText(filterPreviewEntities(replyInfo.quoteText), quoteLengthMax);
+
       return renderTextWithEntities({
-        text: replyInfo.quoteText.text,
-        entities: replyInfo.quoteText.entities,
+        text: quoteText.text,
+        entities: quoteText.entities,
         asPreview: true,
         emojiSize: EMOJI_SIZE,
       });
     }
 
     if (!message) {
-      return customText || renderMediaContentType(containedMedia) || NBSP;
+      if (customText) return customText;
+
+      return containedMedia
+        ? (
+          <MessagePreview
+            message={containedMedia}
+            replyWebPage={replyWebPage}
+            thumbs="external"
+            emojiSize={EMOJI_SIZE}
+          />
+        )
+        : NBSP;
     }
 
     if (noCaptions) {
@@ -248,25 +313,15 @@ const EmbeddedMessage = ({
     }
 
     return (
-      <MessageSummary
+      <MessagePreview
         message={message}
-        noEmoji={hasPictogram}
-        forcedText={translatedPreview}
+        thumbs={hasPictogram ? 'external' : undefined}
+        translatedText={translatedText}
+        translatedRichMessage={translatedRichMessage}
         observeIntersectionForLoading={observeIntersectionForLoading}
         observeIntersectionForPlaying={observeIntersectionForPlaying}
         emojiSize={EMOJI_SIZE}
       />
-    );
-  }
-
-  function renderMediaContentType(media?: MediaContainer) {
-    if (!media || media.content.text) return NBSP;
-    const description = getMediaContentTypeDescription(lang, media.content, {});
-    if (!description) return NBSP;
-    return (
-      <span>
-        {renderText(description)}
-      </span>
     );
   }
 
@@ -365,15 +420,15 @@ const EmbeddedMessage = ({
         suggestedPostInfo && 'is-suggested-post',
       )}
       dir={lang.isRtl ? 'rtl' : undefined}
-      onClick={onClick}
+      onClick={onClick || canExpand ? handleClick : undefined}
     >
       <RippleEffect />
-      {hasPictogram && (
+      {previewMedia && (
         <CompactMediaPreview
-          media={containedMedia?.content}
+          media={previewMedia.media}
           className="embedded-thumb"
           isPictogram
-          isRound={isRoundVideo}
+          isRound={previewMedia.isRound}
           isProtected={isProtected}
           isSpoiler={isSpoiler}
           actionIcon={pictogramActionIcon}
@@ -383,9 +438,13 @@ const EmbeddedMessage = ({
         />
       )}
       <div className="message-text">
-        <p className={buildClassName(
-          'embedded-text-wrapper', isQuote && 'multiline', Boolean(quoteRich?.length) && 'has-rich-quote',
-        )}
+        <p
+          ref={textRef}
+          className={buildClassName(
+            'embedded-text-wrapper shared-canvas-container',
+            isMultiline && 'multiline',
+            isExpanded && 'expanded',
+          )}
         >
           {renderTextContent()}
         </p>

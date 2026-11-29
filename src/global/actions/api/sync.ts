@@ -292,6 +292,8 @@ function resetMessages<T extends GlobalState>(
     messages: {
       ...global.messages,
       byChatId: preservedByChatId,
+      // The fetched album items are gone with the messages
+      requestedAlbumKeys: undefined,
     },
   };
 }

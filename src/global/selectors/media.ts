@@ -32,18 +32,24 @@ import { selectSettingsKeys } from './settings';
 import { selectAnimatedEmoji, selectCustomEmoji } from './symbols';
 
 export function selectIsMediaNsfw<T extends GlobalState>(global: T, message: ApiMessage) {
-  const { isSensitiveEnabled } = selectSettingsKeys(global);
-  const chat = selectChat(global, message.chatId);
-  if (isSensitiveEnabled) return false;
+  if (selectSettingsKeys(global).isSensitiveEnabled) return false;
 
-  const { ignoreRestrictionReasons } = global.appConfig;
-  const chatActiveRestrictions = getApplicableRestrictionReasons(chat?.restrictionReasons, ignoreRestrictionReasons);
   const messageActiveRestrictions = getApplicableRestrictionReasons(
-    message.restrictionReasons, ignoreRestrictionReasons,
+    message.restrictionReasons, global.appConfig.ignoreRestrictionReasons,
   );
 
-  return chatActiveRestrictions.some((reason) => reason.reason === NSFW_RESTRICTION_REASON)
+  return selectIsChatMediaNsfw(global, message.chatId)
     || messageActiveRestrictions.some((reason) => reason.reason === NSFW_RESTRICTION_REASON);
+}
+
+export function selectIsChatMediaNsfw<T extends GlobalState>(global: T, chatId: string) {
+  if (selectSettingsKeys(global).isSensitiveEnabled) return false;
+
+  const chatActiveRestrictions = getApplicableRestrictionReasons(
+    selectChat(global, chatId)?.restrictionReasons, global.appConfig.ignoreRestrictionReasons,
+  );
+
+  return chatActiveRestrictions.some((reason) => reason.reason === NSFW_RESTRICTION_REASON);
 }
 
 export function selectMessageDownloadableMedia<T extends GlobalState>(global: T, message: MediaContainer) {

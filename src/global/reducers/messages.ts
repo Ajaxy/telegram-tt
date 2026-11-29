@@ -1198,3 +1198,17 @@ export function updatePollVote<T extends GlobalState>(
     },
   });
 }
+
+export function updateRequestedAlbumKey<T extends GlobalState>(global: T, albumKey: string, isRequested: boolean): T {
+  const { requestedAlbumKeys = {} } = global.messages;
+
+  return {
+    ...global,
+    messages: {
+      ...global.messages,
+      requestedAlbumKeys: isRequested
+        ? { ...requestedAlbumKeys, [albumKey]: true }
+        : omit(requestedAlbumKeys, [albumKey]),
+    },
+  };
+}

@@ -13,7 +13,6 @@ import type {
 } from '../../../../types/language';
 import type { LangFn } from '../../../../util/localization';
 
-import { getMessageContent } from '../../../../global/helpers';
 import { IS_SAFARI } from '../../../../util/browser/windowEnvironment';
 import buildClassName from '../../../../util/buildClassName';
 import renderText from '../../../common/helpers/renderText';
@@ -55,34 +54,6 @@ export function translateWithYou<K extends LangKeyWithYou>(
       withNodes: !asText, withMarkdown, pluralValue, renderTextFilters,
     },
   );
-}
-
-export function getPinnedMediaValue(lang: LangFn, message: ApiMessage) {
-  const {
-    audio, contact, document, game, giveaway, giveawayResults, paidMedia, storyData,
-    invoice, location, photo, pollId, sticker, video, voice, dice,
-  } = getMessageContent(message);
-
-  if (message.groupedId || paidMedia) return lang('ActionPinnedMediaAlbum');
-  if (photo) return lang('ActionPinnedMediaPhoto');
-  if (audio) return lang('ActionPinnedMediaAudio');
-  if (voice) return lang('ActionPinnedMediaVoice');
-  if (video?.isRound) return lang('ActionPinnedMediaVideoMessage');
-  if (video?.isGif) return lang('ActionPinnedMediaGif');
-  if (video) return lang('ActionPinnedMediaVideo');
-  if (sticker) return lang('ActionPinnedMediaSticker');
-  if (document) return lang('ActionPinnedMediaFile');
-  if (contact) return lang('ActionPinnedMediaContact');
-  if (location) return lang('ActionPinnedMediaLocation');
-  if (storyData) return lang('ActionPinnedMediaStory');
-  if (invoice) return lang('ActionPinnedMediaInvoice');
-  if (game) return lang('ActionPinnedMediaGame', { game: game.title });
-  if (pollId) return lang('ActionPinnedMediaPoll');
-  if (giveaway) return lang('ActionPinnedMediaGiveaway');
-  if (giveawayResults) return lang('ActionPinnedMediaGiveawayResults');
-  if (dice) return dice.emoticon;
-
-  return undefined;
 }
 
 export function renderPeerLink(peerId: string | undefined, text: string, asPreview?: boolean) {

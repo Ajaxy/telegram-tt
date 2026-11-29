@@ -120,6 +120,7 @@ import {
   updatePeerFullInfo,
   updateQuickReplies,
   updateQuickReplyMessages,
+  updateRequestedAlbumKey,
   updateRequestedMessageTranslation,
   updateScheduledMessage,
   updateScheduledMessages,
@@ -165,6 +166,7 @@ import {
   selectIsMonoforumAdmin,
   selectLanguageCode,
   selectListedIds,
+  selectMessageAlbum,
   selectMessageIdsByGroupId,
   selectMessageReplyInfo,
   selectOutlyingListByMessageId,
@@ -414,6 +416,54 @@ addActionHandler('loadMessage', async (global, actions, payload): Promise<void> 
 
   global = getGlobal();
   global = updateChatMessage(global, chat.id, messageId, result.message);
+  setGlobal(global);
+});
+
+let albumLoadQueue = Promise.resolve();
+
+addActionHandler('loadMessageAlbum', async (global, actions, payload): Promise<void> => {
+  const { chatId, messageId } = payload;
+  const chat = selectChat(global, chatId);
+  const groupedId = selectChatMessage(global, chatId, messageId)?.groupedId;
+  // A local album is still being sent, so the server has nothing to add
+  if (!chat || !groupedId || isLocalMessageId(messageId)) return;
+
+  // The mark stays in the state, so tabs share it and deleted items are not requested again
+  const albumKey = `${chatId}_${groupedId}`;
+  if (global.messages.requestedAlbumKeys?.[albumKey]) return;
+
+  global = updateRequestedAlbumKey(global, albumKey, true);
+  setGlobal(global);
+
+  const request = albumLoadQueue.then(() => {
+    // Incoming albums arrive item by item, so the siblings may be here by now
+    global = getGlobal();
+    const message = selectChatMessage(global, chatId, messageId);
+    if (!message || selectMessageAlbum(global, message)!.length > 1) return undefined;
+
+    return callApi('fetchMessages', {
+      chat,
+      threadId: MAIN_THREAD_ID,
+      // History starts below the offset, so the window covers the items on both sides of the message
+      offsetId: messageId + MAX_MEDIA_FILES_FOR_ALBUM,
+      limit: 2 * MAX_MEDIA_FILES_FOR_ALBUM - 1,
+    });
+  });
+  // A failed request must not stop the next ones
+  albumLoadQueue = request.then(() => undefined, () => undefined);
+
+  // A rejected request is cleaned up as an empty one
+  const result = await request.catch(() => undefined);
+  global = getGlobal();
+
+  if (!result) {
+    global = updateRequestedAlbumKey(global, albumKey, false);
+    setGlobal(global);
+    return;
+  }
+
+  const albumMessages = result.messages.filter((message) => message.groupedId === groupedId);
+  global = addChatMessagesById(global, chatId, buildCollectionByKey(albumMessages, 'id'));
   setGlobal(global);
 });
 

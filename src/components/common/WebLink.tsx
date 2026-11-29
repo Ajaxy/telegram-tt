@@ -1,9 +1,9 @@
+import type { TeactNode } from '../../lib/teact/teact';
 import { memo, useMemo, useRef } from '../../lib/teact/teact';
 import { withGlobal } from '../../global';
 
 import type { ApiMessage, ApiWebPage } from '../../api/types';
 import type { ObserveFn } from '../../hooks/useIntersectionObserver';
-import type { TextPart } from '../../types';
 import type { MenuItemContextAction } from '../ui/ListItem';
 
 import {
@@ -15,7 +15,6 @@ import buildClassName from '../../util/buildClassName';
 import { copyTextToClipboard } from '../../util/clipboard';
 import { formatCompactTimestamp, secondsToDate } from '../../util/localization/dateFormat';
 import trimText from '../../util/text/trimText';
-import { renderMessageSummary } from './helpers/renderMessageText';
 import renderText from './helpers/renderText';
 
 import useContextMenuHandlers from '../../hooks/useContextMenuHandlers';
@@ -27,6 +26,7 @@ import Menu from '../ui/Menu';
 import MenuItem from '../ui/MenuItem';
 import MenuSeparator from '../ui/MenuSeparator';
 import Media from './Media';
+import MessagePreview from './MessagePreview';
 import SafeLink from './SafeLink';
 
 import './WebLink.scss';
@@ -35,7 +35,7 @@ const MAX_TEXT_LENGTH = 170; // symbols
 
 type ApiWebPageWithFormatted =
   ApiWebPage
-  & { formattedDescription?: TextPart[] };
+  & { formattedDescription?: TeactNode };
 
 type OwnProps = {
   message: ApiMessage;
@@ -88,7 +88,7 @@ const WebLink = ({
         siteName: domain.replace(/^www./, ''),
         url: linkUrl.includes('://') ? linkUrl : linkUrl.includes('@') ? `mailto:${linkUrl}` : `http://${linkUrl}`,
         formattedDescription: getMessageTextWithFallback(lang, message)?.text !== linkUrl
-          ? renderMessageSummary(lang, message, undefined, MAX_TEXT_LENGTH)
+          ? <MessagePreview message={message} limit={MAX_TEXT_LENGTH} />
           : undefined,
       } satisfies ApiWebPageWithFormatted;
     }
@@ -100,7 +100,7 @@ const WebLink = ({
 
   const fallbackDescription = useMemo(() => {
     return getMessageTextWithFallback(lang, message)?.text !== url
-      ? renderMessageSummary(lang, message, undefined, MAX_TEXT_LENGTH)
+      ? <MessagePreview message={message} limit={MAX_TEXT_LENGTH} />
       : undefined;
   }, [lang, message, url]);
 
@@ -172,8 +172,8 @@ const WebLink = ({
         <Link isRtl={lang.isRtl} className="site-title" onClick={handleMessageClick}>
           {renderText(siteTitle)}
         </Link>
-        {(truncatedDescription || formattedDescription) && (
-          <Link isRtl={lang.isRtl} className="site-description" onClick={handleMessageClick}>
+        {Boolean(truncatedDescription || formattedDescription) && (
+          <Link isRtl={lang.isRtl} className="site-description shared-canvas-container" onClick={handleMessageClick}>
             {formattedDescription || (truncatedDescription && renderText(truncatedDescription))}
           </Link>
         )}

@@ -18,6 +18,7 @@
   "include": [
     "src",
     "tests",
+    "dev/createSession.ts",
     "dev/generateInitialLangFallback.ts",
     "dev/generateLangTypes.ts",
     "dev/tgsToAvif.ts"

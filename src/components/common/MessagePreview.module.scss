@@ -1,0 +1,36 @@
+.label {
+  color: var(--color-text-secondary);
+}
+
+// Action strings mark their values bold with Markdown, which previews keep regular
+.action b {
+  font-weight: inherit;
+}
+
+.thumb {
+  position: relative;
+
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  margin-inline-end: 0.25rem;
+  border-radius: 0.125rem;
+
+  vertical-align: -0.25rem;
+}
+
+.round {
+  border-radius: 50%;
+}
+
+.play {
+  pointer-events: none;
+
+  position: absolute;
+  z-index: 3;
+
+  font-size: 0.75rem;
+  color: #fff;
+}

@@ -313,6 +313,8 @@ export type GlobalState = {
     sponsoredByChatId: Record<string, ApiSponsoredMessage>;
     pollById: Record<string, ApiMessagePoll>;
     webPageById: Record<string, ApiWebPage>;
+    // Albums of chat list previews that were requested once, keyed by `chatId` and `groupedId`. Not cached.
+    requestedAlbumKeys?: Record<string, true>;
   };
 
   stories: {

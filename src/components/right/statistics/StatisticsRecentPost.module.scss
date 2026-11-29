@@ -61,6 +61,8 @@
   top: 0.5rem;
   left: 0.5rem;
 
+  overflow: hidden;
+
   width: 2.5rem;
   height: 2.5rem;
   margin-inline-end: 0.25rem;
@@ -91,6 +93,19 @@
   }
 }
 
+.play {
+  pointer-events: none;
+
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+
+  font-size: 1rem;
+  color: #fff;
+}
+
 .summary {
   overflow: hidden;
   flex: 1;
@@ -99,19 +114,6 @@
 
   text-overflow: ellipsis;
   white-space: nowrap;
-
-  :global(.icon-play) {
-    position: relative;
-    bottom: 0.0625rem;
-
-    display: inline-block;
-
-    margin-inline-start: -1.25rem;
-    margin-inline-end: 0.5rem;
-
-    font-size: 0.75rem;
-    color: #fff;
-  }
 }
 
 .title {

@@ -44,6 +44,10 @@ type OwnProps = {
   isRound?: boolean;
   isProtected?: boolean;
   isSpoiler?: boolean;
+  // Shows a picture only, without loading or playing a video
+  isStatic?: boolean;
+  // Action photos have their own sizes
+  isAction?: boolean;
   actionIcon?: IconName;
   observeIntersectionForLoading?: ObserveFn;
   observeIntersectionForPlaying?: ObserveFn;
@@ -82,6 +86,8 @@ const CompactMediaPreview = ({
   isRound,
   isProtected,
   isSpoiler,
+  isStatic,
+  isAction,
   actionIcon,
   observeIntersectionForLoading,
   observeIntersectionForPlaying,
@@ -96,7 +102,7 @@ const CompactMediaPreview = ({
   const document = media?.document;
   const video = media?.video || attachment?.gif;
   const previewUrl = getPreviewUrl(photo, document, media?.video, attachment);
-  const shouldRenderPreviewAsVideo = shouldUseVideoPreview(video, previewUrl);
+  const shouldRenderPreviewAsVideo = !isStatic && shouldUseVideoPreview(video, previewUrl);
 
   const isIntersectingForLoading = useIsIntersecting(ref, observeIntersectionForLoading);
   const isIntersectingForPlaying = (
@@ -104,9 +110,9 @@ const CompactMediaPreview = ({
     && isIntersectingForLoading
   );
 
-  const previewHash = getPreviewHash(photo, document, video, shouldRenderPreviewAsVideo);
+  const previewHash = getPreviewHash(photo, document, video, shouldRenderPreviewAsVideo, isAction);
 
-  const previewVideoUrl = !previewUrl
+  const previewVideoUrl = !previewUrl && !isStatic
     ? video?.blobUrl || (shouldRenderPreviewAsVideo ? attachment?.blobUrl : undefined)
     : undefined;
   const thumbDataUri = getThumbDataUri(photo, document, media?.video, attachment);
@@ -236,9 +242,10 @@ function getPreviewHash(
   document?: ApiDocument,
   video?: ApiVideo,
   shouldRenderPreviewAsVideo?: boolean,
+  isAction?: boolean,
 ) {
   if (photo) {
-    return getPhotoMediaHash(photo, 'pictogram');
+    return getPhotoMediaHash(photo, 'pictogram', isAction);
   }
 
   if (document) {

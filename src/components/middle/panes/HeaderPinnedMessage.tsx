@@ -1,25 +1,34 @@
-import { memo, useEffect } from '../../../lib/teact/teact';
+import {
+  memo, useCallback, useEffect, useMemo,
+} from '../../../lib/teact/teact';
 import { getActions, withGlobal } from '../../../global';
 
 import type { ApiChat, ApiMessage, ApiPeer } from '../../../api/types';
-import type { MessageListType, ThreadId } from '../../../types';
+import type { GlobalState } from '../../../global/types';
+import type { MessageListType, ThreadId, TranslationTone } from '../../../types';
 import type { Signal } from '../../../util/signals';
 import { MAIN_THREAD_ID } from '../../../api/types';
 
 import {
   getIsSavedDialog,
-  getMessageIsSpoiler,
   getMessageSingleInlineButton,
+  isMessageTranslatable,
 } from '../../../global/helpers';
 import { getPeerTitle } from '../../../global/helpers/peers';
+import { getMessagePreviewMedia } from '../../../global/helpers/preview/messagePreview';
 import {
   selectAllowedMessageActionsSlow,
   selectChat,
   selectChatMessage,
   selectChatMessages,
+  selectChatTranslationCacheKey,
   selectForwardedSender,
+  selectMessageTranslation,
   selectPinnedIds,
+  selectRequestedChatTranslationLanguage,
+  selectRequestedChatTranslationTone,
 } from '../../../global/selectors';
+import { selectIsMediaNsfw } from '../../../global/selectors/media';
 import { IS_TOUCH_ENV } from '../../../util/browser/windowEnvironment';
 import buildClassName from '../../../util/buildClassName';
 import cycleRestrict from '../../../util/cycleRestrict';
@@ -27,6 +36,7 @@ import { REM } from '../../common/helpers/mediaDimensions';
 import renderText from '../../common/helpers/renderText';
 import renderKeyboardButtonText from '../composer/helpers/renderKeyboardButtonText';
 
+import useSelector from '../../../hooks/data/useSelector';
 import useDerivedState from '../../../hooks/useDerivedState';
 import useEnsureMessage from '../../../hooks/useEnsureMessage';
 import { useFastClick } from '../../../hooks/useFastClick';
@@ -36,11 +46,12 @@ import useLang from '../../../hooks/useLang';
 import useLastCallback from '../../../hooks/useLastCallback';
 import useAsyncRendering from '../../right/hooks/useAsyncRendering';
 import useHeaderPane, { type PaneState } from '../hooks/useHeaderPane';
+import useMessageTranslation from '../message/hooks/useMessageTranslation';
 
 import AnimatedCounter from '../../common/AnimatedCounter';
-import CompactMediaPreview, { canRenderCompactMediaPreview } from '../../common/CompactMediaPreview';
+import CompactMediaPreview from '../../common/CompactMediaPreview';
 import Icon from '../../common/icons/Icon';
-import MessageSummary from '../../common/MessageSummary';
+import MessagePreview from '../../common/MessagePreview';
 import Button from '../../ui/Button';
 import ConfirmDialog from '../../ui/ConfirmDialog';
 import RippleEffect from '../../ui/RippleEffect';
@@ -50,7 +61,6 @@ import PinnedMessageNavigation from '../PinnedMessageNavigation';
 
 import styles from './HeaderPinnedMessage.module.scss';
 
-const MAX_LENGTH = 256;
 const SHOW_LOADER_DELAY = 450;
 const EMOJI_SIZE = 1.125 * REM;
 
@@ -74,6 +84,8 @@ type StateProps = {
   canUnpin?: boolean;
   topMessageSender?: ApiPeer;
   isSynced?: boolean;
+  requestedChatTranslationLanguage?: string;
+  requestedChatTranslationTone?: TranslationTone;
 };
 
 const HeaderPinnedMessage = ({
@@ -89,6 +101,8 @@ const HeaderPinnedMessage = ({
   chat,
   isSynced,
   shouldHide,
+  requestedChatTranslationLanguage,
+  requestedChatTranslationTone,
   onPaneStateChange,
   onFocusPinnedMessage,
 }: OwnProps & StateProps) => {
@@ -112,6 +126,14 @@ const HeaderPinnedMessage = ({
 
   const isOpen = Boolean(pinnedMessage) && !shouldHide;
 
+  // The current pinned message depends on a signal, so its translation is selected here
+  const selectPinnedMessageTranslation = useCallback((global: GlobalState) => (
+    pinnedMessageId
+      ? selectMessageTranslation(global, chatId, pinnedMessageId, selectChatTranslationCacheKey(global, chatId))
+      : undefined
+  ), [chatId, pinnedMessageId]);
+  const pinnedMessageTranslation = useSelector(selectPinnedMessageTranslation);
+
   const {
     chatId: renderingChatId,
     threadId: renderingThreadId,
@@ -123,6 +145,9 @@ const HeaderPinnedMessage = ({
     currentPinnedIndex: renderingPinnedIndex,
     topMessageTitle: renderingTopMessageTitle,
     canUnpin: renderingCanUnpin,
+    pinnedMessageTranslation: renderingPinnedMessageTranslation,
+    requestedChatTranslationLanguage: renderingTranslationLanguage,
+    requestedChatTranslationTone: renderingTranslationTone,
   } = useFrozenProps({
     chatId,
     threadId,
@@ -134,11 +159,24 @@ const HeaderPinnedMessage = ({
     currentPinnedIndex,
     topMessageTitle,
     canUnpin,
+    pinnedMessageTranslation,
+    requestedChatTranslationLanguage,
+    requestedChatTranslationTone,
   }, !isOpen);
-  const hasPictogram = Boolean(
-    renderingPinnedMessage && canRenderCompactMediaPreview(renderingPinnedMessage.content),
+  const previewMedia = useMemo(() => (
+    renderingPinnedMessage && getMessagePreviewMedia(renderingPinnedMessage)
+  ), [renderingPinnedMessage]);
+  const hasPictogram = Boolean(previewMedia);
+  const selectIsPinnedMediaNsfw = useCallback((global: GlobalState) => (
+    renderingPinnedMessage && selectIsMediaNsfw(global, renderingPinnedMessage)
+  ), [renderingPinnedMessage]);
+  const isMediaNsfw = useSelector(selectIsPinnedMediaNsfw);
+
+  const shouldTranslate = renderingPinnedMessage && isMessageTranslatable(renderingPinnedMessage);
+  const { translatedText, translatedRichMessage } = useMessageTranslation(
+    renderingPinnedMessageTranslation, renderingChatId, shouldTranslate ? renderingPinnedMessageId : undefined,
+    renderingTranslationLanguage, renderingTranslationTone,
   );
-  const isSpoiler = renderingPinnedMessage && getMessageIsSpoiler(renderingPinnedMessage);
 
   useEffect(() => {
     if (isSynced && (threadId === MAIN_THREAD_ID || chat?.isForum)) {
@@ -262,10 +300,11 @@ const HeaderPinnedMessage = ({
         />
         <Transition activeKey={renderingPinnedMessage.id} name="slideVertical" className={styles.pictogramTransition}>
           <CompactMediaPreview
-            media={renderingPinnedMessage.content}
-            className={styles.pinnedThumb}
+            media={previewMedia?.media}
+            className={buildClassName(styles.pinnedThumb, previewMedia?.isRound && styles.roundThumb)}
             isPictogram
-            isSpoiler={isSpoiler}
+            isRound={previewMedia?.isRound}
+            isSpoiler={Boolean(previewMedia) && (previewMedia.isSpoiler || isMediaNsfw)}
           />
         </Transition>
         <div
@@ -290,11 +329,12 @@ const HeaderPinnedMessage = ({
             name="slideVerticalFade"
             className={styles.messageTextTransition}
           >
-            <p dir="auto" className={styles.summary}>
-              <MessageSummary
+            <p dir="auto" className={buildClassName(styles.summary, 'shared-canvas-container')}>
+              <MessagePreview
                 message={renderingPinnedMessage}
-                truncateLength={MAX_LENGTH}
-                noEmoji={hasPictogram}
+                thumbs={hasPictogram ? 'external' : undefined}
+                translatedText={translatedText}
+                translatedRichMessage={translatedRichMessage}
                 emojiSize={EMOJI_SIZE}
               />
             </p>
@@ -334,6 +374,8 @@ export default memo(withGlobal<OwnProps>(
     const state = {
       chat,
       isSynced,
+      requestedChatTranslationLanguage: selectRequestedChatTranslationLanguage(global, chatId),
+      requestedChatTranslationTone: selectRequestedChatTranslationTone(global, chatId),
     };
 
     if (messageListType !== 'thread' || !messagesById) {

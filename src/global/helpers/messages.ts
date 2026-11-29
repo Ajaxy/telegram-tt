@@ -39,7 +39,6 @@ import { areSortedArraysIntersecting, unique } from '../../util/iteratees';
 import { isLocalMessageId } from '../../util/keys/messageKey';
 import { MEMO_EMPTY_ARRAY } from '../../util/memo';
 import { getServerTime } from '../../util/serverTime';
-import { getGlobal } from '../index';
 import {
   selectChatMessage,
   selectPollFromMessage,
@@ -86,13 +85,6 @@ export function getBlockingRestrictionReasons(
 
 export function getMessageOriginalId(message: ApiMessage) {
   return message.previousLocalId || message.id;
-}
-
-export function getMessageTranscription(message: ApiMessage) {
-  const { transcriptionId } = message;
-  const global = getGlobal();
-
-  return transcriptionId && global.transcriptions[transcriptionId]?.text;
 }
 
 export function hasMessageText(message: MediaContainer) {
@@ -418,7 +410,7 @@ export function mergeIdRanges(ranges: number[][], idsUpdate: number[]): number[]
   return newOutlyingLists;
 }
 
-export function extractMessageText(message: ApiMessage | ApiStory, inChatList = false) {
+export function extractMessageText(message: ApiMessage | ApiStory, asPreview?: boolean) {
   const contentText = message.content.text;
   if (!contentText) {
     const richMessageText = message.content.richMessage && getRichMessagePreviewText(message.content.richMessage);
@@ -436,7 +428,7 @@ export function extractMessageText(message: ApiMessage | ApiStory, inChatList = 
         entities = [
           ...entities || [],
           {
-            type: inChatList ? ApiMessageEntityTypes.Spoiler : ApiMessageEntityTypes.Code,
+            type: asPreview ? ApiMessageEntityTypes.Spoiler : ApiMessageEntityTypes.Code,
             offset: text.indexOf(authCode),
             length: authCode.length,
           },
@@ -445,7 +437,7 @@ export function extractMessageText(message: ApiMessage | ApiStory, inChatList = 
       }
     }
 
-    if (inChatList && message.chatId === VERIFICATION_CODES_USER_ID && entities) {
+    if (asPreview && message.chatId === VERIFICATION_CODES_USER_ID && entities) {
       // Wrap code entities in spoiler
       const hasCodeEntities = entities.some((entity) => entity.type === ApiMessageEntityTypes.Code);
       if (hasCodeEntities) {

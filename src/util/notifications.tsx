@@ -12,7 +12,9 @@ import {
   getChatAvatarHash,
   getChatTitle,
   getMessageRecentReaction,
+  getMessageStatefulContent,
   getUserFullName,
+  isActionMessage,
 } from '../global/helpers';
 import {
   getIsChatMuted,
@@ -22,6 +24,7 @@ import {
   mergeNotifySettings,
 } from '../global/helpers/notifications';
 import { getMessageSenderName } from '../global/helpers/peers';
+import { buildMessagePreview, previewToPlainText } from '../global/helpers/preview/messagePreview';
 import {
   selectCurrentMessageList,
   selectCustomEmoji,
@@ -45,7 +48,7 @@ import { debounce } from './schedulers';
 import { getServerTime } from './serverTime';
 import { hasStoredSession } from './sessions';
 
-import MessageSummary from '../components/common/MessageSummary';
+import ActionMessageText from '../components/middle/message/ActionMessageText';
 
 export function checkIfPushSupported() {
   // Offline push needs a stored session to register the account, and it stops once the push service rejects us
@@ -239,7 +242,11 @@ function getNotificationContent(chat: ApiChat, message: ApiMessage, reaction?: A
     && getShouldShowMessagePreview(chat, selectNotifyDefaults(global), getChatNotifyException(global, chat))
   ) {
     const senderName = sender ? getMessageSenderName(lang, chat.id, sender) : undefined;
-    let summary = jsxToHtml(<span><MessageSummary message={message} /></span>)[0].textContent || '';
+    let summary = isActionMessage(message)
+      ? jsxToHtml(<span><ActionMessageText message={message} asPreview /></span>)[0].textContent || ''
+      : previewToPlainText(buildMessagePreview(message, {
+        lang, statefulContent: getMessageStatefulContent(global, message),
+      }), lang);
 
     // The chat list preview stays without the comment, as in the Android app
     const { action } = message.content;

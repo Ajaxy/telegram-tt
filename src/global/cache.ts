@@ -64,6 +64,7 @@ import {
   selectChatMessages,
   selectCurrentMessageList,
   selectFullWebPageFromMessage,
+  selectMessageAlbum,
   selectTopics,
   selectTopicsInfo,
   selectViewportIds,
@@ -965,8 +966,13 @@ function reduceMessages<T extends GlobalState>(global: T): GlobalState['messages
       ? Object.values(topics).map(({ id }) => selectThreadInfo(global, chatId, id)?.lastMessageId).filter(Boolean) : [];
     const savedLastMessageIds = chatId === currentUserId && global.chats.lastMessageIds.saved
       ? Object.values(global.chats.lastMessageIds.saved) : [];
-    const lastMessageIdsToSave = [chatLastMessageId].concat(topicLastMessageIds).concat(savedLastMessageIds)
-      .filter(Boolean);
+    const lastMessageIds = [chatLastMessageId].concat(topicLastMessageIds, savedLastMessageIds).filter(Boolean);
+    // Chat list previews show the whole album of a last message
+    const lastAlbumIds = lastMessageIds.flatMap((id) => {
+      const message = current.byId[id];
+      return message ? selectMessageAlbum(global, message)?.map((item) => item.id) || [] : [];
+    });
+    const lastMessageIdsToSave = lastMessageIds.concat(lastAlbumIds);
     const byId = pick(current.byId, viewportIdsToSave.concat(lastMessageIdsToSave));
     const threadsById = Object.keys(threadsToSave).reduce((acc, key) => {
       const thread = threadsToSave[Number(key)];

@@ -11,7 +11,6 @@ import { parseSearchResultKey, type SearchResultKey } from '../../../util/keys/s
 import { MEMO_EMPTY_ARRAY } from '../../../util/memo';
 import { resolveTransitionName } from '../../../util/resolveTransitionName';
 import { throttle } from '../../../util/schedulers';
-import { renderMessageSummary } from '../../common/helpers/renderMessageText';
 
 import useLang from '../../../hooks/useLang';
 import useLastCallback from '../../../hooks/useLastCallback';
@@ -88,10 +87,9 @@ const PublicPostsResults = ({
   function renderFoundMessage(message: ApiMessage) {
     const chatsById = getGlobal().chats.byId;
 
-    const text = renderMessageSummary(lang, message);
     const chat = chatsById[message.chatId];
 
-    if (!text || !chat) {
+    if (!chat) {
       return undefined;
     }
 

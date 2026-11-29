@@ -1173,6 +1173,8 @@ export interface LangPair {
   'AttachLiveLocation': undefined;
   'AttachGiveaway': undefined;
   'AttachGiveawayResults': undefined;
+  'PreviewSelfDestructPhoto': undefined;
+  'PreviewSelfDestructVideo': undefined;
   'ServiceNotifications': undefined;
   'Bot': undefined;
   'BotStatusApp': undefined;
@@ -6268,6 +6270,18 @@ export interface LangPairPluralWithVariables<V = LangVariable> {
   'ChatsPlural': {
     'count': V;
   };
+  'PreviewAlbumPhotos': {
+    'count': V;
+  };
+  'PreviewAlbumVideos': {
+    'count': V;
+  };
+  'PreviewAlbumFiles': {
+    'count': V;
+  };
+  'PreviewAlbumMusic': {
+    'count': V;
+  };
   'LastSeenMinutesAgo': {
     'count': V;
   };
@@ -8512,6 +8526,10 @@ export interface LangPluralKeyGroups {
       | 'JoinRequests'
       | 'ChannelStatsViewsCount'
       | 'ChatsPlural'
+      | 'PreviewAlbumPhotos'
+      | 'PreviewAlbumVideos'
+      | 'PreviewAlbumFiles'
+      | 'PreviewAlbumMusic'
       | 'LastSeenMinutesAgo'
       | 'LastSeenHoursAgo'
       | 'MessageRepeatPeriodEveryMinutes'
