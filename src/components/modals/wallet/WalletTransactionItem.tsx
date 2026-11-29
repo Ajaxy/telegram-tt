@@ -9,7 +9,7 @@ import type { LangFn } from '../../../util/localization';
 
 import { requestMeasure, requestMutation } from '../../../lib/fasterdom/fasterdom';
 import { getPeerFullTitle } from '../../../global/helpers/peers';
-import { getWalletGiftMoveKey, getWalletPeerId } from '../../../global/helpers/wallet';
+import { formatWalletProviderName, getWalletGiftMoveKey, getWalletPeerId } from '../../../global/helpers/wallet';
 import { selectPeer } from '../../../global/selectors';
 import buildClassName from '../../../util/buildClassName';
 import { formatDateTime, secondsToDate } from '../../../util/localization/dateFormat';
@@ -125,7 +125,7 @@ const WalletTransactionItem = ({
   // A market action without a price has only its title, as in the Android app. The gift does not move, so the
   // description of a collectible transfer does not fit.
   const description = peer.type === 'onchainGift' ? getWalletOnchainGiftActionText(lang, peer.action, amount)
-    : peer.type === 'onramp' ? capitalizeName(peer.providerName) : lang(getDescriptionKey(transaction));
+    : peer.type === 'onramp' ? formatWalletProviderName(peer.providerName) : lang(getDescriptionKey(transaction));
   // A sale moves Grams, while the gift itself stays with its owner or goes to the buyer
   const isCollectibleMove = Boolean(collectible) && peer.type !== 'onchainGift';
   const status = isPending ? lang('WalletTransactionSending') : isFailed ? lang('WalletTransactionFailed') : undefined;
@@ -268,11 +268,6 @@ function getCollectibleTypeKey(type: ApiWalletCollectible['type']): RegularLangK
 
 function isWaltProvider(providerName: string) {
   return WALT_PROVIDER_NAMES.has(providerName.toLowerCase());
-}
-
-// The provider arrives in lower case
-function capitalizeName(name: string) {
-  return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
 function getDescriptionKey(transaction: ApiWalletTransaction): RegularLangKey {

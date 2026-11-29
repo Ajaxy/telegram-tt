@@ -288,6 +288,7 @@ export interface ApiMessageActionGramTransfer extends ActionMediaType {
   amount: bigint;
   peerAddress: string;
   transactionId: string;
+  onrampProviderName?: string;
   comment?: string;
   // Base64, decrypted on the client
   encryptedComment?: string;

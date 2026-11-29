@@ -8,7 +8,7 @@ import type StandaloneDiamond from '../../../lib/diamond/standalone';
 
 import { TURN_DURATION } from '../../../lib/diamond/model';
 import { getPeerFullTitle } from '../../../global/helpers/peers';
-import { getWalletGiftMoveKey } from '../../../global/helpers/wallet';
+import { formatWalletProviderName, getWalletGiftMoveKey } from '../../../global/helpers/wallet';
 import {
   selectTabState, selectWalletCounterparty, selectWalletCurrency, selectWalletCurrencyRate,
 } from '../../../global/selectors';
@@ -150,7 +150,7 @@ const WalletTransactionScreen = ({
     }
 
     if (peer.type === 'onramp') {
-      rows.push([lang('WalletTransactionProvider'), peer.providerName]);
+      rows.push([lang('WalletTransactionProvider'), formatWalletProviderName(peer.providerName)]);
     }
 
     if ('address' in peer) {

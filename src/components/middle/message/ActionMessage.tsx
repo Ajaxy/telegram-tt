@@ -27,6 +27,7 @@ import { MESSAGE_APPEARANCE_DELAY, SERVICE_NOTIFICATIONS_USER_ID } from '../../.
 import { getMessageHtmlId, getUserFullName } from '../../../global/helpers';
 import { getPeerTitle } from '../../../global/helpers/peers';
 import { getMessageReplyInfo } from '../../../global/helpers/replies';
+import { formatWalletProviderName } from '../../../global/helpers/wallet';
 import {
   selectActionMessageBg,
   selectChat,
@@ -598,12 +599,17 @@ const ActionMessage = ({
         );
       }
 
-      case 'gramTransfer':
+      case 'gramTransfer': {
+        // The service chat names an onramp provider as the wallet history does, and no other sender
+        const peerName = message.chatId !== SERVICE_NOTIFICATIONS_USER_ID ? transferPeerName
+          : action.onrampProviderName ? formatWalletProviderName(action.onrampProviderName)
+            : lang('WalletUnknownUser');
+
         return (
           <GramTransfer
             action={action}
             localMessageId={message.previousLocalId ?? (isLocal ? message.id : undefined)}
-            peerName={message.chatId === SERVICE_NOTIFICATIONS_USER_ID ? lang('WalletUnknownUser') : transferPeerName}
+            peerName={peerName}
             isOutgoing={message.isOutgoing}
             isSending={message.sendingState === 'messageSendingStatePending'}
             isFailed={message.sendingState === 'messageSendingStateFailed'}
@@ -612,6 +618,7 @@ const ActionMessage = ({
             onClick={handleClick}
           />
         );
+      }
 
       case 'starGift':
         return (

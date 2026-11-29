@@ -118,6 +118,11 @@ export function getWalletPeerId(peer: ApiWalletTransactionPeer) {
   return undefined;
 }
 
+// The provider arrives in lower case
+export function formatWalletProviderName(providerName: string) {
+  return providerName.charAt(0).toUpperCase() + providerName.slice(1);
+}
+
 export function getWalletGiftMoveKey({ peer, isIncoming }: ApiWalletTransaction): RegularLangKey | undefined {
   if (peer.type !== 'telegramGift' || !peer.isOwnProfile) return undefined;
 

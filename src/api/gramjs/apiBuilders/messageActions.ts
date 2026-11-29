@@ -466,7 +466,7 @@ export function buildApiMessageAction(action: GramJs.TypeMessageAction): ApiMess
 
   if (action instanceof GramJs.MessageActionGramTransfer) {
     const {
-      amount, peerAddress, transactionId, comment, commentEncrypted,
+      amount, peerAddress, transactionId, comment, commentEncrypted, onrampProviderName,
     } = action;
 
     // With the flag set, `comment` holds the base64 payload
@@ -477,6 +477,7 @@ export function buildApiMessageAction(action: GramJs.TypeMessageAction): ApiMess
       amount: getBigIntAbs(amount),
       peerAddress,
       transactionId,
+      onrampProviderName,
       comment: commentEncrypted ? undefined : comment,
       encryptedComment: commentEncrypted ? comment : undefined,
     };
