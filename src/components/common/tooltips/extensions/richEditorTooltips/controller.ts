@@ -52,7 +52,7 @@ export class RichEditorTooltipsController {
 
   private mountGeneration = 0;
 
-  private releaseKeyboardListener: NoneToVoidFunction;
+  private releaseKeyboardListener?: NoneToVoidFunction;
 
   private resizeObserver: ResizeObserver;
 
@@ -80,10 +80,6 @@ export class RichEditorTooltipsController {
     window.addEventListener('resize', this.handleFormatterViewportChange);
     document.addEventListener('scroll', this.handleFormatterViewportChange, true);
     document.addEventListener('pointerdown', this.handleDocumentPointerDown, true);
-    this.releaseKeyboardListener = captureKeyboardListeners({
-      onEnter: this.handleEnter,
-      onEsc: this.handleEscape,
-    });
     this.resizeObserver = new ResizeObserver(this.handleTooltipResize);
     this.resizeObserver.observe(this.renderer.element);
     this.hideHost();
@@ -266,7 +262,8 @@ export class RichEditorTooltipsController {
     window.removeEventListener('resize', this.handleFormatterViewportChange);
     document.removeEventListener('scroll', this.handleFormatterViewportChange, true);
     document.removeEventListener('pointerdown', this.handleDocumentPointerDown, true);
-    this.releaseKeyboardListener();
+    this.releaseKeyboardListener?.();
+    this.releaseKeyboardListener = undefined;
     this.resizeObserver.disconnect();
     this.fadeTimeouts.forEach((timeout) => window.clearTimeout(timeout));
     this.fadeTimeouts.clear();
@@ -278,6 +275,8 @@ export class RichEditorTooltipsController {
     if (this.isDestroyed) {
       return;
     }
+
+    this.syncKeyboardListener();
 
     const surface = this.getElectedSurface();
     const itemCount = surface ? this.getKeyboardItems(surface).length : 0;
@@ -313,6 +312,20 @@ export class RichEditorTooltipsController {
         this.renderer.element.style.visibility = 'hidden';
       }
     });
+  }
+
+  private syncKeyboardListener() {
+    const hasActiveTooltip = this.hasActiveTooltip();
+    if (hasActiveTooltip && !this.releaseKeyboardListener) {
+      // Capture on open so Esc closes the tooltip before panels opened earlier, such as a reply
+      this.releaseKeyboardListener = captureKeyboardListeners({
+        onEnter: this.handleEnter,
+        onEsc: this.handleEscape,
+      });
+    } else if (!hasActiveTooltip && this.releaseKeyboardListener) {
+      this.releaseKeyboardListener();
+      this.releaseKeyboardListener = undefined;
+    }
   }
 
   private buildRendererProps(): RichEditorTooltipContainerProps {
