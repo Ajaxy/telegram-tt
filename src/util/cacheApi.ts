@@ -274,9 +274,8 @@ async function getAccountScopedCacheNames(cacheName: string) {
 }
 
 function buildCacheRequest(key: string) {
-  // To avoid the error "Request scheme 'webdocument' is unsupported"
-  const normalizedKey = key.replace(/:/g, '_');
-  return new Request(new URL(normalizedKey, CACHE_KEY_BASE));
+  // Encoded as one path segment, so `:` and bot-supplied `../` cannot make keys collide
+  return new Request(new URL(encodeURIComponent(key), CACHE_KEY_BASE));
 }
 
 function isPasscodeProtectedCache(cacheName: string) {
