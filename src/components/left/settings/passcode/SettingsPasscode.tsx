@@ -119,6 +119,7 @@ const SettingsPasscode = ({
       return (
         <SettingsPasscodeForm
           shouldDisablePasswordManager
+          shouldShowStrength
           placeholder={lang('EnterNewPasscode')}
           submitLabel={lang('Continue')}
           onSubmit={handleNewPassword}
@@ -191,6 +192,7 @@ const SettingsPasscode = ({
       return (
         <SettingsPasscodeForm
           shouldDisablePasswordManager
+          shouldShowStrength
           placeholder={lang('PleaseEnterNewFirstPassword')}
           onSubmit={handleChangePasswordNew}
           isActive={isActive || [

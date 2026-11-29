@@ -1291,6 +1291,9 @@ export interface LangPair {
   'SettingsPasscodeStart1': undefined;
   'SettingsPasscodeStart2': undefined;
   'PasscodeTooManyAttempts': undefined;
+  'PasscodeStrengthLow': undefined;
+  'PasscodeStrengthMedium': undefined;
+  'PasscodeStrengthHigh': undefined;
   'PasscodeUsePasskey': undefined;
   'PasscodePasskeyTitle': undefined;
   'PasscodePasskeyName': undefined;

@@ -1591,6 +1591,9 @@
 "SettingsPasscodeStart1" = "When you set up an additional passcode, a lock icon will appear on the chats page.\nTap it to lock and unlock your Telegram Web A.";
 "SettingsPasscodeStart2" = "Note: if you forget your local passcode, you'll need to log out of Telegram Web A and log in again.";
 "PasscodeTooManyAttempts" = "Too many attempts. Please try again later.";
+"PasscodeStrengthLow" = "Strength: Low";
+"PasscodeStrengthMedium" = "Strength: Medium";
+"PasscodeStrengthHigh" = "Strength: High";
 "PasscodeUsePasskey" = "Unlock with Passkey";
 "PasscodePasskeyTitle" = "Passkey";
 "PasscodePasskeyName" = "Local Passcode";

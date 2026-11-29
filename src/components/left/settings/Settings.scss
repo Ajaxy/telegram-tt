@@ -107,6 +107,25 @@
     --input-group-margin: 1.125rem;
   }
 
+  &.password-form .description {
+    margin: 0 1rem 1rem;
+    font-size: 0.875rem;
+  }
+
+  .passcode-strength {
+    &.low {
+      color: var(--color-error);
+    }
+
+    &.medium {
+      color: var(--color-warning);
+    }
+
+    &.high {
+      color: var(--color-text-green);
+    }
+  }
+
   &.infinite-scroll {
     overflow-y: hidden;
     display: flex;

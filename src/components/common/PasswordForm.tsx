@@ -1,6 +1,6 @@
 import type { ChangeEvent } from 'react';
 import {
-  memo, useEffect, useRef, useState,
+  memo, type TeactNode, useEffect, useRef, useState,
 } from '../../lib/teact/teact';
 
 import { MIN_PASSWORD_LENGTH } from '../../config';
@@ -23,7 +23,7 @@ type OwnProps = {
   error?: string;
   hint?: string;
   placeholder?: string;
-  description?: string;
+  description?: TeactNode;
   isLoading?: boolean;
   shouldDisablePasswordManager?: boolean;
   shouldShowSubmit?: boolean;
@@ -69,8 +69,9 @@ const PasswordForm = ({
     if (shouldResetValue) {
       setPassword('');
       setCanSubmit(false);
+      onInputChange?.('');
     }
-  }, [shouldResetValue]);
+  }, [shouldResetValue, onInputChange]);
 
   useTimeout(() => {
     if (!IS_TOUCH_ENV) {
@@ -161,7 +162,7 @@ const PasswordForm = ({
           <Icon name={isPasswordVisible ? 'eye' : 'eye-crossed'} />
         </div>
       </div>
-      {description && <p className="description">{description}</p>}
+      {Boolean(description) && <p className="description">{description}</p>}
       {onSubmit && (canSubmit || shouldShowSubmit) && (
         <Button type="submit" ripple={!noRipple} isLoading={isLoading} disabled={!canSubmit}>
           {submitLabel || lang('PasswordFormSubmit')}
