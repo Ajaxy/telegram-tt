@@ -707,6 +707,7 @@ const Message = ({
     handleSendQuickReaction,
     handleMouseLeave,
     isSwiped,
+    shouldRenderQuickReaction,
     isQuickReactionVisible,
     handleDocumentGroupMouseEnter,
   } = useOuterHandlers(
@@ -1249,7 +1250,9 @@ const Message = ({
         signature={signature}
         withReactionOffset={reactionsPosition === 'inside'}
         renderQuickReactionButton={
-          withQuickReactionButton && quickReactionPosition === 'in-meta' ? renderQuickReactionButton : undefined
+          withQuickReactionButton && shouldRenderQuickReaction && quickReactionPosition === 'in-meta'
+            ? renderQuickReactionButton
+            : undefined
         }
         availableReactions={availableReactions}
         isTranslated={Boolean(requestedTranslationLanguage && (currentTranslatedText || currentTranslatedRichMessage))}
@@ -2112,7 +2115,8 @@ const Message = ({
             />
           )}
           {withAppendix && <MessageAppendix isOwn={isOwn} />}
-          {withQuickReactionButton && quickReactionPosition === 'in-content' && renderQuickReactionButton()}
+          {withQuickReactionButton && shouldRenderQuickReaction && quickReactionPosition === 'in-content'
+            && renderQuickReactionButton()}
         </div>
         {message.inlineButtons && (
           <InlineButtons

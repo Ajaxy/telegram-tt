@@ -51,6 +51,7 @@ import NestedMenuItem from '../../ui/NestedMenuItem';
 import Skeleton from '../../ui/placeholder/Skeleton';
 import DeleteMenuItem from './DeleteMenuItem';
 import LastEditTimeMenuItem from './LastEditTimeMenuItem';
+import { prewarmReactionPicker } from './reactions/ReactionPicker.async';
 import ReactionSelector from './reactions/ReactionSelector';
 import ReadTimeMenuItem from './ReadTimeMenuItem';
 
@@ -412,6 +413,10 @@ const MessageContextMenu = ({
   useEffect(() => {
     return disableScrolling(scrollableRef.current, '.ReactionPicker');
   }, [isOpen]);
+
+  useEffect(() => {
+    if (isOpen && withReactions) prewarmReactionPicker();
+  }, [isOpen, withReactions]);
 
   const handleOpenMessageReactionPicker = useLastCallback((position: IAnchorPosition) => {
     onReactionPickerOpen!(position);

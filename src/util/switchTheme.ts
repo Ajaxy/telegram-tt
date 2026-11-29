@@ -1,6 +1,6 @@
 import type { ThemeKey } from '../types';
 
-import { requestMeasure, requestMutation } from '../lib/fasterdom/fasterdom';
+import { getPhase, requestMeasure, requestMutation } from '../lib/fasterdom/fasterdom';
 import themeColors from '../styles/themes.json';
 
 export const THEME_SWITCH_DURATION_MS = 200;
@@ -95,7 +95,20 @@ export function applyThemeStyle(
   state.isAnimating = shouldAnimate;
 
   if (!shouldAnimate) {
-    requestMutation(applyVariables);
+    if (getPhase() !== 'mutate') {
+      requestMutation(applyVariables);
+      return;
+    }
+
+    // Values matching the nearest themed ancestor change no computed color, so they skip the override.
+    // The match holds only for synchronous writes: in the mutate phase, a non-animating ancestor
+    // has already applied the variables it records.
+    if (!previous && getAreVariablesInherited(element, entries)) {
+      entries.forEach(([property, value]) => element.style.setProperty(property, value));
+      return;
+    }
+
+    applyVariables();
     return;
   }
 
@@ -128,6 +141,15 @@ export function applyThemeStyle(
       });
     }, THEME_SWITCH_DURATION_MS);
   }
+}
+
+function getAreVariablesInherited(element: HTMLElement, entries: [string, string][]) {
+  let ancestor = element.parentElement;
+  while (ancestor && !THEME_STYLE_STATES.has(ancestor)) ancestor = ancestor.parentElement;
+  if (!ancestor) return false;
+
+  const inherited = THEME_STYLE_STATES.get(ancestor)!;
+  return !inherited.isAnimating && entries.every(([property, value]) => inherited.variables[property] === value);
 }
 
 function registerColorProperty(property: string) {

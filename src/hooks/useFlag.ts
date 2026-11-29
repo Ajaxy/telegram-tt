@@ -1,17 +1,17 @@
-import { useCallback, useState } from '../lib/teact/teact';
+import { useRef, useState } from '../lib/teact/teact';
 
-const useFlag = (initial = false, debugKey?: string): [boolean, NoneToVoidFunction, NoneToVoidFunction] => {
+export default function useFlag(initial = false, debugKey?: string): [boolean, NoneToVoidFunction, NoneToVoidFunction] {
   const [value, setValue] = useState(initial, debugKey);
+  const setTrueRef = useRef<NoneToVoidFunction>();
+  const setFalseRef = useRef<NoneToVoidFunction>();
 
-  const setTrue = useCallback(() => {
+  setTrueRef.current ??= () => {
     setValue(true);
-  }, []);
+  };
 
-  const setFalse = useCallback(() => {
+  setFalseRef.current ??= () => {
     setValue(false);
-  }, []);
+  };
 
-  return [value, setTrue, setFalse];
-};
-
-export default useFlag;
+  return [value, setTrueRef.current, setFalseRef.current];
+}

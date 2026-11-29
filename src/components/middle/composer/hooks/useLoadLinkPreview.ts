@@ -14,6 +14,7 @@ import { getRichInputAsFormatted } from '../../../ui/textInput/richText';
 
 import { useDebouncedResolver } from '../../../../hooks/useAsyncResolvers';
 import useDerivedSignal from '../../../../hooks/useDerivedSignal';
+import { useStateRef } from '../../../../hooks/useStateRef';
 import useSyncEffect from '../../../../hooks/useSyncEffect';
 
 const DEBOUNCE_MS = 300;
@@ -35,9 +36,11 @@ export default function useLoadLinkPreview({
   } = getActions();
 
   const formattedTextWithLinkRef = useRef<ApiFormattedText>();
+  const richMessageRef = useStateRef(richMessage);
 
   const detectLinkDebounced = useDebouncedResolver(() => {
-    const formattedText = richMessage ? getRichInputAsFormatted(richMessage) || { text: '' } : { text: '' };
+    const currentRichMessage = richMessageRef.current;
+    const formattedText = (currentRichMessage && getRichInputAsFormatted(currentRichMessage)) || { text: '' };
     const linkEntity = formattedText.entities?.find((entity): entity is ApiMessageEntityTextUrl => (
       entity.type === ApiMessageEntityTypes.TextUrl
     ));
@@ -45,7 +48,7 @@ export default function useLoadLinkPreview({
     formattedTextWithLinkRef.current = formattedText;
 
     return linkEntity?.url || formattedText.text.match(RE_LINK)?.[0];
-  }, [richMessage], DEBOUNCE_MS, true);
+  }, [richMessageRef], DEBOUNCE_MS, true);
 
   const getLink = useDerivedSignal(detectLinkDebounced, [detectLinkDebounced, richMessage], true);
 

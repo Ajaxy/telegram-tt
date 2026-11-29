@@ -1,11 +1,12 @@
-import { useCallback } from '../lib/teact/teact';
+import { useRef } from '../lib/teact/teact';
 
 import { useStateRef } from './useStateRef';
 
 export default function useLastCallback<T extends AnyFunction>(callback?: T) {
   const ref = useStateRef(callback);
+  const stableRef = useRef<T>();
 
-  // No need for ref dependency
-  // eslint-disable-next-line react-hooks-static-deps/exhaustive-deps
-  return useCallback((...args: Parameters<T>) => ref.current?.(...args), []) as T;
+  stableRef.current ??= ((...args: Parameters<T>) => ref.current?.(...args)) as T;
+
+  return stableRef.current;
 }

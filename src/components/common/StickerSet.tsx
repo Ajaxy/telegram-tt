@@ -24,6 +24,7 @@ import {
 import { getIsStickerSetInstalled, getReactionKey } from '../../global/helpers';
 import { selectIsSetPremium } from '../../global/selectors';
 import buildClassName from '../../util/buildClassName';
+import windowSize from '../../util/windowSize';
 
 import useAppLayout from '../../hooks/useAppLayout';
 import useFlag from '../../hooks/useFlag';
@@ -32,7 +33,6 @@ import useLang from '../../hooks/useLang';
 import useLastCallback from '../../hooks/useLastCallback';
 import useMediaTransitionDeprecated from '../../hooks/useMediaTransitionDeprecated';
 import useResizeObserver from '../../hooks/useResizeObserver';
-import useWindowSize from '../../hooks/window/useWindowSize';
 
 import Button from '../ui/Button';
 import ConfirmDialog from '../ui/ConfirmDialog';
@@ -138,11 +138,10 @@ const StickerSet = ({
   const ref = useRef<HTMLDivElement>();
 
   const lang = useLang();
-  const { width: windowWidth } = useWindowSize();
   const [isConfirmModalOpen, openConfirmModal, closeConfirmModal] = useFlag();
   const { isMobile } = useAppLayout();
 
-  const [itemsPerRow, setItemsPerRow] = useState(() => getItemsPerRowFallback(windowWidth));
+  const [itemsPerRow, setItemsPerRow] = useState(() => getItemsPerRowFallback(windowSize.get().width));
 
   const isIntersecting = useIsIntersecting(ref, observeIntersection ?? observeIntersectionForShowingItems);
   const transitionClassNames = useMediaTransitionDeprecated(isIntersecting || isNearActive || withInstantThumbs);
@@ -213,7 +212,7 @@ const StickerSet = ({
 
   const calculateItemsPerRow = useLastCallback((width: number) => {
     if (!width) {
-      return getItemsPerRowFallback(windowWidth);
+      return getItemsPerRowFallback(windowSize.get().width);
     }
 
     return Math.floor((width + margin) / (itemSize + margin));

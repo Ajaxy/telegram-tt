@@ -10,7 +10,6 @@ import type {
   ApiDraft,
   ApiTypingStatus,
   ApiUser,
-  ApiUserStatus,
 } from '../../../api/types';
 import type { GlobalState } from '../../../global/types';
 import type { ObserveFn } from '../../../hooks/useIntersectionObserver';
@@ -35,7 +34,6 @@ import {
   selectIsCurrentUserFrozen,
   selectIsCurrentUserPremium,
   selectIsForumPanelClosed,
-  selectIsForumPanelOpen,
   selectMonoforumChannel,
   selectNotifyDefaults,
   selectNotifyException,
@@ -108,11 +106,10 @@ type StateProps = {
   topicsInfo?: TopicsInfo;
   isMuted?: boolean;
   user?: ApiUser;
-  userStatus?: ApiUserStatus;
+  isOnline?: boolean;
   draft?: ApiDraft;
   isSelected?: boolean;
   isSelectedForum?: boolean;
-  isForumPanelOpen?: boolean;
   canScrollDown?: boolean;
   canChangeFolder?: boolean;
   typingStatusByPeerId?: Record<string, ApiTypingStatus>;
@@ -142,13 +139,12 @@ const Chat = ({
   monoforumChannel,
   isMuted,
   user,
-  userStatus,
+  isOnline,
   offsetTop,
   draft,
   withInterfaceAnimations,
   isSelected,
   isSelectedForum,
-  isForumPanelOpen,
   canScrollDown,
   canChangeFolder,
   typingStatusByPeerId,
@@ -304,7 +300,7 @@ const Chat = ({
     }
 
     if (isForum) {
-      if (isForumPanelOpen) {
+      if (!getIsForumPanelClosed()) {
         closeForumPanel(undefined, { forceOnHeavyAnimation: true });
 
         return false;
@@ -402,7 +398,7 @@ const Chat = ({
     topicIds: listedTopicIds,
   });
 
-  const isIntersecting = useIsIntersecting(ref, chat ? observeIntersection : undefined);
+  const isIntersecting = useIsIntersecting(ref, isForum || isCommunity ? observeIntersection : undefined);
 
   // Load the forum topics to display unread count badge
   useEffect(() => {
@@ -418,7 +414,6 @@ const Chat = ({
     }
   }, [chatId, communityFullInfo, isSynced, isCommunity, isIntersecting]);
 
-  const isOnline = user && userStatus && isUserOnline(user, userStatus);
   const { hasShownClass: isAvatarOnlineShown } = useShowTransitionDeprecated(isOnline);
 
   const href = useMemo(() => {
@@ -634,8 +629,6 @@ export default memo(withGlobal<OwnProps>(
     const isSelectedForum = (chat.isForum && chatId === currentChatId)
       || chatId === selectTabState(global).forumPanelChatId;
 
-    const userStatus = selectUserStatus(global, chatId);
-
     const typingStatusByPeerId = selectThreadLocalStateParam(global, chatId, MAIN_THREAD_ID, 'typingStatusByPeerId');
 
     const topicsInfo = selectTopicsInfo(global, chatId);
@@ -651,11 +644,10 @@ export default memo(withGlobal<OwnProps>(
       draft: selectDraft(global, chatId, MAIN_THREAD_ID),
       isSelected,
       isSelectedForum,
-      isForumPanelOpen: selectIsForumPanelOpen(global),
       canScrollDown: isSelected && currentMessageListType === 'thread',
       canChangeFolder: (global.chatFolders.orderedIds?.length || 0) > 1,
       user,
-      userStatus,
+      isOnline: user ? isUserOnline(user, selectUserStatus(global, chatId)) : undefined,
       typingStatusByPeerId,
       withInterfaceAnimations: selectCanAnimateInterface(global),
       currentUserId: global.currentUserId!,

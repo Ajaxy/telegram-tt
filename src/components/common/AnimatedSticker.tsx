@@ -119,7 +119,7 @@ const AnimatedSticker = ({
   const [
     canInitialize, markCanInitialize, unmarkCanInitialize,
   ] = useFlag(!getIsHeavyAnimating() || shouldForceOnHeavyAnimation);
-  useHeavyAnimation(unmarkCanInitialize, markCanInitialize, shouldForceOnHeavyAnimation);
+  useHeavyAnimation(unmarkCanInitialize, markCanInitialize, shouldForceOnHeavyAnimation || Boolean(animation));
   useEffect(() => {
     if (shouldForceOnHeavyAnimation) markCanInitialize();
   }, [shouldForceOnHeavyAnimation]);

@@ -1,19 +1,18 @@
+import { useRef, useUnmountCleanup } from '../lib/teact/teact';
+
 import {
   addLocalizationCallback,
   getTranslationFn,
   type LangFn,
 } from '../util/localization';
-import useEffectOnce from './useEffectOnce';
 import useForceUpdate from './useForceUpdate';
 
-const useLang = (): LangFn => {
+export default function useLang(): LangFn {
   const forceUpdate = useForceUpdate();
+  const unsubscribeRef = useRef<NoneToVoidFunction>();
 
-  useEffectOnce(() => {
-    return addLocalizationCallback(forceUpdate);
-  });
+  unsubscribeRef.current ??= addLocalizationCallback(forceUpdate);
+  useUnmountCleanup(unsubscribeRef.current);
 
   return getTranslationFn();
-};
-
-export default useLang;
+}

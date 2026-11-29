@@ -358,6 +358,7 @@ const MessageListContent = ({
       return innerAcc + (isDocumentGroup(messageOrAlbum) ? messageOrAlbum.messages.length : 1);
     }, 0);
   }, 0);
+  // Without appearance animation, all items get `appearanceOrder` 0, so prepending history keeps their props stable
   let appearanceIndex = 0;
 
   function calculateSenderGroups(
@@ -391,7 +392,7 @@ const MessageListContent = ({
             observeIntersectionForLoading={observeIntersectionForLoading}
             observeIntersectionForPlaying={observeIntersectionForPlaying}
             memoFirstUnreadIdRef={memoFirstUnreadIdRef}
-            appearanceOrder={messageCountToAnimate - ++appearanceIndex}
+            appearanceOrder={noAppearanceAnimation ? 0 : messageCountToAnimate - ++appearanceIndex}
             isJustAdded={addedMessageIdSet?.has(message.id)}
             isLastInList={isLastInList}
             getIsMessageListReady={getIsReady}
@@ -449,7 +450,7 @@ const MessageListContent = ({
               messageListType={type}
               noComments={shouldHideComments}
               noReplies={!shouldHideComments || threadId !== MAIN_THREAD_ID || type === 'scheduled'}
-              appearanceOrder={messageCountToAnimate - ++appearanceIndex}
+              appearanceOrder={noAppearanceAnimation ? 0 : messageCountToAnimate - ++appearanceIndex}
               isJustAdded={isJustAdded}
               isThreadTop={isThreadTopMessage}
               isFirstInGroup={position.isFirstInGroup}
@@ -535,7 +536,7 @@ const MessageListContent = ({
           ? lastItem.messages[lastItem.messages.length - 1]
           : lastItem;
       const lastMessageId = getMessageOriginalId(lastMessage);
-      const lastAppearanceOrder = messageCountToAnimate - appearanceIndex;
+      const lastAppearanceOrder = noAppearanceAnimation ? 0 : messageCountToAnimate - appearanceIndex;
 
       const isOwn = isOwnMessage(lastMessage);
 

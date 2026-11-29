@@ -86,6 +86,7 @@ const Video = <T,>({
   const ref = useRef<HTMLDivElement>();
   const videoRef = useRef<HTMLVideoElement>();
   const [isNsfwModalOpen, openNsfwModal, closeNsfwModal] = useFlag();
+  const [shouldRenderNsfwModal, markRenderNsfwModal, unmarkRenderNsfwModal] = useFlag();
   const [shouldAlwaysShowNsfw, setShouldAlwaysShowNsfw] = useState(false);
 
   const isPaidPreview = video.mediaType === 'extendedMediaPreview';
@@ -235,6 +236,7 @@ const Video = <T,>({
           openAgeVerificationModal();
           return;
         }
+        markRenderNsfwModal();
         openNsfwModal();
         return;
       }
@@ -375,13 +377,16 @@ const Video = <T,>({
           style={`--_progress: ${Math.floor((lastPlaybackTimestamp / duration) * 100)}%`}
         />
       )}
-      <SensitiveContentConfirmModal
-        isOpen={isNsfwModalOpen}
-        onClose={closeNsfwModal}
-        shouldAlwaysShow={shouldAlwaysShowNsfw}
-        onAlwaysShowChanged={setShouldAlwaysShowNsfw}
-        confirmHandler={handleNsfwConfirm}
-      />
+      {shouldRenderNsfwModal && (
+        <SensitiveContentConfirmModal
+          isOpen={isNsfwModalOpen}
+          shouldAlwaysShow={shouldAlwaysShowNsfw}
+          onClose={closeNsfwModal}
+          onCloseAnimationEnd={unmarkRenderNsfwModal}
+          onAlwaysShowChanged={setShouldAlwaysShowNsfw}
+          confirmHandler={handleNsfwConfirm}
+        />
+      )}
     </div>
   );
 };

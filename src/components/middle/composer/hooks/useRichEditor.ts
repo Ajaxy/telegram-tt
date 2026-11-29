@@ -7,6 +7,7 @@ import type { ApiInputRichMessage } from '../../../../api/types';
 import type { RichEditorMediaAttrs, RichEditorMediaItem } from '../../../../util/tiptap/richMedia';
 import type { RichEditor, RichEditorRoot } from '../richEditorTypes';
 
+import { getPhase, requestMutation } from '../../../../lib/fasterdom/fasterdom';
 import { Bundles, loadBundle } from '../../../../util/moduleLoader';
 import { MEDIA_NODE_NAME } from '../../../../util/tiptap/constants';
 import {
@@ -106,6 +107,8 @@ export default function useRichEditor(
         getIsRichInputExpanded: currentRoot.getIsRichInputExpanded,
         getCanInsertMedia,
         onUpdate: (updatedEditor) => {
+          if (isDestroyed) return;
+
           const json = updatedEditor.getJSON();
           const richMessage = buildRichMessage(json, metadataRef.current);
           valueRef.current = richMessage;
@@ -134,9 +137,19 @@ export default function useRichEditor(
 
     return () => {
       isDestroyed = true;
-      editorRef.current?.destroy();
+      const editor = editorRef.current;
       editorRef.current = undefined;
       setIsReady(false);
+      if (!editor) return;
+
+      // In the mutate phase this is an unmount cleanup that runs mid-render, when the root can still be connected
+      // and `destroy` forces a layout. Dependency-change cleanups run in the measure phase and destroy synchronously,
+      // as the next editor can mount on the same root.
+      if (getPhase() === 'mutate') {
+        requestMutation(() => editor.destroy());
+      } else {
+        editor.destroy();
+      }
     };
   }, [getCanInsertMedia, root]);
 

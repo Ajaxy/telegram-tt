@@ -116,6 +116,7 @@ const Photo = <T,>({
 
   const { updateContentSettings, openAgeVerificationModal } = getActions();
   const [isNsfwModalOpen, openNsfwModal, closeNsfwModal] = useFlag();
+  const [shouldRenderNsfwModal, markRenderNsfwModal, unmarkRenderNsfwModal] = useFlag();
   const [shouldAlwaysShowNsfw, setShouldAlwaysShowNsfw] = useState(false);
 
   const shouldShowSpoiler = isPaidPreview || photo.isSpoiler || isMediaNsfw;
@@ -198,6 +199,7 @@ const Photo = <T,>({
           openAgeVerificationModal();
           return;
         }
+        markRenderNsfwModal();
         openNsfwModal();
         return;
       }
@@ -301,13 +303,16 @@ const Photo = <T,>({
           {`${Math.round(transferProgress * 100)}%`}
         </MediaBadge>
       )}
-      <SensitiveContentConfirmModal
-        isOpen={isNsfwModalOpen}
-        onClose={closeNsfwModal}
-        shouldAlwaysShow={shouldAlwaysShowNsfw}
-        onAlwaysShowChanged={setShouldAlwaysShowNsfw}
-        confirmHandler={handleNsfwConfirm}
-      />
+      {shouldRenderNsfwModal && (
+        <SensitiveContentConfirmModal
+          isOpen={isNsfwModalOpen}
+          shouldAlwaysShow={shouldAlwaysShowNsfw}
+          onClose={closeNsfwModal}
+          onCloseAnimationEnd={unmarkRenderNsfwModal}
+          onAlwaysShowChanged={setShouldAlwaysShowNsfw}
+          confirmHandler={handleNsfwConfirm}
+        />
+      )}
     </div>
   );
 };

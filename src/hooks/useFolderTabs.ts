@@ -3,6 +3,7 @@ import { getActions, getGlobal } from '../global';
 
 import type { MenuItemContextAction } from '../components/ui/ListItem';
 import type { TabWithProperties } from '../components/ui/SquareTabList';
+import type { ObserveFn } from './useIntersectionObserver';
 import {
   type ApiChatFolder,
   type ApiChatlistExportedInvite,
@@ -26,6 +27,7 @@ type FolderNameOptions = {
   entities?: ApiMessageEntity[];
   noCustomEmojiPlayback?: boolean;
   emojiSize?: number;
+  observeIntersectionForPlaying?: ObserveFn;
 };
 
 type Params = {
@@ -34,6 +36,7 @@ type Params = {
   chatFoldersById: Record<number, ApiChatFolder>;
   maxFolders: number;
   noEmoticons?: boolean;
+  observeIntersectionForPlaying?: ObserveFn;
 } & ({
   isReadOnly?: false;
   maxChatLists: number;
@@ -51,6 +54,7 @@ const useFolderTabs = (params: Params) => {
     maxFolders,
     noEmoticons,
     isReadOnly,
+    observeIntersectionForPlaying,
   } = params;
 
   const {
@@ -208,6 +212,7 @@ const useFolderTabs = (params: Params) => {
         text: title.text,
         entities: title.entities,
         noCustomEmojiPlayback: folder.noTitleAnimations,
+        observeIntersectionForPlaying,
       };
 
       let folderIcon: string | ApiMessageEntityCustomEmoji | undefined = folder.emoticon;
@@ -245,6 +250,7 @@ const useFolderTabs = (params: Params) => {
   }, [
     displayedFolders, maxFolders, folderCountersById, lang, chatFoldersById, maxChatLists, folderInvitesById,
     maxFolderInvites, folderUnreadChatsCountersById, isReadOnly, sidebarMode, isMobile, noEmoticons,
+    observeIntersectionForPlaying,
   ]);
 
   return {

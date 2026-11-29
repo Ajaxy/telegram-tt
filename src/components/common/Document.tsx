@@ -87,6 +87,7 @@ const Document = ({
 
   const lang = useLang();
   const [isFileIpDialogOpen, openFileIpDialog, closeFileIpDialog] = useFlag();
+  const [shouldRenderFileIpDialog, markRenderFileIpDialog, unmarkRenderFileIpDialog] = useFlag();
   const [shouldNotWarnAboutFiles, setShouldNotWarnAboutFiles] = useState(false);
 
   const { fileName, size, mimeType } = document;
@@ -180,6 +181,7 @@ const Document = ({
     }
 
     if (isIpRevealingMedia({ mimeType, extension }) && shouldWarnAboutFiles) {
+      markRenderFileIpDialog();
       openFileIpDialog();
       return;
     }
@@ -220,19 +222,22 @@ const Document = ({
       onClick={!noDownload || withMediaViewer || (isUploading && onCancelUpload) ? handleClick : undefined}
       onDateClick={onDateClick ? handleDateClick : undefined}
     >
-      <ConfirmDialog
-        isOpen={isFileIpDialogOpen}
-        onClose={closeFileIpDialog}
-        confirmHandler={handleFileIpConfirm}
-      >
-        {lang('LaunchSvgWarning')}
-        <Checkbox
-          className="dialog-checkbox"
-          checked={shouldNotWarnAboutFiles}
-          label={lang('LaunchExeDontAsk')}
-          onCheck={setShouldNotWarnAboutFiles}
-        />
-      </ConfirmDialog>
+      {shouldRenderFileIpDialog && (
+        <ConfirmDialog
+          isOpen={isFileIpDialogOpen}
+          onClose={closeFileIpDialog}
+          onCloseAnimationEnd={unmarkRenderFileIpDialog}
+          confirmHandler={handleFileIpConfirm}
+        >
+          {lang('LaunchSvgWarning')}
+          <Checkbox
+            className="dialog-checkbox"
+            checked={shouldNotWarnAboutFiles}
+            label={lang('LaunchExeDontAsk')}
+            onCheck={setShouldNotWarnAboutFiles}
+          />
+        </ConfirmDialog>
+      )}
     </File>
   );
 };

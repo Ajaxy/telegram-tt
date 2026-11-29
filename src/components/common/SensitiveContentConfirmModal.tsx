@@ -12,8 +12,9 @@ import styles from './SensitiveContentConfirmModal.module.scss';
 
 type OwnProps = {
   isOpen: boolean;
-  onClose: NoneToVoidFunction;
   shouldAlwaysShow: boolean;
+  onClose: NoneToVoidFunction;
+  onCloseAnimationEnd: NoneToVoidFunction;
   onAlwaysShowChanged: (value: boolean) => void;
   confirmHandler: NoneToVoidFunction;
 };
@@ -24,8 +25,9 @@ type StateProps = {
 
 const SensitiveContentConfirmModal = ({
   isOpen,
-  onClose,
   shouldAlwaysShow,
+  onClose,
+  onCloseAnimationEnd,
   onAlwaysShowChanged,
   confirmHandler,
   verifyAgeMin,
@@ -38,6 +40,7 @@ const SensitiveContentConfirmModal = ({
       confirmLabel={lang('ButtonSensitiveView')}
       isOpen={isOpen}
       onClose={onClose}
+      onCloseAnimationEnd={onCloseAnimationEnd}
       confirmHandler={confirmHandler}
     >
       {lang('TextSensitiveModal')}

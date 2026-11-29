@@ -2432,8 +2432,9 @@ const Composer = ({
 
   useEffect(() => {
     updateShouldShowRichInputButton();
-  }, [richMessage, hasAttachments, hasInputContent, windowWidth]);
-  useResizeObserver(inputRef, updateShouldShowRichInputButton, hasAttachments);
+  }, [hasAttachments, hasInputContent]);
+  // `inputRef` switches from the `MessageInputAsync` placeholder to the editable element before the editor is ready
+  useResizeObserver(inputRef, updateShouldShowRichInputButton, hasAttachments || !richEditor.isReady);
 
   const withBotMenuButton = isChatWithBot && botMenuButton?.type === 'webApp' && !editingMessage
     && messageListType === 'thread';

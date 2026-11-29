@@ -185,9 +185,9 @@ type StateProps = {
   selectedStoryAlbumId: ProfileCollectionKey;
   activeCollectionId: ProfileCollectionKey;
   giftsFilter?: any;
-  chatsById: Record<string, ApiChat>;
-  usersById: Record<string, ApiUser>;
-  userStatusesById: Record<string, ApiUserStatus>;
+  chatsById?: Record<string, ApiChat>;
+  usersById?: Record<string, ApiUser>;
+  userStatusesById?: Record<string, ApiUserStatus>;
   isRightColumnShown: boolean;
   isRestricted?: boolean;
   activeDownloads: TabState['activeDownloads'];
@@ -786,15 +786,26 @@ const Profile = ({
     focusMessage({ chatId: message.chatId, messageId: message.id });
   });
 
-  const getMessageContextActions = useLastCallback((message: ApiMessage): MenuItemContextAction[] => {
-    return [{
-      title: lang('FocusMessage'),
-      icon: 'show-message',
-      handler: () => {
-        handleMessageFocus(message);
-      },
-    }];
-  });
+  const getMessageContextActions = useMemo(() => {
+    const title = lang('FocusMessage');
+    const actionsByMessage = new WeakMap<ApiMessage, MenuItemContextAction[]>();
+
+    return (message: ApiMessage) => {
+      let actions = actionsByMessage.get(message);
+      if (!actions) {
+        actions = [{
+          title,
+          icon: 'show-message',
+          handler: () => {
+            handleMessageFocus(message);
+          },
+        }];
+        actionsByMessage.set(message, actions);
+      }
+
+      return actions;
+    };
+  }, [lang]);
 
   const handleResetGiftsFilter = useLastCallback(() => {
     resetGiftProfileFilter({ peerId: chatId });
@@ -1194,7 +1205,7 @@ const Profile = ({
                 key={id}
                 theme={theme}
                 message={message}
-                senderTitle={getSenderName(lang, message, chatsById, usersById)}
+                senderTitle={getSenderName(lang, message, chatsById!, usersById!)}
                 variant="sharedMedia"
                 threadId={threadId}
                 date={message.date}
@@ -1581,6 +1592,10 @@ export default memo(withGlobal<OwnProps>(
       && Boolean(userFullInfo?.commonChatsCount);
     const commonChats = selectUserCommonChats(global, chatId);
 
+    // `Profile` shows the main tab while `profileTab` is unset or missing from its tabs
+    const canShowVoiceMessages = mediaSearchType === 'voice' || chatInfo.profileTab === 'voice'
+      || peerFullInfo?.mainTab === 'voice';
+
     const hasPreviewMediaTab = userFullInfo?.botInfo?.hasPreviewMedia;
     const botPreviewMedia = global.users.previewMediaByBotId[chatId];
 
@@ -1638,9 +1653,9 @@ export default memo(withGlobal<OwnProps>(
       isRightColumnShown: selectIsRightColumnShown(global, isMobile),
       isRestricted,
       activeDownloads,
-      usersById,
-      userStatusesById,
-      chatsById,
+      usersById: hasMembersTab || canShowVoiceMessages ? usersById : undefined,
+      userStatusesById: hasMembersTab ? userStatusesById : undefined,
+      chatsById: hasCommonChatsTab || canShowVoiceMessages ? chatsById : undefined,
       storyIds,
       hasGiftsTab,
       areProfileTabsKnown,

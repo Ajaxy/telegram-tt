@@ -267,11 +267,13 @@ addActionHandler('showNotification', (global, actions, payload): ActionReturnTyp
 });
 
 addActionHandler('dismissNotification', (global, actions, payload): ActionReturnType => {
-  const { tabId = getCurrentTabId() } = payload;
-  const newNotifications = selectTabState(global, tabId)
-    .notifications.filter(({ localId }) => localId !== payload.localId);
+  const { localId, tabId = getCurrentTabId() } = payload;
+  const { notifications } = selectTabState(global, tabId);
+  if (!notifications.some((n) => n.localId === localId)) {
+    return undefined;
+  }
 
   return updateTabState(global, {
-    notifications: newNotifications,
+    notifications: notifications.filter((n) => n.localId !== localId),
   }, tabId);
 });

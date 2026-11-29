@@ -19,6 +19,7 @@ import { resolveTransitionName } from '../../../util/resolveTransitionName';
 import useDerivedState from '../../../hooks/useDerivedState';
 import useFolderTabs from '../../../hooks/useFolderTabs';
 import useHistoryBack from '../../../hooks/useHistoryBack';
+import { useIntersectionObserver } from '../../../hooks/useIntersectionObserver';
 import useKeyboardShortcuts from '../../../hooks/useKeyboardShortcuts';
 import useLang from '../../../hooks/useLang';
 import useLastCallback from '../../../hooks/useLastCallback';
@@ -103,6 +104,8 @@ const ChatFolders = ({
   });
   const isStoryRibbonClosing = useDerivedState(getIsStoryRibbonClosing);
 
+  const { observe: observeIntersectionForPlaying } = useIntersectionObserver({ rootRef: ref });
+
   const scrollToTop = useLastCallback(() => {
     const activeList = ref.current?.querySelector<HTMLElement>('#LeftColumn .chat-list.Transition_slide-active');
     activeList?.scrollTo({
@@ -120,6 +123,7 @@ const ChatFolders = ({
     maxChatLists,
     folderInvitesById,
     maxFolderInvites,
+    observeIntersectionForPlaying,
   });
 
   const allChatsFolderIndex = displayedFolders?.findIndex((folder) => folder.id === ALL_FOLDER_ID);

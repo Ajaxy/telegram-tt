@@ -67,6 +67,7 @@ const Sticker = ({
   const isMirrored = !message.isOutgoing;
 
   const [isNsfwModalOpen, openNsfwModal, closeNsfwModal] = useFlag();
+  const [shouldRenderNsfwModal, markRenderNsfwModal, unmarkRenderNsfwModal] = useFlag();
   const [shouldAlwaysShowNsfw, setShouldAlwaysShowNsfw] = useState(false);
 
   const shouldShowSpoiler = isMediaNsfw;
@@ -135,6 +136,7 @@ const Sticker = ({
           openAgeVerificationModal();
           return;
         }
+        markRenderNsfwModal();
         openNsfwModal();
         return;
       }
@@ -217,13 +219,16 @@ const Sticker = ({
           />
         </Portal>
       )}
-      <SensitiveContentConfirmModal
-        isOpen={isNsfwModalOpen}
-        onClose={closeNsfwModal}
-        shouldAlwaysShow={shouldAlwaysShowNsfw}
-        onAlwaysShowChanged={setShouldAlwaysShowNsfw}
-        confirmHandler={handleNsfwConfirm}
-      />
+      {shouldRenderNsfwModal && (
+        <SensitiveContentConfirmModal
+          isOpen={isNsfwModalOpen}
+          shouldAlwaysShow={shouldAlwaysShowNsfw}
+          onClose={closeNsfwModal}
+          onCloseAnimationEnd={unmarkRenderNsfwModal}
+          onAlwaysShowChanged={setShouldAlwaysShowNsfw}
+          confirmHandler={handleNsfwConfirm}
+        />
+      )}
     </div>
   );
 };

@@ -126,16 +126,20 @@ const WebLink = ({
     }
   }, [title, siteName, displayUrl, url]);
 
-  if (!url) return undefined;
+  const mergedContextActions = useMemo((): MenuItemContextAction[] | undefined => {
+    if (!contextActions || !url) return undefined;
 
-  const mergedContextActions: MenuItemContextAction[] | undefined = contextActions && [
-    {
-      title: lang('CopyLink'),
-      icon: 'copy',
-      handler: () => copyTextToClipboard(url),
-    },
-    ...contextActions,
-  ];
+    return [
+      {
+        title: lang('CopyLink'),
+        icon: 'copy',
+        handler: () => copyTextToClipboard(url),
+      },
+      ...contextActions,
+    ];
+  }, [contextActions, lang, url]);
+
+  if (!url) return undefined;
 
   const truncatedDescription = !senderTitle && description && trimText(description, MAX_TEXT_LENGTH);
 

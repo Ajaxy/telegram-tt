@@ -65,8 +65,10 @@ addActionHandler('init', (global, actions, payload): ActionReturnType => {
       Object.keys(threadsById).forEach((thread) => {
         const threadId = Number(thread);
         const lastViewportIds = selectThreadLocalStateParam(threadsGlobal, chatId, threadId, 'lastViewportIds');
+        if (!lastViewportIds) return;
+
         // Check if migration from previous version is faulty
-        if (!lastViewportIds?.every((id) => (
+        if (!lastViewportIds.every((id) => (
           isLocalMessageId(id) || threadsGlobal.messages.byChatId[chatId]?.byId[id]
         ))) {
           threadsGlobal = replaceThreadLocalStateParam(threadsGlobal, chatId, threadId, 'lastViewportIds', undefined);

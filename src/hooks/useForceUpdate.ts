@@ -1,12 +1,13 @@
-import { useCallback, useState } from '../lib/teact/teact';
+import { useRef, useState } from '../lib/teact/teact';
 
-const useForceUpdate = () => {
+export default function useForceUpdate() {
   // eslint-disable-next-line @eslint-react/use-state
   const [_, setTrigger] = useState<boolean>(false);
+  const forceUpdateRef = useRef<NoneToVoidFunction>();
 
-  return useCallback(() => {
+  forceUpdateRef.current ??= () => {
     setTrigger((trigger) => !trigger);
-  }, []);
-};
+  };
 
-export default useForceUpdate;
+  return forceUpdateRef.current;
+}

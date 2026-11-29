@@ -13,6 +13,7 @@ import { REM } from '../../../common/helpers/mediaDimensions';
 import { preventMessageInputBlur } from '../../helpers/preventMessageInputBlur';
 
 import useFlag from '../../../../hooks/useFlag';
+import useLastCallback from '../../../../hooks/useLastCallback';
 import useThrottledCallback from '../../../../hooks/useThrottledCallback';
 
 const ANDROID_KEYBOARD_HIDE_DELAY_MS = 350;
@@ -40,6 +41,7 @@ export default function useOuterHandlers(
 ) {
   const { updateDraftReplyInfo, sendDefaultReaction } = getActions();
 
+  const [shouldRenderQuickReaction, markRenderQuickReaction] = useFlag();
   const [isQuickReactionVisible, markQuickReactionVisible, unmarkQuickReactionVisible] = useFlag();
   const [isSwiped, markSwiped, unmarkSwiped] = useFlag();
   const doubleTapTimeoutRef = useRef<number>();
@@ -51,7 +53,10 @@ export default function useOuterHandlers(
 
   const handleMouseMove = useThrottledCallback((e: React.MouseEvent) => {
     const quickReactionContainer = quickReactionRef.current;
-    if (!quickReactionContainer) return;
+    if (!quickReactionContainer) {
+      markRenderQuickReaction();
+      return;
+    }
 
     const { clientX, clientY } = e;
     const {
@@ -69,14 +74,14 @@ export default function useOuterHandlers(
     }
   }, [quickReactionRef], requestMeasure);
 
-  function handleSendQuickReaction(e: React.MouseEvent<HTMLDivElement, MouseEvent>) {
+  const handleSendQuickReaction = useLastCallback((e: React.MouseEvent<HTMLDivElement, MouseEvent>) => {
     e.stopPropagation();
     if (isEphemeral) return;
     sendDefaultReaction({
       chatId,
       messageId,
     });
-  }
+  });
 
   function handleTap(e: React.MouseEvent<HTMLDivElement, MouseEvent>) {
     if (IS_ANDROID) {
@@ -226,6 +231,7 @@ export default function useOuterHandlers(
     handleSendQuickReaction,
     handleMouseLeave,
     isSwiped,
+    shouldRenderQuickReaction,
     isQuickReactionVisible,
     handleDocumentGroupMouseEnter,
   };

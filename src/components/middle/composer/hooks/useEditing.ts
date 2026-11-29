@@ -17,6 +17,7 @@ import { useDebouncedResolver } from '../../../../hooks/useAsyncResolvers';
 import useDerivedSignal from '../../../../hooks/useDerivedSignal';
 import useEffectWithPrevDeps from '../../../../hooks/useEffectWithPrevDeps';
 import useLastCallback from '../../../../hooks/useLastCallback';
+import { useStateRef } from '../../../../hooks/useStateRef';
 import useBackgroundMode from '../../../../hooks/window/useBackgroundMode';
 import useBeforeUnload from '../../../../hooks/window/useBeforeUnload';
 
@@ -106,17 +107,25 @@ const useEditing = (
     editedMessage ? () => saveEditingDraft(chatId, threadId, type) : undefined
   ), [chatId, editedMessage, threadId, type]);
 
-  const detectLinkDebounced = useDebouncedResolver(() => {
-    if (!editedMessage) return false;
+  const editedMessageRef = useStateRef(editedMessage);
+  const richMessageRef = useStateRef(richMessage);
 
-    const edited = richMessage ? getRichInputAsFormatted(richMessage) : undefined;
-    return !('webPage' in editedMessage.content)
-      && editedMessage.content.text?.entities?.some((entity) => URL_ENTITIES.has(entity.type))
+  // Resolves to the edited message itself, so a value left from another edit never matches the current one
+  const detectRemovedLinkDebounced = useDebouncedResolver(() => {
+    const currentEditedMessage = editedMessageRef.current;
+    if (!currentEditedMessage) return undefined;
+
+    const currentRichMessage = richMessageRef.current;
+    const edited = currentRichMessage ? getRichInputAsFormatted(currentRichMessage) : undefined;
+    const isLinkRemoved = !('webPage' in currentEditedMessage.content)
+      && currentEditedMessage.content.text?.entities?.some((entity) => URL_ENTITIES.has(entity.type))
       && !(edited?.entities?.some((entity) => URL_ENTITIES.has(entity.type)));
-  }, [editedMessage, richMessage], DEBOUNCE_MS, true);
 
-  const getShouldResetNoWebPageDebounced = useDerivedSignal(
-    detectLinkDebounced, [detectLinkDebounced, richMessage], true,
+    return isLinkRemoved ? currentEditedMessage : undefined;
+  }, [editedMessageRef, richMessageRef], DEBOUNCE_MS, true);
+
+  const getMessageWithRemovedLink = useDerivedSignal(
+    detectRemovedLinkDebounced, [detectRemovedLinkDebounced, editedMessage, richMessage], true,
   );
 
   useEffectWithPrevDeps(([prevEditedMessage]) => {
@@ -124,14 +133,14 @@ const useEditing = (
       return;
     }
 
-    if (getShouldResetNoWebPageDebounced()) {
+    if (getMessageWithRemovedLink() === editedMessage) {
       toggleMessageWebPage({
         chatId,
         threadId,
         noWebPage: false,
       });
     }
-  }, [editedMessage, chatId, threadId, getShouldResetNoWebPageDebounced]);
+  }, [editedMessage, chatId, threadId, getMessageWithRemovedLink]);
 
   const restoreNewDraftAfterEditing = useLastCallback(() => {
     if (!draft) return;
