@@ -346,10 +346,6 @@
     & > .interactive {
       .sender-title {
         cursor: var(--custom-cursor, pointer);
-
-        &:hover {
-          text-decoration: underline;
-        }
       }
     }
 
