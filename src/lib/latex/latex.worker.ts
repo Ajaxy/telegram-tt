@@ -20,6 +20,10 @@ type TemmlModule = typeof import('temml');
 const MAX_MARKUP_LENGTH = 64 * 1024; // 64KB
 const MAX_NODE_COUNT = 1024;
 const MARKUP_TOKEN_REGEX = /<[^>]*>|[^<]+/g;
+// Temml emits `id`s only as `\label` targets for `\ref`, which needs `temml.postProcess`
+const ID_ATTRIBUTE_REGEX = / id="[^"]*"/g;
+// Limits user-specified sizes (`\rule`, `\kern`, etc.) to [em, pt]. See `patches/temml@*.patch` for negative and absolute sizes
+const MAX_SIZE: [number, number] = [20, 240];
 
 let temml: TemmlModule['default'];
 
@@ -50,7 +54,8 @@ function renderLatex(source: string, isBlock?: boolean) {
       displayMode: isBlock,
       throwOnError: true,
       trust: false,
-    });
+      maxSize: MAX_SIZE,
+    }).replace(ID_ATTRIBUTE_REGEX, '');
 
     if (markup.length > MAX_MARKUP_LENGTH) return undefined;
 

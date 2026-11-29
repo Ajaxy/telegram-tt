@@ -1,0 +1,36 @@
+--- a/dist/temml.mjs	
++++ b/dist/temml.mjs	
+@@ -2736,12 +2736,12 @@
+   cc: ((14856 / 1157) * 800) / 803, // cicero (12 didot)
+   nd: ((685 / 642) * 800) / 803, // new didot
+   nc: ((1370 / 107) * 800) / 803, // new cicero (12 new didot)
+   sp: ((1 / 65536) * 800) / 803, // scaled point (TeX's internal smallest unit)
+-  mm: (25.4 / 72),
+-  cm: (2.54 / 72),
+-  in: (1 / 72),
+-  px: (96 / 72)
++  mm: (72 / 25.4),
++  cm: (72 / 2.54),
++  in: 72,
++  px: (72 / 96)
+ };
+ 
+ /**
+  * Determine whether the specified unit (either a string defining the unit
+@@ -2780,9 +2780,16 @@
+ /*
+  * Convert a "size" parse node (with numeric "number" and string "unit" fields,
+  * as parsed by functions.js argType "size") into a CSS value.
+  */
++// Clamps negative sizes to `maxSize` too
+ const calculateSize = function(sizeValue, style) {
++  const size = calculateUnsignedSize({ ...sizeValue, number: Math.abs(sizeValue.number) }, style);
++  if (sizeValue.number < 0) { size.number = -size.number; }
++  return size
++};
++
++const calculateUnsignedSize = function(sizeValue, style) {
+   let number = sizeValue.number;
+   if (style.maxSize[0] < 0 && number > 0) {
+     return { number: 0, unit: "em" }
+   }

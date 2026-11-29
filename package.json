@@ -36,7 +36,7 @@
   },
   "engines": {
     "node": "^24.15 || ^26",
-    "npm": "^11 || ^12"
+    "npm": "^12"
   },
   "lint-staged": {
     "*.{ts,tsx,js}": "eslint --cache --cache-location .cache/.eslintcache --fix",
@@ -161,5 +161,8 @@
     "@parcel/watcher@2.6.0": true,
     "ttf2woff2@8.0.1": true,
     "unrs-resolver@1.12.2": true
+  },
+  "patchedDependencies": {
+    "temml@0.14.0": "patches/temml@0.14.0.patch"
   }
 }
