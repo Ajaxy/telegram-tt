@@ -1,0 +1,2 @@
+import"./teact-DjD5_gJa.js";import{O as e,R as t}from"./colors-CwjQLn6s.js";function n(n,r,i=!1,a=!1){return i||r===0?`none`:r===1?`slideFade`:n===`slideOptimized`?a?`slideOptimizedRtl`:`slideOptimized`:n===`slide`?a?`slideRtl`:`slide`:e?`slideFade`:t?`slideLayers`:`pushSlide`}export{n as t};
+//# sourceMappingURL=resolveTransitionName-C8EgH4Z9.js.map
