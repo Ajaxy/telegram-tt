@@ -1,18 +1,20 @@
 import {
   memo, useMemo, useRef, useState,
 } from '../../../lib/teact/teact';
-import { getActions, withGlobal } from '../../../global';
+import { getActions } from '../../../global';
 
-import type { ApiReaction, ApiReactionPaid } from '../../../api/types';
+import type { ApiReactionPaid } from '../../../api/types';
 import type { ObserveFn } from '../../../hooks/useIntersectionObserver';
 
 import { isSameReaction } from '../../../global/helpers';
-import { selectPerformanceSettingsValue, selectTabState } from '../../../global/selectors';
+import { selectActiveReactions, selectAreReactionEffectsEnabled } from '../../../global/selectors';
 import { IS_ANDROID, IS_IOS } from '../../../util/browser/windowEnvironment';
 import buildClassName from '../../../util/buildClassName';
 import { LOCAL_TGS_URLS } from '../helpers/animatedAssets';
 import { REM } from '../helpers/mediaDimensions';
 
+import useSelector, { useSelectorSignal } from '../../../hooks/data/useSelector';
+import useDerivedState from '../../../hooks/useDerivedState';
 import useEffectWithPrevDeps from '../../../hooks/useEffectWithPrevDeps';
 import { useIsIntersecting } from '../../../hooks/useIntersectionObserver';
 import useLastCallback from '../../../hooks/useLastCallback';
@@ -33,11 +35,6 @@ type OwnProps = {
   observeIntersection?: ObserveFn;
 };
 
-type StateProps = {
-  activeReactions?: ApiReaction[];
-  withEffects?: boolean;
-};
-
 const ICON_SIZE = 1.5 * REM;
 const EFFECT_SIZE = 6.5 * REM;
 const MAX_EFFECT_COUNT = (IS_IOS || IS_ANDROID) ? 2 : 5;
@@ -49,12 +46,17 @@ const PaidReactionEmoji = ({
   className,
   size = ICON_SIZE,
   effectSize = EFFECT_SIZE,
-  activeReactions,
   localAmount,
-  withEffects,
   observeIntersection,
-}: OwnProps & StateProps) => {
+}: OwnProps) => {
   const { stopActiveReaction } = getActions();
+
+  const withEffects = useSelector(selectAreReactionEffectsEnabled);
+  // A change of one container's reactions re-renders only the emoji of that container
+  const activeReactionsSignal = useSelectorSignal(selectActiveReactions);
+  const activeReactions = useDerivedState(
+    () => activeReactionsSignal()[containerId], [activeReactionsSignal, containerId],
+  );
 
   const ref = useRef<HTMLDivElement>();
   const effectRef = useRef<HTMLDivElement>();
@@ -133,15 +135,4 @@ const PaidReactionEmoji = ({
   );
 };
 
-export default memo(withGlobal<OwnProps>(
-  (global, { containerId }) => {
-    const { activeReactions } = selectTabState(global);
-
-    const withEffects = selectPerformanceSettingsValue(global, 'reactionEffects');
-
-    return {
-      activeReactions: activeReactions?.[containerId],
-      withEffects,
-    };
-  },
-)(PaidReactionEmoji));
+export default memo(PaidReactionEmoji);

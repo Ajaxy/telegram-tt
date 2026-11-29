@@ -229,6 +229,26 @@ export function selectPerformanceSettingsValue<T extends GlobalState>(
   return selectPerformanceSettings(global)[key];
 }
 
+export function selectActiveReactions<T extends GlobalState>(
+  global: T,
+  ...[tabId = getCurrentTabId()]: TabArgs<T>
+) {
+  return selectTabState(global, tabId).activeReactions;
+}
+
+export function selectAreReactionEffectsEnabled<T extends GlobalState>(global: T) {
+  return selectPerformanceSettingsValue(global, 'reactionEffects');
+}
+
+// A new object on every call, for `useShallowSelector`
+export function selectReactionsInfo<T extends GlobalState>(global: T) {
+  return {
+    availableReactions: global.reactions.availableReactions,
+    genericEffects: global.genericEmojiEffects,
+    withEffects: selectAreReactionEffectsEnabled(global),
+  };
+}
+
 export function selectCanAutoPlayMedia<T extends GlobalState>(global: T, message: ApiMessage | ApiSponsoredMessage) {
   const webPage = selectWebPageFromMessage(global, message);
   const video = getMessageVideo(message) || getWebPageVideo(webPage);

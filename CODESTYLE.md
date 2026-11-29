@@ -36,7 +36,7 @@ Follow nearby code and the repository's ESLint and Stylelint configurations; the
 
 - Prefer a component's existing `withGlobal`. If it is absent and a simple selector suffices, use `useSelector`. Use `getGlobal` only inside callbacks for one-off, non-reactive reads.
 - Annotate `withGlobal`'s mapping function with `Complete<StateProps>` so every state prop is returned. Wrap connected components in `memo` when their props can remain stable.
-- Selectors are pure and preserve object/array identity. Avoid loops and new objects or arrays in `withGlobal` mappings. For list computations, use `useShallowSelector` and perform the computation in `useMemo`.
+- Selectors are pure and preserve object/array identity. Keep caches out of selectors: move a computation that needs one into a memoized helper under `src/global/helpers/`. Avoid loops and new objects or arrays in `withGlobal` mappings. For list computations, use `useShallowSelector` and perform the computation in `useMemo`.
 - Put state selection/update logic longer than one line in the appropriate selector/reducer under `src/global/`.
 - Update state through actions: return state from synchronous handlers or use `setGlobal`. Sync handlers return `ActionReturnType`; async handlers return `Promise<void>`. Actions under `src/global/actions/ui/` are synchronous.
 - Update `src/global/types/actions.ts` when adding or removing an action.

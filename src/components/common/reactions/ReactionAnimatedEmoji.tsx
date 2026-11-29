@@ -1,21 +1,19 @@
 import {
   memo, useMemo, useRef,
 } from '../../../lib/teact/teact';
-import { getActions, withGlobal } from '../../../global';
+import { getActions } from '../../../global';
 
-import type {
-  ApiAvailableReaction,
-  ApiReaction,
-  ApiStickerSet,
-} from '../../../api/types';
+import type { ApiReaction } from '../../../api/types';
 import type { ObserveFn } from '../../../hooks/useIntersectionObserver';
 
 import { getStickerHashById, isSameReaction } from '../../../global/helpers';
-import { selectPerformanceSettingsValue, selectTabState } from '../../../global/selectors';
+import { selectActiveReactions, selectReactionsInfo } from '../../../global/selectors';
 import buildClassName from '../../../util/buildClassName';
 import { roundToNearestEven } from '../../../util/math';
 import { REM } from '../helpers/mediaDimensions';
 
+import { useSelectorSignal, useShallowSelector } from '../../../hooks/data/useSelector';
+import useDerivedState from '../../../hooks/useDerivedState';
 import useFlag from '../../../hooks/useFlag';
 import { useIsIntersecting } from '../../../hooks/useIntersectionObserver';
 import useLastCallback from '../../../hooks/useLastCallback';
@@ -43,13 +41,6 @@ type OwnProps = {
   observeIntersection?: ObserveFn;
 };
 
-type StateProps = {
-  activeReactions?: ApiReaction[];
-  availableReactions?: ApiAvailableReaction[];
-  genericEffects?: ApiStickerSet;
-  withEffects?: boolean;
-};
-
 const ICON_SIZE = 1.5 * REM;
 const CENTER_ICON_MULTIPLIER = 1.9;
 const EFFECT_SIZE = 6.5 * REM;
@@ -62,17 +53,20 @@ const ReactionAnimatedEmoji = ({
   className,
   size = ICON_SIZE,
   effectSize = EFFECT_SIZE,
-  activeReactions,
-  availableReactions,
-  genericEffects,
-  withEffects,
   withEffectOnly,
   shouldPause,
   shouldLoop,
   loopLimit,
   observeIntersection,
-}: OwnProps & StateProps) => {
+}: OwnProps) => {
   const { stopActiveReaction } = getActions();
+
+  const { availableReactions, genericEffects, withEffects } = useShallowSelector(selectReactionsInfo);
+  // A change of one container's reactions re-renders only the emoji of that container
+  const activeReactionsSignal = useSelectorSignal(selectActiveReactions);
+  const activeReactions = useDerivedState(
+    () => activeReactionsSignal()[containerId], [activeReactionsSignal, containerId],
+  );
 
   const ref = useRef<HTMLDivElement>();
 
@@ -214,18 +208,4 @@ const ReactionAnimatedEmoji = ({
   );
 };
 
-export default memo(withGlobal<OwnProps>(
-  (global, { containerId }) => {
-    const { genericEmojiEffects, reactions } = global;
-    const { activeReactions } = selectTabState(global);
-
-    const withEffects = selectPerformanceSettingsValue(global, 'reactionEffects');
-
-    return {
-      activeReactions: activeReactions?.[containerId],
-      availableReactions: reactions.availableReactions,
-      genericEffects: genericEmojiEffects,
-      withEffects,
-    };
-  },
-)(ReactionAnimatedEmoji));
+export default memo(ReactionAnimatedEmoji);

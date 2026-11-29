@@ -5,12 +5,15 @@ import type {
   ApiChatFolder,
   ApiChatFullInfo,
   ApiChatInviteInfo,
+  ApiChatMember,
   ApiMessage,
   ApiPeer,
   ApiPeerColorCollectible,
   ApiPreparedInlineMessage,
   ApiThreadInfo,
   ApiTopic,
+  ApiUser,
+  ApiUserStatus,
 } from '../../api/types';
 import type {
   CustomPeer, ThreadId,
@@ -26,11 +29,12 @@ import {
 } from '../../config';
 import { getPeerIdDividend, isUserId } from '../../util/entities/ids';
 import { formatDateTime, secondsToDate } from '../../util/localization/dateFormat';
+import memoized from '../../util/memoized';
 import { getServerTime } from '../../util/serverTime';
 import { selectIsChatRestricted } from '../selectors';
 import { getGlobal } from '..';
 import { isSystemBot } from './bots';
-import { getMainUsername } from './users';
+import { getMainUsername, isUserOnline } from './users';
 
 type AdminPermissionContainer = {
   adminRights?: ApiChatAdminRights;
@@ -465,3 +469,17 @@ export function getIsCommunityPeerJoined(peer: ApiChat, lastMessage?: ApiMessage
 export function getCommunityPeerDate(peer: ApiChat, lastMessage?: ApiMessage) {
   return Math.max(peer.creationDate || 0, lastMessage?.date || 0);
 }
+
+// Loops over up to 200 members, and the chat header maps it on every global update.
+// A single cached result, so groups that are no longer shown don't keep old copies of the user records.
+export const getChatMembersOnlineCount = memoized((
+  members: ApiChatMember[],
+  usersById: Record<string, ApiUser>,
+  statusesById: Record<string, ApiUserStatus>,
+  currentUserId: string | undefined,
+) => {
+  return members.reduce((count, { userId }) => {
+    const user = usersById[userId];
+    return userId !== currentUserId && user && isUserOnline(user, statusesById[userId]) ? count + 1 : count;
+  }, 0);
+});
