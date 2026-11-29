@@ -8,7 +8,9 @@ export async function blurThumb(canvas: OffscreenCanvas, thumbData: string, radi
   const imageBitmap = thumbData.startsWith('data:')
     ? await dataUriToImageBitmap(thumbData)
     : await blobUrlToImageBitmap(thumbData);
-  const { width, height } = canvas;
+  const { width, height } = imageBitmap;
+  canvas.width = width;
+  canvas.height = height;
   const ctx = canvas.getContext('2d')!;
   const isFilterSupported = 'filter' in ctx;
 

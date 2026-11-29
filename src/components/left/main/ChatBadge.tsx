@@ -1,20 +1,16 @@
-import { memo, useCallback, useMemo } from '../../../lib/teact/teact';
+import { memo, useMemo } from '../../../lib/teact/teact';
 import { getActions } from '../../../global';
 
-import type { GlobalState } from '../../../global/types';
+import type { ApiChat, ApiTopic } from '../../../api/types';
+import type { ThreadReadState, TopicsInfo } from '../../../types';
 import type { Signal } from '../../../util/signals';
-import { type ApiChat, type ApiTopic, MAIN_THREAD_ID } from '../../../api/types';
 
-import { selectTopicsInfo } from '../../../global/selectors';
-import { selectThreadReadState } from '../../../global/selectors/threads';
 import buildClassName from '../../../util/buildClassName';
-import { buildCollectionByCallback } from '../../../util/iteratees';
 import { getServerTime } from '../../../util/serverTime';
 import { isSignal } from '../../../util/signals';
 import { formatIntegerCompact } from '../../../util/text/textFormat';
 import { extractCurrentThemeParams } from '../../../util/themeStyle';
 
-import useSelector, { useShallowSelector } from '../../../hooks/data/useSelector';
 import useDerivedState from '../../../hooks/useDerivedState';
 import useLang from '../../../hooks/useLang';
 import useLastCallback from '../../../hooks/useLastCallback';
@@ -30,6 +26,10 @@ import styles from './ChatBadge.module.scss';
 type OwnProps = {
   chat: ApiChat;
   topic?: ApiTopic;
+  // Read state of the topic, or of the main thread without a topic
+  readState?: ThreadReadState;
+  topicsInfo?: TopicsInfo;
+  topicsReadStates?: Record<number, ThreadReadState | undefined>;
   wasTopicOpened?: boolean;
   isPinned?: boolean;
   isMuted?: boolean;
@@ -45,9 +45,14 @@ type OwnProps = {
   badgeClassName?: string;
 };
 
+const NO_TOPICS_READ_STATES: Record<number, ThreadReadState | undefined> = {};
+
 const ChatBadge = ({
   topic,
   chat,
+  readState,
+  topicsInfo,
+  topicsReadStates = NO_TOPICS_READ_STATES,
   isPinned,
   isMuted,
   shouldShowOnlyMostImportant,
@@ -65,12 +70,6 @@ const ChatBadge = ({
 
   const lang = useLang();
 
-  const readStateSelector = useCallback((global: GlobalState) => {
-    return selectThreadReadState(global, chat.id, topic?.id || MAIN_THREAD_ID);
-  }, [chat.id, topic?.id]);
-
-  const readState = useSelector(readStateSelector);
-
   const {
     unreadMentionsCount: stateUnreadMentionsCount = 0,
     unreadPollVotesCount: stateUnreadPollVotesCount = 0,
@@ -79,18 +78,7 @@ const ChatBadge = ({
     hasUnreadMark,
   } = readState || {};
 
-  const topicsInfoSelector = useCallback((global: GlobalState) => {
-    return selectTopicsInfo(global, chat.id);
-  }, [chat.id]);
-  const topicsInfo = useShallowSelector(topicsInfoSelector);
   const { listedTopicIds, topicsById } = topicsInfo || {};
-
-  const topicsReadStateSelector = useCallback((global: GlobalState) => {
-    return buildCollectionByCallback(listedTopicIds || [], (tId) => (
-      [tId, selectThreadReadState(global, chat.id, tId)]
-    ));
-  }, [chat.id, listedTopicIds]);
-  const topicsReadStates = useShallowSelector(topicsReadStateSelector);
 
   const isTopicUnopened = !isPinned && topic && !wasTopicOpened;
   const isForum = chat.isForum && !topic;

@@ -409,7 +409,7 @@
     body:not(.is-scrolling-messages) &.stuck {
       opacity: 0;
 
-      span {
+      .sticky-date-text {
         pointer-events: none;
       }
     }
@@ -422,7 +422,7 @@
       cursor: var(--custom-cursor, pointer);
     }
 
-    span {
+    .sticky-date-text {
       pointer-events: auto;
     }
 

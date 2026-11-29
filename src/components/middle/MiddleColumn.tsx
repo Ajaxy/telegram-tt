@@ -346,8 +346,7 @@ function MiddleColumn({
     const middleColumn = middleColumnRef.current;
     if (!middleColumn) return undefined;
 
-    updateFooterHeight();
-
+    // The footer sync effect below runs after this one on the same changes and does the initial sync
     const observer = new ResizeObserver((entries) => {
       entries.forEach((entry) => syncFooterSlide(entry.target as HTMLElement));
     });
@@ -356,7 +355,7 @@ function MiddleColumn({
     });
 
     return () => observer.disconnect();
-  }, [currentTransitionKey, renderingChatId, renderingThreadId, updateFooterHeight, syncFooterSlide]);
+  }, [currentTransitionKey, renderingChatId, renderingThreadId, syncFooterSlide]);
 
   const { isReady, handleSlideTransitionStop } = useIsReady(
     !shouldSkipHistoryAnimations && withInterfaceAnimations,

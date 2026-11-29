@@ -483,3 +483,20 @@ export const getChatMembersOnlineCount = memoized((
     return userId !== currentUserId && user && isUserOnline(user, statusesById[userId]) ? count + 1 : count;
   }, 0);
 });
+
+const MEMBERS_BY_USER_ID = new WeakMap<ApiChatMember[], Map<string, ApiChatMember>>();
+
+// Every message looks up its sender on each global update, so each loaded member list is indexed once
+export function getChatMemberByUserId(members: ApiChatMember[], userId: string) {
+  let membersById = MEMBERS_BY_USER_ID.get(members);
+  if (!membersById) {
+    membersById = new Map();
+    // Iterate backwards so the first entry for a user wins
+    for (let i = members.length - 1; i >= 0; i--) {
+      membersById.set(members[i].userId, members[i]);
+    }
+    MEMBERS_BY_USER_ID.set(members, membersById);
+  }
+
+  return membersById.get(userId);
+}

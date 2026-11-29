@@ -24,10 +24,8 @@ export default function useOffscreenCanvasBlur(
       return;
     }
 
+    // The worker sizes the canvas, so transfers in one mutation pass do not force a style recalc each
     requestMutation(() => {
-      canvas.width = image.width;
-      canvas.height = image.height;
-
       offscreenRef.current = canvas.transferControlToOffscreen();
 
       const radius = Math.ceil(Math.min(image.width, image.height) * RADIUS_RATIO);

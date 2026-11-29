@@ -104,6 +104,7 @@ const AvatarEditable = ({
   }, []);
 
   const labelClassName = buildClassName(
+    'avatar-label',
     blobUrl && 'filled',
     disabled && 'disabled',
     isLoading && 'loading',
@@ -119,12 +120,13 @@ const AvatarEditable = ({
         title={title || lang('ChangeYourProfilePicture')}
       >
         <input
+          className="avatar-input"
           type="file"
           onChange={handleSelectFile}
           accept={SUPPORTED_AVATAR_CONTENT_TYPES}
         />
         <Icon name="camera-add" />
-        {blobUrl && <img src={blobUrl} draggable={false} alt="" />}
+        {blobUrl && <img className="avatar-image" src={blobUrl} draggable={false} alt="" />}
         {videoUrl && (
           <OptimizedVideo
             canPlay

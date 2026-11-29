@@ -14,6 +14,7 @@ import {
   selectTabState,
 } from '../../global/selectors';
 import buildClassName from '../../util/buildClassName';
+import memoized from '../../util/memoized';
 
 import useLang from '../../hooks/useLang';
 import useLastCallback from '../../hooks/useLastCallback';
@@ -42,6 +43,21 @@ type StateProps = {
   currentLanguageCode: string;
   currentTone?: TranslationTone;
 };
+
+// The modal mounts with every chat, so later mounts reuse the names built for the current UI language
+const buildTranslateLanguages = memoized((currentLanguageCode: string) => {
+  const translatedNames = new Intl.DisplayNames([currentLanguageCode], { type: 'language' });
+
+  return SUPPORTED_TRANSLATION_LANGUAGES.map((langCode: string) => {
+    const originalNames = new Intl.DisplayNames([langCode], { type: 'language' });
+
+    return {
+      langCode,
+      translatedName: translatedNames.of(langCode)!,
+      originalName: originalNames.of(langCode)!,
+    } satisfies LanguageItem;
+  });
+});
 
 const ChatLanguageModal = ({
   isOpen,
@@ -80,19 +96,7 @@ const ChatLanguageModal = ({
     setSearch(e.target.value);
   });
 
-  const translateLanguages = useMemo(() => SUPPORTED_TRANSLATION_LANGUAGES.map((langCode: string) => {
-    const translatedNames = new Intl.DisplayNames([currentLanguageCode], { type: 'language' });
-    const translatedName = translatedNames.of(langCode)!;
-
-    const originalNames = new Intl.DisplayNames([langCode], { type: 'language' });
-    const originalName = originalNames.of(langCode)!;
-
-    return {
-      langCode,
-      translatedName,
-      originalName,
-    } satisfies LanguageItem;
-  }), [currentLanguageCode]);
+  const translateLanguages = buildTranslateLanguages(currentLanguageCode);
 
   useEffect(() => {
     if (!isOpen) setSearch('');

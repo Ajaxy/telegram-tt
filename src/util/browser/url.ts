@@ -45,15 +45,29 @@ type ScriptPattern = {
   character: RegExp;
   incompatibleCharacter: RegExp;
 };
-type ScriptPatternCache = {
-  scripts: ScriptPattern[];
-  allowedCombinations: RegExp[];
-};
 
-let scriptPatternCache: ScriptPatternCache | undefined;
+const SCRIPT_PATTERN_PREBUILD_CHUNK = 8;
+
+// Building all patterns takes tens of milliseconds, so they are built per script, in idle chunks ahead of time
+const SCRIPT_PATTERNS = new Map<Script, ScriptPattern | undefined>();
+let allowedCombinations: RegExp[] | undefined;
+let prebuiltScriptCount = 0;
 
 if (typeof self !== 'undefined') {
-  onFullyIdle(initializeScriptPatternCache);
+  onFullyIdle(prebuildScriptPatterns);
+}
+
+function prebuildScriptPatterns() {
+  const end = Math.min(prebuiltScriptCount + SCRIPT_PATTERN_PREBUILD_CHUNK, SCRIPT_NAMES.length);
+  for (; prebuiltScriptCount < end; prebuiltScriptCount++) {
+    getScriptPattern(SCRIPT_NAMES[prebuiltScriptCount]);
+  }
+
+  if (prebuiltScriptCount < SCRIPT_NAMES.length) {
+    onFullyIdle(prebuildScriptPatterns);
+  } else {
+    getAllowedCombinations();
+  }
 }
 
 function normalizeProtocol(protocol: string) {
@@ -138,8 +152,8 @@ export function getSuspiciousDomainCharacters(label: string) {
   const suspiciousCharacters = new Set(characters.filter((character) => DEFAULT_IGNORABLE_PATTERN.test(character)));
   if (!isLabelMixedScript(label)) return suspiciousCharacters;
 
-  const { scripts, allowedCombinations } = scriptPatternCache!;
-  const patterns = scripts.map(({ incompatibleCharacter }) => incompatibleCharacter).concat(allowedCombinations);
+  const patterns = getScriptPatterns().map(({ incompatibleCharacter }) => incompatibleCharacter)
+    .concat(getAllowedCombinations());
   let fewestIncompatibleCharacters = characters.length;
   let closestPatterns: RegExp[] = [];
 
@@ -169,49 +183,49 @@ function isSuspiciousDomainLabel(label: string) {
 }
 
 function isLabelMixedScript(label: string) {
-  initializeScriptPatternCache();
-  const { scripts, allowedCombinations } = scriptPatternCache!;
-
-  if (scripts.some(({ incompatibleCharacter: pattern }) => !pattern.test(label))) {
-    return false;
-  }
-
-  if (allowedCombinations.some((pattern) => !pattern.test(label))) {
-    return false;
-  }
-
-  return scripts.some(({ character: pattern }) => pattern.test(label));
-}
-
-function initializeScriptPatternCache() {
-  if (scriptPatternCache) return;
-
-  scriptPatternCache = {
-    scripts: buildScriptPatterns(),
-    allowedCombinations: [
-      buildIncompatibleScriptPattern(['Han', 'Hiragana', 'Katakana']),
-      buildIncompatibleScriptPattern(['Han', 'Hangul']),
-      buildIncompatibleScriptPattern(['Han', 'Bopomofo']),
-    ],
-  };
-}
-
-function buildScriptPatterns(): ScriptPattern[] {
-  const patterns: ScriptPattern[] = [];
-
   for (const script of SCRIPT_NAMES) {
-    try {
-      const characterPattern = new RegExp(`\\p{Script_Extensions=${script}}`, 'u');
-      patterns.push({
-        character: characterPattern,
-        incompatibleCharacter: buildIncompatibleScriptPattern([script]),
-      });
-    } catch (err) {
-      // Unicode revisions expose different script names across browser versions
+    const pattern = getScriptPattern(script);
+    if (pattern && !pattern.incompatibleCharacter.test(label)) {
+      return false;
     }
   }
 
-  return patterns;
+  if (getAllowedCombinations().some((pattern) => !pattern.test(label))) {
+    return false;
+  }
+
+  return getScriptPatterns().some(({ character: pattern }) => pattern.test(label));
+}
+
+function getScriptPattern(script: Script) {
+  if (SCRIPT_PATTERNS.has(script)) return SCRIPT_PATTERNS.get(script);
+
+  let pattern: ScriptPattern | undefined;
+  try {
+    pattern = {
+      character: new RegExp(`\\p{Script_Extensions=${script}}`, 'u'),
+      incompatibleCharacter: buildIncompatibleScriptPattern([script]),
+    };
+  } catch (err) {
+    // Unicode revisions expose different script names across browser versions
+  }
+
+  SCRIPT_PATTERNS.set(script, pattern);
+  return pattern;
+}
+
+function getScriptPatterns() {
+  return SCRIPT_NAMES.map(getScriptPattern).filter(Boolean);
+}
+
+function getAllowedCombinations() {
+  allowedCombinations ??= [
+    buildIncompatibleScriptPattern(['Han', 'Hiragana', 'Katakana']),
+    buildIncompatibleScriptPattern(['Han', 'Hangul']),
+    buildIncompatibleScriptPattern(['Han', 'Bopomofo']),
+  ];
+
+  return allowedCombinations;
 }
 
 function buildIncompatibleScriptPattern(scripts: readonly Script[]) {

@@ -57,14 +57,15 @@
     }
 
     // @optimization The weirdest workaround for screen animation lag
+    // Class selectors keep slide toggles from restyling every input, image and icon
     @include mixins.while-transition() {
-      input,
-      .icon,
-      &::after {
+      .avatar-input,
+      .icon-camera-add,
+      &.avatar-label::after {
         display: none !important;
       }
 
-      img {
+      .avatar-image {
         position: static !important;
       }
     }

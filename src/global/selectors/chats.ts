@@ -13,6 +13,7 @@ import { isUserId } from '../../util/entities/ids';
 import { getCurrentTabId } from '../../util/establishMultitabRole';
 import {
   getBlockingRestrictionReasons,
+  getChatMemberByUserId,
   getChatMembersOnlineCount,
   getHasAdminRight,
   isChatAdmin,
@@ -40,6 +41,11 @@ export function selectChat<T extends GlobalState>(global: T, chatId: string): Ap
 
 export function selectChatFullInfo<T extends GlobalState>(global: T, chatId: string): ApiChatFullInfo | undefined {
   return global.chats.fullInfoById[chatId];
+}
+
+export function selectChatMember<T extends GlobalState>(global: T, chatId: string, userId: string) {
+  const { adminMembersById, members } = selectChatFullInfo(global, chatId) || {};
+  return adminMembersById?.[userId] || (members && getChatMemberByUserId(members, userId));
 }
 
 export function selectPeerFullInfo<T extends GlobalState>(global: T, peerId: string) {

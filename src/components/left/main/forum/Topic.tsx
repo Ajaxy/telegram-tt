@@ -6,6 +6,7 @@ import type {
   ApiPeer, ApiTopic, ApiTypeStory, ApiTypingStatus,
 } from '../../../../api/types';
 import type { ObserveFn } from '../../../../hooks/useIntersectionObserver';
+import type { ThreadReadState } from '../../../../types';
 import type { ChatAnimationTypes } from '../hooks';
 
 import { UNMUTE_TIMESTAMP } from '../../../../config';
@@ -77,7 +78,7 @@ type StateProps = {
   wasTopicOpened?: boolean;
   withInterfaceAnimations?: boolean;
   topicIds?: number[];
-  unreadCount?: number;
+  readState?: ThreadReadState;
 };
 
 const Topic = ({
@@ -102,7 +103,7 @@ const Topic = ({
   draft,
   wasTopicOpened,
   topicIds,
-  unreadCount,
+  readState,
   onReorderAnimationEnd,
 }: OwnProps & StateProps) => {
   const {
@@ -189,7 +190,7 @@ const Topic = ({
     isChatMuted,
     wasOpened: wasTopicOpened,
     canDelete,
-    unreadCount,
+    unreadCount: readState?.unreadCount,
     handleDelete: handleOpenDeleteModal,
     handleMute,
     handleUnmute,
@@ -236,6 +237,7 @@ const Topic = ({
             isPinned={isPinned}
             isMuted={isMuted}
             topic={topic}
+            readState={readState}
             wasTopicOpened={wasTopicOpened}
             isSelected={isSelected}
           />
@@ -306,7 +308,7 @@ export default memo(withGlobal<OwnProps>(
       wasTopicOpened,
       topicIds,
       lastMessageStory,
-      unreadCount: readState?.unreadCount,
+      readState,
     };
   },
 )(Topic));

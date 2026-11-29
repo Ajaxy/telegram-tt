@@ -15,6 +15,7 @@ import { ALL_REPEAT_MODES, getScheduleRepeatModeText, TEST_SERVER_ONLY_MODES } f
 import { getServerTime } from '../../util/serverTime';
 
 import useContextMenuHandlers from '../../hooks/useContextMenuHandlers';
+import useEffectWithPrevDeps from '../../hooks/useEffectWithPrevDeps';
 import useFlag from '../../hooks/useFlag';
 import useLang from '../../hooks/useLang';
 import useLastCallback from '../../hooks/useLastCallback';
@@ -170,7 +171,10 @@ const CalendarModal = ({
     }
   }, [isFutureMode, isPastMode, isTimeInputFocused, maxDate, minDate, selectedDate]);
 
-  useEffect(() => {
+  useEffectWithPrevDeps((prevDeps) => {
+    // The initial state is already built from `selectedAt`
+    if (!prevDeps.length) return;
+
     if (selectedAt) {
       const newSelectedDate = new Date(selectedAt);
       setSelectedDate(newSelectedDate);

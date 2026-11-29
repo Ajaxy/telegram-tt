@@ -87,6 +87,7 @@ import {
   selectCanReplyToMessage,
   selectChat,
   selectChatFullInfo,
+  selectChatMember,
   selectChatMessage,
   selectChatTranslationCacheKey,
   selectCurrentMiddleSearch,
@@ -1090,16 +1091,30 @@ const Message = ({
       return;
     }
 
-    const bottomMarker = bottomMarkerRef.current;
-    if (!bottomMarker || !isElementInViewport(bottomMarker)) return;
-
-    if (
+    const shouldMarkTypingDraftRead = Boolean(
       message.wasTypingDraft
       && !isQuickPreview
       && !isOwn
       && memoFirstUnreadIdRef?.current
-      && messageId >= memoFirstUnreadIdRef.current
-    ) {
+      && messageId >= memoFirstUnreadIdRef.current,
+    );
+
+    let unreadMentionIds: number[] = [];
+    if (message.hasUnreadMention) {
+      unreadMentionIds = [messageId];
+    }
+
+    if (album) {
+      unreadMentionIds = album.messages.filter((msg) => msg.hasUnreadMention).map((msg) => msg.id);
+    }
+
+    // Most messages have nothing to mark, so they skip the layout read
+    if (!shouldMarkTypingDraftRead && !hasUnreadReaction && !hasUnreadPollVote && !unreadMentionIds.length) return;
+
+    const bottomMarker = bottomMarkerRef.current;
+    if (!bottomMarker || !isElementInViewport(bottomMarker)) return;
+
+    if (shouldMarkTypingDraftRead) {
       markMessageListRead({ maxId: messageId });
     }
 
@@ -1109,15 +1124,6 @@ const Message = ({
 
     if (hasUnreadPollVote) {
       markPollVotesRead({ chatId, messageIds: [messageId] });
-    }
-
-    let unreadMentionIds: number[] = [];
-    if (message.hasUnreadMention) {
-      unreadMentionIds = [messageId];
-    }
-
-    if (album) {
-      unreadMentionIds = album.messages.filter((msg) => msg.hasUnreadMention).map((msg) => msg.id);
     }
 
     if (unreadMentionIds.length) {
@@ -2239,7 +2245,7 @@ export default memo(withGlobal<OwnProps>(
     const isChannel = chat && isChatChannel(chat);
     const isGroup = chat && isChatGroup(chat);
     const chatFullInfo = !isChatWithUser ? selectChatFullInfo(global, chatId) : undefined;
-    const { adminMembersById, members, boostsApplied } = chatFullInfo || {};
+    const { boostsApplied } = chatFullInfo || {};
     const webPageStoryData = webPage?.story;
     const webPageStory = webPageStoryData
       ? selectPeerStory(global, webPageStoryData.peerId, webPageStoryData.id)
@@ -2253,9 +2259,7 @@ export default memo(withGlobal<OwnProps>(
     const botSender = viaBotId ? selectUser(global, viaBotId) : undefined;
     const ephemeralBot = message.ephemeralBotId ? selectUser(global, message.ephemeralBotId) : undefined;
     const guestFromSender = guestChatViaId ? selectPeer(global, guestChatViaId) : undefined;
-    const senderChatMember = sender?.id
-      ? (adminMembersById?.[sender?.id] || members?.find((member) => member.userId === sender?.id))
-      : undefined;
+    const senderChatMember = sender?.id && chatFullInfo ? selectChatMember(global, chatId, sender.id) : undefined;
 
     const replyInfo = getMessageReplyInfo(message) || getEphemeralReplyInfo(message);
     const replyToMsgId = replyInfo?.replyToMsgId;

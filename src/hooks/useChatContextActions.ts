@@ -1,22 +1,25 @@
-import { useCallback, useMemo } from '../lib/teact/teact';
+import { useMemo } from '../lib/teact/teact';
 import { getActions } from '../global';
 
+import type { ApiChat, ApiUser } from '../api/types';
 import type { MenuItemContextAction } from '../components/ui/ListItem';
 import type { GlobalState } from '../global/types';
-import { type ApiChat, type ApiUser, MAIN_THREAD_ID } from '../api/types';
+import type { ThreadReadState } from '../types';
 
 import { ARCHIVED_FOLDER_ID, SERVICE_NOTIFICATIONS_USER_ID } from '../config';
 import {
   getCanDeleteChat, isChatArchived, isChatChannel, isChatCommunity, isChatGroup,
 } from '../global/helpers';
 import { selectChat, selectIsChatPinned } from '../global/selectors';
-import { selectThreadReadState } from '../global/selectors/threads';
 import { IS_TAURI } from '../util/browser/globalEnvironment';
 import { IS_OPEN_IN_NEW_TAB_SUPPORTED } from '../util/browser/windowEnvironment';
 import { isUserId } from '../util/entities/ids';
-import { buildCollectionByCallback, compact } from '../util/iteratees';
-import useSelector, { useShallowSelector } from './data/useSelector';
+import { compact } from '../util/iteratees';
+import useSelector from './data/useSelector';
 import useLang from './useLang';
+
+// Rows without a value to select share one selector instead of each running its own on every global update
+const selectNothing = () => undefined;
 
 const useChatContextActions = ({
   chat,
@@ -29,7 +32,8 @@ const useChatContextActions = ({
   currentUserId,
   isPreview,
   isInCommunityPanel,
-  topicIds,
+  chatReadState,
+  topicsReadStates,
   handleDelete,
   handleMute,
   handleUnmute,
@@ -46,7 +50,8 @@ const useChatContextActions = ({
   currentUserId?: string;
   isPreview?: boolean;
   isInCommunityPanel?: boolean;
-  topicIds?: number[];
+  chatReadState?: ThreadReadState;
+  topicsReadStates?: Record<number, ThreadReadState | undefined>;
   handleDelete?: NoneToVoidFunction;
   handleMute?: NoneToVoidFunction;
   handleUnmute?: NoneToVoidFunction;
@@ -68,31 +73,21 @@ const useChatContextActions = ({
   const { isSelf } = user || {};
   const isServiceNotifications = user?.id === SERVICE_NOTIFICATIONS_USER_ID;
 
-  const topicsReadStateSelector = useCallback((global: GlobalState) => {
-    if (!chat?.id) return undefined;
-    return buildCollectionByCallback(topicIds || [], (tId) => (
-      [tId, selectThreadReadState(global, chat?.id, tId)]
-    ));
-  }, [chat?.id, topicIds]);
-  const topicsReadStates = useShallowSelector(topicsReadStateSelector);
-
-  const chatReadStateSelector = useCallback((global: GlobalState) => {
-    if (!chat?.id) return undefined;
-    return selectThreadReadState(global, chat.id, MAIN_THREAD_ID);
-  }, [chat?.id]);
-  const chatReadState = useSelector(chatReadStateSelector);
-
-  const isLinkedCommunityCollapsedSelector = useCallback((global: GlobalState) => {
-    const communityId = chat?.linkedCommunityId;
-    return Boolean(communityId && selectChat(global, communityId)?.isCollapsedInDialogs);
-  }, [chat?.linkedCommunityId]);
+  const linkedCommunityId = chat?.linkedCommunityId;
+  const isLinkedCommunityCollapsedSelector = useMemo(() => {
+    if (!linkedCommunityId) return selectNothing;
+    return (global: GlobalState) => Boolean(selectChat(global, linkedCommunityId)?.isCollapsedInDialogs);
+  }, [linkedCommunityId]);
   const isLinkedCommunityCollapsed = useSelector(isLinkedCommunityCollapsedSelector);
 
-  const isResolvedPinnedSelector = useCallback((global: GlobalState) => {
-    if (isPinned !== undefined || !isInCommunityPanel || !chat) return isPinned;
-    return selectIsChatPinned(global, chat.id, isChatArchived(chat) ? ARCHIVED_FOLDER_ID : undefined);
-  }, [chat, isInCommunityPanel, isPinned]);
-  const isResolvedPinned = useSelector(isResolvedPinnedSelector);
+  const pinnedChatId = isPinned === undefined && isInCommunityPanel ? chat?.id : undefined;
+  const pinnedFolderId = chat && isChatArchived(chat) ? ARCHIVED_FOLDER_ID : undefined;
+  const isPinnedInFolderSelector = useMemo(() => {
+    if (!pinnedChatId) return selectNothing;
+    return (global: GlobalState) => selectIsChatPinned(global, pinnedChatId, pinnedFolderId);
+  }, [pinnedChatId, pinnedFolderId]);
+  const isPinnedInFolder = useSelector(isPinnedInFolderSelector);
+  const isResolvedPinned = isPinned ?? isPinnedInFolder;
 
   const deleteTitle = useMemo(() => {
     if (!chat) return undefined;

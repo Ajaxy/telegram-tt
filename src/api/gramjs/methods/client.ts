@@ -57,6 +57,7 @@ import { processAndUpdateEntities, processMessageAndUpdateThreadInfo } from '../
 import {
   getDifference,
   init as initUpdatesManager,
+  processResponseUpdate,
   processUpdate,
   requestChannelDifference as requestChannelDifferenceFromUpdates,
   reset as resetUpdatesManager,
@@ -381,7 +382,7 @@ export async function invokeRequest<T extends GramJs.AnyRequest>(
     }
 
     if (!shouldIgnoreUpdates && isResponseUpdate(result)) {
-      processUpdate(result);
+      processResponseUpdate(result);
     }
 
     return shouldReturnTrue ? result && true : result;

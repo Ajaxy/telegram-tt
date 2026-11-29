@@ -598,7 +598,7 @@ const MessageListContent = ({
         onMouseDown={preventMessageInputBlur}
         onClick={areDatesClickable ? () => openHistoryCalendar({ selectedAt: dateGroup.datetime }) : undefined}
       >
-        <span dir="auto">
+        <span className="sticky-date-text" dir="auto">
           {isSchedule && dateGroup.originalDate === SCHEDULED_WHEN_ONLINE && (
             lang('MessageScheduledUntilOnline')
           )}

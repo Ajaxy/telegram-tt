@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from '../../../../lib/teact/teact';
+import { useMemo } from '../../../../lib/teact/teact';
 
 import type { ApiChat, ApiCommunityLinkedPeer, ApiMessage } from '../../../../api/types';
 import type { GlobalState } from '../../../../global/types';
@@ -15,21 +15,24 @@ export type CommunityMember = {
   isUnread?: boolean;
 };
 
+// Chats that are not communities share one selector instead of each running its own on every global update
+const selectNoPeers = () => undefined;
+
 // The previewed chat comes first in the subtitle; the badge counts all unread joined chats
 export default function useCommunityMembers(linkedPeers?: ApiCommunityLinkedPeer[]) {
-  const peersSelector = useCallback((global: GlobalState) => (
-    linkedPeers?.map(({ peerId }) => selectChat(global, peerId))
-  ), [linkedPeers]);
+  const peersSelector = useMemo(() => (linkedPeers ? (global: GlobalState) => (
+    linkedPeers.map(({ peerId }) => selectChat(global, peerId))
+  ) : selectNoPeers), [linkedPeers]);
   const peers = useShallowSelector(peersSelector);
 
-  const lastMessagesSelector = useCallback((global: GlobalState) => (
-    linkedPeers?.map(({ peerId }) => selectChatLastMessage(global, peerId))
-  ), [linkedPeers]);
+  const lastMessagesSelector = useMemo(() => (linkedPeers ? (global: GlobalState) => (
+    linkedPeers.map(({ peerId }) => selectChatLastMessage(global, peerId))
+  ) : selectNoPeers), [linkedPeers]);
   const lastMessages = useShallowSelector(lastMessagesSelector);
 
-  const unreadFlagsSelector = useCallback((global: GlobalState) => (
-    linkedPeers?.map(({ peerId }) => selectIsChatUnread(global, peerId))
-  ), [linkedPeers]);
+  const unreadFlagsSelector = useMemo(() => (linkedPeers ? (global: GlobalState) => (
+    linkedPeers.map(({ peerId }) => selectIsChatUnread(global, peerId))
+  ) : selectNoPeers), [linkedPeers]);
   const unreadFlags = useShallowSelector(unreadFlagsSelector);
 
   return useMemo(() => {

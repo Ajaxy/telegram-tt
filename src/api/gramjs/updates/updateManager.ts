@@ -56,6 +56,7 @@ let invoke: typeof invokeRequest;
 let isInited = false;
 
 let seqTimeout: number | undefined;
+let responseWithProcessedEntities: Update | undefined;
 const CHANNEL_SCHEDULERS = new Map<string, ChannelScheduler>();
 const OPENED_CHANNEL_IDS = new Set<string>();
 
@@ -76,6 +77,18 @@ export function applyState(state: State) {
   localDb.commonBoxState.date = state.date;
   localDb.commonBoxState.pts = state.pts;
   localDb.commonBoxState.qts = state.qts;
+}
+
+// `invokeRequest` processes the entities of a response as soon as it arrives, so applying the response
+// in the same call skips that pass. A response left queued on a seq gap keeps it, since pushed updates
+// may overwrite its entities meanwhile.
+export function processResponseUpdate(update: Update) {
+  responseWithProcessedEntities = update;
+  try {
+    processUpdate(update);
+  } finally {
+    responseWithProcessedEntities = undefined;
+  }
 }
 
 export function processUpdate(update: Update, isFromDifference?: boolean, shouldOnlySave?: boolean) {
@@ -167,7 +180,11 @@ function applyUpdate(updateObject: SeqUpdate | PtsUpdate) {
   }
 
   if (updateObject instanceof GramJs.UpdatesCombined || updateObject instanceof GramJs.Updates) {
-    processAndUpdateEntities(updateObject);
+    if (updateObject !== responseWithProcessedEntities) {
+      // An older queued update applied first overwrites the entities of the response, which then needs its pass
+      responseWithProcessedEntities = undefined;
+      processAndUpdateEntities(updateObject);
+    }
     const entities = (updateObject.users as Entity[]).concat(updateObject.chats);
 
     updateObject.updates.forEach((update) => {

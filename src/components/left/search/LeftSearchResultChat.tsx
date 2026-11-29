@@ -2,7 +2,8 @@ import { memo, useCallback } from '@teact';
 import { getActions, withGlobal } from '../../../global';
 
 import type { ApiChat, ApiUser } from '../../../api/types';
-import { StoryViewerOrigin } from '../../../types';
+import { MAIN_THREAD_ID } from '../../../api/types';
+import { StoryViewerOrigin, type ThreadReadState } from '../../../types';
 
 import { UNMUTE_TIMESTAMP } from '../../../config';
 import { getIsChatMuted } from '../../../global/helpers/notifications';
@@ -14,6 +15,7 @@ import {
   selectTopicsInfo,
   selectUser,
 } from '../../../global/selectors';
+import { selectThreadReadState } from '../../../global/selectors/threads';
 import { isUserId } from '../../../util/entities/ids';
 import { extractCurrentThemeParams } from '../../../util/themeStyle';
 
@@ -22,6 +24,7 @@ import useFlag from '../../../hooks/useFlag';
 import useLang from '../../../hooks/useLang';
 import useLastCallback from '../../../hooks/useLastCallback';
 import useSelectWithEnter from '../../../hooks/useSelectWithEnter';
+import useTopicsReadStates from '../main/hooks/useTopicsReadStates';
 
 import GroupChatInfo from '../../common/GroupChatInfo';
 import PrivateChatInfo from '../../common/PrivateChatInfo';
@@ -41,6 +44,7 @@ type StateProps = {
   chat?: ApiChat;
   user?: ApiUser;
   listedTopicIds?: number[];
+  readState?: ThreadReadState;
   isPinned?: boolean;
   isMuted?: boolean;
   canChangeFolder?: boolean;
@@ -52,6 +56,7 @@ const LeftSearchResultChat = ({
   chat,
   user,
   listedTopicIds,
+  readState,
   isPinned,
   isMuted,
   canChangeFolder,
@@ -80,13 +85,16 @@ const LeftSearchResultChat = ({
     updateChatMutedState({ chatId, mutedUntil: UNMUTE_TIMESTAMP });
   });
 
+  const topicsReadStates = useTopicsReadStates(chatId, listedTopicIds);
+
   const contextActions = useChatContextActions({
     chat,
     user,
     isPinned,
     isMuted,
     canChangeFolder,
-    topicIds: listedTopicIds,
+    chatReadState: readState,
+    topicsReadStates,
     handleMute,
     handleUnmute,
     handleChatFolderChange,
@@ -193,6 +201,7 @@ export default memo(withGlobal<OwnProps>(
       isMuted,
       canChangeFolder: Boolean(global.chatFolders.orderedIds?.length),
       listedTopicIds,
+      readState: selectThreadReadState(global, chatId, MAIN_THREAD_ID),
     };
   },
 )(LeftSearchResultChat));

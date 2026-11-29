@@ -15,7 +15,7 @@ import type { GlobalState } from '../../../global/types';
 import type { ObserveFn } from '../../../hooks/useIntersectionObserver';
 import type { ChatAnimationTypes } from './hooks';
 import { MAIN_THREAD_ID } from '../../../api/types';
-import { StoryViewerOrigin, type TopicsInfo } from '../../../types';
+import { StoryViewerOrigin, type ThreadReadState, type TopicsInfo } from '../../../types';
 
 import { ALL_FOLDER_ID, UNMUTE_TIMESTAMP } from '../../../config';
 import {
@@ -42,7 +42,7 @@ import {
   selectUser,
   selectUserStatus,
 } from '../../../global/selectors';
-import { selectDraft, selectThreadLocalStateParam } from '../../../global/selectors/threads';
+import { selectDraft, selectThreadLocalStateParam, selectThreadReadState } from '../../../global/selectors/threads';
 import { IS_OPEN_IN_NEW_TAB_SUPPORTED } from '../../../util/browser/windowEnvironment';
 import buildClassName from '../../../util/buildClassName';
 import { formatCountdown } from '../../../util/dates/duration';
@@ -63,6 +63,7 @@ import { getPeerColorClass } from '../../../hooks/usePeerColor';
 import useShowTransitionDeprecated from '../../../hooks/useShowTransitionDeprecated';
 import useChatListEntry from './hooks/useChatListEntry';
 import useCommunityMembers from './hooks/useCommunityMembers';
+import useTopicsReadStates from './hooks/useTopicsReadStates';
 
 import Avatar from '../../common/Avatar';
 import DeleteChatModal from '../../common/DeleteChatModal';
@@ -104,6 +105,7 @@ type StateProps = {
   chat?: ApiChat;
   monoforumChannel?: ApiChat;
   topicsInfo?: TopicsInfo;
+  readState?: ThreadReadState;
   isMuted?: boolean;
   user?: ApiUser;
   isOnline?: boolean;
@@ -134,6 +136,7 @@ const Chat = ({
   animationType,
   isPinned,
   topicsInfo,
+  readState,
   observeIntersection,
   chat,
   monoforumChannel,
@@ -211,6 +214,7 @@ const Chat = ({
   const isCommunity = Boolean(chat && isChatCommunity(chat));
 
   const listedTopicIds = topicsInfo?.listedTopicIds;
+  const topicsReadStates = useTopicsReadStates(chatId, listedTopicIds);
   const shouldForceNonForumView = chat?.isBotForum && listedTopicIds && !listedTopicIds.length;
 
   const {
@@ -395,7 +399,8 @@ const Chat = ({
     currentUserId,
     isPreview,
     isInCommunityPanel,
-    topicIds: listedTopicIds,
+    chatReadState: readState,
+    topicsReadStates,
   });
 
   const isIntersecting = useIsIntersecting(ref, isForum || isCommunity ? observeIntersection : undefined);
@@ -502,6 +507,9 @@ const Chat = ({
           </div>
           <ChatBadge
             chat={chat}
+            readState={readState}
+            topicsInfo={topicsInfo}
+            topicsReadStates={topicsReadStates}
             isMuted={isMuted}
             shouldShowOnlyMostImportant
             forceHidden={getIsForumPanelClosed}
@@ -553,6 +561,9 @@ const Chat = ({
           {!isPreview && (
             <ChatBadge
               chat={chat}
+              readState={readState}
+              topicsInfo={topicsInfo}
+              topicsReadStates={topicsReadStates}
               isPinned={isPinned}
               isMuted={isMuted}
               isSavedDialog={isSavedDialog}
@@ -652,6 +663,7 @@ export default memo(withGlobal<OwnProps>(
       withInterfaceAnimations: selectCanAnimateInterface(global),
       currentUserId: global.currentUserId!,
       topicsInfo,
+      readState: selectThreadReadState(global, chatId, MAIN_THREAD_ID),
       isSynced: global.isSynced,
       isAccountFrozen,
       monoforumChannel,

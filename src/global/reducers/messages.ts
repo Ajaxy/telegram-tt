@@ -1059,6 +1059,11 @@ export function replaceWebPage<T extends GlobalState>(
   webPageId: string,
   webPage: ApiWebPage,
 ) {
+  // Refetched entities are usually unchanged, and a new object would rerender every message that shows it
+  if (areDeepEqual(selectWebPage(global, webPageId), webPage)) {
+    return global;
+  }
+
   return {
     ...global,
     messages: {
@@ -1088,7 +1093,7 @@ export function updatePoll<T extends GlobalState>(
     ...pollUpdate,
     results,
   } satisfies ApiMessagePoll;
-  if (!updatedPoll.summary?.id) {
+  if (!updatedPoll.summary?.id || areDeepEqual<ApiMessagePoll | undefined>(poll, updatedPoll)) {
     return global;
   }
 
