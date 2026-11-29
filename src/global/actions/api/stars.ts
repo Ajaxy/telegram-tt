@@ -4,21 +4,32 @@ import type {
   ApiSavedStarGift,
   ApiStarGiftAttribute,
   ApiStarGiftUnique,
+  ApiTonAmount,
 } from '../../../api/types';
+import type { RegularLangKey } from '../../../types/language';
+import type { RegularLangFnParameters } from '../../../util/localization';
+import type { RequiredGlobalActions } from '../../index';
 import type { ActionReturnType } from '../../types';
 
 import {
   DEFAULT_RESALE_GIFTS_FILTER_OPTIONS,
+  GIFT_PASSWORD_ERRORS,
   STARS_CURRENCY_CODE,
   TON_CURRENCY_CODE,
 } from '../../../config';
 import { getCurrentTabId } from '../../../util/establishMultitabRole';
+import { formatTonShortFromNanos } from '../../../util/formatCurrency';
 import { buildCollectionByCallback, buildCollectionByKey } from '../../../util/iteratees';
+import { getTranslationFn } from '../../../util/localization';
+import { formatTonNumber } from '../../../util/localization/format';
+import { pause } from '../../../util/schedulers';
 import { getServerTime } from '../../../util/serverTime';
 import { callApi } from '../../../api/gramjs';
 import { preloadGiftAttributeStickers } from '../../../components/common/helpers/gifts';
 import { RESALE_GIFTS_LIMIT } from '../../../limits';
-import { areInputSavedGiftsEqual, getRequestInputSavedStarGift } from '../../helpers/payments';
+import {
+  areInputSavedGiftsEqual, buildLocalTonWithdrawalId, getIsTonWithdrawal, getRequestInputSavedStarGift,
+} from '../../helpers/payments';
 import { addActionHandler, getGlobal, getPromiseActions, setGlobal } from '../../index';
 import {
   appendStarsSubscriptions,
@@ -26,6 +37,7 @@ import {
   removePeerSavedGift,
   replaceGiftAuction,
   replacePeerSavedGifts,
+  replaceTonWithdrawal,
   updateChats,
   updatePeerFullInfo,
   updatePeerStarGiftCollections,
@@ -50,6 +62,24 @@ import {
 } from '../../selectors';
 
 const loadingQrCodeGiftsKeys = new Set<string>();
+
+const GRAM_WITHDRAW_ERROR_KEYS: Record<string, RegularLangKey> = {
+  AVAILABLE_BALANCE_TOO_SMALL: 'GramWithdrawNothing',
+  AMOUNT_TOO_SMALL: 'GramWithdrawNothing',
+  API_WITHDRAWAL_FEATURE_DISABLED: 'GramWithdrawUnavailable',
+  FEATURE_DISABLED: 'GramWithdrawUnavailable',
+  STARS_REVENUE_ONLY_TON: 'GramWithdrawOnlyTon',
+  WALLET_CREATING: 'ErrorWalletCreating',
+  WALLET_UNAVAILABLE: 'WalletUnavailable',
+  PASSWORD_MISSING: 'GramWithdrawNoPassword',
+};
+const GRAM_WITHDRAWAL_FIRST_CHECK_DELAY = 1000;
+const GRAM_WITHDRAWAL_CHECK_INTERVAL = 4000;
+const GRAM_WITHDRAWAL_TRACKING_DURATION = 600;
+const GRAM_WITHDRAWAL_DATE_MARGIN = 120;
+const GRAM_WITHDRAWAL_HISTORY_LIMIT = 10;
+
+let lastGramWithdrawalTrackingId = 0;
 
 addActionHandler('loadStarStatus', async (global): Promise<void> => {
   const currentStarsStatus = global.stars;
@@ -115,6 +145,196 @@ addActionHandler('loadStarStatus', async (global): Promise<void> => {
 
   setGlobal(global);
 });
+
+addActionHandler('checkGramWithdrawal', async (global, actions, payload): Promise<void> => {
+  const { tabId = getCurrentTabId() } = payload || {};
+
+  const modal = selectTabState(global, tabId).starsBalanceModal;
+  if (!modal || modal.isWithdrawalChecking) return;
+
+  const checkingModal = { ...modal, isWithdrawalChecking: true };
+  global = updateTabState(global, { starsBalanceModal: checkingModal }, tabId);
+  setGlobal(global);
+
+  const availableBalance = await callApi('fetchTonAvailableBalance');
+
+  global = getGlobal();
+
+  // The screen may have been closed, and opened again, during the request
+  if (selectTabState(global, tabId).starsBalanceModal !== checkingModal) return;
+
+  global = updateTabState(global, {
+    starsBalanceModal: { ...checkingModal, isWithdrawalChecking: undefined },
+  }, tabId);
+  setGlobal(global);
+
+  if (!availableBalance) {
+    actions.showNotification({ message: { key: 'GramWithdrawError' }, tabId });
+    return;
+  }
+
+  if (!availableBalance.amount) {
+    actions.showNotification({ message: { key: 'GramWithdrawNothing' }, tabId });
+    return;
+  }
+
+  actions.openGramWithdrawModal({ amount: availableBalance, tabId });
+});
+
+addActionHandler('withdrawGramEarnings', async (global, actions, payload): Promise<void> => {
+  const { password, tabId = getCurrentTabId() } = payload;
+
+  let modal = selectTabState(global, tabId).gramWithdrawModal;
+  if (!modal) return;
+
+  const { amount } = modal;
+
+  global = updateTabState(global, {
+    gramWithdrawModal: {
+      ...modal,
+      isLoading: true,
+      errorKey: undefined,
+      passwordErrorKey: undefined,
+    },
+  }, tabId);
+  setGlobal(global);
+
+  const baseline = await callApi('fetchStarsTransactions', {
+    isTon: true,
+    isOutbound: true,
+    limit: GRAM_WITHDRAWAL_HISTORY_LIMIT,
+    shouldIgnoreErrors: true,
+  });
+
+  global = getGlobal();
+  const knownTransactionIds = new Set([
+    ...(global.ton?.history.all?.transactions || []),
+    ...(baseline?.history || []),
+  ].map(({ id }) => id));
+  const sentAt = getServerTime();
+  const result = await callApi('withdrawTonRevenueToWallet', { password });
+
+  global = getGlobal();
+
+  // The dialog may have been closed, and opened again, during the request
+  modal = selectTabState(global, tabId).gramWithdrawModal;
+  const isOwnModal = modal?.amount === amount;
+
+  if (result === true) {
+    if (isOwnModal) actions.closeGramWithdrawModal({ tabId });
+    trackGramWithdrawal(actions, amount, sentAt, knownTransactionIds, tabId);
+    return;
+  }
+
+  if (!modal || !isOwnModal) return;
+
+  const error = result || undefined;
+  const errorKey = getGramWithdrawErrorKey(error);
+  const isPasswordError = Boolean(error?.errorMessage && GIFT_PASSWORD_ERRORS.has(error.errorMessage));
+
+  global = updateTabState(global, {
+    gramWithdrawModal: {
+      ...modal,
+      isLoading: false,
+      errorKey: isPasswordError ? undefined : errorKey,
+      passwordErrorKey: isPasswordError ? errorKey : undefined,
+    },
+  }, tabId);
+  setGlobal(global);
+});
+
+function getGramWithdrawErrorKey(
+  error?: { errorMessage?: string; messageKey: RegularLangFnParameters },
+): RegularLangFnParameters {
+  const key = error?.errorMessage && GRAM_WITHDRAW_ERROR_KEYS[error.errorMessage];
+  if (key) return { key };
+
+  return error && error.messageKey.key !== 'ErrorUnexpectedMessage' ? error.messageKey : { key: 'GramWithdrawError' };
+}
+
+async function trackGramWithdrawal(
+  actions: RequiredGlobalActions,
+  amount: ApiTonAmount,
+  sentAt: number,
+  knownTransactionIds: Set<string | undefined>,
+  tabId: number,
+) {
+  const trackingId = ++lastGramWithdrawalTrackingId;
+  const localId = buildLocalTonWithdrawalId(trackingId);
+
+  let global = getGlobal();
+  global = replaceTonWithdrawal(global, localId, {
+    id: localId,
+    amount: { currency: TON_CURRENCY_CODE, amount: -amount.amount },
+    date: sentAt,
+    peer: { type: 'fragment' },
+    isPending: true,
+  });
+  setGlobal(global);
+
+  let delay = GRAM_WITHDRAWAL_FIRST_CHECK_DELAY;
+
+  while (getServerTime() - sentAt < GRAM_WITHDRAWAL_TRACKING_DURATION) {
+    await pause(delay);
+    delay = GRAM_WITHDRAWAL_CHECK_INTERVAL;
+
+    const result = await callApi('fetchStarsTransactions', {
+      isTon: true,
+      isOutbound: true,
+      limit: GRAM_WITHDRAWAL_HISTORY_LIMIT,
+      shouldIgnoreErrors: true,
+    });
+    if (trackingId !== lastGramWithdrawalTrackingId) break;
+    if (!result) continue;
+
+    global = getGlobal();
+    if (result.balance.amount !== global.ton?.balance.amount) {
+      global = updateStarsBalance(global, result.balance);
+    }
+
+    const withdrawal = result.history?.filter(getIsTonWithdrawal).find(({ id, date }) => (
+      id && !knownTransactionIds.has(id) && date >= sentAt - GRAM_WITHDRAWAL_DATE_MARGIN
+    ));
+    if (!withdrawal || withdrawal.isPending) {
+      setGlobal(global);
+      continue;
+    }
+
+    global = replaceTonWithdrawal(global, localId, withdrawal);
+    setGlobal(global);
+
+    actions.loadWalletState();
+    actions.loadWalletTransactions({ shouldRefresh: true });
+
+    if (withdrawal.hasFailed) {
+      actions.showNotification({
+        title: { key: 'WalletSendFailedTitle' },
+        message: { key: 'GramWithdrawError' },
+        tabId,
+      });
+      return;
+    }
+
+    const nanos = -withdrawal.amount.amount;
+    actions.showNotification({
+      title: {
+        key: 'GramWithdrawSent',
+        variables: { amount: formatTonNumber(getTranslationFn(), nanos, true) },
+        options: { pluralValue: Number(formatTonShortFromNanos(nanos)) },
+      },
+      message: { key: 'GramWithdrawSentText' },
+      actionText: { key: 'Open' },
+      action: { action: 'openWalletModal', payload: { tabId } },
+      tabId,
+    });
+
+    return;
+  }
+
+  global = getGlobal();
+  global = replaceTonWithdrawal(global, localId);
+  setGlobal(global);
+}
 
 addActionHandler('loadStarsTransactions', async (global, actions, payload): Promise<void> => {
   const { type, isTon } = payload;

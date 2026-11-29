@@ -396,6 +396,7 @@
     "payments.getUniqueStarGiftValueInfo",
     "payments.getStarGiftWithdrawalUrl",
     "payments.withdrawStarGift",
+    "payments.withdrawStarsRevenueToWallet",
     "payments.toggleStarGiftsPinnedToTop",
     "payments.getResaleStarGifts",
     "payments.updateStarGiftPrice",

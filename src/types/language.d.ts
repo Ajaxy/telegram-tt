@@ -2105,6 +2105,13 @@ export interface LangPair {
   'ButtonTopUpViaFragment': undefined;
   'GramEarningsText': undefined;
   'GramGiftReceived': undefined;
+  'GramEarningsWithdraw': undefined;
+  'GramWithdrawNothing': undefined;
+  'GramWithdrawError': undefined;
+  'GramWithdrawUnavailable': undefined;
+  'GramWithdrawOnlyTon': undefined;
+  'GramWithdrawNoPassword': undefined;
+  'GramWithdrawSentText': undefined;
   'MediaSpoilerSensitive': undefined;
   'TextSensitiveModal': undefined;
   'ButtonSensitiveView': undefined;
@@ -5396,6 +5403,10 @@ export interface LangPairWithVariables<V = LangVariable> {
   'MessageActionPollDeleteAnswerYou': {
     'option': V;
   };
+  'GramWithdrawText': {
+    'settings': V;
+    'money': V;
+  };
   'TitleSensitiveModal': {
     'years': V;
   };
@@ -6534,6 +6545,12 @@ export interface LangPairPluralWithVariables<V = LangVariable> {
   };
   'HintTodoListTasksCount2': {
     'count': V;
+  };
+  'GramWithdrawTitle': {
+    'amount': V;
+  };
+  'GramWithdrawSent': {
+    'amount': V;
   };
   'TextAgeVerificationModal': {
     'count': V;
@@ -8216,6 +8233,11 @@ export interface LangKeyGroups {
       | 'MessageActionPollDeleteAnswerYou';
     variables: 'option';
   };
+  'money,settings': {
+    keys:
+      | 'GramWithdrawText';
+    variables: 'money' | 'settings';
+  };
   'years': {
     keys:
       | 'TitleSensitiveModal'
@@ -8720,7 +8742,9 @@ export interface LangPluralKeyGroups {
       | 'GiftInfoConvert'
       | 'StarsAmountText'
       | 'ActionGiftStarsTitle'
-      | 'GramAmountText';
+      | 'GramAmountText'
+      | 'GramWithdrawTitle'
+      | 'GramWithdrawSent';
     variables: 'amount';
   };
   'amount,peer': {

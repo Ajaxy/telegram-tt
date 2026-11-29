@@ -680,6 +680,62 @@ addActionHandler('clearGiftMoveToWalletError', (global, actions, payload): Actio
   }, tabId);
 });
 
+addActionHandler('openGramWithdrawModal', (global, actions, payload): ActionReturnType => {
+  const { amount, tabId = getCurrentTabId() } = payload;
+
+  actions.loadPasswordInfo();
+
+  return updateTabState(global, {
+    gramWithdrawModal: {
+      amount,
+    },
+  }, tabId);
+});
+
+addTabStateResetterAction('closeGramWithdrawModal', 'gramWithdrawModal');
+
+addActionHandler('openGramWithdrawPasswordStep', (global, actions, payload): ActionReturnType => {
+  const { tabId = getCurrentTabId() } = payload || {};
+  const gramWithdrawModal = selectTabState(global, tabId).gramWithdrawModal;
+  if (!gramWithdrawModal) return undefined;
+
+  return updateTabState(global, {
+    gramWithdrawModal: {
+      ...gramWithdrawModal,
+      isPasswordStep: true,
+    },
+  }, tabId);
+});
+
+addActionHandler('closeGramWithdrawPasswordStep', (global, actions, payload): ActionReturnType => {
+  const { tabId = getCurrentTabId() } = payload || {};
+  const gramWithdrawModal = selectTabState(global, tabId).gramWithdrawModal;
+  if (!gramWithdrawModal) return undefined;
+
+  return updateTabState(global, {
+    gramWithdrawModal: {
+      ...gramWithdrawModal,
+      isPasswordStep: undefined,
+      errorKey: undefined,
+      passwordErrorKey: undefined,
+    },
+  }, tabId);
+});
+
+addActionHandler('clearGramWithdrawError', (global, actions, payload): ActionReturnType => {
+  const { tabId = getCurrentTabId() } = payload || {};
+  const gramWithdrawModal = selectTabState(global, tabId).gramWithdrawModal;
+  if (!gramWithdrawModal) return undefined;
+
+  return updateTabState(global, {
+    gramWithdrawModal: {
+      ...gramWithdrawModal,
+      errorKey: undefined,
+      passwordErrorKey: undefined,
+    },
+  }, tabId);
+});
+
 addActionHandler('openGiftStatusInfoModal', (global, actions, payload): ActionReturnType => {
   const { emojiStatus, tabId = getCurrentTabId() } = payload || {};
 

@@ -1,0 +1,17 @@
+.root {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 1.5em;
+  height: 1.5em;
+  border-radius: 50%;
+
+  color: var(--color-white);
+
+  background-image: linear-gradient(180deg, #70a7db, #408acf);
+}
+
+.icon {
+  font-size: 1em;
+}

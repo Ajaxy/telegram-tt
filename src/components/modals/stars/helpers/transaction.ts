@@ -2,10 +2,16 @@ import type { ApiStarsTransaction, ApiTypeCurrencyAmount } from '../../../../api
 import type { LangFn } from '../../../../util/localization';
 
 import { STARS_CURRENCY_CODE, TON_CURRENCY_CODE } from '../../../../config';
-import { buildStarsTransactionCustomPeer, shouldUseCustomPeer } from '../../../../global/helpers/payments';
+import {
+  buildStarsTransactionCustomPeer, getIsTonWithdrawal, shouldUseCustomPeer,
+} from '../../../../global/helpers/payments';
 import { formatPercent } from '../../../../util/text/textFormat';
 
 export function getTransactionTitle(lang: LangFn, transaction: ApiStarsTransaction) {
+  if (getIsTonWithdrawal(transaction)) {
+    return lang('WalletTransactionWithdrawal');
+  }
+
   if (transaction.paidMessages) {
     return lang(
       'PaidMessageTransaction',

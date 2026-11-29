@@ -92,6 +92,7 @@ import StarsBalanceModal from './stars/StarsBalanceModal.async';
 import StarsPaymentModal from './stars/StarsPaymentModal.async';
 import StarsSubscriptionModal from './stars/subscription/StarsSubscriptionModal.async';
 import StarsTransactionInfoModal from './stars/transaction/StarsTransactionModal.async';
+import GramWithdrawModal from './stars/withdraw/GramWithdrawModal.async';
 import StealthModeModal from './storyStealthMode/StealthModeModal.async';
 import SuggestedPostApprovalModal from './suggestedPostApproval/SuggestedPostApprovalModal.async';
 import SuggestedStatusModal from './suggestedStatus/SuggestedStatusModal.async';
@@ -117,6 +118,7 @@ type ModalKey = keyof Pick<TabState,
   'reportAdModal' |
   'reportModal' |
   'starsBalanceModal' |
+  'gramWithdrawModal' |
   'walletModal' |
   'walletCardModal' |
   'starsPayment' |
@@ -268,6 +270,7 @@ const LEGACY_MODALS: LegacyModalRegistry = {
   collectibleInfoModal: CollectibleInfoModal,
   starsPayment: StarsPaymentModal,
   starsBalanceModal: StarsBalanceModal,
+  gramWithdrawModal: GramWithdrawModal,
   walletModal: WalletModal,
   walletCardModal: WalletCardModal,
   starsTransactionModal: StarsTransactionInfoModal,

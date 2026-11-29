@@ -9,6 +9,7 @@ import type {
   PaymentStep,
   ShippingOption,
   StarsSubscriptions,
+  StarsTransactionHistory,
   StarsTransactionType,
 } from '../../types';
 import type {
@@ -207,6 +208,51 @@ export function appendStarsTransactions<T extends GlobalState>(
       },
     },
   };
+}
+
+export function replaceTonWithdrawal<T extends GlobalState>(
+  global: T, id: string, transaction?: ApiStarsTransaction,
+): T {
+  const history = global.ton?.history;
+  if (history) {
+    global = {
+      ...global,
+      ton: {
+        ...global.ton!,
+        history: {
+          ...history,
+          all: replaceTransaction(history.all, id, transaction),
+          outbound: replaceTransaction(history.outbound, id, transaction),
+        },
+      },
+    };
+  }
+
+  Object.values(global.byTabId).forEach(({ id: tabId, starsTransactionModal }) => {
+    const openedId = starsTransactionModal?.transaction.id;
+    if (!openedId || (openedId !== id && openedId !== transaction?.id)) return;
+
+    global = updateTabState(global, {
+      starsTransactionModal: transaction ? { transaction } : undefined,
+    }, tabId);
+  });
+
+  return global;
+}
+
+function replaceTransaction(
+  list: StarsTransactionHistory[StarsTransactionType], id: string, transaction?: ApiStarsTransaction,
+) {
+  if (!list) return list;
+
+  const getIsReplaced = ({ id: currentId }: ApiStarsTransaction) => (
+    currentId !== undefined && (currentId === id || currentId === transaction?.id)
+  );
+  const index = list.transactions.findIndex(getIsReplaced);
+  const transactions = list.transactions.filter((current) => !getIsReplaced(current));
+  if (transaction) transactions.splice(Math.max(index, 0), 0, transaction);
+
+  return { ...list, transactions };
 }
 
 export function appendStarsSubscriptions<T extends GlobalState>(

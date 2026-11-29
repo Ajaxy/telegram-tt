@@ -70,6 +70,7 @@ import type {
   ApiStickerSetInfo,
   ApiThemeParameters,
   ApiTodoItem,
+  ApiTonAmount,
   ApiTonConnectConnectRequest,
   ApiTopPeerCategory,
   ApiTypeCurrencyAmount,
@@ -3607,6 +3608,13 @@ export interface ActionPayloads {
   closeGiftMoveToWalletPasswordStep: WithTabId | undefined;
   clearGiftMoveToWalletError: WithTabId | undefined;
   closeGiftMoveToWalletModal: WithTabId | undefined;
+  openGramWithdrawModal: {
+    amount: ApiTonAmount;
+  } & WithTabId;
+  openGramWithdrawPasswordStep: WithTabId | undefined;
+  closeGramWithdrawPasswordStep: WithTabId | undefined;
+  clearGramWithdrawError: WithTabId | undefined;
+  closeGramWithdrawModal: WithTabId | undefined;
   openGiftStatusInfoModal: {
     emojiStatus: ApiEmojiStatusCollectible;
   } & WithTabId;
@@ -3674,6 +3682,10 @@ export interface ActionPayloads {
   moveGiftToWallet: {
     shouldKeepOnProfile?: boolean;
     password?: string;
+  } & WithTabId;
+  checkGramWithdrawal: WithTabId | undefined;
+  withdrawGramEarnings: {
+    password: string;
   } & WithTabId;
 
   openGiftTransferModal: {

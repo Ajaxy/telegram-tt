@@ -5,19 +5,18 @@ import type { TabState } from '../../../../global/types';
 import { SettingsScreens } from '../../../../types';
 
 import { selectWalletAddress } from '../../../../global/selectors';
-import buildClassName from '../../../../util/buildClassName';
 
 import useCurrentOrPrev from '../../../../hooks/useCurrentOrPrev';
 import useLang from '../../../../hooks/useLang';
 import useLastCallback from '../../../../hooks/useLastCallback';
 
 import GiftMoveDestination, { type GiftMoveDestinationStep } from '../../../common/gift/GiftMoveDestination';
-import PasswordForm from '../../../common/PasswordForm';
+import PasswordStep from '../../../common/PasswordStep';
+import PasswordStepTransition from '../../../common/PasswordStepTransition';
 import Button from '../../../ui/Button';
 import Checkbox from '../../../ui/Checkbox';
 import Modal from '../../../ui/Modal';
 import Spinner from '../../../ui/Spinner';
-import Transition from '../../../ui/Transition';
 import WalletAddressGroups from '../../wallet/WalletAddressGroups';
 
 import styles from './GiftMoveToWalletModal.module.scss';
@@ -26,8 +25,6 @@ export type OwnProps = {
   modal: TabState['giftMoveToWalletModal'];
 };
 
-const CONFIRM_SLIDE = 0;
-const PASSWORD_SLIDE = 1;
 const DESTINATION_PATH: GiftMoveDestinationStep[] = [
   { icon: 'hamburger' },
   { icon: 'gram-outline', labelKey: 'WalletMenuItem' },
@@ -36,12 +33,10 @@ const DESTINATION_PATH: GiftMoveDestinationStep[] = [
 
 type StateProps = {
   walletAddress?: string;
-  hasPassword?: boolean;
-  passwordHint?: string;
 };
 
 const GiftMoveToWalletModal = ({
-  modal, walletAddress, hasPassword, passwordHint,
+  modal, walletAddress,
 }: OwnProps & StateProps) => {
   const {
     closeGiftMoveToWalletModal,
@@ -54,7 +49,6 @@ const GiftMoveToWalletModal = ({
 
   const lang = useLang();
 
-  const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const [isKeepOnProfileChecked, setIsKeepOnProfileChecked] = useState(true);
 
   const isOpen = Boolean(modal);
@@ -132,38 +126,17 @@ const GiftMoveToWalletModal = ({
   }
 
   function renderPassword() {
-    if (!hasPassword) {
-      return (
-        <div className={styles.passwordSlide}>
-          <span className={styles.noPassword}>{lang('ErrorPasswordMissing')}</span>
-          <Button className={styles.bottomButton} onClick={handleSetUpPassword}>{lang('SetUp2FA')}</Button>
-        </div>
-      );
-    }
-
     return (
-      <div className={buildClassName(styles.passwordSlide, renderingModal?.errorKey && styles.withError)}>
-        <PasswordForm
-          className={styles.passwordForm}
-          shouldShowSubmit
-          placeholder={lang('CheckPasswordPlaceholder')}
-          error={renderingModal?.passwordErrorKey && lang.withRegular(renderingModal.passwordErrorKey)}
-          description={lang('CheckPasswordDescription')}
-          isLoading={renderingModal?.isLoading}
-          hint={passwordHint}
-          isPasswordVisible={isPasswordVisible}
-          shouldResetValue={isOpen}
-          submitLabel={lang('GiftMoveButton')}
-          onClearError={clearGiftMoveToWalletError}
-          onChangePasswordVisibility={setIsPasswordVisible}
-          onSubmit={handlePasswordSubmit}
-        />
-        {renderingModal?.errorKey && (
-          <p className={buildClassName(styles.error, styles.passwordError)}>
-            {lang.withRegular(renderingModal.errorKey)}
-          </p>
-        )}
-      </div>
+      <PasswordStep
+        submitLabel={lang('GiftMoveButton')}
+        error={renderingModal?.errorKey && lang.withRegular(renderingModal.errorKey)}
+        passwordError={renderingModal?.passwordErrorKey && lang.withRegular(renderingModal.passwordErrorKey)}
+        isLoading={renderingModal?.isLoading}
+        shouldResetValue={isOpen}
+        onClearError={clearGiftMoveToWalletError}
+        onSetUpPassword={handleSetUpPassword}
+        onSubmit={handlePasswordSubmit}
+      />
     );
   }
 
@@ -177,35 +150,17 @@ const GiftMoveToWalletModal = ({
       isSlim
       onClose={handleClose}
     >
-      <Transition
-        name="slideFade"
-        slideClassName={styles.slide}
-        activeKey={isPasswordStep ? PASSWORD_SLIDE : CONFIRM_SLIDE}
-        shouldRestoreHeight
-      >
+      <PasswordStepTransition isPasswordStep={isPasswordStep}>
         {isPasswordStep ? renderPassword() : renderConfirm()}
-      </Transition>
+      </PasswordStepTransition>
     </Modal>
   );
 };
 
 export default memo(withGlobal<OwnProps>(
   (global): Complete<StateProps> => {
-    const {
-      settings: {
-        byKey: {
-          hasPassword,
-        },
-      },
-      twoFaSettings: {
-        hint: passwordHint,
-      },
-    } = global;
-
     return {
       walletAddress: selectWalletAddress(global),
-      hasPassword,
-      passwordHint,
     };
   },
 )(GiftMoveToWalletModal));

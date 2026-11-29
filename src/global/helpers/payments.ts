@@ -6,6 +6,7 @@ import type {
   ApiRequestInputSavedStarGift,
   ApiStarsAmount,
   ApiStarsTransaction,
+  ApiTonAmount,
   ApiTypeCurrencyAmount,
 } from '../../api/types';
 import type { CustomPeer } from '../../types';
@@ -300,6 +301,23 @@ export function getRequestInputSavedStarGift<T extends GlobalState>(
   }
 
   return undefined;
+}
+
+const LOCAL_TON_WITHDRAWAL_ID_PREFIX = 'local-withdrawal-';
+
+export function buildLocalTonWithdrawalId(index: number) {
+  return `${LOCAL_TON_WITHDRAWAL_ID_PREFIX}${index}`;
+}
+
+export function getIsLocalTonWithdrawal(transaction: ApiStarsTransaction) {
+  return Boolean(transaction.id?.startsWith(LOCAL_TON_WITHDRAWAL_ID_PREFIX));
+}
+
+export function getIsTonWithdrawal(
+  transaction: ApiStarsTransaction,
+): transaction is ApiStarsTransaction & { amount: ApiTonAmount } {
+  return transaction.amount.currency === TON_CURRENCY_CODE && transaction.amount.amount < 0n
+    && transaction.peer.type === 'fragment';
 }
 
 export function shouldUseCustomPeer(transaction: ApiStarsTransaction) {

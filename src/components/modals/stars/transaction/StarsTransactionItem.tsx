@@ -11,6 +11,7 @@ import type { CustomPeer } from '../../../../types';
 import { NNBSP, STARS_CURRENCY_CODE, TON_CURRENCY_CODE } from '../../../../config';
 import { buildStarsTransactionCustomPeer,
   formatStarsTransactionAmount,
+  getIsTonWithdrawal,
   shouldUseCustomPeer } from '../../../../global/helpers/payments';
 import { getPeerTitle } from '../../../../global/helpers/peers';
 import { selectPeer } from '../../../../global/selectors';
@@ -31,6 +32,7 @@ import GramIcon from '../../../common/icons/GramIcon';
 import StarIcon from '../../../common/icons/StarIcon';
 import RadialPatternBackground from '../../../common/profile/RadialPatternBackground';
 import PaidMediaThumb from './PaidMediaThumb';
+import TonWithdrawalIcon from './TonWithdrawalIcon';
 
 import styles from './StarsTransactionItem.module.scss';
 
@@ -61,6 +63,7 @@ const StarsTransactionItem = ({ transaction, className }: OwnProps) => {
   }, [peerId]);
   const peer = useSelector(peerSelector);
   const starGift = transaction.starGift;
+  const isWithdrawal = getIsTonWithdrawal(transaction);
   const isUniqueGift = starGift?.type === 'starGiftUnique';
   const giftSticker = starGift && getStickerFromGift(starGift);
 
@@ -73,7 +76,7 @@ const StarsTransactionItem = ({ transaction, className }: OwnProps) => {
     if (!shouldUseCustomPeer(transaction)) {
       description = peer && getPeerTitle(lang, peer);
       avatarPeer = peer || CUSTOM_PEER_PREMIUM;
-    } else {
+    } else if (!isWithdrawal) {
       const customPeer = buildStarsTransactionCustomPeer(transaction);
       title = customPeer.title || lang(customPeer.titleKey!);
       description = lang(customPeer.subtitleKey!);
@@ -116,9 +119,15 @@ const StarsTransactionItem = ({ transaction, className }: OwnProps) => {
       avatarPeer,
       status,
     };
-  }, [lang, peer, transaction]);
+  }, [lang, peer, transaction, isWithdrawal]);
 
   const previewContent = useMemo(() => {
+    if (isWithdrawal) {
+      return (
+        <TonWithdrawalIcon className={styles.withdrawalIcon} />
+      );
+    }
+
     if (isUniqueGift) {
       const { backdrop } = getGiftAttributes(starGift)!;
       const backgroundColors = [backdrop!.centerColor, backdrop!.edgeColor];
@@ -162,7 +171,9 @@ const StarsTransactionItem = ({ transaction, className }: OwnProps) => {
         )}
       </>
     );
-  }, [isUniqueGift, extendedMedia, photo, data.avatarPeer, subscriptionPeriod, starGift, giftSticker]);
+  }, [
+    isWithdrawal, isUniqueGift, extendedMedia, photo, data.avatarPeer, subscriptionPeriod, starGift, giftSticker,
+  ]);
 
   const handleClick = useLastCallback(() => {
     openStarsTransactionModal({ transaction });
@@ -181,8 +192,12 @@ const StarsTransactionItem = ({ transaction, className }: OwnProps) => {
           <p className={styles.description}>{renderText(data.description)}</p>
         )}
         <p className={styles.date}>
-          {formatDateTime(lang, secondsToDate(date), { date: 'short', time: 'short' })}
-          {data.status && ` — (${data.status})`}
+          {isWithdrawal && transaction.isPending ? lang('WalletTransactionSending') : (
+            <>
+              {formatDateTime(lang, secondsToDate(date), { date: 'short', time: 'short' })}
+              {data.status && ` — (${data.status})`}
+            </>
+          )}
         </p>
       </div>
       <span className={styles.stars}>

@@ -13,6 +13,8 @@ import { getMessageLink } from '../../../../global/helpers';
 import {
   buildStarsTransactionCustomPeer,
   formatStarsTransactionAmount,
+  getIsLocalTonWithdrawal,
+  getIsTonWithdrawal,
   shouldUseCustomPeer,
 } from '../../../../global/helpers/payments';
 import {
@@ -43,6 +45,7 @@ import SafeLink from '../../../common/SafeLink';
 import TableInfoModal, { type TableData } from '../../common/TableInfoModal';
 import UniqueGiftHeader from '../../gift/UniqueGiftHeader';
 import PaidMediaThumb from './PaidMediaThumb';
+import TonWithdrawalIcon from './TonWithdrawalIcon';
 
 import styles from './StarsTransactionModal.module.scss';
 
@@ -114,6 +117,7 @@ const StarsTransactionModal = ({
     const toName = transaction.peer && lang(getStarsPeerTitleKey(transaction.peer));
 
     const title = getTransactionTitle(lang, transaction);
+    const isWithdrawal = getIsTonWithdrawal(transaction);
 
     const messageLink = peer && transaction.messageId && !isGiftUpgrade && !isDropOriginalDetails
       ? getMessageLink(peer, undefined, transaction.messageId) : undefined;
@@ -129,11 +133,13 @@ const StarsTransactionModal = ({
       : areAllVideos ? lang('StarsTransferVideos', { count: mediaAmount }, { pluralValue: mediaAmount })
         : lang('Media', { count: mediaAmount }, { pluralValue: mediaAmount });
 
-    const description = transaction.description
+    const withdrawalStatus = transaction.isPending ? lang('WalletTransactionSending')
+      : transaction.hasFailed ? lang('StarsFailed') : undefined;
+    const description = isWithdrawal ? withdrawalStatus : transaction.description
       || ((isGiftUpgrade || isDropOriginalDetails) && starGift?.type === 'starGiftUnique' ? starGift.title : undefined)
       || (media ? mediaText : undefined);
 
-    const shouldDisplayAvatar = !media && !sticker && !transaction.isPostsSearch;
+    const shouldDisplayAvatar = !media && !sticker && !transaction.isPostsSearch && !isWithdrawal;
     const avatarPeer = !photo ? ((!shouldUseCustomPeer(transaction) && peer) || customPeer) : undefined;
 
     const uniqueGiftHeader = isUniqueGift && (
@@ -177,7 +183,8 @@ const StarsTransactionModal = ({
             onMouseMove={handleAvatarMouseMove}
           />
         )}
-        {!sticker && !transaction.isPostsSearch && (
+        {isWithdrawal && <TonWithdrawalIcon className={styles.withdrawalIcon} />}
+        {!sticker && !transaction.isPostsSearch && !isWithdrawal && (
           <InteractiveSparkles
             className={buildClassName(styles.starsBackground)}
             color="gold"
@@ -260,7 +267,7 @@ const StarsTransactionModal = ({
       peerLabel = lang('StarsTransactionVia');
     }
 
-    if (!transaction.isPostsSearch && !isDropOriginalDetails && !transaction.isStarGiftAuctionBid) {
+    if (!isWithdrawal && !transaction.isPostsSearch && !isDropOriginalDetails && !transaction.isStarGiftAuctionBid) {
       tableData.push([
         peerLabel,
         peerId ? { chatId: peerId } : toName || '',
@@ -289,7 +296,7 @@ const StarsTransactionModal = ({
       ]);
     }
 
-    if (transaction.id) {
+    if (transaction.id && !getIsLocalTonWithdrawal(transaction)) {
       tableData.push([
         lang('StarsTransactionId'),
         (
@@ -348,7 +355,7 @@ const StarsTransactionModal = ({
     paidMessageCommission, handleRequestAnimation]);
 
   const prevModalData = usePrevious(starModalData);
-  const renderingModalData = prevModalData || starModalData;
+  const renderingModalData = starModalData || prevModalData;
 
   return (
     <TableInfoModal

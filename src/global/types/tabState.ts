@@ -60,6 +60,7 @@ import type {
   ApiStarTopupOption,
   ApiSticker,
   ApiThumbnail,
+  ApiTonAmount,
   ApiTonConnectConnectRequest,
   ApiTonConnectError,
   ApiTonConnectRequest,
@@ -1202,6 +1203,7 @@ export type TabState = {
       purpose?: string;
     };
     currency?: ApiTypeCurrencyAmount['currency'];
+    isWithdrawalChecking?: boolean;
     shouldReturnToWallet?: boolean;
   };
 
@@ -1333,6 +1335,14 @@ export type TabState = {
 
   giftMoveToWalletModal?: {
     gift: ApiSavedStarGift;
+    isPasswordStep?: boolean;
+    isLoading?: boolean;
+    errorKey?: RegularLangFnParameters;
+    passwordErrorKey?: RegularLangFnParameters;
+  };
+
+  gramWithdrawModal?: {
+    amount: ApiTonAmount;
     isPasswordStep?: boolean;
     isLoading?: boolean;
     errorKey?: RegularLangFnParameters;
