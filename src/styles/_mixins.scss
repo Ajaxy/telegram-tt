@@ -290,14 +290,33 @@ $glass-shadow-reach: 2rem;
   }
 }
 
-// Glass that stays dark in both app themes. It lets through 2.5 times as much backdrop as other glass, so both turn
-// opaque together. Its edges take the light of dark glass, while the outer shadow on the host follows the app theme.
+// Glass that stays dark in both app themes, for CSS modules. It lets through 2.5 times as much backdrop as other glass.
+// Its edges take the light of dark glass, while the outer shadow on the host follows the app theme. Where the Glass
+// Effect setting is off or blur is unsupported, it keeps the dimmed and blurred backdrop it had before glass, instead
+// of turning into an opaque dark surface in the light theme.
 @mixin glass-surface-dark {
   @include glass-surface(#212121, $tint: calc(var(--glass-tint) * 2.5 - 150%));
 
   &::before {
     @include glass-light-dark;
     @include glass-light-shadows;
+  }
+
+  :global(body.no-glass-effect) & {
+    @include dimmed-backdrop;
+  }
+
+  @supports not (backdrop-filter: blur(0)) {
+    @include dimmed-backdrop;
+  }
+}
+
+@mixin dimmed-backdrop {
+  box-shadow: none;
+
+  &::before {
+    background-color: rgba(0, 0, 0, 0.2);
+    backdrop-filter: blur(25px);
   }
 }
 
