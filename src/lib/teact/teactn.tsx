@@ -241,10 +241,14 @@ function updateContainers() {
       }
     }
 
-    if (Object.keys(newMappedProps).length && !areRecordsShallowEqual(mappedProps!, newMappedProps)) {
-      if (DEBUG_MORE) {
+    // An empty map keeps the previous props
+    if (
+      (!mappedProps || !areRecordsShallowEqual(mappedProps, newMappedProps))
+      && Object.keys(newMappedProps).length
+    ) {
+      if (DEBUG_MORE && mappedProps) {
         logUnequalProps(
-          mappedProps!,
+          mappedProps,
           newMappedProps,
           `[TeactN] Will update ${container.DEBUG_componentName} caused by:`,
         );

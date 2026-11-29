@@ -21,7 +21,11 @@ import { deepDiff } from '../deepDiff';
 import { deepMerge } from '../deepMerge';
 import { getCurrentTabId, subscribeToTokenDied } from '../establishMultitabRole';
 import { omit } from '../iteratees';
-import { DATA_BROADCAST_CHANNEL_NAME, MULTITAB_STORAGE_KEY } from '../multiaccount';
+import {
+  DATA_BROADCAST_CHANNEL_NAME,
+  LOCAL_DB_BROADCAST_CHANNEL_NAME,
+  MULTITAB_STORAGE_KEY,
+} from '../multiaccount';
 
 type BroadcastChannelRefreshLangpack = {
   type: 'langpackRefresh';
@@ -105,9 +109,11 @@ export type TypedBroadcastChannel = {
 type BroadcastChannelMessage = (
   BroadcastChannelRequestGlobal | BroadcastChannelGlobalUpdate | BroadcastChannelCallApi |
   BroadcastChannelMessageResponse | BroadcastChannelRefreshLangpack |
-  BroadcastChannelMessageCallback | BroadcastChannelCancelApiProgress | BroadcastChannelLocalDbUpdate |
-  BroadcastChannelLocalDbUpdateFull | BroadcastChannelGlobalDiff | BroadcastChannelInitApi
+  BroadcastChannelMessageCallback | BroadcastChannelCancelApiProgress |
+  BroadcastChannelGlobalDiff | BroadcastChannelInitApi
 );
+
+type LocalDbBroadcastChannelMessage = BroadcastChannelLocalDbUpdate | BroadcastChannelLocalDbUpdateFull;
 
 let resolveGlobalPromise: VoidFunction | undefined;
 let isFirstGlobalResolved = false;
@@ -115,6 +121,7 @@ let currentGlobal: GlobalState | undefined;
 let isDisabled = false;
 
 const channel = new BroadcastChannel(DATA_BROADCAST_CHANNEL_NAME) as TypedBroadcastChannel;
+const localDbChannel = new BroadcastChannel(LOCAL_DB_BROADCAST_CHANNEL_NAME);
 
 let isBroadcastDiffScheduled = false;
 let lastBroadcastDiffGlobal: GlobalState | undefined;
@@ -153,6 +160,7 @@ function broadcastDiffOnIdle() {
 
 export function unsubcribeFromMultitabBroadcastChannel() {
   channel.removeEventListener('message', handleMessage);
+  localDbChannel.removeEventListener('message', handleLocalDbMessage);
   isDisabled = true;
 }
 
@@ -201,6 +209,7 @@ export function subscribeToMultitabBroadcastChannel() {
   });
 
   channel.addEventListener('message', handleMessage);
+  localDbChannel.addEventListener('message', handleLocalDbMessage);
 }
 
 export function handleMessage({ data }: { data: BroadcastChannelMessage }) {
@@ -278,36 +287,6 @@ export function handleMessage({ data }: { data: BroadcastChannelMessage }) {
       break;
     }
 
-    case 'localDbUpdate': {
-      if (!isFirstGlobalResolved) return;
-      const global = getGlobal();
-      if (selectTabState(global).isMasterTab) return;
-
-      const {
-        batchedUpdates,
-      } = data;
-
-      batchedUpdates.forEach(({
-        name,
-        prop,
-        value,
-      }) => {
-        updateLocalDb(name, prop, value);
-      });
-      break;
-    }
-
-    case 'localDbUpdateFull': {
-      if (!isFirstGlobalResolved) return;
-      const global = getGlobal();
-      if (selectTabState(global).isMasterTab) return;
-
-      const { localDb } = data;
-
-      updateFullLocalDb(localDb);
-      break;
-    }
-
     case 'messageResponse': {
       if (!isFirstGlobalResolved) return;
       const global = getGlobal();
@@ -365,6 +344,24 @@ export function handleMessage({ data }: { data: BroadcastChannelMessage }) {
       getActions().refreshLangPackFromCache({ langCode: data.langCode });
       break;
     }
+  }
+}
+
+function handleLocalDbMessage(e: MessageEvent<LocalDbBroadcastChannelMessage>) {
+  // Returns before reading `data`, whose deserialization is wasted in the master tab that sends these updates
+  if (!isFirstGlobalResolved || selectTabState(getGlobal()).isMasterTab) return;
+
+  const { data } = e;
+  switch (data.type) {
+    case 'localDbUpdate':
+      data.batchedUpdates.forEach(({ name, prop, value }) => {
+        updateLocalDb(name, prop, value);
+      });
+      break;
+
+    case 'localDbUpdateFull':
+      updateFullLocalDb(data.localDb);
+      break;
   }
 }
 

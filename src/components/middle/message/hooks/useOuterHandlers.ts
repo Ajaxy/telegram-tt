@@ -23,6 +23,9 @@ const QUICK_REACTION_AREA_WIDTH = 3 * REM;
 const QUICK_REACTION_AREA_HEIGHT = Number(REM);
 const GROUP_MESSAGE_HOVER_ATTRIBUTE = 'data-is-document-group-hover';
 
+// `IS_TOUCH_ENV` is fixed at load, so the hook order never changes
+const useSwipeToReply: typeof useTouchSwipeToReply = IS_TOUCH_ENV ? useTouchSwipeToReply : () => {};
+
 export default function useOuterHandlers(
   selectMessage: (e?: React.MouseEvent<HTMLDivElement, MouseEvent>, groupedId?: string) => void,
   containerRef: ElementRef<HTMLDivElement>,
@@ -166,8 +169,49 @@ export default function useOuterHandlers(
     e.stopPropagation();
   }
 
+  useSwipeToReply(
+    containerRef, messageId, isInSelectMode, canReply, isContextMenuShown, markSwiped, unmarkSwiped,
+    getIsMessageListReady, isEphemeral,
+  );
+
+  function handleMouseLeave(e: React.MouseEvent<HTMLDivElement>) {
+    // Because `mousemove` event is throttled, we need to also throttle `mouseleave` event,
+    // so the order of events is preserved
+    requestMeasure(unmarkQuickReactionVisible);
+    if (shouldHandleMouseLeave) handleDocumentGroupMouseLeave(e);
+  }
+
+  return {
+    handleMouseDown: !isInSelectMode ? handleMouseDown : undefined,
+    handleClick,
+    handleContextMenu: !isInSelectMode ? handleContextMenu : (isProtected ? stopEvent : undefined),
+    handleDoubleClick: !isInSelectMode ? handleContainerDoubleClick : undefined,
+    handleContentDoubleClick: !IS_TOUCH_ENV ? stopPropagation : undefined,
+    handleMouseMove,
+    handleSendQuickReaction,
+    handleMouseLeave,
+    isSwiped,
+    shouldRenderQuickReaction,
+    isQuickReactionVisible,
+    handleDocumentGroupMouseEnter,
+  };
+}
+
+function useTouchSwipeToReply(
+  containerRef: ElementRef<HTMLDivElement>,
+  messageId: number,
+  isInSelectMode: boolean,
+  canReply: boolean,
+  isContextMenuShown: boolean,
+  markSwiped: NoneToVoidFunction,
+  unmarkSwiped: NoneToVoidFunction,
+  getIsMessageListReady?: Signal<boolean>,
+  isEphemeral?: boolean,
+) {
+  const { updateDraftReplyInfo } = getActions();
+
   useEffect(() => {
-    if (!IS_TOUCH_ENV || isInSelectMode || !canReply || isContextMenuShown || !getIsMessageListReady?.()) {
+    if (isInSelectMode || !canReply || isContextMenuShown || !getIsMessageListReady?.()) {
       return undefined;
     }
 
@@ -213,28 +257,6 @@ export default function useOuterHandlers(
     containerRef, isInSelectMode, messageId, markSwiped, unmarkSwiped, canReply, isContextMenuShown,
     getIsMessageListReady, isEphemeral,
   ]);
-
-  function handleMouseLeave(e: React.MouseEvent<HTMLDivElement>) {
-    // Because `mousemove` event is throttled, we need to also throttle `mouseleave` event,
-    // so the order of events is preserved
-    requestMeasure(unmarkQuickReactionVisible);
-    if (shouldHandleMouseLeave) handleDocumentGroupMouseLeave(e);
-  }
-
-  return {
-    handleMouseDown: !isInSelectMode ? handleMouseDown : undefined,
-    handleClick,
-    handleContextMenu: !isInSelectMode ? handleContextMenu : (isProtected ? stopEvent : undefined),
-    handleDoubleClick: !isInSelectMode ? handleContainerDoubleClick : undefined,
-    handleContentDoubleClick: !IS_TOUCH_ENV ? stopPropagation : undefined,
-    handleMouseMove,
-    handleSendQuickReaction,
-    handleMouseLeave,
-    isSwiped,
-    shouldRenderQuickReaction,
-    isQuickReactionVisible,
-    handleDocumentGroupMouseEnter,
-  };
 }
 
 function handleDocumentGroupMouseEnter(e: React.MouseEvent<HTMLDivElement>) {

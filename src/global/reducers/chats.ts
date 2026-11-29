@@ -8,7 +8,7 @@ import {
 import { ARCHIVED_FOLDER_ID } from '../../config';
 import { areDeepEqual } from '../../util/areDeepEqual';
 import {
-  areSortedArraysEqual, buildCollectionByKey, omit, omitUndefined, pick,
+  areSortedArraysEqual, buildCollectionByKey, omitUndefined, pick,
 } from '../../util/iteratees';
 import { selectChatFullInfo } from '../selectors';
 import { clearEphemeralMessages } from './messages';
@@ -168,20 +168,12 @@ export function removeUnreadMentions<T extends GlobalState>({
 }
 
 export function updateChat<T extends GlobalState>(
-  global: T, chatId: string, chatUpdate: Partial<ApiChat>, withDeepCheck = false,
+  global: T, chatId: string, chatUpdate: Partial<ApiChat>,
 ): T {
   const { byId } = global.chats;
 
-  const chat = byId[chatId];
-  if (withDeepCheck && chat) {
-    const updateKeys = Object.keys(chatUpdate) as (keyof ApiChat)[];
-    if (areDeepEqual(pick(chat, updateKeys), chatUpdate)) {
-      return global;
-    }
-  }
-
   const updatedChat = getUpdatedChat(global, chatId, chatUpdate);
-  if (!updatedChat) {
+  if (!updatedChat || updatedChat === byId[chatId]) {
     return global;
   }
 
@@ -236,17 +228,22 @@ export function replaceChatFullInfo<T extends GlobalState>(global: T, chatId: st
 }
 
 export function updateChats<T extends GlobalState>(global: T, newById: Record<string, ApiChat>): T {
+  const { byId } = global.chats;
   const updatedById = Object.keys(newById).reduce((acc: Record<string, ApiChat>, id) => {
     const updatedChat = getUpdatedChat(global, id, newById[id]);
-    if (updatedChat) {
+    if (updatedChat && updatedChat !== byId[id]) {
       acc[id] = updatedChat;
     }
 
     return acc;
   }, {});
 
+  if (!Object.keys(updatedById).length) {
+    return global;
+  }
+
   global = replaceChats(global, {
-    ...global.chats.byId,
+    ...byId,
     ...updatedById,
   });
 
@@ -270,7 +267,7 @@ export function addChats<T extends GlobalState>(global: T, newById: Record<strin
     }
 
     const updatedChat = getUpdatedChat(global, id, newChat);
-    if (updatedChat) {
+    if (updatedChat && updatedChat !== existingChat) {
       acc[id] = updatedChat;
       if (!isUpdated) {
         isUpdated = true;
@@ -298,19 +295,20 @@ function getUpdatedChat<T extends GlobalState>(
 ) {
   const { byId } = global.chats;
   const chat = byId[chatId];
-  const omitProps: (keyof ApiChat)[] = [];
 
   if (chatUpdate.isMin && chat && !chat.isMin) {
     return undefined; // Do not apply updates from min constructor
   }
 
-  if (areDeepEqual(chat?.usernames, chatUpdate.usernames)) {
-    omitProps.push('usernames');
+  const changedKeys = (Object.keys(chatUpdate) as (keyof ApiChat)[])
+    .filter((key) => !areDeepEqual(chat?.[key], chatUpdate[key]));
+  if (chat && !changedKeys.length) {
+    return chat;
   }
 
   const updatedChat: ApiChat = {
     ...chat,
-    ...omit(chatUpdate, omitProps),
+    ...pick(chatUpdate, changedKeys),
   };
 
   if (!updatedChat.id || !updatedChat.type) {

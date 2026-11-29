@@ -464,7 +464,7 @@ const GiftResaleFilters = ({
     const selectedAttributes = filter.modelAttributes ?? [];
     const isSelectedAll = selectedAttributes.length === 0;
     return (
-      <div className={styles.menuContentContainer} ref={modelMenuItemsContainerRef}>
+      <div className={buildClassName(styles.menuContentContainer, 'custom-scroll')} ref={modelMenuItemsContainerRef}>
         <SearchInput
           onClick={handleSearchInputClick}
           className={styles.search}
@@ -537,7 +537,7 @@ const GiftResaleFilters = ({
     const isSelectedAll = selectedAttributes.length === 0;
 
     return (
-      <div className={styles.menuContentContainer}>
+      <div className={buildClassName(styles.menuContentContainer, 'custom-scroll')}>
         <SearchInput
           onClick={handleSearchInputClick}
           className={styles.search}
@@ -605,7 +605,7 @@ const GiftResaleFilters = ({
     const isSelectedAll = selectedAttributes.length === 0;
 
     return (
-      <div className={styles.menuContentContainer}>
+      <div className={buildClassName(styles.menuContentContainer, 'custom-scroll')}>
         <SearchInput
           onClick={handleSearchInputClick}
           className={styles.search}

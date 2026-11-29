@@ -14,6 +14,7 @@ import { requestMutation, requestNextMutation } from '../../lib/fasterdom/faster
 import { selectSharedSettings } from '../../global/selectors/sharedState';
 import { IS_VIEW_TRANSITION_SUPPORTED } from '../../util/browser/windowEnvironment';
 import Deferred from '../../util/Deferred';
+import useLastCallback from '../useLastCallback';
 
 type TransitionFunction = () => Promise<void> | void;
 
@@ -95,11 +96,11 @@ export function useViewTransition(): ViewTransitionController {
     }, SKIP_TIMEOUT);
   }, [transitionState]);
 
-  function startViewTransition(
+  const startViewTransition = useLastCallback((
     types: VTTypes,
     updateCallback?: TransitionFunction,
     minimumAnimationLevel: AnimationLevel = ANIMATION_LEVEL_MED,
-  ): PromiseLike<void> | void {
+  ): PromiseLike<void> | void => {
     const global = getGlobal();
     const { animationLevel } = selectSharedSettings(global);
     // Fallback: simply run the callback immediately if view transitions aren't supported.
@@ -128,7 +129,7 @@ export function useViewTransition(): ViewTransitionController {
     });
 
     hasActiveTransition = true;
-  }
+  });
 
   return {
     transitionState,

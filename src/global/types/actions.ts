@@ -859,6 +859,10 @@ export interface ActionPayloads {
     threadId: ThreadId;
     scrollOffset: number;
   } & WithTabId;
+  trimViewportToLatest: {
+    chatId: string;
+    threadId: ThreadId;
+  } & WithTabId;
   setHiddenBotKeyboardId: {
     chatId: string;
     threadId: ThreadId;

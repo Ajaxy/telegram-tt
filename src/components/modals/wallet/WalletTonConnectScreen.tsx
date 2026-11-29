@@ -263,7 +263,7 @@ const WalletTonConnectScreen = ({
         {signData && <IslandTitle className={styles.dataTitle}>{lang('WalletConnectData')}</IslandTitle>}
         {signData?.type === 'text' && (
           <Island>
-            <div className={styles.signText}>{signData.text}</div>
+            <div className={buildClassName(styles.signText, 'custom-scroll')}>{signData.text}</div>
           </Island>
         )}
         {blindData && (

@@ -41,6 +41,8 @@ import {
   selectChatScheduledMessages,
   selectCurrentMessageIds,
   selectCurrentMessageList,
+  selectFirstUnreadId,
+  selectIsViewportNewest,
   selectListedIds,
   selectMessageIdsByGroupId,
   selectOutlyingLists,
@@ -739,6 +741,42 @@ export function safeReplaceViewportIds<T extends GlobalState>(
     areSortedArraysEqual(currentIds, newIds) ? currentIds : newIds,
     tabId,
   );
+}
+
+export function trimViewportToLatest<T extends GlobalState>(
+  global: T,
+  chatId: string,
+  threadId: ThreadId,
+  ...[tabId = getCurrentTabId()]: TabArgs<T>
+): T {
+  // Another instance of the same list may still be shown, e.g. after jumping to a message with replaced history
+  const currentMessageList = selectCurrentMessageList(global, tabId);
+  if (
+    currentMessageList?.chatId === chatId
+    && currentMessageList.threadId === threadId
+    && currentMessageList.type === 'thread'
+  ) {
+    return global;
+  }
+
+  const viewportIds = selectViewportIds(global, chatId, threadId, tabId);
+  if (
+    !viewportIds
+    || viewportIds.length <= MESSAGE_LIST_SLICE
+    || !selectIsViewportNewest(global, chatId, threadId, tabId)
+  ) {
+    return global;
+  }
+
+  const newIds = viewportIds.slice(-MESSAGE_LIST_SLICE);
+
+  // Keep the first unread message in the viewport, like incoming messages do
+  const firstUnreadId = selectFirstUnreadId(global, chatId, threadId);
+  if (firstUnreadId && firstUnreadId >= viewportIds[0] && firstUnreadId < newIds[0]) {
+    return global;
+  }
+
+  return replaceTabThreadParam(global, chatId, threadId, 'viewportIds', newIds, tabId);
 }
 
 export function safeReplacePinnedIds<T extends GlobalState>(

@@ -10,6 +10,7 @@ import {
   addChats,
   addStoriesForPeer,
   addUsers,
+  batchMessageStoreUpdates,
   removeBlockedUser,
   removePeerStory,
   replaceWebPage,
@@ -39,8 +40,11 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
       if (users) global = addUsers(global, users);
       if (chats) global = addChats(global, chats);
       if (threadInfos) {
-        threadInfos.forEach((threadInfo) => {
-          global = updateThreadInfo(global, threadInfo);
+        global = batchMessageStoreUpdates(global, (batchGlobal) => {
+          threadInfos.forEach((threadInfo) => {
+            batchGlobal = updateThreadInfo(batchGlobal, threadInfo);
+          });
+          return batchGlobal;
         });
       }
       if (polls) {

@@ -132,9 +132,6 @@ export function applyMessageListBottomInset(scroller: HTMLElement, bottomReserve
   scroller.style.setProperty('--message-list-bottom-inset', inset);
   scroller.style.setProperty('--message-list-bottom-fade', fade);
 
-  scroller.querySelectorAll<HTMLElement>('.messages-container').forEach((container) => {
-    container.style.paddingBottom = inset;
-  });
   scroller.querySelectorAll<HTMLElement>(`.${senderGroupStyles.senderAvatar}`).forEach((avatar) => {
     avatar.style.bottom = avatarBottom;
   });
@@ -169,7 +166,6 @@ export function syncMessageListBottomReserve(
   const insetTargets: HTMLElement[] = [
     // `applyMessageListBottomInset` writes the reserve/fade vars on the scroller itself, so it must be allowed too.
     scroller,
-    ...scroller.querySelectorAll<HTMLElement>('.messages-container'),
     ...scroller.querySelectorAll<HTMLElement>(`.${senderGroupStyles.senderAvatar}`),
   ];
 

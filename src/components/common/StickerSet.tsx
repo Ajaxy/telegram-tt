@@ -1,7 +1,7 @@
 import {
   memo, useEffect, useMemo, useRef, useState,
 } from '../../lib/teact/teact';
-import { getActions, withGlobal } from '../../global';
+import { getActions } from '../../global';
 
 import type {
   ApiAvailableReaction, ApiEmojiStatusType, ApiReactionWithPaid, ApiSticker,
@@ -67,6 +67,7 @@ type OwnProps = {
   noContextMenus?: boolean;
   noAddButton?: boolean;
   forcePlayback?: boolean;
+  collectibleStatuses?: ApiEmojiStatusType[];
   observeIntersection?: ObserveFn;
   observeIntersectionForPlayingItems: ObserveFn;
   observeIntersectionForShowingItems: ObserveFn;
@@ -78,10 +79,6 @@ type OwnProps = {
   onStickerFave?: (sticker: ApiSticker) => void;
   onStickerRemoveRecent?: (sticker: ApiSticker) => void;
   onDismiss?: NoneToVoidFunction;
-};
-
-type StateProps = {
-  collectibleStatuses?: ApiEmojiStatusType[];
 };
 
 const ITEMS_PER_ROW_FALLBACK = 8;
@@ -125,7 +122,7 @@ const StickerSet = ({
   onStickerFave,
   onStickerRemoveRecent,
   onDismiss,
-}: OwnProps & StateProps) => {
+}: OwnProps) => {
   const {
     clearRecentStickers,
     clearRecentCustomEmoji,
@@ -444,13 +441,7 @@ const StickerSet = ({
   );
 };
 
-export default memo(withGlobal<OwnProps>(
-  (global): Complete<StateProps> => {
-    const collectibleStatuses = global.collectibleEmojiStatuses?.statuses;
-
-    return { collectibleStatuses };
-  },
-)(StickerSet));
+export default memo(StickerSet);
 
 function getItemsPerRowFallback(windowWidth: number): number {
   return windowWidth > MOBILE_WIDTH_THRESHOLD_PX

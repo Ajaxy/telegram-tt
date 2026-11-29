@@ -88,6 +88,7 @@ interface ComponentInstance {
   renderedValue?: any;
   lastMountNamespace?: string;
   mountState: MountState;
+  renderPassId: number;
   context?: Record<string, Signal<unknown>>;
   hooks?: {
     state?: {
@@ -250,6 +251,7 @@ function createComponentInstance(Component: FC, props: Props, children: any[]): 
     name: Component.name,
     props,
     mountState: MountState.Unmounted,
+    renderPassId: 0,
   };
 
   componentInstance.$element = buildComponentElement(componentInstance);
@@ -364,7 +366,7 @@ if (DEBUG) {
 }
 
 let instancesPendingUpdate = new Set<ComponentInstance>();
-let idsToExcludeFromUpdate = new Set<number>();
+let updatePassId = 0;
 let pendingEffects = new Map<number, Effect>();
 let pendingCleanups = new Map<number, EffectCleanup>();
 let pendingLayoutEffects = new Map<number, Effect>();
@@ -380,21 +382,19 @@ let areImmediateEffectsCaptured = false;
   - Sibling behavior is not defined
 */
 function runEffectsMap<T extends NoneToVoidFunction>(map: Map<number, T>) {
-  Array.from(map.entries())
-    .sort(([aKey], [bKey]) => {
-      const idA = Math.floor(aKey / MAX_EFFECT_CURSORS_PER_INSTANCE);
-      const idB = Math.floor(bKey / MAX_EFFECT_CURSORS_PER_INSTANCE);
+  if (!map.size) return;
 
-      const idDiff = idB - idA;
-      if (idDiff !== 0) {
-        return idDiff;
-      }
+  const effectIds = new Float64Array(map.size);
+  let i = 0;
+  for (const effectId of map.keys()) {
+    effectIds[i++] = effectId;
+  }
 
-      const cursorA = aKey % MAX_EFFECT_CURSORS_PER_INSTANCE;
-      const cursorB = bKey % MAX_EFFECT_CURSORS_PER_INSTANCE;
-
-      return cursorA - cursorB;
-    }).forEach(([_, cb]) => void cb());
+  // Descending effect ids run children (larger instance ids) first and keep the call order inside a component
+  effectIds.sort();
+  for (let j = effectIds.length - 1; j >= 0; j--) {
+    map.get(effectIds[j])!();
+  }
 }
 
 /*
@@ -418,7 +418,7 @@ const runUpdatePassOnRaf = throttleWith(requestMeasure, () => {
 
   const runImmediateEffects = captureImmediateEffects();
 
-  idsToExcludeFromUpdate = new Set();
+  updatePassId++;
   const instancesToUpdate = Array
     .from(instancesPendingUpdate)
     .sort((a, b) => a.id - b.id);
@@ -437,7 +437,8 @@ const runUpdatePassOnRaf = throttleWith(requestMeasure, () => {
   requestMutation(() => {
     instancesToUpdate.forEach(prepareComponentForFrame);
     instancesToUpdate.forEach((instance) => {
-      if (idsToExcludeFromUpdate.has(instance.id)) {
+      // Skip instances already rendered since this pass started
+      if (instance.renderPassId === updatePassId) {
         return;
       }
 
@@ -478,7 +479,7 @@ function runCapturedImmediateEffects() {
 export function renderComponent(componentInstance: ComponentInstance) {
   // Apply queued state before a prop-driven render suppresses the scheduled state pass
   prepareComponentForFrame(componentInstance);
-  idsToExcludeFromUpdate.add(componentInstance.id);
+  componentInstance.renderPassId = updatePassId;
 
   const { Component, props } = componentInstance;
   let newRenderedValue: unknown;
@@ -593,8 +594,6 @@ export function unmountComponent(componentInstance: ComponentInstance) {
   if (componentInstance.mountState === MountState.Unmounted) {
     return;
   }
-
-  idsToExcludeFromUpdate.add(componentInstance.id);
 
   if (componentInstance.hooks?.effects) {
     for (const effect of componentInstance.hooks.effects.byCursor) {
@@ -841,7 +840,9 @@ function scheduleEffect(
   const cleanup = byCursor[cursor]?.cleanup;
   const cleanupsContainer = isLayout ? pendingLayoutCleanups : pendingCleanups;
   const effectsContainer = isLayout ? pendingLayoutEffects : pendingEffects;
-  const effectId = componentInstance.id * MAX_EFFECT_CURSORS_PER_INSTANCE + cursor;
+  // The reversed cursor puts earlier effects of an instance at larger ids
+  const effectId = componentInstance.id * MAX_EFFECT_CURSORS_PER_INSTANCE
+    + (MAX_EFFECT_CURSORS_PER_INSTANCE - 1 - cursor);
 
   if (cleanup) {
     const runEffectCleanup = () => safeExec(() => {

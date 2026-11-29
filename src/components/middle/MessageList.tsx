@@ -319,7 +319,7 @@ const MessageList = ({
 }: OwnProps & StateProps) => {
   const {
     loadViewportMessages, setScrollOffset, loadSponsoredMessages, loadMessageReactions, copyMessagesByIds,
-    loadMessageViews, loadPeerStoriesByIds, loadFactChecks, requestChatTranslation,
+    loadMessageViews, loadPeerStoriesByIds, loadFactChecks, requestChatTranslation, trimViewportToLatest,
   } = getActions();
   const lang = useLang();
 
@@ -415,6 +415,12 @@ const MessageList = ({
       renderMessageIds && prevRenderData?.renderMessageIds
       && areSortedArraysEqual(renderMessageIds, prevRenderData.renderMessageIds)
     ) {
+      const prevRenderMessagesById = prevRenderData.renderMessagesById;
+      // Messages outside the list also change the store; regroup only when a listed message changes
+      if (renderMessageIds.every((id) => renderMessagesById?.[id] === prevRenderMessagesById?.[id])) {
+        return prevRenderData;
+      }
+
       return { ...prevRenderData, renderMessagesById };
     }
 
@@ -868,6 +874,29 @@ const MessageList = ({
   });
 
   const [getContainerHeight, prevContainerHeightRef] = useContainerHeight(containerRef, canPost && !isSelectModeActive);
+
+  // Keeps only the newest slice of a list left at the bottom, so reopening it does not mount the scrolled-through
+  // history. Unmount cleanups can run after the container is detached, so the check uses cached sizes. The offset
+  // is the saved one that a reopened list restores, since a list hidden as a previous slide measures no layout.
+  const trimViewportOnLeave = useLastCallback(() => {
+    if (
+      type !== 'thread' || isQuickPreview || !isViewportNewest
+      || !messageIds || messageIds.length <= MESSAGE_LIST_SLICE
+    ) {
+      return;
+    }
+
+    const global = getGlobal();
+    const savedScrollOffset = selectScrollOffset(global, chatId, threadId)
+      || selectLastScrollOffset(global, chatId, threadId);
+    const containerHeight = getContainerHeight();
+    if (containerHeight === undefined) return;
+    if (savedScrollOffset && savedScrollOffset - containerHeight > BOTTOM_THRESHOLD) return;
+
+    trimViewportToLatest({ chatId, threadId });
+  });
+
+  useUnmountCleanup(trimViewportOnLeave);
 
   const handleWheel = useLastCallback((e: React.WheelEvent<HTMLDivElement>) => {
     if (e.deltaY > 0) {

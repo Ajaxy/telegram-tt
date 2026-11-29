@@ -14,7 +14,6 @@ import type {
   ApiAvailableEffect,
   ApiAvailableReaction,
   ApiChat,
-  ApiChatMember,
   ApiKeyboardButton,
   ApiMessage,
   ApiMessageOutgoingStatus,
@@ -326,7 +325,10 @@ type StateProps = {
   isTranscribing?: boolean;
   transcribedText?: string;
   isPremium: boolean;
-  senderChatMember?: ApiChatMember;
+  isSenderChatMember?: boolean;
+  isSenderAdmin?: boolean;
+  isSenderOwner?: boolean;
+  senderRank?: string;
   messageTopic?: ApiTopic;
   chatTranslations?: ChatTranslatedMessages;
   areTranslationsEnabled?: boolean;
@@ -461,7 +463,10 @@ const Message = ({
   hasUnreadReaction,
   hasUnreadPollVote,
   memoFirstUnreadIdRef,
-  senderChatMember,
+  isSenderChatMember,
+  isSenderAdmin,
+  isSenderOwner,
+  senderRank,
   messageTopic,
   chatTranslations,
   areTranslationsEnabled,
@@ -952,6 +957,8 @@ const Message = ({
   const withCommentButton = (commentsThreadInfo || isLocalWithCommentButton)
     && !isInDocumentGroupNotLast && messageListType === 'thread'
     && !noComments;
+  // Menu animations delay visibility updates, so chips mount their animated emoji before a reaction is picked there
+  const withAnimatedReactions = hasActiveReactions || isContextMenuOpen;
   const withQuickReactionButton = !message.isEphemeral
     && !isTouchScreen && !phoneCall && !isInSelectMode && defaultReaction
     && !isInDocumentGroupNotLast && !isStoryMention && !hasTtl && !isAccountFrozen;
@@ -1274,6 +1281,8 @@ const Message = ({
         message={reactionMessage!}
         threadId={threadId}
         metaChildren={meta}
+        availableReactions={availableReactions}
+        withAnimatedEmoji={withAnimatedReactions}
         observeIntersection={observeIntersectionForPlaying}
         noRecentReactors={isChannel}
         tags={tags}
@@ -1853,13 +1862,13 @@ const Message = ({
       <span className="admin-title" dir="auto">{lang('DiscussChannel')}</span>
     ) : message.postAuthorTitle && isGroup && !asForwarded ? (
       <span className="admin-title" dir="auto">{message.postAuthorTitle}</span>
-    ) : (senderChatMember || fromRank) && !asForwarded ? (
+    ) : (isSenderChatMember || fromRank) && sender && !asForwarded ? (
       <RankBadge
         chatId={chatId}
-        userId={(senderChatMember?.userId || sender?.id)!}
-        isAdmin={senderChatMember?.isAdmin}
-        isOwner={senderChatMember?.isOwner}
-        rank={senderChatMember?.rank || fromRank}
+        userId={sender.id}
+        isAdmin={isSenderAdmin}
+        isOwner={isSenderOwner}
+        rank={senderRank || fromRank}
         className="admin-title-badge"
         isClickable
       />
@@ -2138,6 +2147,8 @@ const Message = ({
             message={reactionMessage!}
             threadId={threadId}
             isOutside
+            availableReactions={availableReactions}
+            withAnimatedEmoji={withAnimatedReactions}
             isCurrentUserPremium={isPremium}
             observeIntersection={observeIntersectionForPlaying}
             noRecentReactors={isChannel}
@@ -2310,8 +2321,8 @@ export default memo(withGlobal<OwnProps>(
     ) : message;
 
     const readState = selectThreadReadState(global, chatId, threadId);
-    const hasUnreadReaction = readState?.unreadReactions?.includes(message.id);
-    const hasUnreadPollVote = readState?.unreadPollVotes?.includes(message.id);
+    const hasUnreadReaction = Boolean(readState?.unreadReactions?.includes(message.id));
+    const hasUnreadPollVote = Boolean(readState?.unreadPollVotes?.includes(message.id));
 
     const messageTopic = selectTopicFromMessage(global, message);
 
@@ -2420,7 +2431,10 @@ export default memo(withGlobal<OwnProps>(
       isTranscribing: transcriptionId !== undefined && global.transcriptions[transcriptionId]?.isPending,
       transcribedText: transcriptionId !== undefined ? global.transcriptions[transcriptionId]?.text : undefined,
       isPremium,
-      senderChatMember,
+      isSenderChatMember: Boolean(senderChatMember),
+      isSenderAdmin: senderChatMember?.isAdmin,
+      isSenderOwner: senderChatMember?.isOwner,
+      senderRank: senderChatMember?.rank,
       messageTopic,
       chatTranslations,
       areTranslationsEnabled,

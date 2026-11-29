@@ -46,7 +46,7 @@ export const AiEditorPreview = memo(({ content, shouldShowDiff }: {
   const messageTextSize = useSelector(selectMessageTextSize);
 
   return (
-    <div className={styles.preview}>
+    <div className={buildClassName(styles.preview, 'custom-scroll-x')}>
       {content?.type === 'rich' ? (
         <RichContent
           blocks={content.richMessage.blocks}

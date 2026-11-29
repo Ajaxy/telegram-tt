@@ -2,6 +2,7 @@ import { memo, useEffect, useMemo } from '../../../../lib/teact/teact';
 import { getActions, getGlobal } from '../../../../global';
 
 import type {
+  ApiAvailableReaction,
   ApiMessage,
   ApiPeer,
   ApiReaction,
@@ -20,6 +21,7 @@ import useEffectOnce from '../../../../hooks/useEffectOnce';
 import useLang from '../../../../hooks/useLang';
 import useLastCallback from '../../../../hooks/useLastCallback';
 
+import PaidReactionButton from './PaidReactionButton';
 import ReactionButton from './ReactionButton';
 import SavedTagButton from './SavedTagButton';
 
@@ -31,6 +33,8 @@ type OwnProps = {
   isOutside?: boolean;
   metaChildren?: React.ReactNode;
   tags?: Record<ApiReactionKey, ApiSavedReactionTag>;
+  availableReactions?: ApiAvailableReaction[];
+  withAnimatedEmoji?: boolean;
   isCurrentUserPremium?: boolean;
   observeIntersection?: ObserveFn;
   noRecentReactors?: boolean;
@@ -49,6 +53,8 @@ const Reactions = ({
   noRecentReactors,
   isCurrentUserPremium,
   tags,
+  availableReactions,
+  withAnimatedEmoji,
   isAccountFrozen,
 }: OwnProps) => {
   const {
@@ -227,8 +233,8 @@ const Reactions = ({
             onRemove={handleRemoveReaction}
             observeIntersection={observeIntersection}
           />
-        ) : (
-          <ReactionButton
+        ) : reaction.reaction.type === 'paid' ? (
+          <PaidReactionButton
             key={reactionKey}
             chatId={message.chatId}
             messageId={message.id}
@@ -239,8 +245,22 @@ const Reactions = ({
             recentReactors={recentReactors}
             isOutside={isOutside}
             reaction={reaction}
+            onClick={handlePaidClick}
+            observeIntersection={observeIntersection}
+          />
+        ) : (
+          <ReactionButton
+            key={reactionKey}
+            className="message-reaction"
+            chosenClassName="chosen"
+            containerId={messageKey}
+            isOwnMessage={message.isOutgoing}
+            recentReactors={recentReactors}
+            isOutside={isOutside}
+            reaction={reaction}
+            availableReactions={availableReactions}
+            withAnimatedEmoji={withAnimatedEmoji}
             onClick={handleClick}
-            onPaidClick={handlePaidClick}
             observeIntersection={observeIntersection}
           />
         )

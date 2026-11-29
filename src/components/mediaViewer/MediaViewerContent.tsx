@@ -4,8 +4,8 @@ import { getActions, withGlobal } from '../../global';
 import type {
   ApiDimensions, ApiMessage, ApiPageCaption, ApiSponsoredMessage,
 } from '../../api/types';
-import type { MediaViewerOrigin, ThreadId } from '../../types';
-import type { MediaViewerItem, ViewableMedia } from './helpers/getViewableMedia';
+import type { MediaViewerMedia, MediaViewerOrigin, ThreadId } from '../../types';
+import type { MediaViewerItem } from './helpers/getViewableMedia';
 
 import { MEDIA_TIMESTAMP_SAVE_MINIMUM_DURATION } from '../../config';
 import { isRichMediaMessage } from '../../global/helpers';
@@ -49,7 +49,8 @@ type OwnProps = {
 };
 
 type StateProps = {
-  viewableMedia?: ViewableMedia;
+  media?: MediaViewerMedia;
+  caption?: ApiPageCaption;
   textMessage?: ApiMessage | ApiSponsoredMessage;
   origin?: MediaViewerOrigin;
   isProtected?: boolean;
@@ -68,7 +69,8 @@ const PLAYBACK_SAVE_INTERVAL = 1000;
 
 const MediaViewerContent = ({
   item,
-  viewableMedia,
+  media,
+  caption,
   isActive,
   textMessage,
   origin,
@@ -93,7 +95,6 @@ const MediaViewerContent = ({
 
   const isAvatar = item.type === 'avatar';
   const isSponsoredMessage = item.type === 'sponsoredMessage';
-  const { media, caption } = viewableMedia || {};
 
   const {
     isVideo,
@@ -270,7 +271,7 @@ export default memo(withGlobal<OwnProps>(
     const isRichMediaTile = message && isRichMediaMessage(message);
     const textMessage = isRichMediaTile ? undefined : message || sponsoredMessage;
     const pageMedia = item.type === 'pageBlock' ? item.pageMedia : undefined;
-    const viewableMedia = selectViewableMedia(global, item);
+    const { media, caption } = selectViewableMedia(global, item) || {};
 
     const maxTimestamp = message && selectMessageTimestampableDuration(global, message, true);
 
@@ -285,7 +286,8 @@ export default memo(withGlobal<OwnProps>(
       threadId,
       timestamp,
       maxTimestamp,
-      viewableMedia,
+      media,
+      caption,
     };
   },
 )(MediaViewerContent));

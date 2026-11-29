@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState } from '../../../lib/teact/teact';
-import { getActions, withGlobal } from '../../../global';
+import { getActions, getGlobal } from '../../../global';
 
 import type { ApiMediaExtendedPreview, ApiVideo } from '../../../api/types';
 import type { ObserveFn } from '../../../hooks/useIntersectionObserver';
@@ -56,10 +56,6 @@ export type OwnProps<T> = {
   onCancelUpload?: (arg: T) => void;
 };
 
-type StateProps = {
-  needsAgeVerification?: boolean;
-};
-
 const EDITED_PREVIEW_MAX_SIDE = 30 * REM;
 
 const Video = <T,>({
@@ -80,8 +76,7 @@ const Video = <T,>({
   observeIntersectionForPlaying,
   onClick,
   onCancelUpload,
-  needsAgeVerification,
-}: OwnProps<T> & StateProps) => {
+}: OwnProps<T>) => {
   const { cancelMediaDownload, updateContentSettings, openAgeVerificationModal } = getActions();
   const ref = useRef<HTMLDivElement>();
   const videoRef = useRef<HTMLVideoElement>();
@@ -232,7 +227,7 @@ const Video = <T,>({
     // The spoiler hides loading controls, so the first click only reveals the media
     if (isSpoilerShown) {
       if (isMediaNsfw) {
-        if (needsAgeVerification) {
+        if (getGlobal().appConfig.needAgeVideoVerification) {
           openAgeVerificationModal();
           return;
         }
@@ -391,11 +386,4 @@ const Video = <T,>({
   );
 };
 
-export default memo(withGlobal((global): Complete<StateProps> => {
-  const appConfig = global.appConfig;
-  const needsAgeVerification = appConfig.needAgeVideoVerification;
-
-  return {
-    needsAgeVerification,
-  };
-})(Video));
+export default memo(Video);

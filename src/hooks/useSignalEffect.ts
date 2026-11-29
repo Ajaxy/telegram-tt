@@ -3,7 +3,11 @@ import { useRef, useUnmountCleanup } from '../lib/teact/teact';
 import { requestMeasure } from '../lib/fasterdom/fasterdom';
 import { cleanupEffect, isSignal } from '../util/signals';
 
-export function useSignalEffect(effect: NoneToVoidFunction, dependencies: readonly any[]) {
+/**
+ * @param noDeferredRun - Skips the run queued after (re)subscribing, for callers that already run the effect
+ * synchronously and read only `dependencies` and the signals among them
+ */
+export function useSignalEffect(effect: NoneToVoidFunction, dependencies: readonly any[], noDeferredRun?: boolean) {
   // This runs before all effects
   const prevDepsRef = useRef<readonly unknown[]>();
   const subscribedEffectRef = useRef<NoneToVoidFunction>();
@@ -27,11 +31,13 @@ export function useSignalEffect(effect: NoneToVoidFunction, dependencies: readon
       }
     });
 
-    const currentEffect = effect;
-    requestMeasure(() => {
-      if (subscribedEffectRef.current !== currentEffect) return;
-      currentEffect();
-    });
+    if (!noDeferredRun) {
+      const currentEffect = effect;
+      requestMeasure(() => {
+        if (subscribedEffectRef.current !== currentEffect) return;
+        currentEffect();
+      });
+    }
   }
 
   useUnmountCleanup(() => {

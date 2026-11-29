@@ -21,6 +21,7 @@ import {
   addPaidReaction,
   getDocumentMediaHash,
   getReactionKey,
+  getStickerHashById,
   getUserReactions,
   isChatAdmin,
   isMessageLocal,
@@ -71,10 +72,10 @@ addActionHandler('loadAvailableReactions', async (global): Promise<void> => {
   // Preload animations
   result.forEach((availableReaction) => {
     if (availableReaction.aroundAnimation) {
-      mediaLoader.fetch(`sticker${availableReaction.aroundAnimation.id}`, ApiMediaFormat.BlobUrl);
+      mediaLoader.fetch(getStickerHashById(availableReaction.aroundAnimation.id!), ApiMediaFormat.BlobUrl);
     }
     if (availableReaction.centerIcon) {
-      mediaLoader.fetch(`sticker${availableReaction.centerIcon.id}`, ApiMediaFormat.BlobUrl);
+      mediaLoader.fetch(getStickerHashById(availableReaction.centerIcon.id!), ApiMediaFormat.BlobUrl);
     }
     if (availableReaction.appearAnimation) {
       mediaLoader.fetch(`sticker${availableReaction.appearAnimation.id}`, ApiMediaFormat.BlobUrl);

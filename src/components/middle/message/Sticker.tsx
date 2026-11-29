@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState } from '../../../lib/teact/teact';
-import { getActions, withGlobal } from '../../../global';
+import { getActions, getGlobal } from '../../../global';
 
 import type { ApiMessage } from '../../../api/types';
 import type { ObserveFn } from '../../../hooks/useIntersectionObserver';
@@ -39,10 +39,6 @@ type OwnProps = {
   onStopEffect?: VoidFunction;
 };
 
-type StateProps = {
-  needsAgeVerification?: boolean;
-};
-
 const Sticker = ({
   message,
   shouldLoop,
@@ -52,8 +48,7 @@ const Sticker = ({
   onStopEffect,
   observeIntersection,
   observeIntersectionForPlaying,
-  needsAgeVerification,
-}: OwnProps & StateProps) => {
+}: OwnProps) => {
   const { showNotification, openStickerSet, updateContentSettings, openAgeVerificationModal } = getActions();
 
   const { isMobile } = useAppLayout();
@@ -132,7 +127,7 @@ const Sticker = ({
   const handleClick = useLastCallback(() => {
     if (isSpoilerShown) {
       if (isMediaNsfw) {
-        if (needsAgeVerification) {
+        if (getGlobal().appConfig.needAgeVideoVerification) {
           openAgeVerificationModal();
           return;
         }
@@ -233,11 +228,4 @@ const Sticker = ({
   );
 };
 
-export default memo(withGlobal<OwnProps>((global): Complete<StateProps> => {
-  const appConfig = global.appConfig;
-  const needsAgeVerification = appConfig.needAgeVideoVerification;
-
-  return {
-    needsAgeVerification,
-  };
-})(Sticker));
+export default memo(Sticker);

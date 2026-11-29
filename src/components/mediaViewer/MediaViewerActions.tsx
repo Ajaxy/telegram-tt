@@ -2,10 +2,10 @@ import { memo, useMemo } from '../../lib/teact/teact';
 import { getActions, withGlobal } from '../../global';
 
 import type { ApiChat, ApiChatFullInfo } from '../../api/types';
-import type { ActiveDownloads, MediaViewerOrigin, MessageListType } from '../../types';
+import type { ActiveDownloads, MediaViewerMedia, MediaViewerOrigin, MessageListType } from '../../types';
 import type { IconName } from '../../types/icons';
 import type { MenuItemProps } from '../ui/MenuItem';
-import type { MediaViewerItem, ViewableMedia } from './helpers/getViewableMedia';
+import type { MediaViewerItem } from './helpers/getViewableMedia';
 
 import {
   canEditMediaInEditor,
@@ -77,7 +77,7 @@ type StateProps = {
   withAnimation?: boolean;
   messageListType?: MessageListType;
   origin?: MediaViewerOrigin;
-  viewableMedia?: ViewableMedia;
+  media?: MediaViewerMedia;
 };
 
 const MediaViewerActions = ({
@@ -98,7 +98,7 @@ const MediaViewerActions = ({
   messageListType,
   activeDownloads,
   origin,
-  viewableMedia,
+  media,
   onReportAvatar: onReport,
   onCloseMediaViewer,
   onBeforeDelete,
@@ -134,7 +134,6 @@ const MediaViewerActions = ({
     && canEditMediaInEditor(message),
   );
 
-  const { media } = viewableMedia || {};
   const fileName = media && getMediaFilename(media);
   const isDownloading = media && getIsDownloading(activeDownloads, media);
 
@@ -511,7 +510,7 @@ export default memo(withGlobal<OwnProps>(
     const canPost = Boolean(currentMessageList && selectCanPostInMessageList(
       global, currentMessageList.chatId, currentMessageList.threadId, currentMessageList.type,
     ));
-    const viewableMedia = selectViewableMedia(global, item);
+    const media = selectViewableMedia(global, item)?.media;
     const withAnimation = selectPerformanceSettingsValue(global, 'mediaViewerAnimations');
 
     return {
@@ -528,7 +527,7 @@ export default memo(withGlobal<OwnProps>(
       withAnimation,
       messageListType,
       origin,
-      viewableMedia,
+      media,
     };
   },
 )(MediaViewerActions));

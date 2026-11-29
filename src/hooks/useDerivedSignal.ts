@@ -35,7 +35,7 @@ function useDerivedSignal<T>(resolverOrDependency: Resolver<T> | T, dependencies
   // eslint-disable-next-line react-hooks-static-deps/exhaustive-deps
   useSyncEffect(runCurrentResolver, dependencies);
 
-  useSignalEffect(runCurrentResolver, dependencies);
+  useSignalEffect(runCurrentResolver, dependencies, !isAsync);
 
   return getValue as Signal<T>;
 }

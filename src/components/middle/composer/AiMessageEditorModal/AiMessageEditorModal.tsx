@@ -203,7 +203,7 @@ const AiMessageEditorModal = ({
     switch (activeTabIndex) {
       case TAB_TRANSLATE:
         return (
-          <div className={styles.tabContent}>
+          <div className={buildClassName(styles.tabContent, 'custom-scroll')}>
             <AiTextTranslateEditor
               content={content}
               selectedLanguage={translateTab?.selectedLanguage}
@@ -218,7 +218,7 @@ const AiMessageEditorModal = ({
         );
       case TAB_STYLE:
         return (
-          <div className={styles.tabContent}>
+          <div className={buildClassName(styles.tabContent, 'custom-scroll')}>
             <AiTextStyleEditor
               content={content}
               customPrompt={styleTab?.customPrompt}
@@ -234,7 +234,7 @@ const AiMessageEditorModal = ({
         );
       case TAB_FIX:
         return (
-          <div className={styles.tabContent}>
+          <div className={buildClassName(styles.tabContent, 'custom-scroll')}>
             <AiTextFixEditor
               content={content}
               isLoading={fixTab?.isLoading}

@@ -96,6 +96,7 @@ import { useViewTransition } from '../../hooks/animations/useViewTransition';
 import { useVtn } from '../../hooks/animations/useVtn.ts';
 import usePeerStoriesPolling from '../../hooks/polling/usePeerStoriesPolling';
 import useTopOverscroll from '../../hooks/scroll/useTopOverscroll.tsx';
+import useCurrentOrPrev from '../../hooks/useCurrentOrPrev';
 import useEffectWithPrevDeps from '../../hooks/useEffectWithPrevDeps';
 import useFlag from '../../hooks/useFlag';
 import { useIntersectionObserver } from '../../hooks/useIntersectionObserver';
@@ -853,6 +854,8 @@ const Profile = ({
 
   const canRenderContent = useAsyncRendering([chatId, threadId, resultType,
     activeTabIndex, activeCollectionId, selectedStoryAlbumId], renderingDelay);
+  // Tab switches re-run the content delay, which must not restart the header video
+  const canPlayProfileVideo = Boolean(useCurrentOrPrev(canRenderContent || undefined, true));
 
   function getMemberContextAction(memberId: string): MenuItemContextAction[] | undefined {
     const global = getGlobal();
@@ -1469,7 +1472,7 @@ const Profile = ({
       {!noProfileInfo && !isSavedMessages && (
         renderProfileInfo(
           monoforumChannel?.id || profileId,
-          isRightColumnShown && canRenderContent,
+          isRightColumnShown && canPlayProfileVideo,
         )
       )}
       {!isRestricted && (

@@ -3,7 +3,7 @@ import {
 } from '../../../lib/teact/teact';
 import { getActions, getGlobal, withGlobal } from '../../../global';
 
-import type { ApiEmojiGroup, ApiSticker, ApiStickerSet } from '../../../api/types';
+import type { ApiEmojiGroup, ApiEmojiStatusType, ApiSticker, ApiStickerSet } from '../../../api/types';
 import type { StickerSetOrReactionsSetOrRecent } from '../../../types';
 import type { IconName } from '../../../types/icons';
 import type { RegularLangKey } from '../../../types/language';
@@ -93,6 +93,7 @@ type StateProps = {
   isSavedMessages?: boolean;
   isCurrentUserPremium?: boolean;
   emojiGroups?: ApiEmojiGroup[];
+  collectibleStatuses?: ApiEmojiStatusType[];
 };
 
 type EmojiCategoryData = { id: string; name: string; emojis: string[] };
@@ -139,6 +140,7 @@ const EmojiPicker = ({
   isSavedMessages,
   isCurrentUserPremium,
   emojiGroups,
+  collectibleStatuses,
   onEmojiSelect,
   onCustomEmojiSelect,
 }: OwnProps & StateProps) => {
@@ -517,6 +519,7 @@ const EmojiPicker = ({
               isChatEmojiSet={section.isChatEmojiSet}
               isCurrentUserPremium={isCurrentUserPremium}
               isTranslucent={isTranslucent}
+              collectibleStatuses={collectibleStatuses}
               onStickerSelect={handleCustomEmojiSelect}
               forcePlayback
             />
@@ -679,6 +682,7 @@ export default memo(withGlobal<OwnProps>(
       isSavedMessages,
       isCurrentUserPremium: selectIsCurrentUserPremium(global),
       emojiGroups: global.emojiGroups.groups,
+      collectibleStatuses: global.collectibleEmojiStatuses?.statuses,
     };
   },
 )(EmojiPicker));

@@ -1,7 +1,7 @@
 import { Api as GramJs } from '../../lib/gramjs';
 
 import { DEBUG } from '../../config';
-import { DATA_BROADCAST_CHANNEL_NAME } from '../../util/multiaccount';
+import { LOCAL_DB_BROADCAST_CHANNEL_NAME } from '../../util/multiaccount';
 import { throttle } from '../../util/schedulers';
 import { omitVirtualClassFields } from './apiBuilders/helpers';
 
@@ -52,7 +52,7 @@ export interface LocalDb {
   channelPtsById: Record<string, number>;
 }
 
-const channel = new BroadcastChannel(DATA_BROADCAST_CHANNEL_NAME);
+const channel = new BroadcastChannel(LOCAL_DB_BROADCAST_CHANNEL_NAME);
 
 let batchedUpdates: {
   name: string;

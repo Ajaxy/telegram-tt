@@ -213,6 +213,12 @@ body.cursor-ew-resize {
     box-shadow: 0 0 1px rgba(255, 255, 255, 0.01);
   }
 
+  // `scrollbar-color` is inherited, so the hover color would restyle the whole subtree. A nested scroller shows
+  // a thumb only with its own `custom-scroll` class.
+  > * {
+    scrollbar-color: transparent transparent;
+  }
+
   &:hover,
   &:focus,
   &:focus-within {

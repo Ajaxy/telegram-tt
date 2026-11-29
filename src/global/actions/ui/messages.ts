@@ -35,6 +35,7 @@ import {
   exitMessageSelectMode,
   markMessageWidgetSeen,
   toggleMessageSelection,
+  trimViewportToLatest,
   updateChatMessage,
   updateFocusedMessage,
   updateMessageWidgetData,
@@ -131,6 +132,12 @@ addActionHandler('setScrollOffset', (global, actions, payload): ActionReturnType
   global = replaceThreadLocalStateParam(global, chatId, threadId, 'lastScrollOffset', scrollOffset);
 
   return replaceTabThreadParam(global, chatId, threadId, 'scrollOffset', scrollOffset, tabId);
+});
+
+addActionHandler('trimViewportToLatest', (global, actions, payload): ActionReturnType => {
+  const { chatId, threadId, tabId = getCurrentTabId() } = payload;
+
+  return trimViewportToLatest(global, chatId, threadId, tabId);
 });
 
 addActionHandler('setHiddenBotKeyboardId', (global, actions, payload): ActionReturnType => {

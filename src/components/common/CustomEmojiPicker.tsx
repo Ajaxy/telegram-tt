@@ -614,6 +614,7 @@ const CustomEmojiPicker = ({
                         selectedReactionIds={selectedReactionIds}
                         withSelectionOrder={withSelectionOrder}
                         availableReactions={availableReactions}
+                        collectibleStatuses={collectibleStatuses}
                         isTranslucent={isTranslucent}
                         onReactionSelect={onReactionSelect}
                         onReactionContext={onReactionContext}
@@ -666,7 +667,7 @@ export default memo(withGlobal<OwnProps>(
       customEmojisById,
       recentCustomEmojiIds: !isStatusPicker ? recentCustomEmojiIds : undefined,
       recentStatusEmojis: isStatusPicker ? recentStatusEmojis : undefined,
-      collectibleStatuses: isStatusPicker ? collectibleStatuses : undefined,
+      collectibleStatuses,
       stickerSetsById,
       addedCustomEmojiIds: global.customEmojis.added.setIds,
       canAnimate: selectCanPlayAnimatedEmojis(global),

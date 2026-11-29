@@ -1,6 +1,6 @@
 import type { ElementRef, TeactNode } from '../../lib/teact/teact';
 import {
-  getIsHeavyAnimating, memo, useMemo, useRef,
+  getIsHeavyAnimating, memo, useEffect, useMemo, useRef,
 } from '../../lib/teact/teact';
 import { getActions, getGlobal } from '../../global';
 
@@ -209,7 +209,18 @@ const MessageListContent = ({
   useResizeObserver(messagesContainerRef, handleContentResize);
 
   const getIsHeavyAnimating2 = getIsHeavyAnimating;
-  const getIsReady = useDerivedSignal(() => isReady && !getIsHeavyAnimating2(), [isReady, getIsHeavyAnimating2]);
+  const settledThreadKeyRef = useRef<string>();
+  const threadKey = `${chatId}_${threadId}`;
+  // Messages wait for heavy animations only until the thread first settles, so later ones do not re-run their effects
+  const getIsReady = useDerivedSignal(
+    () => isReady && (settledThreadKeyRef.current === threadKey || !getIsHeavyAnimating2()),
+    [isReady, getIsHeavyAnimating2, threadKey],
+  );
+
+  // Runs after layout effects, which can start a heavy animation in the same update that renders a new thread
+  useEffect(() => {
+    if (getIsReady()) settledThreadKeyRef.current = threadKey;
+  }, [getIsReady, threadKey]);
 
   const areDatesClickable = !isSavedDialog && !isSchedule;
   const isPrivate = isUserId(chatId);

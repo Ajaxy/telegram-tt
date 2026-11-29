@@ -18,7 +18,8 @@ function useDerivedState<T>(resolver: AsyncResolver<T>, dependencies: readonly a
 function useDerivedState<T>(signal: Signal<T>): T;
 
 function useDerivedState<T>(resolverOrSignal: Resolver<T> | T, dependencies?: readonly any[], isAsync = false) {
-  const resolver = dependencies ? resolverOrSignal as Resolver<T> : () => ((resolverOrSignal as Signal<T>)());
+  // A signal is a zero-argument getter, so it also serves as a sync resolver
+  const resolver = resolverOrSignal as Resolver<T>;
   dependencies ??= [resolverOrSignal];
 
   const valueRef = useRef<T>();
@@ -51,7 +52,7 @@ function useDerivedState<T>(resolverOrSignal: Resolver<T> | T, dependencies?: re
     // eslint-disable-next-line react-hooks-static-deps/exhaustive-deps
   }, dependencies);
 
-  useSignalEffect(runCurrentResolver, dependencies);
+  useSignalEffect(runCurrentResolver, dependencies, !isAsync);
 
   return valueRef.current as T;
 }

@@ -97,6 +97,7 @@ import {
 import { scheduleEphemeralExpiration } from '../../intervals';
 import {
   addChatMessagesById,
+  batchMessageStoreUpdates,
   clearMessageSummary,
   deleteSponsoredMessage,
   removeOutlyingList,
@@ -4027,15 +4028,18 @@ addActionHandler('loadMessageViews', async (global, actions, payload): Promise<v
   if (!result) return;
 
   global = getGlobal();
-  result.viewsInfo.forEach((update) => {
-    global = updateChatMessage(global, chatId, update.id, {
-      viewsCount: update.views,
-      forwardsCount: update.forwards,
-    }, true);
+  global = batchMessageStoreUpdates(global, (batchGlobal) => {
+    result.viewsInfo.forEach((update) => {
+      batchGlobal = updateChatMessage(batchGlobal, chatId, update.id, {
+        viewsCount: update.views,
+        forwardsCount: update.forwards,
+      }, true);
 
-    if (update.threadInfo) {
-      global = updateThreadInfo(global, update.threadInfo);
-    }
+      if (update.threadInfo) {
+        batchGlobal = updateThreadInfo(batchGlobal, update.threadInfo);
+      }
+    });
+    return batchGlobal;
   });
 
   setGlobal(global);

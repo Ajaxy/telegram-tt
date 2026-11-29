@@ -3,6 +3,7 @@ import type { TabThread, Thread, ThreadId, ThreadLocalState, ThreadReadState } f
 import type { GlobalState, TabArgs } from '../types';
 import { MAIN_THREAD_ID } from '../../api/types';
 
+import { areDeepEqual } from '../../util/areDeepEqual';
 import { getCurrentTabId } from '../../util/establishMultitabRole';
 import { omit, pick } from '../../util/iteratees';
 import { selectChatMessage, selectTabState } from '../selectors';
@@ -152,6 +153,7 @@ export function updateThreadInfoInStore<T extends GlobalState>(
   global: T, chatId: string, threadId: ThreadId, update: ApiThreadInfo,
 ): T {
   const thread = selectThread(global, chatId, threadId);
+  if (thread?.threadInfo && areDeepEqual(thread.threadInfo, update)) return global;
 
   const newThread: Thread = {
     localState: thread?.localState || {},
