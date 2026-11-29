@@ -54,6 +54,7 @@ import WalletCurrencyScreen from './WalletCurrencyScreen';
 import WalletDeleteScreen from './WalletDeleteScreen';
 import WalletDisableBackupScreen from './WalletDisableBackupScreen';
 import WalletEnterPhraseScreen from './WalletEnterPhraseScreen';
+import WalletGiftMenuItems from './WalletGiftMenuItems';
 import WalletHowItWorksModal from './WalletHowItWorksModal';
 import WalletIntroScreen from './WalletIntroScreen';
 import WalletMainScreen, { COLLECTIBLES_TAB_INDEX, TRANSACTIONS_TAB_INDEX } from './WalletMainScreen';
@@ -146,7 +147,7 @@ const WalletModal = ({
     unlockWalletTonConnectRequest, respondWalletTonConnect, connectWalletTonConnectOauth, disconnectWalletTonConnect,
     clearWalletTonConnect, closeUrlAuthModal, respondWidgetWalletCall, declineWidgetWalletCall,
     disconnectAllWalletTonConnect, dismissWalletIntro, dismissSuggestion, saveWalletCardDraft,
-    loadWalletCollectibleGift,
+    loadWalletCollectibleGift, clearWalletReceiveRequest,
   } = getActions();
 
   const lang = useLang();
@@ -307,9 +308,11 @@ const WalletModal = ({
       return;
     }
 
-    // The top-up a widget's wallet call offered, once the address it shows is known
+    // The top-up a widget's wallet call offered, once the address it shows is known. The request is cleared, so the
+    // same request made again while the wallet is open opens the screen again.
     if (shouldOpenReceive && address) {
       push(WalletScreen.Receive);
+      clearWalletReceiveRequest();
       return;
     }
 
@@ -621,6 +624,7 @@ const WalletModal = ({
     () => collectibles?.find(({ address: itemAddress }) => itemAddress === selectedCollectibleAddress),
     [collectibles, selectedCollectibleAddress],
   );
+  const collectibleGift = selectedCollectible?.type === 'gift' ? selectedCollectible.gift : undefined;
 
   const handleOpenCollectible = useLastCallback((collectible: ApiWalletCollectible) => {
     if (collectible.type === 'gift' && collectible.gift) {
@@ -738,6 +742,17 @@ const WalletModal = ({
               <MenuItem icon="search" onClick={handleOpenInExplorer}>{lang('WalletViewInExplorer')}</MenuItem>
             )}
             <MenuItem icon="help" onClick={openHowItWorks}>{lang('WalletWhatIsGram')}</MenuItem>
+          </DropdownMenu>
+        </ModalHeaderAction>
+      )}
+      {screen === WalletScreen.Collectible && collectibleGift && (
+        <ModalHeaderAction>
+          <DropdownMenu
+            className={buildClassName(styles.headerMenu, 'with-menu-transitions')}
+            trigger={HeaderMenuButton}
+            positionX="right"
+          >
+            <WalletGiftMenuItems gift={collectibleGift} />
           </DropdownMenu>
         </ModalHeaderAction>
       )}

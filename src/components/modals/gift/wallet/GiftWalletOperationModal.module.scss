@@ -1,0 +1,23 @@
+.table {
+  margin-top: 1rem;
+}
+
+// The line keeps its place while the operation loads, so the dialog does not grow when the fee arrives
+.status {
+  min-height: 1.25rem;
+  margin-top: 1rem;
+
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  color: var(--color-text-secondary);
+  text-align: center;
+}
+
+// A small spinner next to the label keeps the size of the button, see `WalletMoveToGiftsDialog`
+.spinner {
+  --spinner-size: 1.125rem;
+
+  display: inline-flex;
+  margin-inline-start: 0.5rem;
+  vertical-align: text-bottom;
+}

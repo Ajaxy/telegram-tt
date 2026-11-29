@@ -144,7 +144,9 @@ import type { KeyboardShortcutId } from '../../util/keyboardShortcuts/registry';
 import type { RegularLangFnParameters } from '../../util/localization';
 import type { DownloadableMedia } from '../helpers';
 import type { SharedState } from './sharedState';
-import type { AiEditorContent, ReactionDeletionContext, TabState } from './tabState';
+import type {
+  AiEditorContent, GiftWalletOperation, ReactionDeletionContext, TabState,
+} from './tabState';
 
 export type WithTabId = { tabId?: number };
 
@@ -1605,6 +1607,7 @@ export interface ActionPayloads {
   } & WithTabId;
   closeWalletCardModal: WithTabId | undefined;
   dismissWalletIntro: WithTabId | undefined;
+  clearWalletReceiveRequest: WithTabId | undefined;
   loadWalletMnemonic: {
     password?: string;
     passcode?: string;
@@ -1711,6 +1714,8 @@ export interface ActionPayloads {
     shouldSendAll?: boolean;
     collectibleAddress?: string;
     giftDeposit?: ApiWalletGiftDeposit;
+    // The user the deposited gift goes to instead of the current user's profile
+    giftRecipientId?: string;
     isGasless?: boolean;
     // The wallet shows the sent transfer flying into its history, which takes the place of the notification
     isAnimated?: boolean;
@@ -3406,10 +3411,29 @@ export interface ActionPayloads {
     gift: ApiStarGift;
     onSuccess: () => void;
   } & WithTabId;
+  unlistGift: {
+    gift: ApiSavedStarGift | ApiStarGiftUnique;
+  } & WithTabId;
   openGiftResalePriceComposerModal: ({
-    peerId: string;
-    gift: ApiSavedStarGift;
+    peerId?: string;
+    gift: ApiSavedStarGift | ApiStarGiftUnique;
   }) & WithTabId;
+  openGiftWalletOperationModal: {
+    gift: ApiStarGiftUnique;
+    operation: GiftWalletOperation;
+    recipientId?: string;
+    // Nanotons
+    price?: bigint;
+  } & WithTabId;
+  closeGiftWalletOperationModal: WithTabId | undefined;
+  clearGiftWalletSaleTransfer: WithTabId | undefined;
+  loadGiftWalletOperation: WithTabId | undefined;
+  sendGiftWalletOperation: {
+    password?: string;
+    passcode?: string;
+    // The fee mode the user confirmed. The send does not switch it while the password screen is open.
+    isGasless?: boolean;
+  } & WithTabId;
   closeGiftInfoModal: WithTabId | undefined;
   closeLockedGiftModal: WithTabId | undefined;
   closeGiftResalePriceComposerModal: WithTabId | undefined;

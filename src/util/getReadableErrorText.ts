@@ -72,6 +72,15 @@ const READABLE_ERROR_KEYS: Record<string, RegularLangKey> = {
   PEERS_LIST_EMPTY: 'ErrorPeersListEmpty',
   PAID_MEDIA_FORBIDDEN: 'ErrorPaidMediaForbidden',
   USER_DISALLOWED_STARGIFTS: 'SendDisallowError',
+  STARGIFT_ONCHAIN_NOT_FOR_SALE: 'ErrorStarGiftOnchainNotForSale',
+  STARGIFT_ONCHAIN_ITEM_NOT_FOUND: 'ErrorStarGiftOnchainNotForSale',
+  STARGIFT_ONCHAIN_SALE_ACTIVE: 'ErrorStarGiftOnchainSaleActive',
+  STARGIFT_ONCHAIN_PRICE_INVALID: 'ErrorStarGiftOnchainPrice',
+  STARGIFT_ONCHAIN_SALE_INACTIVE: 'ErrorStarGiftOnchainInactive',
+  STARGIFT_ONCHAIN_SALE_DISABLED: 'ErrorStarGiftOnchainDisabled',
+  STARGIFT_ONCHAIN_NOT_OWNER: 'ErrorStarGiftOnchainNotOwner',
+  WALLET_CREATING: 'ErrorWalletCreating',
+  TRANSACTION_CREATION_FAILED: 'ErrorTransactionCreation',
 };
 
 if (DEBUG) {

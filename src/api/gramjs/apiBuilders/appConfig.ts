@@ -109,6 +109,8 @@ export interface GramJsAppConfig extends LimitsConfig {
   ton_stargift_resale_amount_min?: number;
   ton_stargift_resale_amount_max?: number;
   ton_stargift_resale_commission_permille?: number;
+  stargifts_fixed_sale_enabled?: boolean;
+  stargifts_fragment_resale_enabled?: boolean;
   stars_suggested_post_amount_max?: number;
   stars_suggested_post_amount_min?: number;
   stars_suggested_post_commission_permille?: number;
@@ -286,6 +288,8 @@ export function buildAppConfig(json: GramJs.TypeJSONValue, hash: number): ApiApp
     tonStargiftResaleAmountMin: buildNanotons(appConfig.ton_stargift_resale_amount_min),
     tonStargiftResaleAmountMax: buildNanotons(appConfig.ton_stargift_resale_amount_max),
     tonStargiftResaleCommissionPermille: appConfig.ton_stargift_resale_commission_permille,
+    isStarGiftFixedSaleEnabled: appConfig.stargifts_fixed_sale_enabled,
+    isStarGiftFragmentResaleEnabled: appConfig.stargifts_fragment_resale_enabled,
     starsSuggestedPostAmountMax: appConfig.stars_suggested_post_amount_max,
     starsSuggestedPostAmountMin: appConfig.stars_suggested_post_amount_min,
     starsSuggestedPostCommissionPermille: appConfig.stars_suggested_post_commission_permille,

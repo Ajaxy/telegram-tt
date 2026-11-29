@@ -26,7 +26,7 @@ export enum WalletScreen {
 }
 
 export type PasswordIntent = 'phrase' | 'send' | 'decrypt' | 'enableBackup' | 'disableBackup' | 'confirmKeyRotation'
-  | 'replace' | 'removeSaved' | 'tonConnect';
+  | 'replace' | 'removeSaved' | 'tonConnect' | 'giftSale';
 
 export type WalletTransferPayload = {
   toAddress: string;

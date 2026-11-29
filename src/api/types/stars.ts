@@ -57,6 +57,12 @@ export interface ApiStarGiftUnique {
   releasedByPeerId?: string;
   requirePremium?: true;
   resaleTonOnly?: true;
+  // The gift is sold on-chain, so listing, repricing and unlisting go through the wallet
+  isOnchainSale?: true;
+  // An on-chain lot whose price changes without unlisting
+  isFixedSale?: true;
+  // The current user listed the gift and can reprice or unlist it
+  isMySale?: true;
   valueCurrency?: string;
   valueAmount?: number;
   valueUsdAmount?: number;

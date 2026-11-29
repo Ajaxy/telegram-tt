@@ -6,11 +6,13 @@ import type {
   ApiStarGiftAttributeModel,
   ApiStarGiftAttributeOriginalDetails,
   ApiStarGiftAttributePattern,
+  ApiStarGiftUnique,
   ApiSticker,
 } from '../../../api/types';
 import type { LangFn } from '../../../util/localization';
 import { ApiMediaFormat } from '../../../api/types';
 
+import { STARS_CURRENCY_CODE, TON_CURRENCY_CODE } from '../../../config';
 import { getStickerMediaHash } from '../../../global/helpers';
 import { fetch } from '../../../util/mediaLoader';
 import { formatPercent } from '../../../util/text/textFormat';
@@ -34,6 +36,15 @@ export function getStickerFromGift(gift: ApiStarGift): ApiSticker | undefined {
   }
 
   return gift.attributes.find((attr): attr is ApiStarGiftAttributeModel => attr.type === 'model')?.sticker;
+}
+
+// The price a gift is listed for. As in the Android app, an on-chain lot is priced in Grams, and a sale inside Telegram
+// is shown in Grams only when it accepts nothing else.
+export function getGiftResalePrice(gift: ApiStarGiftUnique, isInTon?: boolean) {
+  const isTonPrice = isInTon || gift.resaleTonOnly || gift.isOnchainSale || gift.isFixedSale;
+  const currency = isTonPrice ? TON_CURRENCY_CODE : STARS_CURRENCY_CODE;
+
+  return gift.resellPrice?.find((amount) => amount.currency === currency);
 }
 
 export function getTotalGiftAvailability(gift: ApiStarGift): number | undefined {

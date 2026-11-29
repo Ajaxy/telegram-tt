@@ -3,15 +3,16 @@ import { getActions, withGlobal } from '../../../global';
 
 import type { ApiEmojiStatusType, ApiPeer, ApiSavedStarGift } from '../../../api/types';
 
-import { STARS_CURRENCY_CODE, TON_CURRENCY_CODE } from '../../../config';
 import { getHasAdminRight } from '../../../global/helpers';
-import { selectChat, selectPeer, selectUser } from '../../../global/selectors';
+import { selectChat, selectIsGiftLotHidden, selectPeer, selectUser } from '../../../global/selectors';
 import { IS_TOUCH_ENV } from '../../../util/browser/windowEnvironment';
 import buildClassName from '../../../util/buildClassName';
 import { formatStarsAsIcon, formatTonAsIcon } from '../../../util/localization/format';
 import { CUSTOM_PEER_HIDDEN } from '../../../util/objects/customPeer';
 import { formatIntegerCompact } from '../../../util/text/textFormat';
-import { getGiftAttributes, getStickerFromGift, getTotalGiftAvailability } from '../helpers/gifts';
+import {
+  getGiftAttributes, getGiftResalePrice, getStickerFromGift, getTotalGiftAvailability,
+} from '../helpers/gifts';
 
 import useContextMenuHandlers from '../../../hooks/useContextMenuHandlers';
 import useFlag from '../../../hooks/useFlag';
@@ -44,6 +45,7 @@ type StateProps = {
   hasAdminRights?: boolean;
   currentUserEmojiStatus?: ApiEmojiStatusType;
   collectibleEmojiStatuses?: ApiEmojiStatusType[];
+  isLotHidden?: boolean;
 };
 
 const GIFT_STICKER_SIZE = 90;
@@ -59,6 +61,7 @@ const SavedGift = ({
   currentUserEmojiStatus,
   className,
   observeIntersection,
+  isLotHidden,
 }: OwnProps & StateProps) => {
   const { openGiftInfoModal } = getActions();
 
@@ -74,18 +77,13 @@ const SavedGift = ({
   const starGift = gift.gift;
   const starGiftUnique = starGift.type === 'starGiftUnique' ? starGift : undefined;
 
+  const isOnSale = Boolean(starGiftUnique?.resellPrice) && !isLotHidden;
   const resellPrice = useMemo(() => {
-    if (!starGiftUnique?.resellPrice) return undefined;
-
-    if (starGiftUnique.resaleTonOnly) {
-      return starGiftUnique.resellPrice.find((amount) => amount.currency === TON_CURRENCY_CODE);
-    }
-
-    return starGiftUnique.resellPrice.find((amount) => amount.currency === STARS_CURRENCY_CODE);
-  }, [starGiftUnique]);
+    return starGiftUnique && !isLotHidden ? getGiftResalePrice(starGiftUnique) : undefined;
+  }, [starGiftUnique, isLotHidden]);
 
   const ribbonText = (() => {
-    if (starGiftUnique?.resellPrice) {
+    if (isOnSale) {
       return lang('GiftRibbonSale');
     }
     if (gift.isPinned && starGiftUnique) {
@@ -97,7 +95,7 @@ const SavedGift = ({
     return undefined;
   })();
 
-  const ribbonColor = starGiftUnique?.resellPrice ? 'green' : 'blue';
+  const ribbonColor = isOnSale ? 'green' : 'blue';
 
   const {
     isContextMenuOpen, contextMenuAnchor,
@@ -250,6 +248,7 @@ export default memo(withGlobal<OwnProps>(
       currentUserId,
       currentUserEmojiStatus,
       collectibleEmojiStatuses,
+      isLotHidden: selectIsGiftLotHidden(global, gift.gift),
     };
   },
 )(SavedGift));

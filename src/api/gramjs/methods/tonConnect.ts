@@ -19,7 +19,7 @@ import type {
 import type { ApiChat } from '../../types/chats';
 
 import {
-  DEBUG, GRAM_TRANSFER_FEE_RESERVE, TON_CONNECT_BAD_REQUEST_ERROR_CODE, TON_CONNECT_UNKNOWN_APP_ERROR_CODE,
+  DEBUG, TON_CONNECT_BAD_REQUEST_ERROR_CODE, TON_CONNECT_UNKNOWN_APP_ERROR_CODE,
   TON_CONNECT_UNSUPPORTED_METHOD_ERROR_CODE,
   TON_CONNECT_USER_DECLINED_ERROR_CODE, WALLET_TRANSFER_DATA_MAX_BYTES,
 } from '../../../config';
@@ -52,8 +52,8 @@ import {
 } from '../../../lib/ton/wallet';
 import { TON_CONNECT_IDB_STORE } from '../../../util/browser/idb';
 import { bufferToBase64 } from '../../../util/encoding/buffer';
-import { getBigIntMax } from '../../../util/numbers';
 import { getServerTime } from '../../../util/serverTime';
+import { getBatchTransferCost, getMessagesAmount } from '../../../util/walletTransferCost';
 import {
   buildApiTonConnectRequest, buildApiTonConnectSession, buildApiWalletSentTransfer,
 } from '../apiBuilders/wallet';
@@ -507,13 +507,11 @@ async function processTonConnectRequest({
 
       // A signed message is not checked against the balance: the relayer that sends it can attach the value
       if (!isSignMessage) {
-        const total = transaction.messages.reduce((sum, message) => sum + BigInt(message.amount), 0n);
-
         // The balance is checked against the fee the user saw in the preview, and the reserve serves as the minimum
         // threshold. The claim cannot be undone, so a transfer the wallet cannot pay for has to be refused here.
-        const reserve = getBigIntMax(previewFee ?? 0n, GRAM_TRANSFER_FEE_RESERVE * BigInt(params.messages.length));
-
-        if (total + reserve > state.balance) throw new TonConnectError('INSUFFICIENT_FUNDS');
+        if (getBatchTransferCost(transaction.messages, previewFee) > state.balance) {
+          throw new TonConnectError('INSUFFICIENT_FUNDS');
+        }
 
         // A bounceable message to an account with no code comes straight back with the fees spent, unless
         // the message brings the code along as its state init
@@ -613,7 +611,7 @@ async function processTonConnectRequest({
       } satisfies StoredResponse);
 
       const { validUntil: requestedUntil, messages: [firstMessage] } = transaction;
-      const total = transaction.messages.reduce((sum, message) => sum + BigInt(message.amount), 0n);
+      const total = getMessagesAmount(transaction.messages);
       const data = await runWalletSend(credentials.ownAddress, async () => {
         // The seqno and the balance are read again under the lock: a transfer sent meanwhile has moved
         // the seqno on, or is still on its way, or has spent what this batch needs
@@ -632,9 +630,7 @@ async function processTonConnectRequest({
           await buildUnsignedBatchTransferBodyBoc(params),
           current.isDeployed ? undefined : await buildWalletInitBocs(keys.anchorPublicKey),
         );
-        const reserve = getBigIntMax(fee ?? 0n, GRAM_TRANSFER_FEE_RESERVE * BigInt(params.messages.length));
-
-        if (total + reserve > current.balance) {
+        if (getBatchTransferCost(transaction.messages, fee) > current.balance) {
           throw new Error('Insufficient funds');
         }
 
@@ -763,9 +759,9 @@ export function previewWidgetWalletCall({
     const { fee, emulation } = await previewTransfer(ownAddress, deserializeBytes(ownPublicKey), state, transaction);
 
     // A wallet that cannot pay is answered before the window, with the top-up offered over the chat (sdk-v1 §5.13)
-    const total = transaction.messages.reduce((sum, message) => sum + BigInt(message.amount), 0n);
-    const reserve = getBigIntMax(fee ?? 0n, GRAM_TRANSFER_FEE_RESERVE * BigInt(transaction.messages.length));
-    if (total + reserve > state.balance) throw new TonConnectError('INSUFFICIENT_FUNDS');
+    if (getBatchTransferCost(transaction.messages, fee) > state.balance) {
+      throw new TonConnectError('INSUFFICIENT_FUNDS');
+    }
 
     return {
       request, transaction, fee, emulation, expires: transaction.validUntil,
@@ -839,9 +835,9 @@ export function respondWidgetWalletCall({
     // `valid_until` passed while the window was open
     if (params.validUntil <= params.now) throw new TonConnectError('INVALID_REQUEST');
 
-    const total = transaction.messages.reduce((sum, message) => sum + BigInt(message.amount), 0n);
-    const reserve = getBigIntMax(previewFee ?? 0n, GRAM_TRANSFER_FEE_RESERVE * BigInt(params.messages.length));
-    if (total + reserve > state.balance) throw new TonConnectError('INSUFFICIENT_FUNDS');
+    if (getBatchTransferCost(transaction.messages, previewFee) > state.balance) {
+      throw new TonConnectError('INSUFFICIENT_FUNDS');
+    }
 
     for (const message of transaction.messages) {
       const to = parseAddress(message.address)!;
@@ -875,9 +871,7 @@ export function respondWidgetWalletCall({
           await buildUnsignedBatchTransferBodyBoc(sendParams),
           current.isDeployed ? undefined : await buildWalletInitBocs(anchorPublicKey),
         );
-        const sendReserve = getBigIntMax(fee ?? 0n, GRAM_TRANSFER_FEE_RESERVE * BigInt(sendParams.messages.length));
-
-        if (total + sendReserve > current.balance) throw new Error('Insufficient funds');
+        if (getBatchTransferCost(transaction.messages, fee) > current.balance) throw new Error('Insufficient funds');
 
         const signed = await buildSignedBatchTransferWithHash({ ...sendParams, secretSeed: seeds.signing });
         await rememberSentTransfer(ownAddress, current.seqno, sendParams.validUntil);
@@ -905,7 +899,7 @@ export function respondWidgetWalletCall({
           msgHash: accepted.msgHash,
           seqno: current.seqno,
           validUntil: sendParams.validUntil,
-          amount: total,
+          amount: getMessagesAmount(transaction.messages),
           toAddress: transaction.messages[0].address,
         };
         sent = { msgHash: accepted.msgHash, balance: current.balance };

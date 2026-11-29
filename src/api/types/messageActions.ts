@@ -336,6 +336,7 @@ export interface ApiMessageActionStarGiftUnique extends ActionMediaType {
   isRefunded?: true;
   isPrepaidUpgrade?: true;
   isFromOffer?: true;
+  isAssigned?: true;
   gift: ApiStarGiftUnique;
   canExportAt?: number;
   transferStars?: number;

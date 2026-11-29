@@ -1972,6 +1972,27 @@ export interface LangPair {
   'ActionPaidMessagePriceFreeYou': undefined;
   'NotificationTitleNotSupportedInFrozenAccount': undefined;
   'NotificationMessageNotSupportedInFrozenAccount': undefined;
+  'GiftWalletTransferToUser': undefined;
+  'GiftWalletListTitle': undefined;
+  'GiftWalletChangePriceTitle': undefined;
+  'GiftWalletChangePriceUnlist': undefined;
+  'GiftWalletUnlistText': undefined;
+  'GiftWalletUnlistFragmentText': undefined;
+  'GiftWalletContractFee': undefined;
+  'GiftWalletNotEnoughTitle': undefined;
+  'GiftWalletTopUp': undefined;
+  'GiftWalletFixedPrice': undefined;
+  'GiftWalletFragment': undefined;
+  'GiftWalletFixedHint': undefined;
+  'GiftWalletFragmentHint': undefined;
+  'ErrorStarGiftOnchainNotForSale': undefined;
+  'ErrorStarGiftOnchainSaleActive': undefined;
+  'ErrorStarGiftOnchainPrice': undefined;
+  'ErrorStarGiftOnchainInactive': undefined;
+  'ErrorStarGiftOnchainDisabled': undefined;
+  'ErrorStarGiftOnchainNotOwner': undefined;
+  'ErrorWalletCreating': undefined;
+  'ErrorTransactionCreation': undefined;
   'NotificationGiftDeleted': undefined;
   'NotificationMessageTextHidden': undefined;
   'PushPreviewsWhenLocked': undefined;
@@ -2569,7 +2590,18 @@ export interface LangPair {
   'WalletTransactionOutgoingCollectible': undefined;
   'WalletTransactionMovedToProfile': undefined;
   'WalletTransactionMovedFromProfile': undefined;
+  'WalletGiftPurchased': undefined;
+  'WalletGiftPutOnSale': undefined;
+  'WalletGiftPriceChanged': undefined;
+  'WalletGiftRemovedFromSale': undefined;
+  'WalletGiftOfferSent': undefined;
+  'WalletGiftOfferAccepted': undefined;
+  'WalletGiftSold': undefined;
+  'WalletGiftOfferCancelled': undefined;
+  'WalletGiftOfferDeclined': undefined;
+  'WalletGiftOfferExpired': undefined;
   'WalletCollectibleGift': undefined;
+  'WalletCollectibleOnCard': undefined;
   'WalletCollectibleUsername': undefined;
   'WalletCollectibleNumber': undefined;
   'WalletCollectibleItemIn': undefined;
@@ -4660,6 +4692,9 @@ export interface LangPairWithVariables<V = LangVariable> {
   'ActionStarGiftTransferredMine': {
     'user': V;
   };
+  'ActionStarGiftAssignedSelf': {
+    'gift': V;
+  };
   'ActionStarGiftTransferredUnknownChannel': {
     'channel': V;
   };
@@ -4994,6 +5029,56 @@ export interface LangPairWithVariables<V = LangVariable> {
   };
   'NotificationGiftIsUnlist': {
     'gift': V;
+  };
+  'GiftWalletSaleDone': {
+    'gift': V;
+    'amount': V;
+  };
+  'GiftWalletSaleFailed': {
+    'gift': V;
+  };
+  'GiftWalletListing': {
+    'gift': V;
+  };
+  'GiftWalletListingFragment': {
+    'gift': V;
+  };
+  'GiftWalletRepricing': {
+    'gift': V;
+  };
+  'GiftWalletUnlisting': {
+    'gift': V;
+  };
+  'GiftWalletTransferring': {
+    'gift': V;
+    'peer': V;
+  };
+  'GiftWalletListFixedText': {
+    'gift': V;
+    'amount': V;
+  };
+  'GiftWalletListFragmentText': {
+    'gift': V;
+    'amount': V;
+  };
+  'GiftWalletChangePriceText': {
+    'gift': V;
+    'amount': V;
+  };
+  'GiftWalletUnlistTitle': {
+    'gift': V;
+  };
+  'GiftWalletFeeHint': {
+    'amount': V;
+  };
+  'GiftWalletTransferHint': {
+    'amount': V;
+  };
+  'GiftWalletListFor': {
+    'amount': V;
+  };
+  'GiftWalletChangeTo': {
+    'amount': V;
   };
   'ButtonBuyGift': {
     'stars': V;
@@ -5477,6 +5562,22 @@ export interface LangPairWithVariables<V = LangVariable> {
     'link': V;
   };
   'WalletTransactionsHidden': {
+    'amount': V;
+  };
+  'WalletGiftBoughtFor': {
+    'amount': V;
+  };
+  'WalletGiftPutOnSaleFor': {
+    'amount': V;
+  };
+  'WalletGiftRepriced': {
+    'from': V;
+    'to': V;
+  };
+  'WalletGiftOfferAcceptedFor': {
+    'amount': V;
+  };
+  'WalletGiftSoldFor': {
     'amount': V;
   };
   'WalletStickerColorRestricted': {
@@ -7220,6 +7321,10 @@ export interface LangKeyGroups {
       | 'ActionPaidOneMessageOutgoing'
       | 'ConfirmDialogRemoveFeeRefundStars'
       | 'ActionPaidMessagePriceYou'
+      | 'GiftWalletFeeHint'
+      | 'GiftWalletTransferHint'
+      | 'GiftWalletListFor'
+      | 'GiftWalletChangeTo'
       | 'TitleSuggestedPostAmountForAnyTime'
       | 'ButtonOfferAmount'
       | 'SuggestedPostChargedYou'
@@ -7231,6 +7336,10 @@ export interface LangKeyGroups {
       | 'WalletSendMinAmount'
       | 'WalletSendAmountButton'
       | 'WalletTransactionsHidden'
+      | 'WalletGiftBoughtFor'
+      | 'WalletGiftPutOnSaleFor'
+      | 'WalletGiftOfferAcceptedFor'
+      | 'WalletGiftSoldFor'
       | 'AreYouSureLogoutGrams'
       | 'WalletAlsoHaveOldWallets'
       | 'WalletAlsoHaveEarnings'
@@ -7448,7 +7557,8 @@ export interface LangKeyGroups {
   'gift,peer': {
     keys:
       | 'GiftTransferConfirmDescriptionFree'
-      | 'GiftTransferSuccessMessage';
+      | 'GiftTransferSuccessMessage'
+      | 'GiftWalletTransferring';
     variables: 'gift' | 'peer';
   };
   'stars': {
@@ -7474,9 +7584,16 @@ export interface LangKeyGroups {
   'gift': {
     keys:
       | 'GiftWithdrawDescription'
+      | 'ActionStarGiftAssignedSelf'
       | 'UniqueStatusWearTitle'
       | 'NotificationGiftIsSale'
       | 'NotificationGiftIsUnlist'
+      | 'GiftWalletSaleFailed'
+      | 'GiftWalletListing'
+      | 'GiftWalletListingFragment'
+      | 'GiftWalletRepricing'
+      | 'GiftWalletUnlisting'
+      | 'GiftWalletUnlistTitle'
       | 'GiftAuctionWonNotification';
     variables: 'gift';
   };
@@ -7799,6 +7916,14 @@ export interface LangKeyGroups {
       | 'ApiMessageActionPaidMessagesRefundedIncoming';
     variables: 'stars' | 'user';
   };
+  'amount,gift': {
+    keys:
+      | 'GiftWalletSaleDone'
+      | 'GiftWalletListFixedText'
+      | 'GiftWalletListFragmentText'
+      | 'GiftWalletChangePriceText';
+    variables: 'amount' | 'gift';
+  };
   'gift,stars': {
     keys:
       | 'ApiMessageMessageActionResaleStarGiftUniqueOutgoing'
@@ -8049,6 +8174,11 @@ export interface LangKeyGroups {
       | 'DoNotTranslateLanguage'
       | 'TranslateToButton';
     variables: 'language';
+  };
+  'from,to': {
+    keys:
+      | 'WalletGiftRepriced';
+    variables: 'from' | 'to';
   };
   'collections': {
     keys:

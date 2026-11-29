@@ -57,6 +57,7 @@ import GiftTransferConfirmModal from './gift/transfer/GiftTransferConfirmModal.a
 import GiftTransferModal from './gift/transfer/GiftTransferModal.async';
 import GiftUpgradeModal from './gift/upgrade/GiftUpgradeModal.async';
 import GiftInfoValueModal from './gift/value/GiftInfoValueModal.async';
+import GiftWalletOperationModal from './gift/wallet/GiftWalletOperationModal.async';
 import GiftWithdrawModal from './gift/withdraw/GiftWithdrawModal.async';
 import GiftCodeModal from './giftcode/GiftCodeModal.async';
 import InviteViaLinkModal from './inviteViaLink/InviteViaLinkModal.async';
@@ -161,6 +162,7 @@ type ModalKey = keyof Pick<TabState,
   'giftTransferModal' |
   'giftTransferConfirmModal' |
   'giftMoveToWalletModal' |
+  'giftWalletOperationModal' |
   'giftDescriptionRemoveModal' |
   'giftOfferAcceptModal' |
   'chatRefundModal' |
@@ -305,6 +307,7 @@ const LEGACY_MODALS: LegacyModalRegistry = {
   giftTransferModal: GiftTransferModal,
   giftTransferConfirmModal: GiftTransferConfirmModal,
   giftMoveToWalletModal: GiftMoveToWalletModal,
+  giftWalletOperationModal: GiftWalletOperationModal,
   giftDescriptionRemoveModal: GiftDescriptionRemoveModal,
   giftOfferAcceptModal: GiftOfferAcceptModal,
   chatRefundModal: ChatRefundModal,

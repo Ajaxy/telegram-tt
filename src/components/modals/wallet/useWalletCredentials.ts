@@ -23,7 +23,9 @@ type CredentialRequest = {
 type CredentialFlows = Pick<
   TabState, 'walletTransfer' | 'walletMnemonic' | 'walletBackup' | 'walletReplace' | 'walletSavedRemoval'
   | 'walletCommentDecryption' | 'walletTonConnect'
->;
+> & {
+  giftWalletSaleTransfer?: NonNullable<TabState['giftWalletOperationModal']>['saleTransfer'];
+};
 
 type Options = CredentialFlows & {
   navigation: ReturnType<typeof useWalletNavigation>;
@@ -32,7 +34,7 @@ type Options = CredentialFlows & {
 };
 
 type ClearAction = 'clearWalletTransfer' | 'clearWalletCommentDecryption' | 'clearWalletBackup' | 'clearWalletReplace'
-  | 'clearWalletSavedRemoval' | 'clearWalletMnemonic' | 'clearWalletTonConnectError';
+  | 'clearWalletSavedRemoval' | 'clearWalletMnemonic' | 'clearWalletTonConnectError' | 'clearGiftWalletSaleTransfer';
 
 const FLOWS_BY_INTENT: Record<PasswordIntent, { flowKey: keyof CredentialFlows; clearAction: ClearAction }> = {
   send: { flowKey: 'walletTransfer', clearAction: 'clearWalletTransfer' },
@@ -44,6 +46,7 @@ const FLOWS_BY_INTENT: Record<PasswordIntent, { flowKey: keyof CredentialFlows; 
   removeSaved: { flowKey: 'walletSavedRemoval', clearAction: 'clearWalletSavedRemoval' },
   phrase: { flowKey: 'walletMnemonic', clearAction: 'clearWalletMnemonic' },
   tonConnect: { flowKey: 'walletTonConnect', clearAction: 'clearWalletTonConnectError' },
+  giftSale: { flowKey: 'giftWalletSaleTransfer', clearAction: 'clearGiftWalletSaleTransfer' },
 };
 
 // The cloud password is never asked up front: every request first runs without it, and only a
@@ -51,7 +54,7 @@ const FLOWS_BY_INTENT: Record<PasswordIntent, { flowKey: keyof CredentialFlows; 
 export default function useWalletCredentials({
   navigation, hasLocalSecret, hasAppPasscode,
   walletTransfer, walletMnemonic, walletBackup, walletReplace, walletSavedRemoval, walletCommentDecryption,
-  walletTonConnect,
+  walletTonConnect, giftWalletSaleTransfer,
 }: Options) {
   const {
     clearWalletTransfer, clearWalletMnemonic, clearWalletCommentDecryption, clearWalletBackup, clearWalletReplace,
@@ -78,7 +81,7 @@ export default function useWalletCredentials({
 
   const flows: CredentialFlows = {
     walletTransfer, walletMnemonic, walletBackup, walletReplace, walletSavedRemoval, walletCommentDecryption,
-    walletTonConnect,
+    walletTonConnect, giftWalletSaleTransfer,
   };
   const flow = intent ? flows[FLOWS_BY_INTENT[intent].flowKey] : undefined;
 

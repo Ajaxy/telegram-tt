@@ -18,6 +18,7 @@ import { copyTextToClipboard } from '../../../util/clipboard';
 import { formatTonInFiat } from '../../../util/formatCurrency';
 import { formatTonTextFromNanos } from '../../../util/localization/format';
 import { getServerTime } from '../../../util/serverTime';
+import { getMessagesAmount } from '../../../util/walletTransferCost';
 import renderText from '../../common/helpers/renderText';
 
 import useInterval from '../../../hooks/schedulers/useInterval';
@@ -357,7 +358,7 @@ function buildTransferCard({ messages }: ApiTonConnectTransaction) {
   const action: ApiMessageActionGramTransfer = {
     mediaType: 'action',
     type: 'gramTransfer',
-    amount: messages.reduce((sum, { amount }) => sum + BigInt(amount), 0n),
+    amount: getMessagesAmount(messages),
     peerAddress: messages[0].address,
     transactionId: '',
     comment: messages.length === 1 ? messages[0].comment : undefined,

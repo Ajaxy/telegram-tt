@@ -29,6 +29,7 @@ export { default as GiftWithdrawModal } from '../components/modals/gift/withdraw
 export { default as GiftTransferModal } from '../components/modals/gift/transfer/GiftTransferModal';
 export { default as GiftTransferConfirmModal } from '../components/modals/gift/transfer/GiftTransferConfirmModal';
 export { default as GiftMoveToWalletModal } from '../components/modals/gift/transfer/GiftMoveToWalletModal';
+export { default as GiftWalletOperationModal } from '../components/modals/gift/wallet/GiftWalletOperationModal';
 export { default as GiftDescriptionRemoveModal } from '../components/modals/gift/message/GiftDescriptionRemoveModal';
 export { default as GiftOfferAcceptModal } from '../components/modals/gift/offer/GiftOfferAcceptModal';
 export { default as ChatRefundModal } from '../components/modals/stars/chatRefund/ChatRefundModal';

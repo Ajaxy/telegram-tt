@@ -13,7 +13,7 @@ import {
   updateWalletTonConnectSession,
 } from '../../reducers/wallet';
 import { selectWalletTransactions } from '../../selectors';
-import { removeSentCardStickers } from '../api/wallet';
+import { applyWalletTransactionOutcomes } from '../api/wallet';
 
 // The server reports each step of a transfer, and a burst of them is one history change
 const HISTORY_REFRESH_THROTTLE_MS = 2000;
@@ -89,17 +89,17 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
     // The update does not name the sending wallet, so only a local record it confirms is replaced
     case 'updateWalletSentTransaction': {
       const { msgHash, transaction } = update;
-      const isPendingHere = selectWalletTransactions(global)?.some(({ id, isPending }) => id === msgHash && isPending);
+      const previous = selectWalletTransactions(global);
+      const isPendingHere = previous?.some(({ id, isPending }) => id === msgHash && isPending);
       if (!transaction || !isPendingHere) break;
 
       if (getIsWalletGiftDepositConfirmed(transaction)) {
         actions.reloadPeerSavedGifts({ peerId: global.currentUserId! });
       }
 
-      const previous = selectWalletTransactions(global);
       global = replacePendingWalletTransaction(global, msgHash, { ...transaction, msgHash });
 
-      return removeSentCardStickers(global, previous);
+      return applyWalletTransactionOutcomes(global, actions, previous);
     }
 
     case 'updateWalletGaslessInfo':

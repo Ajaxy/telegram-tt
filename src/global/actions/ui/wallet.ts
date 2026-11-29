@@ -57,6 +57,15 @@ addActionHandler('dismissWalletIntro', (global, actions, payload): ActionReturnT
   return updateTabState(global, { walletModal: { ...walletModal, shouldShowIntro: undefined } }, tabId);
 });
 
+addActionHandler('clearWalletReceiveRequest', (global, actions, payload): ActionReturnType => {
+  const { tabId = getCurrentTabId() } = payload || {};
+  const { walletModal } = global.byTabId[tabId];
+
+  if (!walletModal?.shouldOpenReceive) return undefined;
+
+  return updateTabState(global, { walletModal: { ...walletModal, shouldOpenReceive: undefined } }, tabId);
+});
+
 addTabStateResetterAction('clearWalletTransfer', 'walletTransfer');
 
 addTabStateResetterAction('clearWalletTransferFee', 'walletTransferFee');

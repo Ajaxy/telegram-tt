@@ -37,8 +37,8 @@ export const WALLET_MAX_BATCH_MESSAGES = 255;
 // A linked chunk spends one of its four refs on the link to the next one
 const MESSAGES_PER_LINKED_CHUNK = 3;
 const MESSAGES_PER_LAST_CHUNK = 4;
-// Pay fees separately and ignore action errors
-const SEND_MODE = 3;
+// Pay fees separately and ignore action errors. Every message of a batch goes with it.
+export const SEND_MODE = 3;
 // Carry the whole balance, fees included, and ignore action errors
 const SEND_ALL_MODE = 130;
 const TEXT_COMMENT_OPCODE = 0;
@@ -162,15 +162,19 @@ export async function buildWalletInitBocs(publicKey: Uint8Array): Promise<{ code
 }
 
 export async function buildWalletStateInit(publicKey: Uint8Array): Promise<Cell> {
-  const dataCell = await buildWalletDataCell(publicKey);
+  const [code, data] = await Promise.all([getCodeCell(), buildWalletDataCell(publicKey)]);
 
+  return buildStateInit(code, data);
+}
+
+export function buildStateInit(code: Cell, data: Cell): Promise<Cell> {
   return new Builder()
     .storeBit(0) // No split depth
     .storeBit(0) // Not special
     .storeBit(1)
-    .storeRef(await getCodeCell())
+    .storeRef(code)
     .storeBit(1)
-    .storeRef(dataCell)
+    .storeRef(data)
     .storeBit(0) // No libraries
     .build();
 }

@@ -1,12 +1,16 @@
-import type { ApiPeer, ApiWalletTransactionPeer } from '../../api/types';
+import type {
+  ApiPeer, ApiStarGift, ApiWalletCollectible, ApiWalletTransactionPeer,
+} from '../../api/types';
 import type { GlobalState } from '../types';
 
 import {
   DEFAULT_OLD_WALLET_BOT_USERNAME, DEFAULT_TON_EXPLORER_URL, SERVICE_NOTIFICATIONS_USER_ID, USD_CURRENCY_CODE,
 } from '../../config';
-import { toNonBounceableAddress } from '../../lib/ton/address';
+import { toNonBounceableAddress, toRawAddress } from '../../lib/ton/address';
 import memoized from '../../util/memoized';
-import { getWalletPeerId, isDeletedUser, isUserBot } from '../helpers';
+import {
+  getIsOnchainGiftLot, getWalletPeerId, isDeletedUser, isUserBot,
+} from '../helpers';
 import { selectPeer } from './peers';
 import { selectUser, selectUserFullInfo } from './users';
 
@@ -16,6 +20,50 @@ export function selectWalletAddress<T extends GlobalState>(global: T) {
 
 export function selectWalletPublicKey<T extends GlobalState>(global: T) {
   return global.wallet?.state?.publicKey;
+}
+
+const buildCollectibleAddresses = memoized((collectibles: ApiWalletCollectible[]) => (
+  new Set(collectibles.map(({ address }) => address))
+));
+
+// The NFT of the gift is in the wallet of the user, by the rules of the Android app. The server marks the lots of the
+// user and the gifts that the profile shows. Without these marks, the NFT belongs to the address of the wallet, or it
+// is in the list of NFTs of the wallet. If the NFT is in an old wallet, the server refuses the operation.
+export function selectIsWalletGift<T extends GlobalState>(global: T, gift?: ApiStarGift) {
+  if (gift?.type !== 'starGiftUnique' || !gift.giftAddress) return false;
+
+  if (gift.isMySale || (gift.ownerAddress && gift.hostPeerId === global.currentUserId)) return true;
+
+  const ownAddress = selectWalletAddress(global);
+  if (!ownAddress) return false;
+
+  if (gift.ownerAddress && toRawAddress(gift.ownerAddress) === toRawAddress(ownAddress)) return true;
+
+  const collectibles = global.wallet?.collectibles;
+
+  return Boolean(collectibles && buildCollectibleAddresses(collectibles).has(toRawAddress(gift.giftAddress)!));
+}
+
+// As the Android app decides it, the gift is sold through the wallet when its NFT is there, or when the server sells the
+// user's own gift on-chain. While the config switches on-chain sales off, only a lot already listed stays manageable.
+export function selectGiftOnchainSaleStatus<T extends GlobalState>(
+  global: T, gift?: ApiStarGift,
+): 'available' | 'disabled' | undefined {
+  if (gift?.type !== 'starGiftUnique') return undefined;
+
+  const isOwnOnchainGift = Boolean(gift.ownerId && gift.ownerId === global.currentUserId
+    && (gift.isOnchainSale || gift.isFixedSale));
+  if (!isOwnOnchainGift && !selectIsWalletGift(global, gift)) return undefined;
+
+  const { isStarGiftFixedSaleEnabled, isStarGiftFragmentResaleEnabled } = global.appConfig;
+
+  return isStarGiftFixedSaleEnabled || isStarGiftFragmentResaleEnabled || gift.isMySale ? 'available' : 'disabled';
+}
+
+// As in the Android app, a lot on Fragment is not shown while the config turns Fragment sales off
+export function selectIsGiftLotHidden<T extends GlobalState>(global: T, gift?: ApiStarGift) {
+  return gift?.type === 'starGiftUnique' && getIsOnchainGiftLot(gift) && !gift.isFixedSale
+    && !global.appConfig.isStarGiftFragmentResaleEnabled;
 }
 
 export function selectWalletCollectibleGift<T extends GlobalState>(global: T, collectibleAddress: string) {

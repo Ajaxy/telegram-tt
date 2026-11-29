@@ -9,10 +9,12 @@ import type {
 import type { TabState } from '../../../../global/types';
 
 import { STARS_CURRENCY_CODE, TON_CURRENCY_CODE } from '../../../../config';
-import { getHasAdminRight } from '../../../../global/helpers';
+import { getHasAdminRight, getIsOnchainGiftLot } from '../../../../global/helpers';
 import { getPeerTitle, isApiPeerChat, isApiPeerUser } from '../../../../global/helpers/peers';
 import { getMainUsername } from '../../../../global/helpers/users';
-import { selectPeer, selectPeerPaidMessagesStars, selectUser } from '../../../../global/selectors';
+import {
+  selectIsGiftLotHidden, selectIsWalletGift, selectPeer, selectPeerPaidMessagesStars, selectUser,
+} from '../../../../global/selectors';
 import buildClassName from '../../../../util/buildClassName';
 import { copyTextToClipboard } from '../../../../util/clipboard';
 import { formatCurrencyAsString } from '../../../../util/formatCurrency';
@@ -24,7 +26,7 @@ import {
 import { CUSTOM_PEER_HIDDEN } from '../../../../util/objects/customPeer';
 import { getServerTime } from '../../../../util/serverTime';
 import { renderGiftOriginalInfo } from '../../../common/helpers/giftOriginalInfo';
-import { getGiftAttributes, getStickerFromGift } from '../../../common/helpers/gifts';
+import { getGiftAttributes, getGiftResalePrice, getStickerFromGift } from '../../../common/helpers/gifts';
 import { renderTextWithEntities } from '../../../common/helpers/renderTextWithEntities';
 
 import useCurrentOrPrev from '../../../../hooks/useCurrentOrPrev';
@@ -68,6 +70,8 @@ type StateProps = {
   recipientPeer?: ApiPeer;
   giftMessageLimit?: number;
   paidMessagesStars?: number;
+  isWalletGift?: boolean;
+  isLotHidden?: boolean;
 };
 
 const STICKER_SIZE = 120;
@@ -88,6 +92,8 @@ const GiftInfoModal = ({
   recipientPeer,
   giftMessageLimit,
   paidMessagesStars,
+  isWalletGift,
+  isLotHidden,
 }: OwnProps & StateProps) => {
   const {
     closeGiftInfoModal,
@@ -156,22 +162,22 @@ const GiftInfoModal = ({
     isTargetChat ? hasAdminRights
       : gift?.type === 'starGift'
         ? renderingTargetPeer?.id === currentUserId
-        : gift?.ownerId === currentUserId || isSelfUnique
+        : gift?.ownerId === currentUserId || isSelfUnique || isWalletGift
   );
+  const canManageGiftActions = canManage || (!canFocusUpgrade && !savedGift?.inputGift && isWalletGift);
+
+  // A wallet gift opened by a link has no saved copy. Its wallet actions need only the gift, so a copy is made here.
+  const managedGift = useMemo(() => (
+    !savedGift && isWalletGift && uniqueGift ? { gift: uniqueGift, date: 0 } : savedGift
+  ), [savedGift, isWalletGift, uniqueGift]);
 
   const canDelete = Boolean(canManage && !renderingModal?.isFromMessage && (!isTargetChat || isChatOwner)
-    && gift?.type === 'starGift' && !gift.isLimited && !gift.isAuction && !savedGift.isRefunded);
+    && gift?.type === 'starGift' && !gift.isLimited && !gift.isAuction && savedGift && !savedGift.isRefunded);
 
   function getResalePrice(isInTon?: boolean) {
-    if (!isGiftUnique) return undefined;
-    const amounts = gift.resellPrice;
-    if (!amounts) return undefined;
+    if (!isGiftUnique || isLotHidden) return undefined;
 
-    if (gift?.resaleTonOnly || isInTon) {
-      return amounts.find((amount) => amount.currency === TON_CURRENCY_CODE);
-    }
-
-    return amounts.find((amount) => amount.currency === STARS_CURRENCY_CODE);
+    return getGiftResalePrice(gift, isInTon);
   }
 
   const resellPrice = getResalePrice();
@@ -179,8 +185,9 @@ const GiftInfoModal = ({
   const resellPriceInStars = resellPrice?.currency === TON_CURRENCY_CODE && isGiftUnique
     ? gift.resellPrice?.find((amount) => amount.currency === STARS_CURRENCY_CODE)
     : undefined;
-  const canBuyGift = !isSelfUnique && gift?.type === 'starGiftUnique'
-    && gift.ownerId !== currentUserId && Boolean(resellPrice);
+  // An on-chain lot is bought through the wallet, which this client does not do yet
+  const canBuyGift = !isSelfUnique && !isWalletGift && gift?.type === 'starGiftUnique'
+    && gift.ownerId !== currentUserId && Boolean(resellPrice) && !getIsOnchainGiftLot(gift);
 
   const giftOwnerTitle = (() => {
     if (!isGiftUnique) return undefined;
@@ -583,8 +590,8 @@ const GiftInfoModal = ({
           title={uniqueGiftTitle}
           subtitle={uniqueGiftSubtitle}
           subtitlePeer={releasedByPeer}
-          showManageButtons={canManage}
-          savedGift={savedGift}
+          showManageButtons={canManageGiftActions}
+          savedGift={managedGift}
         />
       </div>
     );
@@ -814,7 +821,7 @@ const GiftInfoModal = ({
 
     const footer = (
       <div className={styles.footer}>
-        {(canManage || tonLink || canBuyGift) && (
+        {(canManage || (!savedGift && canManageGiftActions) || tonLink || canBuyGift) && (
           <div className={styles.footerDescription}>
             {tonLink && (
               <div>
@@ -828,7 +835,7 @@ const GiftInfoModal = ({
                 }, { withNodes: true })}
               </div>
             )}
-            {canManage && (
+            {canManage && savedGift?.inputGift && (
               <div>
                 {lang(`GiftInfo${isTargetChat ? 'Channel' : ''}${isUnsaved ? 'Hidden' : 'Saved'}`, {
                   link: (
@@ -868,8 +875,8 @@ const GiftInfoModal = ({
       footer,
     };
   }, [
-    typeGift, savedGift, renderingTargetPeer, giftSticker, lang,
-    canManage, hasConvertOption, isSender, tonExplorerUrl,
+    typeGift, savedGift, managedGift, renderingTargetPeer, giftSticker, lang,
+    canManage, canManageGiftActions, hasConvertOption, isSender, tonExplorerUrl,
     gift, giftAttributes, renderFooterButton, isTargetChat,
     isGiftUnique, saleDateInfo, canCraft, handleOpenCraftModal,
     canBuyGift, giftOwnerTitle, resellPrice, uniqueGiftTitle, uniqueGiftSubtitle, releasedByPeer,
@@ -878,8 +885,8 @@ const GiftInfoModal = ({
   const moreMenuItems = typeGift && (
     <GiftMenuItems
       peerId={renderingModal!.peerId!}
-      gift={typeGift}
-      canManage={canManage}
+      gift={managedGift ?? typeGift}
+      canManage={canManageGiftActions}
       collectibleEmojiStatuses={collectibleEmojiStatuses}
       currentUserEmojiStatus={currentUserEmojiStatus}
       onDelete={canDelete ? openDeleteConfirm : undefined}
@@ -1084,6 +1091,8 @@ export default memo(withGlobal<OwnProps>(
       recipientPeer,
       giftMessageLimit: global.appConfig.starGiftMaxMessageLength,
       paidMessagesStars: recipientPeer ? selectPeerPaidMessagesStars(global, recipientPeer.id) : undefined,
+      isWalletGift: selectIsWalletGift(global, gift),
+      isLotHidden: selectIsGiftLotHidden(global, gift),
     };
   },
 )(GiftInfoModal));

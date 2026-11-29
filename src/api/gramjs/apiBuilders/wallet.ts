@@ -9,6 +9,9 @@ import type {
   ApiWalletCardSticker,
   ApiWalletCollectible,
   ApiWalletGaslessInfo,
+  ApiWalletGiftSale,
+  ApiWalletOnchainGiftAction,
+  ApiWalletPreparedMessage,
   ApiWalletSentTransfer,
   ApiWalletStateResult,
   ApiWalletTransaction,
@@ -16,6 +19,8 @@ import type {
 } from '../../types';
 
 import { toNonBounceableAddress, toRawAddress } from '../../../lib/ton/address';
+import { SEND_MODE } from '../../../lib/ton/wallet';
+import { bufferToBase64 } from '../../../util/encoding/buffer';
 import { getBigIntAbs } from '../../../util/numbers';
 import { addWebDocumentToLocalDb } from '../helpers/localDb';
 import { serializeBytes } from '../helpers/misc';
@@ -153,7 +158,75 @@ function buildApiWalletTransactionPeer(peer: GramJs.TypeWalletTransactionPeer): 
     return { type: 'telegramGift', isOwnProfile: peer.ownProfile };
   }
 
+  if (peer instanceof GramJs.WalletTransactionPeerOnchainGift) {
+    const action = buildApiWalletOnchainGiftAction(peer.action);
+
+    return action ? { type: 'onchainGift', action } : { type: 'unsupported' };
+  }
+
   return { type: 'unsupported' };
+}
+
+function buildApiWalletOnchainGiftAction(
+  action: GramJs.TypeWalletOnchainGiftAction,
+): ApiWalletOnchainGiftAction | undefined {
+  if (action instanceof GramJs.WalletOnchainGiftActionBuy) return { type: 'buy' };
+
+  if (action instanceof GramJs.WalletOnchainGiftActionChangePrice) {
+    return { type: 'changePrice', oldPrice: action.oldPrice, newPrice: action.newPrice };
+  }
+
+  if (action instanceof GramJs.WalletOnchainGiftActionDelist) return { type: 'delist' };
+
+  if (action instanceof GramJs.WalletOnchainGiftActionOfferCreate) return { type: 'offerCreate', price: action.price };
+
+  if (action instanceof GramJs.WalletOnchainGiftActionOfferAccept) {
+    return { type: 'offerAccept', isBuyer: action.buyer, price: action.price };
+  }
+
+  if (action instanceof GramJs.WalletOnchainGiftActionOfferCancel) return { type: 'offerCancel', price: action.price };
+
+  if (action instanceof GramJs.WalletOnchainGiftActionOfferDecline) {
+    return { type: 'offerDecline', price: action.price };
+  }
+
+  if (action instanceof GramJs.WalletOnchainGiftActionOfferExpire) return { type: 'offerExpire', price: action.price };
+
+  return undefined;
+}
+
+// The wallet signs what the server built, as the native apps do. Its contract sends every message with `SEND_MODE`,
+// so a sale that asks for another mode is not signed.
+export function buildApiWalletGiftSale(
+  sale: GramJs.payments.TypeStarGiftOnchainSalePayload,
+): ApiWalletGiftSale | undefined {
+  if (sale instanceof GramJs.payments.StarGiftOnchainSalePayload) {
+    return {
+      messages: [{ address: sale.nftAddress, amount: sale.amount, payload: bufferToBase64(sale.payload) }],
+    };
+  }
+
+  const messages = buildApiWalletPreparedMessages(sale.messages);
+  if (!messages?.length) return undefined;
+
+  const gaslessMessages = sale.gaslessMessages && buildApiWalletPreparedMessages(sale.gaslessMessages);
+
+  return { messages, gaslessMessages: gaslessMessages?.length ? gaslessMessages : undefined, isFixedSale: true };
+}
+
+function buildApiWalletPreparedMessages(
+  messages: GramJs.payments.TypeStarGiftOnchainOfferTxMessage[],
+): ApiWalletPreparedMessage[] | undefined {
+  if (messages.some(({ mode }) => mode !== SEND_MODE)) return undefined;
+
+  return messages.map(({
+    destination, value, body, initState,
+  }) => ({
+    address: destination,
+    amount: value,
+    payload: bufferToBase64(body),
+    stateInit: initState && { code: bufferToBase64(initState.code), data: bufferToBase64(initState.data) },
+  }));
 }
 
 // The outcome travels inside the `Updates` answer; the other updates in it are dispatched as usual

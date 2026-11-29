@@ -1,20 +1,24 @@
 import {
-  memo, useState,
+  memo, useCallback, useEffect, useState,
 } from '../../../../lib/teact/teact';
 import { getActions, withGlobal } from '../../../../global';
 
-import type { TabState } from '../../../../global/types';
+import type { GlobalState, TabState } from '../../../../global/types';
 
 import { TON_CURRENCY_CODE } from '../../../../config';
 import { buildStarsAmount } from '../../../../global/helpers/payments';
-import { selectStarsGiftResaleCommission } from '../../../../global/selectors';
+import { getIsOnchainGiftLot } from '../../../../global/helpers/wallet';
+import { selectGiftOnchainSaleStatus, selectStarsGiftResaleCommission } from '../../../../global/selectors';
+import buildClassName from '../../../../util/buildClassName';
 import {
   convertTonToUsd, formatCurrencyAsString, formatTonFromNanos, parseTonPrefixToNanos,
 } from '../../../../util/formatCurrency';
 import { formatStarsAsIcon, formatStarsAsText, formatTonAsIcon,
   formatTonAsText } from '../../../../util/localization/format';
 import { multiplyBigIntByPermille } from '../../../../util/numbers';
+import { getGiftResalePrice } from '../../../common/helpers/gifts';
 
+import useSelector from '../../../../hooks/data/useSelector';
 import useCurrentOrPrev from '../../../../hooks/useCurrentOrPrev';
 import useLang from '../../../../hooks/useLang';
 import useLastCallback from '../../../../hooks/useLastCallback';
@@ -39,33 +43,59 @@ export type StateProps = {
   tonResaleAmountMin: bigint;
   tonResaleAmountMax?: bigint;
   tonUsdRate?: number;
+  isFixedSaleEnabled?: boolean;
 };
 
 const GiftResalePriceComposerModal = ({
   modal, starsCommission,
   starsResaleAmountMin, starsResaleAmountMax, starsUsdWithdrawRate,
-  tonCommissionPermille, tonResaleAmountMin, tonResaleAmountMax, tonUsdRate,
+  tonCommissionPermille, tonResaleAmountMin, tonResaleAmountMax, tonUsdRate, isFixedSaleEnabled,
 }: OwnProps & StateProps) => {
   const {
     closeGiftResalePriceComposerModal,
     closeGiftInfoModal,
     updateStarGiftPrice,
     showNotification,
+    openGiftWalletOperationModal,
   } = getActions();
   const isOpen = Boolean(modal);
   // Kept as typed, so that a price in Grams turns into nanotons without a float in between
   const [priceText, setPriceText] = useState('');
-  const [isPriceInTon, setIsPriceInTon] = useState(false);
+  const [isTonChecked, setIsTonChecked] = useState(false);
 
   const renderingModal = useCurrentOrPrev(modal);
   const { gift: typeGift } = renderingModal || {};
   const isSavedGift = typeGift && 'gift' in typeGift;
   const savedGift = isSavedGift ? typeGift : undefined;
+  const uniqueGift = isSavedGift ? typeGift.gift : typeGift;
+
+  // Use the gift that is on the screen, so the window does not change its mode while it closes. If the config turns off
+  // on-chain sales while the window is open, the sale stays on-chain and the button is disabled. It does not switch to
+  // a sale for Stars.
+  const saleStatusSelector = useCallback(
+    (global: GlobalState) => selectGiftOnchainSaleStatus(global, uniqueGift), [uniqueGift],
+  );
+  const onchainSaleStatus = useSelector(saleStatusSelector);
+  const onchainGift = onchainSaleStatus && uniqueGift?.type === 'starGiftUnique' ? uniqueGift : undefined;
+  const isPriceInTon = Boolean(onchainGift) || isTonChecked;
+  const isFixedSale = onchainGift?.isOnchainSale ? onchainGift.isFixedSale : isFixedSaleEnabled;
+  // If the gift is already on sale, change its price instead of listing it again
+  const isOnchainLot = Boolean(onchainGift && getIsOnchainGiftLot(onchainGift));
+  const lotResalePrice = isOnchainLot ? getGiftResalePrice(onchainGift!, true) : undefined;
+  const lotPrice = lotResalePrice?.currency === TON_CURRENCY_CODE ? lotResalePrice.amount : undefined;
   const tonPrice = parseTonPrefixToNanos(priceText);
   const starsPrice = Number(priceText) || 0;
   const hasPrice = isPriceInTon ? tonPrice > 0n : starsPrice > 0;
 
   const lang = useLang();
+
+  // The window stays mounted after it closes, so each opening starts with a new text. As in the Android app, a lot
+  // starts with its current price, and the button stays off until the price changes.
+  useEffect(() => {
+    if (!modal) return;
+
+    setPriceText(lotPrice !== undefined ? formatTonFromNanos(lotPrice) : '');
+  }, [modal, lotPrice]);
 
   const handleChangePrice = useLastCallback((e) => {
     const value: string = e.target.value;
@@ -87,6 +117,16 @@ const GiftResalePriceComposerModal = ({
   });
 
   const handleSellGift = useLastCallback(() => {
+    if (onchainGift) {
+      if (onchainSaleStatus !== 'available') return;
+
+      closeGiftResalePriceComposerModal();
+      openGiftWalletOperationModal({
+        gift: onchainGift, operation: isOnchainLot ? 'changePrice' : 'list', price: tonPrice,
+      });
+      return;
+    }
+
     if (!savedGift || savedGift.gift.type !== 'starGiftUnique' || !savedGift.inputGift || !hasPrice) return;
     closeGiftResalePriceComposerModal();
     closeGiftInfoModal();
@@ -110,6 +150,12 @@ const GiftResalePriceComposerModal = ({
   const hasCommission = Boolean(isPriceInTon ? tonCommissionPermille : starsCommission);
   const isPriceCorrect = hasPrice
     && (isPriceInTon ? tonPrice >= tonResaleAmountMin : starsPrice >= starsResaleAmountMin);
+  const usdRate = isPriceInTon ? tonUsdRate : starsUsdWithdrawRate;
+  const usdPriceText = usdRate ? `≈ ${formatCurrencyAsString(
+    isPriceInTon ? convertTonToUsd(tonPrice, usdRate) : starsPrice * usdRate,
+    'USD',
+    lang.code,
+  )}` : undefined;
 
   return (
     <Modal
@@ -117,9 +163,11 @@ const GiftResalePriceComposerModal = ({
       title={isPriceInTon ? lang('PriceInGram') : lang('PriceInStars')}
       hasCloseButton
       isSlim
+      // The wallet opens it from its own native dialog, which only another native dialog goes above
+      isNativeDialog
       onClose={handleClose}
     >
-      <div className={styles.inputPrice}>
+      <div className={buildClassName(styles.inputPrice, onchainGift && styles.inputPriceWithUsd)}>
         <InputText
           label={isPriceInTon ? lang('EnterPriceInGram') : lang('EnterPriceInStars')}
           onChange={handleChangePrice}
@@ -128,58 +176,77 @@ const GiftResalePriceComposerModal = ({
           tabIndex={0}
           teactExperimentControlled={!isPriceInTon}
         />
+        {onchainGift && hasPrice && usdPriceText && <span className={styles.inputUsdPrice}>{usdPriceText}</span>}
       </div>
 
-      <div className={styles.inputPriceDescription}>
-        <span>
-          {!isPriceCorrect && hasCommission && lang('DescriptionComposerGiftMinimumPrice', {
-            stars: isPriceInTon
-              ? formatTonAsText(lang, tonResaleAmountMin)
-              : formatStarsAsText(lang, starsResaleAmountMin),
-          }, {
-            withMarkdown: true,
-            withNodes: true,
-          })}
-          {isPriceCorrect && lang('DescriptionComposerGiftResalePrice',
-            {
-              stars: isPriceInTon
-                ? formatTonAsText(lang, tonCommissionPermille
-                  ? multiplyBigIntByPermille(tonPrice, tonCommissionPermille)
-                  : tonPrice)
-                : formatStarsAsText(lang, starsCommission
-                  ? Number((starsPrice * starsCommission).toFixed())
-                  : starsPrice),
-            },
-            {
-              withMarkdown: true,
-              withNodes: true,
-            })}
-        </span>
+      {onchainGift ? (
+        <>
+          <div className={styles.inputPriceDescription}>
+            <span>
+              {lang('DescriptionComposerGiftMinimumPrice', { stars: formatTonAsText(lang, tonResaleAmountMin) }, {
+                withMarkdown: true,
+                withNodes: true,
+              })}
+            </span>
+          </div>
+          <div className={styles.onchainHint}>
+            {lang(isFixedSale ? 'GiftWalletFixedHint' : 'GiftWalletFragmentHint')}
+          </div>
+        </>
+      ) : (
+        <>
+          <div className={styles.inputPriceDescription}>
+            <span>
+              {!isPriceCorrect && hasCommission && lang('DescriptionComposerGiftMinimumPrice', {
+                stars: isPriceInTon
+                  ? formatTonAsText(lang, tonResaleAmountMin)
+                  : formatStarsAsText(lang, starsResaleAmountMin),
+              }, {
+                withMarkdown: true,
+                withNodes: true,
+              })}
+              {isPriceCorrect && lang('DescriptionComposerGiftResalePrice',
+                {
+                  stars: isPriceInTon
+                    ? formatTonAsText(lang, tonCommissionPermille
+                      ? multiplyBigIntByPermille(tonPrice, tonCommissionPermille)
+                      : tonPrice)
+                    : formatStarsAsText(lang, starsCommission
+                      ? Number((starsPrice * starsCommission).toFixed())
+                      : starsPrice),
+                },
+                {
+                  withMarkdown: true,
+                  withNodes: true,
+                })}
+            </span>
 
-        {isPriceCorrect && Boolean(isPriceInTon ? tonUsdRate : starsUsdWithdrawRate) && (
-          <span className={styles.descriptionPrice}>
-            {`≈ ${formatCurrencyAsString(
-              isPriceInTon ? convertTonToUsd(tonPrice, tonUsdRate!) : starsPrice * starsUsdWithdrawRate!,
-              'USD',
-              lang.code,
-            )}`}
-          </span>
-        )}
-      </div>
+            {isPriceCorrect && usdPriceText && <span className={styles.descriptionPrice}>{usdPriceText}</span>}
+          </div>
 
-      <Checkbox
-        className={styles.checkBox}
-        label={lang('OnlyAcceptGram')}
-        checked={isPriceInTon}
-        onCheck={setIsPriceInTon}
-      />
+          <Checkbox
+            className={styles.checkBox}
+            label={lang('OnlyAcceptGram')}
+            checked={isTonChecked}
+            onCheck={setIsTonChecked}
+          />
 
-      <div className={styles.checkBoxDescription}>
-        {lang('OnlyAcceptGramDescription')}
-      </div>
+          <div className={styles.checkBoxDescription}>
+            {lang('OnlyAcceptGramDescription')}
+          </div>
+        </>
+      )}
 
-      <Button inline noForcedUpperCase disabled={!isPriceCorrect} onClick={handleSellGift}>
-        {isPriceCorrect && lang('ButtonSellGift', {
+      <Button
+        inline
+        noForcedUpperCase
+        disabled={!isPriceCorrect || onchainSaleStatus === 'disabled' || tonPrice === lotPrice}
+        onClick={handleSellGift}
+      >
+        {isPriceCorrect && onchainGift && lang(isOnchainLot ? 'GiftWalletChangeTo' : 'GiftWalletListFor', {
+          amount: formatTonAsIcon(lang, tonPrice),
+        }, { withNodes: true })}
+        {isPriceCorrect && !onchainGift && lang('ButtonSellGift', {
           stars: isPriceInTon ? formatTonAsIcon(lang, tonPrice)
             : formatStarsAsIcon(lang, starsPrice, { asFont: true }),
         }, { withNodes: true })}
@@ -213,6 +280,7 @@ export default memo(withGlobal<OwnProps>(
       tonResaleAmountMin,
       tonResaleAmountMax,
       tonUsdRate,
+      isFixedSaleEnabled: global.appConfig.isStarGiftFixedSaleEnabled,
     };
   },
 )(GiftResalePriceComposerModal));

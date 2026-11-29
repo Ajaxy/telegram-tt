@@ -19,6 +19,7 @@ import { formatDateTime, secondsToDate } from '../../../util/localization/dateFo
 import { formatTonNumber } from '../../../util/localization/format';
 import { formatAddressInGroups } from '../../../util/tonAddress';
 import renderText from '../../common/helpers/renderText';
+import { getWalletOnchainGiftActionKey, getWalletOnchainGiftActionText } from './helpers/onchainGiftActions';
 import useDiamondLens from './useDiamondLens';
 import useDiamondThrow from './useDiamondThrow';
 
@@ -237,8 +238,41 @@ const WalletTransactionScreen = ({
 
   const fiatAmount = formatTonInFiat(amount, tonUsdRate, currency, currencyRate, lang.code);
   const giftMoveKey = getWalletGiftMoveKey(transaction);
+  const giftActionText = peer.type === 'onchainGift'
+    ? getWalletOnchainGiftActionText(lang, peer.action, amount) ?? lang(getWalletOnchainGiftActionKey(peer.action))
+    : undefined;
+  const giftStatus = giftActionText ?? (giftMoveKey && lang(giftMoveKey));
 
   const sign = amount === 0n ? '' : isIncoming ? '+' : '−';
+
+  function renderAmount() {
+    return (
+      <>
+        <div className={buildClassName(styles.amount, isIncoming && styles.positive)}>
+          {lang('GramAmountText', {
+            amount: (
+              <span className={styles.amountValue}>
+                {sign}
+                <ExpandableTonAmount nanos={amount} fractionClassName={styles.amountFraction} />
+              </span>
+            ),
+          }, { withNodes: true, pluralValue: convertTonFromNanos(amount) })}
+        </div>
+        {fiatAmount && <div className={styles.fiat}>{fiatAmount}</div>}
+      </>
+    );
+  }
+
+  // Show the status for a transfer with an NFT too. Without it, a failed purchase looks successful.
+  function renderProgress() {
+    if (!isPending && !isFailed) return undefined;
+
+    return (
+      <div className={buildClassName(styles.status, isFailed && styles.failed)}>
+        {lang(isFailed ? 'WalletTransactionFailed' : 'WalletTransactionSending')}
+      </div>
+    );
+  }
 
   return (
     <div ref={rootRef} className={styles.root}>
@@ -253,7 +287,10 @@ const WalletTransactionScreen = ({
         <>
           <WalletCollectibleImage collectible={collectible} isFull className={styles.collectible} />
           <div className={styles.title}>{collectible.name ?? lang('WalletCollectibleTitle')}</div>
-          {giftMoveKey && <div className={styles.status}>{lang(giftMoveKey)}</div>}
+          {/* A market action with the gift can move Grams too, such as an offer and its refund */}
+          {peer.type === 'onchainGift' && amount !== 0n && renderAmount()}
+          {giftStatus && <div className={styles.status}>{giftStatus}</div>}
+          {renderProgress()}
         </>
       ) : (
         <>
@@ -280,22 +317,9 @@ const WalletTransactionScreen = ({
               />
             )}
           </div>
-          <div className={buildClassName(styles.amount, isIncoming && styles.positive)}>
-            {lang('GramAmountText', {
-              amount: (
-                <span className={styles.amountValue}>
-                  {sign}
-                  <ExpandableTonAmount nanos={amount} fractionClassName={styles.amountFraction} />
-                </span>
-              ),
-            }, { withNodes: true, pluralValue: convertTonFromNanos(amount) })}
-          </div>
-          {fiatAmount && <div className={styles.fiat}>{fiatAmount}</div>}
-          {(isPending || isFailed) && (
-            <div className={buildClassName(styles.status, isFailed && styles.failed)}>
-              {lang(isFailed ? 'WalletTransactionFailed' : 'WalletTransactionSending')}
-            </div>
-          )}
+          {renderAmount()}
+          {giftActionText && <div className={styles.status}>{giftActionText}</div>}
+          {renderProgress()}
         </>
       )}
       <TableInfo tableData={tableData} className={styles.table} />

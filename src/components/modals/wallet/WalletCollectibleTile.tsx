@@ -46,6 +46,7 @@ const WalletCollectibleTile = ({
   const modelRef = useRef<HTMLDivElement>();
 
   const gift = collectible.type === 'gift' ? collectible.gift : undefined;
+  const isOnSale = Boolean(gift?.resellPrice?.length);
   const sticker = gift && getStickerFromGift(gift);
   const { backdrop, pattern } = (gift && getGiftAttributes(gift)) || {};
   const backdropColors = useMemo(() => backdrop && [backdrop.centerColor, backdrop.edgeColor], [backdrop]);
@@ -112,7 +113,12 @@ const WalletCollectibleTile = ({
             + `background-color: ${getSilhouetteColor(backdrop.edgeColor)}`}
         />
       )}
-      {ribbonColor && <GiftRibbon color={ribbonColor} text={`#${gift.number}`} />}
+      {/* As in the Android app, a gift on the card says so first, and a listed one is marked as in the gift lists */}
+      {isOnSale && !isOnCard ? (
+        <GiftRibbon color="green" text={lang('GiftRibbonSale')} />
+      ) : ribbonColor && (
+        <GiftRibbon color={ribbonColor} text={isOnCard ? lang('WalletCollectibleOnCard') : `#${gift.number}`} />
+      )}
     </div>
   );
 };

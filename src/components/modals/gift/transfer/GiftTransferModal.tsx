@@ -7,7 +7,7 @@ import type { TabState } from '../../../../global/types';
 import type { UniqueCustomPeer } from '../../../../types';
 
 import { ALL_FOLDER_ID } from '../../../../config';
-import { selectCanGift, selectIsWalletAvailable } from '../../../../global/selectors';
+import { selectCanGift, selectIsWalletAvailable, selectIsWalletGift } from '../../../../global/selectors';
 import { getDays } from '../../../../util/dates/units';
 import { unique } from '../../../../util/iteratees';
 import { MEMO_EMPTY_ARRAY } from '../../../../util/memo';
@@ -33,12 +33,13 @@ type StateProps = {
   contactIds?: string[];
   currentUserId?: string;
   isWalletAvailable?: boolean;
+  isWalletGift?: boolean;
 };
 
 type Categories = 'withdraw' | 'moveToWallet';
 
 const GiftTransferModal = ({
-  modal, contactIds, currentUserId, isWalletAvailable,
+  modal, contactIds, currentUserId, isWalletAvailable, isWalletGift,
 }: OwnProps & StateProps) => {
   const {
     closeGiftTransferModal,
@@ -75,7 +76,8 @@ const GiftTransferModal = ({
   const exportDays = getDays(exportDelay);
 
   const categories = useMemo(() => {
-    if (searchQuery) return MEMO_EMPTY_ARRAY;
+    // The gift is in the wallet already, and goes from there to a user only
+    if (searchQuery || isWalletGift) return MEMO_EMPTY_ARRAY;
 
     if (isWalletAvailable) {
       return [{
@@ -94,7 +96,7 @@ const GiftTransferModal = ({
       peerColorId: 5,
       title: lang('GiftTransferTON'),
     }] satisfies UniqueCustomPeer<Categories>[];
-  }, [lang, searchQuery, isWalletAvailable]);
+  }, [lang, searchQuery, isWalletAvailable, isWalletGift]);
 
   const handleCategoryChange = useLastCallback((category: Categories) => {
     const { gift } = renderingModal!;
@@ -140,6 +142,8 @@ const GiftTransferModal = ({
       title={lang('GiftTransferTitle')}
       hasCloseButton
       withFixedHeight
+      // The wallet opens it from its own native dialog, which only another native dialog goes above
+      isNativeDialog
     >
       <PeerPicker<Categories>
         withIslands
@@ -170,13 +174,14 @@ const GiftTransferModal = ({
 };
 
 export default memo(withGlobal<OwnProps>(
-  (global): Complete<StateProps> => {
+  (global, { modal }): Complete<StateProps> => {
     const { contactList, currentUserId } = global;
 
     return {
       contactIds: contactList?.userIds,
       currentUserId,
       isWalletAvailable: selectIsWalletAvailable(global),
+      isWalletGift: selectIsWalletGift(global, modal?.gift.gift),
     };
   },
 )(GiftTransferModal));

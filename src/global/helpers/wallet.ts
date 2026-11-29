@@ -1,11 +1,13 @@
 import type {
-  ApiTonConnectError, ApiWalletCardSticker, ApiWalletCollectible, ApiWalletTransaction, ApiWalletTransactionPeer,
+  ApiStarGiftUnique, ApiTonConnectError, ApiWalletCardSticker, ApiWalletCollectible, ApiWalletGaslessInfo,
+  ApiWalletGiftSale, ApiWalletTransaction, ApiWalletTransactionPeer,
   DecryptWalletCommentError, ReplaceWalletError, SendTonTransferError, WalletBackupError,
 } from '../../api/types';
 import type { RegularLangKey } from '../../types/language';
 import type { RegularLangFnParameters } from '../../util/localization';
 import type { TabState } from '../types';
 
+import { TON_CURRENCY_CODE } from '../../config';
 import { toNonBounceableAddress } from '../../lib/ton/address';
 import { WALLET_CARD_STICKERS_LIMIT } from '../../limits';
 
@@ -124,6 +126,26 @@ export function getWalletGiftMoveKey({ peer, isIncoming }: ApiWalletTransaction)
 
 export function getIsWalletGiftDepositConfirmed({ peer, isIncoming, isPending, isFailed }: ApiWalletTransaction) {
   return !isIncoming && !isPending && !isFailed && peer.type === 'telegramGift' && Boolean(peer.isOwnProfile);
+}
+
+// A lot of the on-chain market, as the Android app tells it apart from a sale inside Telegram
+export function getIsOnchainGiftLot(gift: ApiStarGiftUnique) {
+  return Boolean(gift.resellPrice?.length && (gift.isOnchainSale || gift.isFixedSale));
+}
+
+// The server already shows the gift on sale at the new price, or not on sale when `price` is not set
+export function getIsGiftSaleSettled(gift: ApiStarGiftUnique, price?: bigint) {
+  if (!getIsOnchainGiftLot(gift)) return price === undefined;
+
+  return gift.resellPrice!.some((item) => item.currency === TON_CURRENCY_CODE && item.amount === price);
+}
+
+// As in the Android app, the relayer pays for a sale while the free daily limit lasts, if it did not refuse this sale
+// before
+export function getIsWalletGiftSaleGasless(
+  gaslessInfo: ApiWalletGaslessInfo | undefined, sale: ApiWalletGiftSale, isRefused?: boolean,
+) {
+  return Boolean(!isRefused && gaslessInfo?.isAvailable && gaslessInfo.left > 0 && sale.gaslessMessages);
 }
 
 export const WALLET_ERROR_LANG_KEYS: Record<WalletFlowError, RegularLangKey> = {

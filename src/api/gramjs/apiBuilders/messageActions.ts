@@ -534,7 +534,7 @@ export function buildApiMessageAction(action: GramJs.TypeMessageAction): ApiMess
   if (action instanceof GramJs.MessageActionStarGiftUnique) {
     const {
       upgrade, transferred, saved, refunded, gift, canExportAt, transferStars, fromId, peer, savedId,
-      resaleAmount, prepaidUpgrade, dropOriginalDetailsStars, fromOffer, canCraftAt, nameHidden, message,
+      resaleAmount, prepaidUpgrade, dropOriginalDetailsStars, fromOffer, assigned, canCraftAt, nameHidden, message,
     } = action;
 
     const starGift = buildApiStarGift(gift);
@@ -551,6 +551,7 @@ export function buildApiMessageAction(action: GramJs.TypeMessageAction): ApiMess
       isRefunded: refunded,
       isPrepaidUpgrade: prepaidUpgrade,
       isFromOffer: fromOffer,
+      isAssigned: assigned,
       gift: starGift,
       canExportAt,
       transferStars: toJSNumber(transferStars),

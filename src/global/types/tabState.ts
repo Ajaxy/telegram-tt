@@ -73,6 +73,7 @@ import type {
   ApiUser,
   ApiVideo,
   ApiWalletGiftDeposit,
+  ApiWalletGiftSale,
   ApiWidgetWalletCall,
   DecryptWalletCommentError,
   ExportSecretPhraseError,
@@ -184,6 +185,8 @@ type ReportCommentSection = {
 };
 
 export type ReportSection = ReportOptionsSection | ReportCommentSection;
+
+export type GiftWalletOperation = 'transfer' | 'list' | 'changePrice' | 'unlist';
 
 type MessageReportContext = {
   option: string;
@@ -1212,6 +1215,30 @@ export type TabState = {
   giftResalePriceComposerModal?: {
     peerId?: string;
     gift: ApiSavedStarGift | ApiStarGift;
+  };
+
+  // An operation on a gift in the wallet, signed by the wallet
+  giftWalletOperationModal?: {
+    gift: ApiStarGiftUnique;
+    operation: GiftWalletOperation;
+    recipientId?: string;
+    // Nanotons, for listing and repricing
+    price?: bigint;
+    // The wallet the operation is prepared for; a wallet swapped in since must not sign it
+    walletAddress?: string;
+    // The prepared operation: `deposit` hands the gift over, `sale` lists, reprices or unlists it
+    deposit?: ApiWalletGiftDeposit;
+    sale?: ApiWalletGiftSale;
+    isLoading?: boolean;
+    error?: SendTonTransferError;
+    errorKey?: RegularLangFnParameters;
+    // The send status of the sale. It is separate from `walletTransfer`, which the send form of the wallet uses.
+    saleTransfer?: {
+      status: 'pending' | 'queued' | 'error';
+      error?: SendTonTransferError;
+    };
+    // The relayer refused to pay for the sale. The next try pays the network fee, and the user confirms it again.
+    isGaslessRefused?: boolean;
   };
 
   giftTransferModal?: {

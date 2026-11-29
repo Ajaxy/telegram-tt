@@ -37,7 +37,7 @@ export function buildApiStarGift(starGift: GramJs.TypeStarGift): ApiStarGift {
     const {
       id, num, ownerId, ownerName, title, attributes, availabilityIssued, availabilityTotal, slug, ownerAddress,
       giftAddress, resellAmount, releasedBy, resaleTonOnly, requirePremium, valueCurrency, valueAmount, giftId,
-      valueUsdAmount, burned, crafted, craftChancePermille, hostId,
+      valueUsdAmount, burned, crafted, craftChancePermille, hostId, onchainSale, fixedSale, mySale,
     } = starGift;
 
     return {
@@ -57,6 +57,9 @@ export function buildApiStarGift(starGift: GramJs.TypeStarGift): ApiStarGift {
       releasedByPeerId: releasedBy && getApiChatIdFromMtpPeer(releasedBy),
       requirePremium,
       resaleTonOnly,
+      isOnchainSale: onchainSale,
+      isFixedSale: fixedSale,
+      isMySale: mySale,
       valueCurrency,
       valueAmount: toJSNumber(valueAmount),
       valueUsdAmount: toJSNumber(valueUsdAmount),

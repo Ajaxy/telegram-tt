@@ -401,6 +401,8 @@ export interface ApiAppConfig {
   tonStargiftResaleAmountMax?: bigint;
   tonStargiftResaleAmountMin?: bigint;
   tonStargiftResaleCommissionPermille?: number;
+  isStarGiftFixedSaleEnabled?: boolean;
+  isStarGiftFragmentResaleEnabled?: boolean;
   tonUsdRate?: number;
   tonTopupUrl: string;
   isWalletAvailable?: boolean;

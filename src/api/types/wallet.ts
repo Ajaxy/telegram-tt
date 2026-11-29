@@ -140,8 +140,21 @@ export type ApiWalletTransactionPeer =
   | { type: 'onramp'; address: string; domain?: string; providerName: string }
   | { type: 'channel'; channelId: string; address: string; domain?: string }
   // The other side is Telegram itself; `isOwnProfile` marks a gift moved between the wallet and the user's profile
-  | { type: 'telegramGift'; isOwnProfile?: boolean }
+  // `recipientId` is set only on the local row of a transfer to another user. The server does not list the recipient.
+  | { type: 'telegramGift'; isOwnProfile?: boolean; recipientId?: string }
+  // A purchase, listing or offer on the gift market; the gift itself is in `collectible`
+  | { type: 'onchainGift'; action: ApiWalletOnchainGiftAction }
   | { type: 'unsupported' };
+
+// Prices are nanotons
+export type ApiWalletOnchainGiftAction =
+  | { type: 'buy' }
+  // Without `oldPrice` the gift was put on sale
+  | { type: 'changePrice'; oldPrice?: bigint; newPrice: bigint }
+  | { type: 'delist' }
+  | { type: 'offerCreate'; price: bigint }
+  | { type: 'offerAccept'; isBuyer?: boolean; price: bigint }
+  | { type: 'offerCancel' | 'offerDecline' | 'offerExpire'; price?: bigint };
 
 export interface ApiWalletTransaction {
   id: string;
@@ -260,6 +273,27 @@ export interface ApiWalletGiftDeposit {
   amount: bigint;
   forwardAmount: bigint;
   fee?: bigint;
+}
+
+// A message the server built for the wallet to sign as it is
+export interface ApiWalletPreparedMessage {
+  address: string;
+  // Nanotons
+  amount: bigint;
+  // Base64 BOCs
+  payload?: string;
+  stateInit?: { code: string; data: string };
+}
+
+// The messages that list, reprice or unlist a gift, sent in one transfer
+export interface ApiWalletGiftSale {
+  messages: ApiWalletPreparedMessage[];
+  // The same operation for the relayer to pay the network fee, sent instead of `messages`
+  gaslessMessages?: ApiWalletPreparedMessage[];
+  // Nanotons, the network fee of `messages`
+  fee?: bigint;
+  // The server prepared a sale at a fixed price, not a sale on Fragment
+  isFixedSale?: boolean;
 }
 
 export interface ApiOnrampSession {

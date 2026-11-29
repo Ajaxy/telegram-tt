@@ -16,6 +16,7 @@ import { formatDateTime, secondsToDate } from '../../../util/localization/dateFo
 import { shortenAddress } from '../../../util/tonAddress';
 import renderText from '../../common/helpers/renderText';
 import { sampleFrames, SETTLE_EASING } from './helpers/motion';
+import { getWalletOnchainGiftActionKey, getWalletOnchainGiftActionText } from './helpers/onchainGiftActions';
 import { ROW_DIAMOND_SIZE } from './helpers/sendFlight';
 
 import useSelector from '../../../hooks/data/useSelector';
@@ -121,7 +122,12 @@ const WalletTransactionItem = ({
 
   const onrampIcon = peer.type !== 'onramp' ? undefined : isWaltProvider(peer.providerName) ? 'walt' : 'card-alt';
   const title = getTitle(lang, peer, counterparty);
-  const description = peer.type === 'onramp' ? capitalizeName(peer.providerName) : lang(getDescriptionKey(transaction));
+  // A market action without a price has only its title, as in the Android app. The gift does not move, so the
+  // description of a collectible transfer does not fit.
+  const description = peer.type === 'onchainGift' ? getWalletOnchainGiftActionText(lang, peer.action, amount)
+    : peer.type === 'onramp' ? capitalizeName(peer.providerName) : lang(getDescriptionKey(transaction));
+  // A sale moves Grams, while the gift itself stays with its owner or goes to the buyer
+  const isCollectibleMove = Boolean(collectible) && peer.type !== 'onchainGift';
   const status = isPending ? lang('WalletTransactionSending') : isFailed ? lang('WalletTransactionFailed') : undefined;
 
   const handleClick = useLastCallback(() => {
@@ -166,7 +172,7 @@ const WalletTransactionItem = ({
       </div>
       <div className={styles.info}>
         <h3 className={styles.title}>{renderText(title)}</h3>
-        <p className={styles.description}>{renderText(description)}</p>
+        {description && <p className={styles.description}>{renderText(description)}</p>}
         {collectible && (
           <div className={styles.collectible}>
             <WalletCollectibleImage collectible={collectible} className={styles.collectibleImage} />
@@ -188,11 +194,11 @@ const WalletTransactionItem = ({
         <span
           className={buildClassName(
             styles.amount,
-            isPending && !collectible && styles.amountPending,
+            isPending && !isCollectibleMove && styles.amountPending,
             isIncoming ? styles.positive : styles.negative,
           )}
         >
-          {collectible ? (
+          {isCollectibleMove ? (
             <>
               {lang(isIncoming ? 'WalletCollectibleItemIn' : 'WalletCollectibleItemOut')}
               <Icon name="gift" className={styles.collectibleIcon} />
@@ -238,6 +244,8 @@ function getTitle(lang: LangFn, peer: ApiWalletTransactionPeer, counterparty?: A
       return lang(isWaltProvider(peer.providerName) ? 'WalletTransactionTopUpCrypto' : 'WalletTransactionTopUp');
     case 'telegramGift':
       return lang('Telegram');
+    case 'onchainGift':
+      return lang(getWalletOnchainGiftActionKey(peer.action));
     case 'unsupported':
       return lang('WalletTransactionUnsupportedPeer');
     default:

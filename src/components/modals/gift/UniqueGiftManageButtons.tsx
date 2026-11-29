@@ -7,8 +7,8 @@ import type {
   ApiSavedStarGift,
 } from '../../../api/types';
 
-import { DEFAULT_STATUS_ICON_ID, STARS_CURRENCY_CODE } from '../../../config';
-import { selectTabState, selectUser } from '../../../global/selectors';
+import { DEFAULT_STATUS_ICON_ID } from '../../../config';
+import { selectIsWalletGift, selectTabState, selectUser } from '../../../global/selectors';
 import { formatCalendarDate, secondsToDate } from '../../../util/localization/dateFormat';
 import { getServerTime } from '../../../util/serverTime';
 
@@ -26,21 +26,22 @@ type OwnProps = {
 type StateProps = {
   currentUserEmojiStatus?: ApiEmojiStatusType;
   collectibleEmojiStatuses?: ApiEmojiStatusType[];
+  isWalletGift?: boolean;
 };
 
 const UniqueGiftManageButtons = ({
   savedGift,
   currentUserEmojiStatus,
   collectibleEmojiStatuses,
+  isWalletGift,
 }: OwnProps & StateProps) => {
   const {
     openGiftTransferModal,
     openGiftResalePriceComposerModal,
     openGiftStatusInfoModal,
     setEmojiStatus,
-    updateStarGiftPrice,
     showNotification,
-    closeGiftInfoModal,
+    unlistGift,
   } = getActions();
 
   const lang = useLang();
@@ -97,7 +98,8 @@ const UniqueGiftManageButtons = ({
   });
 
   const handleSell = useLastCallback(() => {
-    if (!savedGift || !peerId) return;
+    // A wallet gift opened by a link has no profile, and its sale does not need one
+    if (!savedGift || (!peerId && !isWalletGift)) return;
     if (savedGift.canResellAt && savedGift.canResellAt > getServerTime()) {
       showNotification({
         message: {
@@ -115,37 +117,33 @@ const UniqueGiftManageButtons = ({
   });
 
   const handleUnlist = useLastCallback(() => {
-    if (!savedGift || savedGift.gift.type !== 'starGiftUnique' || !savedGift.inputGift) return;
-    closeGiftInfoModal();
-    updateStarGiftPrice({ gift: savedGift.inputGift, price: {
-      currency: STARS_CURRENCY_CODE, amount: 0, nanos: 0,
-    } });
-    showNotification({
-      icon: 'unlist-outline',
-      message: {
-        key: 'NotificationGiftIsUnlist',
-        variables: { gift: lang('GiftUnique', { title: savedGift.gift.title, number: savedGift.gift.number }) },
-      },
-    });
+    if (!savedGift) return;
+
+    unlistGift({ gift: savedGift });
   });
+
+  // A listed NFT belongs to its sale contract until the lot is cancelled
+  const canTransfer = !isWalletGift || !giftResalePrice;
 
   return (
     <div className={styles.manageButtons}>
-      <Button
-        color="transparentBlured"
-        iconName="gift-transfer-inline"
-        iconAlignment="top"
-        iconClassName={styles.icon}
-        onClick={handleTransfer}
-        ariaLabel={lang('GiftInfoTransfer')}
-        noForcedUpperCase
-        fluid
-        className={styles.manageButton}
-      >
-        <span className={styles.text}>
-          {lang('GiftInfoTransfer')}
-        </span>
-      </Button>
+      {canTransfer && (
+        <Button
+          color="transparentBlured"
+          iconName="gift-transfer-inline"
+          iconAlignment="top"
+          iconClassName={styles.icon}
+          onClick={handleTransfer}
+          ariaLabel={lang('GiftInfoTransfer')}
+          noForcedUpperCase
+          fluid
+          className={styles.manageButton}
+        >
+          <span className={styles.text}>
+            {lang('GiftInfoTransfer')}
+          </span>
+        </Button>
+      )}
       {(canWear || !canTakeOff) && (
         <Button
           color="transparentBlured"
@@ -203,7 +201,7 @@ const UniqueGiftManageButtons = ({
 };
 
 export default memo(withGlobal<OwnProps>(
-  (global): Complete<StateProps> => {
+  (global, { savedGift }): Complete<StateProps> => {
     const { currentUserId } = global;
     const currentUser = currentUserId ? selectUser(global, currentUserId) : undefined;
     const currentUserEmojiStatus = currentUser?.emojiStatus;
@@ -212,6 +210,7 @@ export default memo(withGlobal<OwnProps>(
     return {
       currentUserEmojiStatus,
       collectibleEmojiStatuses,
+      isWalletGift: selectIsWalletGift(global, savedGift?.gift),
     };
   },
 )(UniqueGiftManageButtons));

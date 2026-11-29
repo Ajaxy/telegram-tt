@@ -730,7 +730,7 @@ const ActionMessageText = ({
       case 'starGiftUnique': {
         const {
           isTransferred, isUpgrade, savedId, peerId, fromId, resaleAmount, gift, transferStars, isPrepaidUpgrade,
-          isFromOffer,
+          isFromOffer, isAssigned,
         } = action;
 
         const isToChannel = Boolean(peerId && savedId);
@@ -744,7 +744,9 @@ const ActionMessageText = ({
           || (isToChannel ? channelFallbackText : userFallbackText);
         const toLink = renderPeerLink(toPeer?.id, toTitle, asPreview);
 
-        if (isFromOffer && resaleAmount) {
+        // The card of an on-chain purchase comes to the Saved Messages of the buyer. There, a purchase by an offer shows
+        // as a usual purchase.
+        if (isFromOffer && resaleAmount && !isSavedMessages) {
           const giftName = lang('GiftUnique', { title: gift.title, number: gift.number });
           const amountText = formatCurrencyAmountAsText(lang, resaleAmount);
 
@@ -811,6 +813,14 @@ const ActionMessageText = ({
               lang, 'ActionStarGiftTransferredChannel', isYou, { user: fromLink, channel: channelLink },
             );
           }
+        }
+
+        // A card without a price is not a purchase. It only links the gift to the profile, for example after a price
+        // change. The Android app shows the same text.
+        if (isAssigned && !isUpgrade && !resaleAmount) {
+          return lang('ActionStarGiftAssignedSelf', {
+            gift: lang('GiftUnique', { title: gift.title, number: gift.number }),
+          });
         }
 
         if (isSavedMessages) {

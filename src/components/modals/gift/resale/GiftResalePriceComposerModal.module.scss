@@ -20,9 +20,36 @@
 }
 
 .inputPrice {
+  position: relative;
   margin-top: 0.5rem;
 
   :global(.input-group) {
     margin-bottom: 0.25rem;
   }
+}
+
+// As in the Android app, the price in dollars is inside the field, on the right
+.inputPriceWithUsd :global(.form-control) {
+  padding-inline-end: 9rem;
+}
+
+.inputUsdPrice {
+  pointer-events: none;
+
+  position: absolute;
+  inset-inline-end: 1.1875rem;
+  top: 0;
+
+  display: flex;
+  align-items: center;
+
+  height: 3rem;
+
+  color: var(--color-text-secondary);
+}
+
+.onchainHint {
+  margin-bottom: 2rem;
+  font-size: 0.875rem;
+  color: var(--color-text-secondary);
 }
