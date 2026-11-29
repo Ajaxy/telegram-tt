@@ -8,17 +8,19 @@ import type { GlobalState } from '../../../global/types';
 
 import { formatCompactTimestamp, secondsToDate } from '../../../util/localization/dateFormat';
 import getSessionIcon, { DEVICE_BACKDROP } from './helpers/getSessionIcon';
+import { getSessionAppInfo, getSessionLocation } from './helpers/sessionInfo';
 
 import useFlag from '../../../hooks/useFlag';
 import useHistoryBack from '../../../hooks/useHistoryBack';
 import useLang from '../../../hooks/useLang';
 
 import Island, { IslandTitle } from '../../gili/layout/Island';
-import ListItem from '../../ui/ListItem';
+import Row, { RowDividerInset, RowIcon } from '../../gili/layout/Row';
+import ContextMenuRow from '../../gili/templates/ContextMenuRow';
 import RadioGroup from '../../ui/RadioGroup';
 import SettingsActiveSession from './SettingsActiveSession';
 
-import './SettingsActiveSessions.scss';
+import styles from './SettingsActiveSessions.module.scss';
 
 type OwnProps = {
   isActive?: boolean;
@@ -139,44 +141,30 @@ const SettingsActiveSessions = ({
           {lang('AuthSessionsCurrentSession')}
         </IslandTitle>
         <Island>
-          <ListItem
-            narrow
-            inactive
-            icon={icon}
-            iconBg={color}
-          >
-            <div className="multiline-item full-size" dir="auto">
-              <span className="title" dir="auto">{session.deviceModel}</span>
-              <span className="subtitle black tight">
-                {session.appName}
-                {' '}
-                {session.appVersion}
-                ,
-                {' '}
-                {session.platform}
-                {' '}
-                {session.systemVersion}
-              </span>
-              <span className="subtitle">
-                {session.ip}
-                {' '}
-                -
-                {' '}
-                {getLocation(session)}
-              </span>
-            </div>
-          </ListItem>
+          <Row
+            before={<RowIcon name={icon} color={color} />}
+            title={session.deviceModel}
+            titleDir="auto"
+            subtitle={(
+              <>
+                <span className={styles.sessionInfo}>{getSessionAppInfo(session)}</span>
+                <span className={styles.sessionPlace}>{`${session.ip} - ${getSessionLocation(session)}`}</span>
+              </>
+            )}
+            subtitleDir="auto"
+            dividerInset={RowDividerInset.IconCompact}
+            isInactive
+          />
 
           {hasOtherSessions && (
-            <ListItem
-              className="destructive mb-0 no-icon"
-              icon="stop"
+            <Row
+              before={<RowIcon name="stop" className={styles.terminateAllIcon} />}
+              title={lang('TerminateAllSessions')}
+              dividerInset={RowDividerInset.Edge}
+              tone="destructive"
               ripple
-              narrow
               onClick={() => openSettingsConfirmation({ confirmation: 'terminateAllSessions' })}
-            >
-              {lang('TerminateAllSessions')}
-            </ListItem>
+            />
           )}
         </Island>
       </>
@@ -220,10 +208,26 @@ const SettingsActiveSessions = ({
     const { icon, color } = DEVICE_BACKDROP[getSessionIcon(session)];
 
     return (
-      <ListItem
+      <ContextMenuRow
         key={session.hash}
+        before={<RowIcon name={icon} color={color} />}
+        title={(
+          <>
+            {session.deviceModel}
+            <span className="date">{formatCompactTimestamp(lang, secondsToDate(session.dateActive))}</span>
+          </>
+        )}
+        titleClassName="title-with-date"
+        titleDir="auto"
+        subtitle={(
+          <>
+            <span className={styles.sessionInfo}>{getSessionAppInfo(session)}</span>
+            <span className={styles.sessionPlace}>{`${session.ip} ${getSessionLocation(session)}`}</span>
+          </>
+        )}
+        subtitleDir="auto"
+        dividerInset={RowDividerInset.IconCompact}
         ripple
-        narrow
         contextActions={[{
           title: lang('SessionTerminate'),
           icon: 'stop',
@@ -232,37 +236,13 @@ const SettingsActiveSessions = ({
             handleTerminateSessionClick(session.hash);
           },
         }]}
-        icon={icon}
-        iconBg={color}
         onClick={() => { handleOpenSessionModal(session.hash); }}
-      >
-        <div className="multiline-item full-size" dir="auto">
-          <span className="title title-with-date">
-            {session.deviceModel}
-            <span className="date">{formatCompactTimestamp(lang, secondsToDate(session.dateActive))}</span>
-          </span>
-          <span className="subtitle black tight">
-            {session.appName}
-            {' '}
-            {session.appVersion}
-            ,
-            {' '}
-            {session.platform}
-            {' '}
-            {session.systemVersion}
-          </span>
-          <span className="subtitle">
-            {session.ip}
-            {' '}
-            {getLocation(session)}
-          </span>
-        </div>
-      </ListItem>
+      />
     );
   }
 
   return (
-    <div className="settings-content custom-scroll SettingsActiveSessions">
+    <div className="settings-content custom-scroll">
       {currentSession && renderCurrentSession(currentSession)}
       {hasOtherSessions && renderOtherSessions(otherSessionHashes)}
       {renderAutoTerminate()}
@@ -270,10 +250,6 @@ const SettingsActiveSessions = ({
     </div>
   );
 };
-
-function getLocation(session: ApiSession) {
-  return [session.region, session.country].filter(Boolean).join(', ');
-}
 
 export default memo(withGlobal<OwnProps>(
   (global): Complete<StateProps> => global.activeSessions as Complete<StateProps>,

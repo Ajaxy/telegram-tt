@@ -73,6 +73,17 @@
   margin-inline-end: 0.5rem;
 }
 
+.linkedCommunityTitleOnly {
+  overflow: hidden;
+  justify-self: stretch;
+
+  padding-block: 0.75rem 0.875rem;
+
+  line-height: 1.25rem;
+  text-overflow: ellipsis;
+  white-space: initial;
+}
+
 .sharedMediaTabs {
   // Content under the tabs fades into an opaque column. Over glass, a tint would stack into a lighter band even when
   // nothing scrolls under the tabs, so the mix keeps the color only at a `100%` column tint and the band just blurs.

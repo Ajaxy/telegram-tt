@@ -28,6 +28,7 @@ import usePeerSearch, { userGlobalSearch } from '../../../hooks/usePeerSearch';
 import NothingFound from '../../common/NothingFound';
 import PrivateChatInfo from '../../common/PrivateChatInfo';
 import Island, { IslandDescription } from '../../gili/layout/Island';
+import Row, { RowDividerInset, RowIcon } from '../../gili/layout/Row';
 import Switch from '../../gili/primitives/Switch';
 import FloatingActionButton from '../../ui/FloatingActionButton';
 import InfiniteScroll from '../../ui/InfiniteScroll';
@@ -207,10 +208,14 @@ const ManageGroupMembers = ({
         {canHideParticipants && !isChannel && (
           <>
             <Island>
-              <ListItem icon="group" ripple onClick={handleToggleParticipantsHidden}>
-                <span>{lang('ChannelHideMembers')}</span>
-                <Switch checked={Boolean(areParticipantsHidden)} />
-              </ListItem>
+              <Row
+                before={<RowIcon name="group" />}
+                title={lang('ChannelHideMembers')}
+                after={<Switch checked={Boolean(areParticipantsHidden)} />}
+                dividerInset={RowDividerInset.IconRegular}
+                ripple
+                onClick={handleToggleParticipantsHidden}
+              />
             </Island>
             <IslandDescription>
               {lang(areParticipantsHidden ? 'GroupMembersMembersHiddenOn' : 'GroupMembersMembersHiddenOff')}

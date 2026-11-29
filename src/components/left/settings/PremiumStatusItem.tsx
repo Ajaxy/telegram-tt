@@ -8,7 +8,7 @@ import useLastCallback from '../../../hooks/useLastCallback';
 
 import StarIcon from '../../common/icons/StarIcon';
 import Island, { IslandDescription } from '../../gili/layout/Island';
-import ListItem from '../../ui/ListItem';
+import Row, { RowDividerInset, RowIcon } from '../../gili/layout/Row';
 
 type OwnProps = {
   premiumSection?: ApiPremiumSection;
@@ -22,12 +22,12 @@ function PremiumStatusItem({ premiumSection }: OwnProps) {
   return (
     <>
       <Island>
-        <ListItem
-          leftElement={<StarIcon className="icon ListItem-main-icon" type="premium" size="big" />}
+        <Row
+          before={<RowIcon><StarIcon className="icon" type="premium" size="big" /></RowIcon>}
+          title={lang('PrivacyLastSeenPremium')}
+          dividerInset={RowDividerInset.IconRegular}
           onClick={handleOpenPremiumModal}
-        >
-          {lang('PrivacyLastSeenPremium')}
-        </ListItem>
+        />
       </Island>
       <IslandDescription dir={lang.isRtl ? 'rtl' : undefined}>
         {lang('MessagesPrivacyPremiumAbout')}

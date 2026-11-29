@@ -13,7 +13,7 @@
     --color-item-hover: var(--color-interactive-element-hover);
   }
 
-  .multiline-item .title-with-date {
+  .title-with-date {
     display: flex;
     justify-content: space-between;
 
@@ -65,7 +65,7 @@
   justify-content: space-between;
 }
 
-.settings-highlight {
+.settings-highlight:not([data-list-row]) {
   border-radius: var(--border-radius-default);
   animation: settings-highlight 1.6s ease-in-out 0.2s;
 
@@ -298,32 +298,6 @@
     }
   }
 
-  .ListItem {
-    &.narrow {
-      margin-bottom: 0;
-    }
-
-    .multiline-item {
-      .subtitle.tight {
-        line-height: 1rem;
-      }
-    }
-
-    &.destructive {
-      .ListItem-button {
-        color: var(--color-error);
-
-        .icon {
-          color: inherit;
-        }
-      }
-    }
-
-    & + .settings-item-description {
-      margin-top: 0.5rem;
-    }
-  }
-
   .radio-group {
     .Radio:last-child {
       margin-bottom: 0;
@@ -335,9 +309,7 @@
   }
 
   &__current-value {
-    margin-inline-start: auto;
     padding-inline-start: 0.5rem;
-
     font-size: 0.9375rem;
     line-height: 1rem;
     color: var(--color-text-secondary);

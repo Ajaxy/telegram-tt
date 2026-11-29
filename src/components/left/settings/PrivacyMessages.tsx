@@ -23,7 +23,7 @@ import useLastCallback from '../../../hooks/useLastCallback';
 
 import PaidMessagePrice from '../../common/paidMessage/PaidMessagePrice';
 import Island, { IslandDescription, IslandTitle } from '../../gili/layout/Island';
-import ListItem from '../../ui/ListItem';
+import Row, { RowDividerInset, RowIcon } from '../../gili/layout/Row';
 import RadioGroup from '../../ui/RadioGroup';
 import PremiumStatusItem from './PremiumStatusItem';
 import PrivacyLockedOption from './PrivacyLockedOption';
@@ -166,20 +166,15 @@ function PrivacyMessages({
           {lang('RemoveFeeTitle')}
         </IslandTitle>
         <Island>
-          <ListItem
-            narrow
-            icon="delete-user"
+          <Row
+            before={<RowIcon name="delete-user" />}
+            title={lang('ExceptionTitlePrivacyChargeForMessages')}
+            subtitle={itemSubtitle}
+            dividerInset={RowDividerInset.IconCompact}
             onClick={() => {
               openSettingsScreen({ screen: SettingsScreens.PrivacyNoPaidMessages });
             }}
-          >
-            <div className="multiline-item full-size">
-              <span className="title">{lang('ExceptionTitlePrivacyChargeForMessages')}</span>
-              <span className="subtitle">
-                {itemSubtitle}
-              </span>
-            </div>
-          </ListItem>
+          />
         </Island>
       </>
     );

@@ -29,13 +29,16 @@ import usePreviousDeprecated from '../../../../hooks/usePreviousDeprecated';
 import AnimatedIconWithPreview from '../../../common/AnimatedIconWithPreview';
 import Icon from '../../../common/icons/Icon';
 import Island, { IslandOutside, IslandTitle } from '../../../gili/layout/Island';
+import Row, { RowDividerInset } from '../../../gili/layout/Row';
 import Surface from '../../../gili/layout/Surface';
+import ContextMenuRow from '../../../gili/templates/ContextMenuRow';
 import Button from '../../../ui/Button';
 import Checkbox from '../../../ui/Checkbox';
 import Draggable from '../../../ui/Draggable';
-import ListItem from '../../../ui/ListItem';
 import Loading from '../../../ui/Loading';
 import RadioGroup from '../../../ui/RadioGroup';
+
+import styles from './SettingsFolders.module.scss';
 
 type OwnProps = {
   isActive?: boolean;
@@ -276,24 +279,21 @@ const SettingsFoldersMain = ({
                   knobStyle={`${lang.isRtl ? 'left' : 'right'}: 0.375rem;`}
                   isDisabled={!isPremium || !isActive}
                 >
-                  <ListItem
+                  <Row
                     key={folder.id}
-                    className="drag-item no-icon settings-sortable-item"
-                    narrow
-                    inactive
-                    multiline
+                    title={renderTextWithEntities({
+                      text: folder.title.text,
+                      entities: folder.title.entities,
+                      noCustomEmojiPlayback: folder.noTitleAnimations,
+                    })}
+                    titleClassName={styles.sortableText}
+                    subtitle={lang('FoldersAllChatsDesc')}
+                    subtitleClassName={styles.sortableText}
+                    dividerInset={RowDividerInset.Edge}
+                    className="drag-item allow-selection"
+                    isInactive
                     isStatic
-                    allowSelection
-                  >
-                    <span className="title">
-                      {renderTextWithEntities({
-                        text: folder.title.text,
-                        entities: folder.title.entities,
-                        noCustomEmojiPlayback: folder.noTitleAnimations,
-                      })}
-                    </span>
-                    <span className="subtitle">{lang('FoldersAllChatsDesc')}</span>
-                  </ListItem>
+                  />
                 </Draggable>
               );
             }
@@ -308,11 +308,34 @@ const SettingsFoldersMain = ({
                 knobStyle={`${lang.isRtl ? 'left' : 'right'}: ${shouldRenderColor ? '4rem' : '2.5rem'};`}
                 isDisabled={isBlocked || !isActive}
               >
-                <ListItem
-                  className="drag-item no-icon settings-sortable-item"
-                  narrow
-                  secondaryIcon="more"
-                  multiline
+                <ContextMenuRow
+                  title={(
+                    <>
+                      {renderTextWithEntities({
+                        text: folder.title.text,
+                        entities: folder.title.entities,
+                        noCustomEmojiPlayback: folder.noTitleAnimations,
+                      })}
+                      {isBlocked && <Icon name="lock-filled" className="settings-folders-blocked-icon" />}
+                    </>
+                  )}
+                  titleClassName={styles.sortableText}
+                  subtitle={(
+                    <>
+                      {folder.isChatList && <Icon name="link" className="mr-1" />}
+                      {folder.subtitle}
+                    </>
+                  )}
+                  subtitleClassName={styles.sortableText}
+                  after={shouldRenderColor && (
+                    <div className={buildClassName(
+                      'settings-folders-color-circle',
+                      folder.color !== undefined && folder.color !== -1 && getPeerColorClass(folder.color),
+                    )}
+                    />
+                  )}
+                  dividerInset={RowDividerInset.Edge}
+                  className="drag-item"
                   contextActions={[
                     {
                       handler: () => {
@@ -323,7 +346,8 @@ const SettingsFoldersMain = ({
                       icon: 'delete',
                     },
                   ]}
-
+                  withMenuButton
+                  menuButtonClassName={styles.sortableMenuButton}
                   onClick={() => {
                     if (isBlocked) {
                       openLimitReachedModal({
@@ -333,31 +357,7 @@ const SettingsFoldersMain = ({
                       onEditFolder(foldersById[folder.id]);
                     }
                   }}
-                >
-                  <span className="title">
-                    {renderTextWithEntities({
-                      text: folder.title.text,
-                      entities: folder.title.entities,
-                      noCustomEmojiPlayback: folder.noTitleAnimations,
-                    })}
-                    {isBlocked && <Icon name="lock-filled" className="settings-folders-blocked-icon" />}
-                  </span>
-                  <span className="subtitle">
-                    {folder.isChatList && <Icon name="link" className="mr-1" />}
-                    {folder.subtitle}
-                  </span>
-
-                  {
-                    shouldRenderColor && (
-                      <div className={buildClassName(
-                        'settings-folders-color-circle',
-                        folder.color !== undefined && folder.color !== -1 && getPeerColorClass(folder.color),
-                      )}
-                      />
-                    )
-                  }
-
-                </ListItem>
+                />
               </Draggable>
             );
           }) : userFolders && !userFolders.length ? (
@@ -375,35 +375,30 @@ const SettingsFoldersMain = ({
           </IslandTitle>
           <Island>
             {recommendedChatFolders.map((folder) => (
-              <ListItem
+              <Row
                 key={folder.id}
-                narrow
-                onClick={() => handleCreateFolderFromRecommended(folder)}
-              >
-                <div className="settings-folders-recommended-item">
-                  <div className="multiline-item">
-                    <span className="title">
-                      {renderTextWithEntities({
-                        text: folder.title.text,
-                        entities: folder.title.entities,
-                        noCustomEmojiPlayback: folder.noTitleAnimations,
-                      })}
-                    </span>
-                    <span className="subtitle">{folder.description}</span>
-                  </div>
-
+                title={renderTextWithEntities({
+                  text: folder.title.text,
+                  entities: folder.title.entities,
+                  noCustomEmojiPlayback: folder.noTitleAnimations,
+                })}
+                subtitle={folder.description}
+                after={(
                   <Button
-                    className="px-3"
+                    className={buildClassName('px-3', styles.recommendedAdd)}
                     color="primary"
                     size="tiny"
                     pill
                     fluid
+                    tabIndex={-1}
                     isRtl={lang.isRtl}
                   >
                     {lang('Add')}
                   </Button>
-                </div>
-              </ListItem>
+                )}
+                dividerInset={RowDividerInset.WideCompact}
+                onClick={() => handleCreateFolderFromRecommended(folder)}
+              />
             ))}
           </Island>
         </>

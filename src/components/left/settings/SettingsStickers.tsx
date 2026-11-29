@@ -24,8 +24,8 @@ import useLang from '../../../hooks/useLang';
 import ReactionStaticEmoji from '../../common/reactions/ReactionStaticEmoji';
 import StickerSetCard from '../../common/StickerSetCard';
 import Island, { IslandDescription, IslandTitle } from '../../gili/layout/Island';
+import Row, { RowDividerInset, RowIcon } from '../../gili/layout/Row';
 import Checkbox from '../../ui/Checkbox';
-import ListItem from '../../ui/ListItem';
 
 const DEFAULT_REACTION_SIZE = 1.5 * REM;
 
@@ -99,28 +99,30 @@ const SettingsStickers = ({
           checked={shouldSuggestStickers}
           onCheck={handleSuggestStickersChange}
         />
-        <ListItem
-          narrow
+        <Row
+          before={<RowIcon name="smile" />}
+          title={lang('StickersListEmojiItem')}
+          after={customEmojiSetIds?.length}
+          afterClassName="settings-item__current-value"
+          dividerInset={RowDividerInset.IconCompact}
           onClick={() => openSettingsScreen({ screen: SettingsScreens.CustomEmoji })}
-          icon="smile"
-        >
-          {lang('StickersListEmojiItem')}
-          {customEmojiSetIds && <span className="settings-item__current-value">{customEmojiSetIds.length}</span>}
-        </ListItem>
+        />
         {defaultReaction && (
-          <ListItem
+          <Row
+            before={(
+              <RowIcon>
+                <ReactionStaticEmoji
+                  reaction={defaultReaction}
+                  size={DEFAULT_REACTION_SIZE}
+                  availableReactions={availableReactions}
+                />
+              </RowIcon>
+            )}
+            title={lang('DoubleTapSetting')}
+            dividerInset={RowDividerInset.IconCompact}
             className="SettingsDefaultReaction"
-            narrow
             onClick={() => openSettingsScreen({ screen: SettingsScreens.QuickReaction })}
-          >
-            <ReactionStaticEmoji
-              reaction={defaultReaction}
-              className="ListItem-main-icon"
-              size={DEFAULT_REACTION_SIZE}
-              availableReactions={availableReactions}
-            />
-            <div className="title">{lang('DoubleTapSetting')}</div>
-          </ListItem>
+          />
         )}
       </Island>
 

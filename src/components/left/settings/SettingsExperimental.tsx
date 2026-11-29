@@ -16,6 +16,7 @@ import useMultiaccountInfo from '../../../hooks/useMultiaccountInfo';
 
 import AnimatedIconWithPreview from '../../common/AnimatedIconWithPreview';
 import Island from '../../gili/layout/Island';
+import Row, { RowDividerInset, RowIcon } from '../../gili/layout/Row';
 import Checkbox from '../../ui/Checkbox';
 import ListItem from '../../ui/ListItem';
 
@@ -98,19 +99,19 @@ const SettingsExperimental = ({
         </ListItem>
       </Island>
       <Island>
-        <ListItem
+        <Row
+          before={<RowIcon name="animations" />}
+          title={lang('LaunchConfetti')}
+          dividerInset={RowDividerInset.IconRegular}
           onClick={handleRequestConfetti}
-          icon="animations"
-        >
-          <div className="title">{lang('LaunchConfetti')}</div>
-        </ListItem>
-        <ListItem
+        />
+        <Row
+          before={<RowIcon name="story-expired" />}
+          title={lang('SettingsStartWave')}
+          dividerInset={RowDividerInset.IconRegular}
           onClick={handleRequestWave}
-          icon="story-expired"
           disabled={!IS_WAVE_TRANSFORM_SUPPORTED}
-        >
-          <div className="title">{lang('SettingsStartWave')}</div>
-        </ListItem>
+        />
       </Island>
       <Island>
         <Checkbox
@@ -136,12 +137,12 @@ const SettingsExperimental = ({
           checked={Boolean(shouldDebugExportedSenders)}
           onCheck={() => setSharedSettingOption({ shouldDebugExportedSenders: !shouldDebugExportedSenders })}
         />
-        <ListItem
+        <Row
+          before={<RowIcon name="bug" />}
+          title={lang('DebugDownloadLog')}
+          dividerInset={RowDividerInset.IconRegular}
           onClick={handleDownloadLog}
-          icon="bug"
-        >
-          <div className="title">{lang('DebugDownloadLog')}</div>
-        </ListItem>
+        />
       </Island>
     </div>
   );

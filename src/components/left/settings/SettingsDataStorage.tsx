@@ -12,8 +12,8 @@ import useLang from '../../../hooks/useLang';
 import useLastCallback from '../../../hooks/useLastCallback';
 
 import Island, { IslandTitle } from '../../gili/layout/Island';
+import Row, { RowDividerInset, RowIcon } from '../../gili/layout/Row';
 import Checkbox from '../../ui/Checkbox';
-import ListItem from '../../ui/ListItem';
 import RangeSlider from '../../ui/RangeSlider';
 
 type OwnProps = {
@@ -161,18 +161,13 @@ const SettingsDataStorage = ({
         canAutoLoadFileInChannels,
       )}
       <Island>
-        <ListItem
+        <Row
+          before={<RowIcon name="delete" />}
+          title={lang('SettingsDataClearMediaCache')}
+          subtitle={lang('SettingsDataClearMediaCacheDescription')}
+          dividerInset={RowDividerInset.IconRegular}
           onClick={handleClearMediaCache}
-          icon="delete"
-          multiline
-        >
-          <span className="title">
-            {lang('SettingsDataClearMediaCache')}
-          </span>
-          <span className="subtitle">
-            {lang('SettingsDataClearMediaCacheDescription')}
-          </span>
-        </ListItem>
+        />
       </Island>
     </div>
   );

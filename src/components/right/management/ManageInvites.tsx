@@ -26,8 +26,12 @@ import Icon from '../../common/icons/Icon';
 import LinkField from '../../common/LinkField';
 import NothingFound from '../../common/NothingFound';
 import Island, { IslandDescription, IslandTitle } from '../../gili/layout/Island';
+import Row, { RowDividerInset, RowIcon } from '../../gili/layout/Row';
+import ContextMenuRow from '../../gili/templates/ContextMenuRow';
 import ConfirmDialog from '../../ui/ConfirmDialog';
-import ListItem, { type MenuItemContextAction } from '../../ui/ListItem';
+import { type MenuItemContextAction } from '../../ui/ListItem';
+
+import styles from './ManageInvites.module.scss';
 
 type OwnProps = {
   chatId: string;
@@ -304,54 +308,55 @@ const ManageInvites = ({
           </>
         )}
         <Island teactFastList>
-          <ListItem icon="add" withPrimaryColor key="create" className="create-item" onClick={handleCreateNewClick}>
-            {lang('CreateNewLink')}
-          </ListItem>
+          <Row
+            key="create"
+            before={<RowIcon name="add" />}
+            title={lang('CreateNewLink')}
+            dividerInset={RowDividerInset.IconRegular}
+            tone="primary"
+            className="create-item"
+            onClick={handleCreateNewClick}
+          />
           {(!temporalInvites || !temporalInvites.length) && <NothingFound text={lang('NoLinksFound')} key="nothing" />}
           {temporalInvites?.map((invite) => (
-            <ListItem
-              leftElement={<Icon name="link" className={`link-status-icon ${getInviteIconClass(invite)}`} />}
-              secondaryIcon="more"
-              multiline
-
+            <ContextMenuRow
+              key={invite.link}
+              before={<Icon name="link" className={`link-status-icon ${getInviteIconClass(invite)}`} />}
+              title={invite.title || invite.link}
+              titleClassName="invite-title"
+              subtitle={prepareUsageText(invite)}
+              subtitleDir="auto"
+              dividerInset={RowDividerInset.WideRegular}
+              withMenuButton
               onClick={() => showInviteInfo(invite)}
               contextActions={prepareContextActions(invite)}
-              key={invite.link}
-            >
-              <span className="title invite-title">{invite.title || invite.link}</span>
-              <span className="subtitle" dir="auto">
-                {prepareUsageText(invite)}
-              </span>
-            </ListItem>
+            />
           ))}
         </Island>
         <IslandDescription>{lang('ManageLinksInfoHelp')}</IslandDescription>
         {revokedExportedInvites && Boolean(revokedExportedInvites.length) && (
           <Island teactFastList>
             <IslandDescription key="title">{lang('RevokedLinks')}</IslandDescription>
-            <ListItem
-              icon="delete"
-              destructive
+            <Row
               key="delete"
+              before={<RowIcon name="delete" className={styles.revokedLinksIcon} />}
+              title={lang('DeleteAllRevokedLinks')}
+              dividerInset={RowDividerInset.IconRegular}
+              tone="destructive"
               onClick={openDeleteRevokeAllDialog}
-            >
-              <span className="title">{lang('DeleteAllRevokedLinks')}</span>
-            </ListItem>
+            />
             {revokedExportedInvites?.map((invite) => (
-              <ListItem
-                leftElement={<Icon name="link" className={`link-status-icon ${getInviteIconClass(invite)}`} />}
-                secondaryIcon="more"
-                multiline
-
+              <ContextMenuRow
+                key={invite.link}
+                before={<Icon name="link" className={`link-status-icon ${getInviteIconClass(invite)}`} />}
+                title={invite.title || invite.link}
+                subtitle={prepareUsageText(invite)}
+                subtitleDir="auto"
+                dividerInset={RowDividerInset.WideRegular}
+                withMenuButton
                 onClick={() => showInviteInfo(invite)}
                 contextActions={prepareContextActions(invite)}
-                key={invite.link}
-              >
-                <span className="title">{invite.title || invite.link}</span>
-                <span className="subtitle" dir="auto">
-                  {prepareUsageText(invite)}
-                </span>
-              </ListItem>
+              />
             ))}
           </Island>
         )}

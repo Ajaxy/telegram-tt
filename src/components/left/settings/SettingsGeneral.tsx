@@ -17,8 +17,8 @@ import useLang from '../../../hooks/useLang';
 import useLastCallback from '../../../hooks/useLastCallback';
 
 import Island, { IslandTitle } from '../../gili/layout/Island';
+import Row, { RowDividerInset, RowIcon } from '../../gili/layout/Row';
 import Checkbox from '../../ui/Checkbox';
-import ListItem from '../../ui/ListItem';
 import RadioGroup from '../../ui/RadioGroup';
 import RangeSlider from '../../ui/RangeSlider';
 import ChatThemesPicker from './ChatThemesPicker';
@@ -114,14 +114,12 @@ const SettingsGeneral = ({
           value={messageTextSize}
           onChange={handleMessageTextSizeChange}
         />
-        <ListItem
-          icon="appearance-filled"
-          iconBg="orange"
-          narrow
+        <Row
+          before={<RowIcon name="appearance-filled" color="orange" />}
+          title={lang('ChatBackground')}
+          dividerInset={RowDividerInset.IconCompact}
           onClick={() => openSettingsScreen({ screen: SettingsScreens.GeneralChatBackground })}
-        >
-          {lang('ChatBackground')}
-        </ListItem>
+        />
       </Island>
 
       <IslandTitle dir={lang.isRtl ? 'rtl' : undefined}>{lang('ColorTheme')}</IslandTitle>

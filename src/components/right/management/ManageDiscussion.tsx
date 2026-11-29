@@ -21,7 +21,9 @@ import AnimatedIconWithPreview from '../../common/AnimatedIconWithPreview';
 import Avatar from '../../common/Avatar';
 import GroupChatInfo from '../../common/GroupChatInfo';
 import NothingFound from '../../common/NothingFound';
+import CheckboxRow from '../../gili/layout/CheckboxRow';
 import Island, { IslandDescription, IslandTitle } from '../../gili/layout/Island';
+import Row, { RowDividerInset, RowIcon } from '../../gili/layout/Row';
 import Checkbox from '../../ui/Checkbox';
 import ConfirmDialog from '../../ui/ConfirmDialog';
 import ListItem from '../../ui/ListItem';
@@ -180,14 +182,14 @@ const ManageDiscussion = ({
             <GroupChatInfo chatId={linkedChat.id} />
           </ListItem>
         )}
-        <ListItem
-          icon="delete"
+        <Row
+          before={<RowIcon name="delete" />}
+          title={lang(isChannel ? 'DiscussionUnlinkGroup' : 'DiscussionUnlinkChannel')}
+          dividerInset={RowDividerInset.IconRegular}
+          tone="destructive"
           ripple
-          destructive
           onClick={openConfirmUnlinkGroupDialog}
-        >
-          {lang(isChannel ? 'DiscussionUnlinkGroup' : 'DiscussionUnlinkChannel')}
-        </ListItem>
+        />
         <ConfirmDialog
           isOpen={isConfirmUnlinkGroupDialogOpen}
           onClose={closeConfirmUnlinkGroupDialog}
@@ -216,17 +218,17 @@ const ManageDiscussion = ({
         <IslandDescription dir="auto">{lang('DiscussionChannelHelp')}</IslandDescription>
 
         <div teactFastList>
-          <ListItem
+          <Row
             key="create-group"
-            icon="group"
-            ripple
+            before={<RowIcon name="group" />}
+            title={lang('DiscussionCreateGroup')}
+            dividerInset={RowDividerInset.IconRegular}
+            tone="primary"
             className="create-item"
-            withPrimaryColor
+            ripple
             teactOrderKey={0}
             onClick={handleNewGroupClick}
-          >
-            {lang('DiscussionCreateGroup')}
-          </ListItem>
+          />
           {forDiscussionIds ? (
             forDiscussionIds.map((id, i) => (
               <ListItem
@@ -273,21 +275,21 @@ const ManageDiscussion = ({
           <>
             <IslandTitle>{lang('ChannelSettingsJoinTitle')}</IslandTitle>
             <Island>
-              <div className="ListItem narrow">
+              <CheckboxRow dividerInset={RowDividerInset.WideCompact}>
                 <Checkbox
                   checked={isJoinToSend}
                   onCheck={handleJoinToSendCheck}
                   label={lang('ChannelSettingsJoinToSend')}
                 />
-              </div>
+              </CheckboxRow>
               {isJoinToSend && (
-                <div className="ListItem narrow">
+                <CheckboxRow dividerInset={RowDividerInset.WideCompact}>
                   <Checkbox
                     checked={isJoinRequest}
                     onCheck={handleJoinRequestCheck}
                     label={lang('ChannelSettingsJoinRequest')}
                   />
-                </div>
+                </CheckboxRow>
               )}
             </Island>
             <IslandDescription>

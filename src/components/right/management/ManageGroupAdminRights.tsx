@@ -22,7 +22,9 @@ import useLastCallback from '../../../hooks/useLastCallback';
 
 import PasswordConfirmModal from '../../common/PasswordConfirmModal';
 import PrivateChatInfo from '../../common/PrivateChatInfo';
+import CheckboxRow from '../../gili/layout/CheckboxRow';
 import Island, { IslandDescription, IslandTitle } from '../../gili/layout/Island';
+import Row, { RowDividerInset, RowIcon } from '../../gili/layout/Row';
 import Checkbox from '../../ui/Checkbox';
 import ConfirmDialog from '../../ui/ConfirmDialog';
 import FloatingActionButton from '../../ui/FloatingActionButton';
@@ -340,7 +342,7 @@ const ManageGroupAdminRights = ({
         <IslandTitle dir="auto">{lang('EditAdminWhatCanDo')}</IslandTitle>
 
         <Island>
-          <div className="ListItem">
+          <CheckboxRow dividerInset={RowDividerInset.WideRegular}>
             <Checkbox
               name="changeInfo"
               checked={getHasAdminRight(selectedAdminRights, 'changeInfo')}
@@ -349,8 +351,8 @@ const ManageGroupAdminRights = ({
               disabled={getControlIsDisabled('changeInfo')}
               onChange={handlePermissionChange}
             />
-          </div>
-          <div className="ListItem">
+          </CheckboxRow>
+          <CheckboxRow dividerInset={RowDividerInset.WideRegular}>
             <Checkbox
               name="manageWelcomeMessages"
               checked={getHasAdminRight(selectedAdminRights, 'manageWelcomeMessages')}
@@ -359,9 +361,9 @@ const ManageGroupAdminRights = ({
               disabled={getControlIsDisabled('manageWelcomeMessages')}
               onChange={handlePermissionChange}
             />
-          </div>
+          </CheckboxRow>
           {isChannel && (
-            <div className="ListItem">
+            <CheckboxRow dividerInset={RowDividerInset.WideRegular}>
               <Checkbox
                 name="postMessages"
                 checked={getHasAdminRight(selectedAdminRights, 'postMessages')}
@@ -370,10 +372,10 @@ const ManageGroupAdminRights = ({
                 disabled={getControlIsDisabled('postMessages')}
                 onChange={handlePermissionChange}
               />
-            </div>
+            </CheckboxRow>
           )}
           {isChannel && (
-            <div className="ListItem">
+            <CheckboxRow dividerInset={RowDividerInset.WideRegular}>
               <Checkbox
                 name="editMessages"
                 checked={getHasAdminRight(selectedAdminRights, 'editMessages')}
@@ -382,9 +384,9 @@ const ManageGroupAdminRights = ({
                 disabled={getControlIsDisabled('editMessages')}
                 onChange={handlePermissionChange}
               />
-            </div>
+            </CheckboxRow>
           )}
-          <div className="ListItem">
+          <CheckboxRow dividerInset={RowDividerInset.WideRegular}>
             <Checkbox
               name="deleteMessages"
               checked={getHasAdminRight(selectedAdminRights, 'deleteMessages')}
@@ -393,8 +395,8 @@ const ManageGroupAdminRights = ({
               disabled={getControlIsDisabled('deleteMessages')}
               onChange={handlePermissionChange}
             />
-          </div>
-          <div className="ListItem">
+          </CheckboxRow>
+          <CheckboxRow dividerInset={RowDividerInset.WideRegular}>
             <Checkbox
               name="postStories"
               checked={getHasAdminRight(selectedAdminRights, 'postStories')}
@@ -403,8 +405,8 @@ const ManageGroupAdminRights = ({
               disabled={getControlIsDisabled('postStories')}
               onChange={handlePermissionChange}
             />
-          </div>
-          <div className="ListItem">
+          </CheckboxRow>
+          <CheckboxRow dividerInset={RowDividerInset.WideRegular}>
             <Checkbox
               name="editStories"
               checked={getHasAdminRight(selectedAdminRights, 'editStories')}
@@ -413,8 +415,8 @@ const ManageGroupAdminRights = ({
               disabled={getControlIsDisabled('editStories')}
               onChange={handlePermissionChange}
             />
-          </div>
-          <div className="ListItem">
+          </CheckboxRow>
+          <CheckboxRow dividerInset={RowDividerInset.WideRegular}>
             <Checkbox
               name="deleteStories"
               checked={getHasAdminRight(selectedAdminRights, 'deleteStories')}
@@ -423,9 +425,9 @@ const ManageGroupAdminRights = ({
               disabled={getControlIsDisabled('deleteStories')}
               onChange={handlePermissionChange}
             />
-          </div>
+          </CheckboxRow>
           {hasDirectMessages && (
-            <div className="ListItem">
+            <CheckboxRow dividerInset={RowDividerInset.WideRegular}>
               <Checkbox
                 name="manageDirectMessages"
                 checked={getHasAdminRight(selectedAdminRights, 'manageDirectMessages')}
@@ -434,9 +436,9 @@ const ManageGroupAdminRights = ({
                 disabled={getControlIsDisabled('manageDirectMessages')}
                 onChange={handlePermissionChange}
               />
-            </div>
+            </CheckboxRow>
           )}
-          <div className="ListItem">
+          <CheckboxRow dividerInset={RowDividerInset.WideRegular}>
             <Checkbox
               name="banUsers"
               checked={getHasAdminRight(selectedAdminRights, 'banUsers')}
@@ -445,8 +447,8 @@ const ManageGroupAdminRights = ({
               disabled={getControlIsDisabled('banUsers')}
               onChange={handlePermissionChange}
             />
-          </div>
-          <div className="ListItem">
+          </CheckboxRow>
+          <CheckboxRow dividerInset={RowDividerInset.WideRegular}>
             <Checkbox
               name="inviteUsers"
               checked={getHasAdminRight(selectedAdminRights, 'inviteUsers')}
@@ -455,8 +457,8 @@ const ManageGroupAdminRights = ({
               disabled={getControlIsDisabled('inviteUsers')}
               onChange={handlePermissionChange}
             />
-          </div>
-          <div className="ListItem">
+          </CheckboxRow>
+          <CheckboxRow dividerInset={RowDividerInset.WideRegular}>
             <Checkbox
               name="manageRanks"
               checked={getHasAdminRight(selectedAdminRights, 'manageRanks')}
@@ -465,9 +467,9 @@ const ManageGroupAdminRights = ({
               disabled={getControlIsDisabled('manageRanks')}
               onChange={handlePermissionChange}
             />
-          </div>
+          </CheckboxRow>
           {!isChannel && (
-            <div className="ListItem">
+            <CheckboxRow dividerInset={RowDividerInset.WideRegular}>
               <Checkbox
                 name="pinMessages"
                 checked={getHasAdminRight(selectedAdminRights, 'pinMessages')}
@@ -476,9 +478,9 @@ const ManageGroupAdminRights = ({
                 disabled={getControlIsDisabled('pinMessages')}
                 onChange={handlePermissionChange}
               />
-            </div>
+            </CheckboxRow>
           )}
-          <div className="ListItem">
+          <CheckboxRow dividerInset={RowDividerInset.WideRegular}>
             <Checkbox
               name="manageCall"
               checked={getHasAdminRight(selectedAdminRights, 'manageCall')}
@@ -487,8 +489,8 @@ const ManageGroupAdminRights = ({
               disabled={getControlIsDisabled('manageCall')}
               onChange={handlePermissionChange}
             />
-          </div>
-          <div className="ListItem">
+          </CheckboxRow>
+          <CheckboxRow dividerInset={RowDividerInset.WideRegular}>
             <Checkbox
               name="addAdmins"
               checked={getHasAdminRight(selectedAdminRights, 'addAdmins')}
@@ -497,9 +499,9 @@ const ManageGroupAdminRights = ({
               disabled={getControlIsDisabled('addAdmins')}
               onChange={handlePermissionChange}
             />
-          </div>
+          </CheckboxRow>
           {isForum && (
-            <div className="ListItem">
+            <CheckboxRow dividerInset={RowDividerInset.WideRegular}>
               <Checkbox
                 name="manageTopics"
                 checked={getHasAdminRight(selectedAdminRights, 'manageTopics')}
@@ -508,10 +510,10 @@ const ManageGroupAdminRights = ({
                 disabled={getControlIsDisabled('manageTopics')}
                 onChange={handlePermissionChange}
               />
-            </div>
+            </CheckboxRow>
           )}
           {!isChannel && (
-            <div className="ListItem">
+            <CheckboxRow dividerInset={RowDividerInset.WideRegular}>
               <Checkbox
                 name="anonymous"
                 checked={getHasAdminRight(selectedAdminRights, 'anonymous')}
@@ -520,11 +522,11 @@ const ManageGroupAdminRights = ({
                 disabled={getControlIsDisabled('anonymous')}
                 onChange={handlePermissionChange}
               />
-            </div>
+            </CheckboxRow>
           )}
 
           {canManageGuardBot && (
-            <div className="ListItem">
+            <CheckboxRow dividerInset={RowDividerInset.WideRegular}>
               <Checkbox
                 name="guardBot"
                 checked={isGuardBotEnabled}
@@ -533,7 +535,7 @@ const ManageGroupAdminRights = ({
                 disabled={isFormFullyDisabled}
                 onChange={handleProcessJoinRequestsChange}
               />
-            </div>
+            </CheckboxRow>
           )}
 
           {isFormFullyDisabled && (
@@ -564,14 +566,23 @@ const ManageGroupAdminRights = ({
             )}
 
             {canTransferOwnership && canDismissAdmin && (
-              <ListItem icon="key" ripple onClick={handleStartTransfer}>
-                {lang(isChannel ? 'EditAdminTransferChannelOwnership' : 'EditAdminTransferGroupOwnership')}
-              </ListItem>
+              <Row
+                before={<RowIcon name="key" />}
+                title={lang(isChannel ? 'EditAdminTransferChannelOwnership' : 'EditAdminTransferGroupOwnership')}
+                dividerInset={RowDividerInset.IconRegular}
+                ripple
+                onClick={handleStartTransfer}
+              />
             )}
             {canDismissAdmin && (
-              <ListItem icon="delete" ripple destructive onClick={openDismissConfirmationDialog}>
-                {lang('EditAdminRemoveAdmin')}
-              </ListItem>
+              <Row
+                before={<RowIcon name="delete" />}
+                title={lang('EditAdminRemoveAdmin')}
+                dividerInset={RowDividerInset.IconRegular}
+                tone="destructive"
+                ripple
+                onClick={openDismissConfirmationDialog}
+              />
             )}
           </Island>
         )}

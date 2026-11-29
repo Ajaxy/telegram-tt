@@ -15,7 +15,8 @@ import useLang from '../../../hooks/useLang';
 import Avatar from '../../common/Avatar';
 import FullNameTitle from '../../common/FullNameTitle';
 import Island, { IslandDescription, IslandTitle } from '../../gili/layout/Island';
-import ListItem from '../../ui/ListItem';
+import Row, { RowDividerInset, RowIcon } from '../../gili/layout/Row';
+import ContextMenuRow from '../../gili/templates/ContextMenuRow';
 import SettingsActiveWebsite from './SettingsActiveWebsite';
 
 import styles from './SettingsActiveWebsites.module.scss';
@@ -86,41 +87,40 @@ const SettingsActiveWebsites = ({
     const bot = getGlobal().users.byId[session.botId];
 
     return (
-      <ListItem
+      <ContextMenuRow
         key={session.hash}
+        before={<Avatar className={styles.avatar} peer={bot} size="tiny" />}
+        title={(
+          <>
+            {bot && <FullNameTitle className={styles.botName} peer={bot} />}
+            <span className="date">{formatCompactTimestamp(lang, secondsToDate(session.dateActive))}</span>
+          </>
+        )}
+        titleClassName="title-with-date"
+        titleDir="auto"
+        subtitle={(
+          <>
+            <span className={styles.infoRow}>
+              {[session.domain, session.browser, session.platform].join(',')}
+            </span>
+            <span className={buildClassName(styles.placeRow, styles.subtitle)}>
+              {`${session.ip} ${session.region}`}
+            </span>
+          </>
+        )}
+        subtitleDir="auto"
+        dividerInset={RowDividerInset.WideCompact}
         ripple
-        narrow
         contextActions={[{
-          title: 'Terminate',
+          title: lang('SessionTerminate'),
           icon: 'stop',
           destructive: true,
           handler: () => {
             handleTerminateAuthClick(session.hash);
           },
         }]}
-
         onClick={() => handleOpenSessionModal(session.hash)}
-      >
-        <Avatar className={styles.avatar} peer={bot} size="tiny" />
-        <div className="multiline-item full-size" dir="auto">
-          <div className="title title-with-date">
-            {bot && <FullNameTitle className={styles.title} peer={bot} />}
-            <span className="date">{formatCompactTimestamp(lang, secondsToDate(session.dateActive))}</span>
-          </div>
-          <span className={buildClassName('subtitle', 'black', 'tight', styles.platform)}>
-            {session.domain}
-            ,
-            {session.browser}
-            ,
-            {session.platform}
-          </span>
-          <span className={buildClassName('subtitle', styles.subtitle)}>
-            {session.ip}
-            {' '}
-            {session.region}
-          </span>
-        </div>
-      </ListItem>
+      />
     );
   }
 
@@ -129,15 +129,14 @@ const SettingsActiveWebsites = ({
   return (
     <div className="settings-content custom-scroll">
       <Island>
-        <ListItem
-          className="destructive mb-0 no-icon"
-          icon="stop"
+        <Row
+          before={<RowIcon name="stop" />}
+          title={lang('AuthSessionsLogOutApplications')}
+          dividerInset={RowDividerInset.Edge}
+          tone="destructive"
           ripple
-          narrow
           onClick={() => openSettingsConfirmation({ confirmation: 'terminateAllWebSessions' })}
-        >
-          {lang('AuthSessionsLogOutApplications')}
-        </ListItem>
+        />
       </Island>
       <IslandDescription className={styles.clearHelp}>
         {lang('ClearOtherWebSessionsHelp')}

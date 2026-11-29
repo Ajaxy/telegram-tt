@@ -13,9 +13,9 @@ import useLastCallback from '../../../../hooks/useLastCallback';
 
 import AnimatedIconWithPreview from '../../../common/AnimatedIconWithPreview';
 import Island, { IslandDescription, IslandTitle } from '../../../gili/layout/Island';
+import Row, { RowDividerInset, RowIcon } from '../../../gili/layout/Row';
 import Button from '../../../ui/Button';
 import Checkbox from '../../../ui/Checkbox';
-import ListItem from '../../../ui/ListItem';
 import RadioGroup from '../../../ui/RadioGroup';
 
 type OwnProps = {
@@ -87,20 +87,18 @@ const SettingsPasscodeEnabled = ({
       </div>
 
       <Island>
-        <ListItem
-          icon="edit"
-
+        <Row
+          before={<RowIcon name="edit" />}
+          title={lang('PasscodeChange')}
+          dividerInset={RowDividerInset.IconRegular}
           onClick={() => openSettingsScreen({ screen: SettingsScreens.PasscodeChangePasscodeCurrent })}
-        >
-          {lang('PasscodeChange')}
-        </ListItem>
-        <ListItem
-          icon="lock-crossed"
-
+        />
+        <Row
+          before={<RowIcon name="lock-crossed" />}
+          title={lang('PasscodeTurnOff')}
+          dividerInset={RowDividerInset.IconRegular}
           onClick={() => openSettingsScreen({ screen: SettingsScreens.PasscodeTurnOff })}
-        >
-          {lang('PasscodeTurnOff')}
-        </ListItem>
+        />
       </Island>
 
       {IS_WEBAUTHN_SUPPORTED && (

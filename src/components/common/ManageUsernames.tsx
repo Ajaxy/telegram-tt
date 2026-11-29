@@ -8,14 +8,16 @@ import type { ApiUsername } from '../../api/types';
 import buildClassName from '../../util/buildClassName';
 import { copyTextToClipboard } from '../../util/clipboard';
 import { isBetween } from '../../util/math';
+import formatUsername from './helpers/formatUsername';
 
 import useLang from '../../hooks/useLang';
 import usePreviousDeprecated from '../../hooks/usePreviousDeprecated';
 
 import Island, { IslandDescription, IslandTitle } from '../gili/layout/Island';
+import { RowDividerInset, RowIcon } from '../gili/layout/Row';
+import ContextMenuRow from '../gili/templates/ContextMenuRow';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import Draggable from '../ui/Draggable';
-import ListItem from '../ui/ListItem';
 
 import styles from './ManageUsernames.module.scss';
 
@@ -70,7 +72,7 @@ const ManageUsernames = ({
   }, [prevUsernameList, usernameList]);
 
   const handleCopyUsername = useCallback((value: string) => {
-    copyTextToClipboard(`@${value}`);
+    copyTextToClipboard(formatUsername(value));
     showNotification({
       message: lang('UsernameCopied'),
     });
@@ -169,13 +171,15 @@ const ManageUsernames = ({
                 knobStyle="inset-inline-end: 3rem;"
                 isDisabled={!usernameData.isActive}
               >
-                <ListItem
+                <ContextMenuRow
                   key={usernameData.username}
-                  className={buildClassName('drag-item no-icon', styles.item)}
-                  narrow
-                  secondaryIcon="more"
-                  icon={usernameData.isActive ? 'link' : 'link-broken'}
-                  multiline
+                  before={<RowIcon name={usernameData.isActive ? 'link' : 'link-broken'} />}
+                  title={formatUsername(usernameData.username)}
+                  titleClassName={styles.itemText}
+                  subtitle={lang(subtitle)}
+                  subtitleClassName={styles.itemText}
+                  dividerInset={RowDividerInset.Edge}
+                  className={buildClassName('drag-item', styles.item)}
                   contextActions={[
                     {
                       handler: () => {
@@ -185,17 +189,11 @@ const ManageUsernames = ({
                       icon: 'copy',
                     },
                   ]}
-
+                  withMenuButton
                   onClick={() => {
                     handleUsernameClick(usernameData);
                   }}
-                >
-                  <span className="title list-item-ellipsis">
-                    @
-                    {usernameData.username}
-                  </span>
-                  <span className="subtitle list-item-ellipsis">{lang(subtitle)}</span>
-                </ListItem>
+                />
               </Draggable>
             );
           })}

@@ -10,8 +10,8 @@ import useLang from '../../../hooks/useLang';
 import useLastCallback from '../../../hooks/useLastCallback';
 
 import Island, { IslandDescription } from '../../gili/layout/Island';
+import Row, { RowDividerInset, RowIcon } from '../../gili/layout/Row';
 import Checkbox from '../../ui/Checkbox';
-import ListItem from '../../ui/ListItem';
 
 type OwnProps = {
   visibility?: PrivacyVisibility;
@@ -56,13 +56,12 @@ const SettingsPrivacyLastSeen = ({
         </>
       )}
       <Island>
-        <ListItem
-          icon="star"
-          iconBg="premium"
+        <Row
+          before={<RowIcon name="star" color="premium" />}
+          title={isCurrentUserPremium ? lang('PrivacyLastSeenPremiumForPremium') : lang('PrivacyLastSeenPremium')}
+          dividerInset={RowDividerInset.IconRegular}
           onClick={handleOpenPremiumModal}
-        >
-          {isCurrentUserPremium ? lang('PrivacyLastSeenPremiumForPremium') : lang('PrivacyLastSeenPremium')}
-        </ListItem>
+        />
       </Island>
       <IslandDescription dir={lang.isRtl ? 'rtl' : undefined}>
         {isCurrentUserPremium

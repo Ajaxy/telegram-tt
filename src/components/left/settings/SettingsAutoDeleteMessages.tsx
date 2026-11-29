@@ -16,8 +16,8 @@ import useLastCallback from '../../../hooks/useLastCallback';
 
 import AnimatedIconWithPreview from '../../common/AnimatedIconWithPreview';
 import Island, { IslandDescription, IslandTitle } from '../../gili/layout/Island';
+import Row, { RowDividerInset, RowIcon } from '../../gili/layout/Row';
 import DropdownMenu from '../../ui/DropdownMenu';
-import ListItem from '../../ui/ListItem';
 import MenuItem from '../../ui/MenuItem';
 import RadioGroup from '../../ui/RadioGroup';
 
@@ -105,16 +105,15 @@ const SettingsAutoDeleteMessages = ({
     onTrigger: NoneToVoidFunction;
     isOpen?: boolean;
   }) => (
-    <ListItem
-      icon="tools"
-      narrow
+    <Row
+      before={<RowIcon name="tools" />}
+      title={lang('SetCustomTime')}
+      dividerInset={RowDividerInset.IconCompact}
       ripple
-      focus={isOpen}
+      isActive={isOpen}
       disabled={defaultHistoryTtl === undefined}
       onClick={onTrigger}
-    >
-      <div className="title">{lang('SetCustomTime')}</div>
-    </ListItem>
+    />
   ), [defaultHistoryTtl, lang]);
 
   return (

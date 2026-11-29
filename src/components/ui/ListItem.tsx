@@ -3,25 +3,19 @@ import { useRef } from '../../lib/teact/teact';
 
 import type { IconName } from '../../types/icons';
 
-import { requestMeasure } from '../../lib/fasterdom/fasterdom';
-import { IS_TOUCH_ENV, MouseButton } from '../../util/browser/windowEnvironment';
 import buildClassName from '../../util/buildClassName';
-import renderText from '../common/helpers/renderText';
 
-import useContextMenuHandlers from '../../hooks/useContextMenuHandlers';
 import { useFastClick } from '../../hooks/useFastClick';
 import { useFileHoverOpenHandler } from '../../hooks/useFileHoverOpen';
-import useFlag from '../../hooks/useFlag';
 import useLang from '../../hooks/useLang';
-import useLastCallback from '../../hooks/useLastCallback';
+import useListItemInteraction from '../../hooks/useListItemInteraction';
+import useRowContextMenu from '../../hooks/useRowContextMenu';
 
 import Icon from '../common/icons/Icon';
 import IconBackdrop, { type IconBackdropColor } from '../gili/primitives/IconBackdrop';
 import Button from './Button';
-import Menu from './Menu';
-import MenuItem from './MenuItem';
-import MenuSeparator from './MenuSeparator';
 import RippleEffect from './RippleEffect';
+import RowContextMenu from './RowContextMenu';
 
 import './ListItem.scss';
 
@@ -56,13 +50,10 @@ interface OwnProps {
   style?: string;
   children: React.ReactNode;
   disabled?: boolean;
-  allowDisabledClick?: boolean;
   ripple?: boolean;
   narrow?: boolean;
   inactive?: boolean;
   focus?: boolean;
-  destructive?: boolean;
-  withPrimaryColor?: boolean;
   multiline?: boolean;
   isStatic?: boolean;
   allowSelection?: boolean;
@@ -96,13 +87,10 @@ const ListItem = ({
   style,
   children,
   disabled,
-  allowDisabledClick,
   ripple,
   narrow,
   inactive,
   focus,
-  destructive,
-  withPrimaryColor,
   multiline,
   isStatic,
   allowSelection,
@@ -122,82 +110,38 @@ const ListItem = ({
   if (ref) {
     containerRef = ref;
   }
-  const menuRef = useRef<HTMLDivElement>();
-  const [isTouched, markIsTouched, unmarkIsTouched] = useFlag();
   const handleFileHoverOpen = useFileHoverOpenHandler(onFileHoverOpen);
+  const contextMenu = useRowContextMenu(containerRef, contextActions, Boolean(withPortalForMenu));
 
   const {
-    isContextMenuOpen, contextMenuAnchor,
-    handleBeforeContextMenu, handleContextMenu,
-    handleContextMenuClose, handleContextMenuHide,
-  } = useContextMenuHandlers(containerRef, !contextActions);
-
-  const getTriggerElement = useLastCallback(() => containerRef.current);
-  const getRootElement = useLastCallback(() => containerRef.current!.closest('.custom-scroll'));
-  const getMenuElement = useLastCallback(() => menuRef.current);
-  const getLayout = useLastCallback(() => ({ withPortal: withPortalForMenu }));
-
-  const handleClickEvent = useLastCallback((e: React.MouseEvent<HTMLElement, MouseEvent>) => {
-    const hasModifierKey = e.ctrlKey || e.metaKey || e.shiftKey;
-    if (!hasModifierKey && e.button === MouseButton.Main) {
-      if (href && !onClick) return; // Allow default behavior for opening links
-      e.preventDefault();
-    }
-  });
-
-  const handleClick = useLastCallback((e: React.MouseEvent<HTMLElement, MouseEvent>) => {
-    if ((disabled && !allowDisabledClick)) {
-      return;
-    }
-
-    if (href) {
-      // Allow default behavior for opening links in new tab
-      const hasModifierKey = e.ctrlKey || e.metaKey || e.shiftKey;
-      if ((hasModifierKey && e.button === MouseButton.Main) || e.button === MouseButton.Auxiliary) {
-        return;
-      }
-
-      if (onClick) e.preventDefault();
-    }
-
-    if (!onClick) return;
-
-    onClick(e, clickArg);
-
-    if (IS_TOUCH_ENV && !ripple) {
-      markIsTouched();
-      requestMeasure(unmarkIsTouched);
-    }
+    isTouched, role, tabIndex, ariaDisabled,
+    handleClick, handleMouseDown, handleContextMenu: handleButtonContextMenu,
+  } = useListItemInteraction<HTMLElement, any>({
+    isDisabled: disabled,
+    isInactive: inactive,
+    isStatic,
+    hasRipple: ripple,
+    href,
+    clickArg,
+    hasContextMenu: Boolean(contextActions),
+    onClick,
+    onBeforeContextMenu: contextMenu.handleBeforeContextMenu,
+    onOpenContextMenu: contextMenu.handleContextMenu,
+    onContextMenu,
   });
 
   const {
     handleClick: handleSecondaryIconClick,
     handleMouseDown: handleSecondaryIconMouseDown,
   } = useFastClick((e: React.MouseEvent<HTMLButtonElement>) => {
-    if ((disabled && !allowDisabledClick) || e.button !== 0 || (!onSecondaryIconClick && !contextActions)) return;
+    if (disabled || e.button !== 0 || (!onSecondaryIconClick && !contextActions)) return;
 
     e.stopPropagation();
 
     if (onSecondaryIconClick) {
       onSecondaryIconClick(e);
     } else {
-      handleContextMenu(e);
-    }
-  });
-
-  const handleMouseDown = useLastCallback((e: React.MouseEvent<HTMLElement, MouseEvent>) => {
-    if (inactive || IS_TOUCH_ENV) {
-      return;
-    }
-    if (contextActions && (e.button === MouseButton.Secondary || !onClick)) {
-      handleBeforeContextMenu(e);
-    }
-    if (e.button === MouseButton.Main) {
-      if (!onClick) {
-        handleContextMenu(e);
-      } else {
-        handleClick(e);
-      }
+      contextMenu.handleContextMenu(e);
     }
   });
 
@@ -210,12 +154,9 @@ const ListItem = ({
     ripple && 'has-ripple',
     narrow && 'narrow',
     disabled && 'disabled',
-    allowDisabledClick && 'click-allowed',
     inactive && 'inactive',
-    contextMenuAnchor && 'has-menu-open',
+    contextMenu.isActive && 'has-menu-open',
     focus && 'focus',
-    destructive && 'destructive',
-    withPrimaryColor && 'primary',
     multiline && 'multiline',
     isStatic && 'is-static',
     withColorTransition && 'with-color-transition',
@@ -235,16 +176,16 @@ const ListItem = ({
     >
       <ButtonElementTag
         className={buildClassName('ListItem-button', isTouched && 'active', buttonClassName)}
-        role={!isStatic && !href ? 'button' : undefined}
+        role={role}
         href={href}
         // @ts-expect-error TS requires specific types for refs
         ref={buttonRef}
         rel={href ? 'noopener noreferrer' : undefined}
-        tabIndex={!isStatic ? 0 : undefined}
-        onClick={(!inactive && IS_TOUCH_ENV) ? handleClick : handleClickEvent}
+        tabIndex={tabIndex}
+        onClick={handleClick}
         onMouseDown={handleMouseDown}
-        onContextMenu={onContextMenu || ((!inactive && contextActions) ? handleContextMenu : undefined)}
-        aria-disabled={disabled || undefined}
+        onContextMenu={handleButtonContextMenu}
+        aria-disabled={ariaDisabled}
       >
         {!disabled && !inactive && ripple && (
           <RippleEffect />
@@ -279,40 +220,8 @@ const ListItem = ({
         )}
         {rightElement}
       </ButtonElementTag>
-      {contextActions && contextMenuAnchor !== undefined && (
-        <Menu
-          ref={menuRef}
-          isOpen={isContextMenuOpen}
-          anchor={contextMenuAnchor}
-          getTriggerElement={getTriggerElement}
-          getRootElement={getRootElement}
-          getMenuElement={getMenuElement}
-          getLayout={getLayout}
-          className="ListItem-context-menu with-menu-transitions"
-          autoClose
-          onClose={handleContextMenuClose}
-          onCloseAnimationEnd={handleContextMenuHide}
-          withPortal={withPortalForMenu}
-          bubbleClassName={menuBubbleClassName}
-        >
-          {contextActions.map((action) => (
-            ('isSeparator' in action) ? (
-              <MenuSeparator key={action.key || 'separator'} />
-            ) : (
-              <MenuItem
-                key={action.title}
-                icon={action.icon}
-                destructive={action.destructive}
-                disabled={!action.handler}
-                onClick={action.handler}
-              >
-                <span className="list-item-ellipsis">
-                  {renderText(action.title)}
-                </span>
-              </MenuItem>
-            )
-          ))}
-        </Menu>
+      {contextActions && contextMenu.isActive && (
+        <RowContextMenu {...contextMenu.menuProps} bubbleClassName={menuBubbleClassName} />
       )}
     </div>
   );

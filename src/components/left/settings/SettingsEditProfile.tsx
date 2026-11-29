@@ -9,7 +9,7 @@ import type {
 import type { GlobalState } from '../../../global/types';
 import { ProfileEditProgress, SettingsScreens } from '../../../types';
 
-import { PURCHASE_USERNAME, TME_LINK_PREFIX, USERNAME_PURCHASE_ERROR } from '../../../config';
+import { PURCHASE_USERNAME, USERNAME_PURCHASE_ERROR } from '../../../config';
 import { getChatAvatarHash } from '../../../global/helpers';
 import { filterPeersByQuery } from '../../../global/helpers/peers';
 import {
@@ -19,6 +19,7 @@ import { selectCurrentLimit } from '../../../global/selectors/limits';
 import { formatDateTime } from '../../../util/localization/dateFormat';
 import { NEXT_ARROW_REPLACEMENT } from '../../../util/localization/format';
 import { throttle } from '../../../util/schedulers';
+import formatUsername from '../../common/helpers/formatUsername';
 import renderText from '../../common/helpers/renderText';
 import { ChatAnimationTypes } from '../main/hooks';
 
@@ -35,13 +36,13 @@ import ChatOrUserPicker from '../../common/pickers/ChatOrUserPicker';
 import SafeLink from '../../common/SafeLink';
 import UsernameInput from '../../common/UsernameInput';
 import Island, { IslandDescription, IslandOutside, IslandTitle } from '../../gili/layout/Island';
+import Row, { RowDividerInset, RowIcon } from '../../gili/layout/Row';
 import Surface from '../../gili/layout/Surface';
 import AvatarEditable from '../../ui/AvatarEditable';
 import Button from '../../ui/Button';
 import FloatingActionButton from '../../ui/FloatingActionButton';
 import InputText from '../../ui/InputText';
 import Link from '../../ui/Link';
-import ListItem from '../../ui/ListItem';
 import TextArea from '../../ui/TextArea';
 import Chat from '../main/Chat';
 
@@ -328,12 +329,10 @@ const SettingsEditProfile = ({
   }, [handlePersonalChannelRemove, lang, personalChannelId]);
 
   function renderPurchaseLink() {
-    const purchaseInfoLink = `${TME_LINK_PREFIX}${PURCHASE_USERNAME}`;
-
     return (
       <IslandDescription dir={lang.isRtl ? 'rtl' : undefined}>
         {lang('UsernamePurchaseAvailable', {
-          link: <SafeLink url={purchaseInfoLink} text={`@${PURCHASE_USERNAME}`} />,
+          link: <SafeLink url={formatUsername(PURCHASE_USERNAME, true)} text={formatUsername(PURCHASE_USERNAME)} />,
         }, { withNodes: true, withMarkdown: true })}
       </IslandDescription>
     );
@@ -384,17 +383,15 @@ const SettingsEditProfile = ({
         </IslandDescription>
 
         <Island>
-          <ListItem
-            icon="birthday-filled"
-            iconBg="purple"
-            narrow
-            rightElement={formattedBirthday ?
+          <Row
+            before={<RowIcon name="birthday-filled" color="purple" />}
+            title={lang('SettingsBirthday')}
+            after={formattedBirthday ?
               <span className="settings-birthday-date">{formattedBirthday}</span>
               : undefined}
+            dividerInset={RowDividerInset.IconCompact}
             onClick={handleBirthdayClick}
-          >
-            <span className="flex-grow">{lang('SettingsBirthday')}</span>
-          </ListItem>
+          />
         </Island>
         <IslandDescription dir={lang.isRtl ? 'rtl' : undefined}>
           {lang('BirthdayPrivacySuggestion', {
@@ -427,10 +424,7 @@ const SettingsEditProfile = ({
           <IslandDescription dir={lang.isRtl ? 'rtl' : undefined}>
             {lang('UsernameLink')}
             <br />
-            <span className="username-link">
-              {TME_LINK_PREFIX}
-              {editableUsername}
-            </span>
+            <span className="username-link">{formatUsername(editableUsername, true)}</span>
           </IslandDescription>
         )}
 
@@ -459,17 +453,14 @@ const SettingsEditProfile = ({
               />
             </div>
           ) : (
-            <ListItem
-              icon="megaphone-filled"
-              iconBg="orange"
-              multiline
-              narrow
+            <Row
+              before={<RowIcon name="megaphone-filled" color="orange" />}
+              title={lang('PersonalChannelTitle')}
+              subtitle={lang('PersonalChannelAddHint')}
+              dividerInset={RowDividerInset.IconCompact}
               disabled={personalChannelIds === undefined}
               onClick={handlePersonalChannelPickerOpen}
-            >
-              <span className="title">{lang('PersonalChannelTitle')}</span>
-              <span className="subtitle">{lang('PersonalChannelAddHint')}</span>
-            </ListItem>
+            />
           )}
         </Island>
         <IslandDescription dir={lang.isRtl ? 'rtl' : undefined}>

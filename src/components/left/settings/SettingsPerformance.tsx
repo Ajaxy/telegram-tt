@@ -23,7 +23,9 @@ import { IS_BACKDROP_BLUR_SUPPORTED } from '../../../util/browser/windowEnvironm
 import useHistoryBack from '../../../hooks/useHistoryBack';
 import useLang from '../../../hooks/useLang';
 
+import CheckboxRow from '../../gili/layout/CheckboxRow';
 import Island, { IslandDescription, IslandTitle } from '../../gili/layout/Island';
+import { RowDividerInset } from '../../gili/layout/Row';
 import Checkbox from '../../ui/Checkbox';
 import RangeSlider from '../../ui/RangeSlider';
 
@@ -202,7 +204,7 @@ function SettingsPerformance({
               key={sectionName}
               className="settings-dropdown-section"
             >
-              <div className="ListItem with-checkbox">
+              <CheckboxRow dividerInset={RowDividerInset.WideRegular}>
                 <Checkbox
                   name={sectionName}
                   value={index.toString()}
@@ -212,7 +214,7 @@ function SettingsPerformance({
                   onChange={handlePropertyGroupChange}
                   onClickLabel={handleToggleSection}
                 />
-              </div>
+              </CheckboxRow>
               {Boolean(sectionExpandedStates[index]) && (
                 <div className="DropdownList DropdownList--open">
                   {options.map(({ key, label, disabled }) => {

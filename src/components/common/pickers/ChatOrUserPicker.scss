@@ -214,27 +214,6 @@
     font-size: 1.5rem;
   }
 
-  .topic-item {
-    .ListItem-button {
-      display: flex;
-      align-items: center;
-
-      font-size: 1rem;
-      font-weight: var(--font-weight-medium);
-      line-height: 1.6875rem;
-    }
-
-    .fullName {
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .emoji-small {
-      width: 1rem;
-      height: 1rem;
-    }
-  }
-
   .picker-footer {
     // The fade takes the color of the dialog glass
     --_fade-color: color-mix(in srgb, var(--color-background-secondary) var(--modal-glass-tint), transparent);

@@ -13,13 +13,8 @@
     @include mixins.adapt-padding-to-scrollbar(1rem);
   }
 
-  .ListItem-button:has(> .personal-photo) {
-    padding-inline-start: 0.75rem;
-  }
-
   .personal-photo {
     transform: scale(1.25);
-    margin-inline-end: 1rem;
   }
 
   .section-icon {
@@ -42,7 +37,7 @@
     margin-bottom: 0;
   }
 
-  .ListItem {
+  [data-checkbox-row] {
     .Reaction {
       display: flex;
       align-items: center;
@@ -56,18 +51,11 @@
     .Checkbox.withIcon {
       padding-inline-start: 0.75rem;
     }
+  }
 
-    &.with-checkbox {
-      body.is-ios &::after,
-      body.is-android &::after {
-        bottom: -1rem;
-      }
-    }
-
-    &.exceptions-member {
-      .ChatInfo .status {
-        white-space: pre-wrap;
-      }
+  .ListItem.exceptions-member {
+    .ChatInfo .status {
+      white-space: pre-wrap;
     }
   }
 
@@ -167,14 +155,6 @@
       margin-inline-start: 0.4375rem;
       margin-inline-end: 1.1875rem;
     }
-  }
-
-  .ListItem.destructive .ListItem-main-icon {
-    margin-inline: 0.4375rem 1.1875rem;
-  }
-
-  .ListItem-button {
-    align-items: center;
   }
 
   .link-status-icon {

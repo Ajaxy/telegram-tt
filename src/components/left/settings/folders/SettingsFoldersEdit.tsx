@@ -38,11 +38,14 @@ import GroupChatInfo from '../../../common/GroupChatInfo';
 import Icon from '../../../common/icons/Icon';
 import PrivateChatInfo from '../../../common/PrivateChatInfo';
 import Island, { IslandDescription, IslandOutside, IslandTitle } from '../../../gili/layout/Island';
+import Row, { RowDividerInset, RowIcon } from '../../../gili/layout/Row';
 import Surface from '../../../gili/layout/Surface';
 import FloatingActionButton from '../../../ui/FloatingActionButton';
 import InputText from '../../../ui/InputText';
 import ListItem from '../../../ui/ListItem';
 import FolderIconPickerMenu from './FolderIconPickerMenu';
+
+import styles from './SettingsFolders.module.scss';
 
 type OwnProps = {
   state: FoldersState;
@@ -329,6 +332,7 @@ const SettingsFoldersEdit = ({
         {selectedChatTypes.map((key) => renderChatType(key, mode))}
         {visibleChatIds.map((id) => (
           <ListItem
+            key={id}
             className="settings-folders-list-item mb-1"
             narrow
             inactive
@@ -341,16 +345,13 @@ const SettingsFoldersEdit = ({
           </ListItem>
         ))}
         {(!isExpanded && leftChatsCount > 0) && (
-          <ListItem
+          <Row
             key="load-more"
-            className="settings-folders-list-item"
-            narrow
-
+            before={<RowIcon name="down" className={styles.actionIcon} />}
+            title={lang('ShowMoreChats', { count: lang.number(leftChatsCount) }, { pluralValue: leftChatsCount })}
+            dividerInset={RowDividerInset.IconCompact}
             onClick={clickHandler}
-            icon="down"
-          >
-            {lang('ShowMoreChats', { count: lang.number(leftChatsCount) }, { pluralValue: leftChatsCount })}
-          </ListItem>
+          />
         )}
       </>
     );
@@ -435,14 +436,13 @@ const SettingsFoldersEdit = ({
 
             <IslandTitle dir={lang.isRtl ? 'rtl' : undefined}>{lang('FilterInclude')}</IslandTitle>
             <Island>
-              <ListItem
-                className="settings-folders-list-item color-primary"
-                icon="add"
-                narrow
+              <Row
+                before={<RowIcon name="add" className={buildClassName(styles.actionIcon, styles.primary)} />}
+                title={lang('FilterAddChats')}
+                dividerInset={RowDividerInset.IconCompact}
+                tone="primary"
                 onClick={onAddIncludedChats}
-              >
-                {lang('FilterAddChats')}
-              </ListItem>
+              />
 
               {renderChats('included')}
             </Island>
@@ -453,14 +453,13 @@ const SettingsFoldersEdit = ({
           <>
             <IslandTitle dir={lang.isRtl ? 'rtl' : undefined}>{lang('FilterExclude')}</IslandTitle>
             <Island>
-              <ListItem
-                className="settings-folders-list-item color-primary"
-                icon="add"
-                narrow
+              <Row
+                before={<RowIcon name="add" className={buildClassName(styles.actionIcon, styles.primary)} />}
+                title={lang('FilterAddChats')}
+                dividerInset={RowDividerInset.IconCompact}
+                tone="primary"
                 onClick={onAddExcludedChats}
-              >
-                {lang('FilterAddChats')}
-              </ListItem>
+              />
 
               {renderChats('excluded')}
             </Island>
@@ -539,31 +538,26 @@ const SettingsFoldersEdit = ({
           {lang('FolderLinkScreenTitle')}
         </IslandTitle>
         <Island>
-          <ListItem
-            className="settings-folders-list-item color-primary"
-            icon="add"
-            narrow
+          <Row
+            before={<RowIcon name="add" className={buildClassName(styles.actionIcon, styles.primary)} />}
+            title={lang('ChatListFilterCreateLinkNew')}
+            dividerInset={RowDividerInset.IconCompact}
+            tone="primary"
             onClick={handleCreateInviteClick}
-          >
-            {lang('ChatListFilterCreateLinkNew')}
-          </ListItem>
+          />
 
           {invites?.map((invite) => (
-            <ListItem
-              className="settings-folders-list-item"
-              icon="link"
-              narrow
-              multiline
-              onClick={handleEditInviteClick}
-              clickArg={invite.url}
-            >
-              <span className="title" dir="auto">{invite.title || invite.url}</span>
-              <span className="subtitle">
-                {lang('ChatListFilterLinkLabelChatCount', {
-                  count: lang.number(invite.peerIds.length),
-                }, { pluralValue: invite.peerIds.length })}
-              </span>
-            </ListItem>
+            <Row
+              key={invite.url}
+              before={<RowIcon name="link" className={styles.actionIcon} />}
+              title={invite.title || invite.url}
+              titleDir="auto"
+              subtitle={lang('ChatListFilterLinkLabelChatCount', {
+                count: lang.number(invite.peerIds.length),
+              }, { pluralValue: invite.peerIds.length })}
+              dividerInset={RowDividerInset.IconCompact}
+              onClick={(e) => handleEditInviteClick(e, invite.url)}
+            />
           ))}
         </Island>
       </Surface>

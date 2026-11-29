@@ -1,22 +1,9 @@
-.settings-folders-recommended-item {
-  display: flex;
-  gap: 1rem;
-  align-items: center;
-  justify-content: space-between;
-
-  width: 100%;
-}
-
 .settings-folders-blocked-icon {
   margin-left: 0.25rem;
   color: var(--color-text-secondary);
 }
 
 .settings-folders-list-item {
-  .ListItem-main-icon {
-    margin-inline-end: 2.125rem !important;
-  }
-
   .ChatInfo {
     display: flex;
     align-items: center;
@@ -67,15 +54,6 @@
     }
   }
 
-  &.color-primary .ListItem-button {
-    color: var(--color-primary);
-
-    .icon {
-      color: inherit;
-      opacity: 1;
-    }
-  }
-
   &[dir="rtl"] {
     .Avatar {
       margin-right: -0.25rem;
@@ -92,18 +70,6 @@
 
 .settings-sortable-container {
   position: relative;
-}
-
-.settings-sortable-item .multiline-item {
-  padding-inline-end: 3rem;
-}
-
-.settings-sortable-item .Button {
-  margin-inline-end: -1rem;
-  &:hover,
-  &:active {
-    background-color: transparent !important;
-  }
 }
 
 .picker-category-title {

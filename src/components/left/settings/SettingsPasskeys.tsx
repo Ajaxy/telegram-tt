@@ -22,10 +22,11 @@ import AnimatedIconWithPreview from '../../common/AnimatedIconWithPreview';
 import CustomEmoji from '../../common/CustomEmoji';
 import Icon from '../../common/icons/Icon';
 import Island, { IslandDescription } from '../../gili/layout/Island';
+import { RowDividerInset, RowIcon } from '../../gili/layout/Row';
+import ContextMenuRow from '../../gili/templates/ContextMenuRow';
 import Button from '../../ui/Button';
 import ConfirmDialog from '../../ui/ConfirmDialog';
 import Link from '../../ui/Link';
-import ListItem from '../../ui/ListItem';
 
 import styles from './SettingsPasskeys.module.scss';
 
@@ -87,10 +88,38 @@ const SettingsPasskeys = ({
   function renderPasskey(passkey: ApiPasskey) {
     const { softwareEmojiId, id, name, date, lastUsageDate } = passkey;
     return (
-      <ListItem
+      <ContextMenuRow
         key={id}
+        before={(
+          <RowIcon>
+            {softwareEmojiId ? (
+              <CustomEmoji
+                size={ICON_SIZE}
+                className={styles.icon}
+                documentId={softwareEmojiId}
+                noPlay
+              />
+            ) : (
+              <Icon name="lock" className={styles.fallbackIcon} />
+            )}
+          </RowIcon>
+        )}
+        title={(
+          <>
+            {name || lang('SettingsPasskeyFallbackTitle')}
+            <span className="date">
+              {formatDateTime(lang, secondsToDate(date), { date: 'short', time: 'short' })}
+            </span>
+          </>
+        )}
+        titleClassName={buildClassName('title-with-date', !lastUsageDate && styles.titleOnly)}
+        titleDir="auto"
+        subtitle={Boolean(lastUsageDate) && lang('SettingsPasskeyUsedAt', {
+          date: formatDateTime(lang, secondsToDate(lastUsageDate), { date: 'short', time: 'short' }),
+        })}
+        subtitleDir="auto"
+        dividerInset={RowDividerInset.IconCompact}
         ripple
-        narrow
         contextActions={[{
           title: lang('Delete'),
           icon: 'delete',
@@ -99,33 +128,7 @@ const SettingsPasskeys = ({
             setDeleteModalId(id);
           },
         }]}
-        leftElement={softwareEmojiId ? (
-          <CustomEmoji
-            size={ICON_SIZE}
-            className={buildClassName(styles.icon, 'ListItem-main-icon')}
-            documentId={softwareEmojiId}
-            noPlay
-          />
-        ) : (
-          <Icon name="lock" className={buildClassName(styles.fallbackIcon, 'ListItem-main-icon')} />
-        )}
-      >
-        <div className="multiline-item full-size" dir="auto">
-          <span className="title title-with-date">
-            {name || lang('SettingsPasskeyFallbackTitle')}
-            <span className="date">
-              {formatDateTime(lang, secondsToDate(date), { date: 'short', time: 'short' })}
-            </span>
-          </span>
-          {Boolean(lastUsageDate) && (
-            <span className="subtitle">
-              {lang('SettingsPasskeyUsedAt', {
-                date: formatDateTime(lang, secondsToDate(lastUsageDate), { date: 'short', time: 'short' }),
-              })}
-            </span>
-          )}
-        </div>
-      </ListItem>
+      />
     );
   }
 

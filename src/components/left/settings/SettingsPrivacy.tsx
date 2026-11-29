@@ -20,9 +20,9 @@ import useLastCallback from '../../../hooks/useLastCallback';
 
 import StarIcon from '../../common/icons/StarIcon';
 import Island, { IslandTitle } from '../../gili/layout/Island';
+import Row, { RowDividerInset, RowIcon } from '../../gili/layout/Row';
 import Button from '../../ui/Button';
 import Checkbox from '../../ui/Checkbox';
-import ListItem from '../../ui/ListItem';
 
 type OwnProps = {
   isActive?: boolean;
@@ -212,242 +212,161 @@ const SettingsPrivacy = ({
   return (
     <div className="settings-content custom-scroll">
       <Island>
-        <ListItem
-          icon="block-filled"
-          iconBg="red"
-          narrow
+        <Row
+          before={<RowIcon name="block-filled" color="red" />}
+          title={lang('BlockedUsers')}
+          after={blockedCount || undefined}
+          afterClassName="settings-item__current-value"
+          dividerInset={RowDividerInset.IconCompact}
           onClick={() => openSettingsScreen({ screen: SettingsScreens.PrivacyBlockedUsers })}
-        >
-          {lang('BlockedUsers')}
-          <span className="settings-item__current-value">{blockedCount || ''}</span>
-        </ListItem>
+        />
         {canSetPasscode && (
-          <ListItem
-            icon="lock-filled"
-            iconBg="blue"
-            narrow
+          <Row
+            before={<RowIcon name="lock-filled" color="blue" />}
+            title={lang('Passcode')}
+            subtitle={lang(hasPasscode ? 'SettingsItemPrivacyOn' : 'SettingsItemPrivacyOff')}
+            subtitleDir="auto"
+            dividerInset={RowDividerInset.IconCompact}
             onClick={() => openSettingsScreen({
               screen: hasPasscode ? SettingsScreens.PasscodeEnabled : SettingsScreens.PasscodeDisabled,
             })}
-          >
-            <div className="multiline-item">
-              <span className="title">{lang('Passcode')}</span>
-              <span className="subtitle" dir="auto">
-                {lang(hasPasscode ? 'SettingsItemPrivacyOn' : 'SettingsItemPrivacyOff')}
-              </span>
-            </div>
-          </ListItem>
+          />
         )}
-        <ListItem
-          icon="2fa-filled"
-          iconBg="green"
-          narrow
+        <Row
+          before={<RowIcon name="2fa-filled" color="green" />}
+          title={lang('TwoStepVerification')}
+          subtitle={lang(hasPassword ? 'SettingsItemPrivacyOn' : 'SettingsItemPrivacyOff')}
+          subtitleDir="auto"
+          dividerInset={RowDividerInset.IconCompact}
           onClick={() => openSettingsScreen({
             screen: hasPassword ? SettingsScreens.TwoFaEnabled : SettingsScreens.TwoFaDisabled,
           })}
-        >
-          <div className="multiline-item">
-            <span className="title">{lang('TwoStepVerification')}</span>
-            <span className="subtitle" dir="auto">
-              {lang(hasPassword ? 'SettingsItemPrivacyOn' : 'SettingsItemPrivacyOff')}
-            </span>
-          </div>
-        </ListItem>
+        />
         {arePasskeysAvailable && (
-          <ListItem
-            icon="key-filled"
-            iconBg="gray"
-            narrow
+          <Row
+            before={<RowIcon name="key-filled" color="gray" />}
+            title={lang('SettingsItemPrivacyPasskeys')}
+            subtitle={lang(passkeyCount === undefined ? 'Loading'
+              : passkeyCount > 0 ? 'SettingsItemPrivacyOn' : 'SettingsItemPrivacyOff')}
+            subtitleDir="auto"
+            dividerInset={RowDividerInset.IconCompact}
             onClick={handleOpenPasskeys}
-          >
-            <div className="multiline-item">
-              <span className="title">{lang('SettingsItemPrivacyPasskeys')}</span>
-              <span className="subtitle" dir="auto">
-                {lang(passkeyCount === undefined ? 'Loading'
-                  : passkeyCount > 0 ? 'SettingsItemPrivacyOn' : 'SettingsItemPrivacyOff')}
-              </span>
-            </div>
-          </ListItem>
+          />
         )}
         {webAuthCount > 0 && (
-          <ListItem
-            icon="web-filled"
-            iconBg="purple"
-            narrow
+          <Row
+            before={<RowIcon name="web-filled" color="purple" />}
+            title={lang('PrivacySettingsWebSessions')}
+            after={webAuthCount}
+            afterClassName="settings-item__current-value"
+            dividerInset={RowDividerInset.IconCompact}
             onClick={() => openSettingsScreen({ screen: SettingsScreens.ActiveWebsites })}
-          >
-            {lang('PrivacySettingsWebSessions')}
-            <span className="settings-item__current-value">{webAuthCount}</span>
-          </ListItem>
+          />
         )}
         {!isCurrentUserFrozen && (
-          <ListItem
-            icon="timer-filled"
-            iconBg="orange"
-            narrow
+          <Row
+            before={<RowIcon name="timer-filled" color="orange" />}
+            title={lang('AutoDeleteMessages')}
+            subtitle={defaultHistoryTtlText}
+            subtitleDir="auto"
+            dividerInset={RowDividerInset.IconCompact}
             disabled={defaultHistoryTtl === undefined}
             onClick={handleOpenAutoDeleteMessages}
-          >
-            <div className="multiline-item">
-              <span className="title">{lang('AutoDeleteMessages')}</span>
-              <span className="subtitle" dir="auto">{defaultHistoryTtlText}</span>
-            </div>
-          </ListItem>
+          />
         )}
       </Island>
 
       <IslandTitle dir={lang.isRtl ? 'rtl' : undefined}>{lang('PrivacyTitle')}</IslandTitle>
       <Island>
-        <ListItem
-          narrow
-          className="no-icon"
+        <Row
+          title={lang('PrivacyPhoneTitle')}
+          subtitle={getVisibilityValue(privacy.phoneNumber)}
+          subtitleDir="auto"
+          dividerInset={RowDividerInset.Edge}
           onClick={() => openSettingsScreen({ screen: SettingsScreens.PrivacyPhoneNumber })}
-        >
-          <div className="multiline-item">
-            <span className="title">{lang('PrivacyPhoneTitle')}</span>
-            <span className="subtitle" dir="auto">
-              {getVisibilityValue(privacy.phoneNumber)}
-            </span>
-          </div>
-        </ListItem>
-        <ListItem
-          narrow
-          className="no-icon"
+        />
+        <Row
+          title={lang('LastSeenTitle')}
+          subtitle={getVisibilityValue(privacy.lastSeen)}
+          subtitleDir="auto"
+          dividerInset={RowDividerInset.Edge}
           onClick={() => openSettingsScreen({ screen: SettingsScreens.PrivacyLastSeen })}
-        >
-          <div className="multiline-item">
-            <span className="title">{lang('LastSeenTitle')}</span>
-            <span className="subtitle" dir="auto">
-              {getVisibilityValue(privacy.lastSeen)}
-            </span>
-          </div>
-        </ListItem>
-        <ListItem
-          narrow
-          className="no-icon"
+        />
+        <Row
+          title={lang('PrivacyProfilePhotoTitle')}
+          subtitle={getVisibilityValue(privacy.profilePhoto)}
+          subtitleDir="auto"
+          dividerInset={RowDividerInset.Edge}
           onClick={() => openSettingsScreen({ screen: SettingsScreens.PrivacyProfilePhoto })}
-        >
-          <div className="multiline-item">
-            <span className="title">{lang('PrivacyProfilePhotoTitle')}</span>
-            <span className="subtitle" dir="auto">
-              {getVisibilityValue(privacy.profilePhoto)}
-            </span>
-          </div>
-        </ListItem>
-        <ListItem
-          narrow
-          className="no-icon"
+        />
+        <Row
+          title={lang('PrivacyBio')}
+          subtitle={getVisibilityValue(privacy.bio)}
+          subtitleDir="auto"
+          dividerInset={RowDividerInset.Edge}
           onClick={() => openSettingsScreen({ screen: SettingsScreens.PrivacyBio })}
-        >
-          <div className="multiline-item">
-            <span className="title">{lang('PrivacyBio')}</span>
-            <span className="subtitle" dir="auto">
-              {getVisibilityValue(privacy.bio)}
-            </span>
-          </div>
-        </ListItem>
-        <ListItem
-          narrow
-          className="no-icon"
+        />
+        <Row
+          title={lang('PrivacyBirthday')}
+          subtitle={getVisibilityValue(privacy.birthday)}
+          subtitleDir="auto"
+          dividerInset={RowDividerInset.Edge}
           onClick={() => openSettingsScreen({ screen: SettingsScreens.PrivacyBirthday })}
-        >
-          <div className="multiline-item">
-            <span className="title">{lang('PrivacyBirthday')}</span>
-            <span className="subtitle" dir="auto">
-              {getVisibilityValue(privacy.birthday)}
-            </span>
-          </div>
-        </ListItem>
-        <ListItem
-          narrow
-          className="no-icon"
+        />
+        <Row
+          title={lang('PrivacyGifts')}
+          subtitle={getVisibilityValue(privacy.gifts)}
+          subtitleDir="auto"
+          dividerInset={RowDividerInset.Edge}
           onClick={() => openSettingsScreen({ screen: SettingsScreens.PrivacyGifts })}
-        >
-          <div className="multiline-item">
-            <span className="title">{lang('PrivacyGifts')}</span>
-            <span className="subtitle" dir="auto">
-              {getVisibilityValue(privacy.gifts)}
-            </span>
-          </div>
-        </ListItem>
-        <ListItem
-          narrow
-          className="no-icon"
+        />
+        <Row
+          title={lang('PrivacyMusic')}
+          subtitle={getVisibilityValue(privacy.savedMusic)}
+          subtitleDir="auto"
+          dividerInset={RowDividerInset.Edge}
           onClick={() => openSettingsScreen({ screen: SettingsScreens.PrivacySavedMusic })}
-        >
-          <div className="multiline-item">
-            <span className="title">{lang('PrivacyMusic')}</span>
-            <span className="subtitle" dir="auto">
-              {getVisibilityValue(privacy.savedMusic)}
-            </span>
-          </div>
-        </ListItem>
-        <ListItem
-          narrow
-          className="no-icon"
+        />
+        <Row
+          title={lang('PrivacyForwardsTitle')}
+          subtitle={getVisibilityValue(privacy.forwards)}
+          subtitleDir="auto"
+          dividerInset={RowDividerInset.Edge}
           onClick={() => openSettingsScreen({ screen: SettingsScreens.PrivacyForwarding })}
-        >
-          <div className="multiline-item">
-            <span className="title">{lang('PrivacyForwardsTitle')}</span>
-            <span className="subtitle" dir="auto">
-              {getVisibilityValue(privacy.forwards)}
-            </span>
-          </div>
-        </ListItem>
-        <ListItem
-          narrow
-          className="no-icon"
+        />
+        <Row
+          title={lang('WhoCanCallMe')}
+          subtitle={getVisibilityValue(privacy.phoneCall)}
+          subtitleDir="auto"
+          dividerInset={RowDividerInset.Edge}
           onClick={() => openSettingsScreen({ screen: SettingsScreens.PrivacyPhoneCall })}
-        >
-          <div className="multiline-item">
-            <span className="title">{lang('WhoCanCallMe')}</span>
-            <span className="subtitle" dir="auto">
-              {getVisibilityValue(privacy.phoneCall)}
-            </span>
-          </div>
-        </ListItem>
-        <ListItem
-          narrow
-          allowDisabledClick
-          rightElement={isCurrentUserPremium && <StarIcon size="big" type="premium" />}
-          className="no-icon"
+        />
+        <Row
+          title={lang('PrivacyVoiceMessagesTitle')}
+          subtitle={getVisibilityValue(privacy.voiceMessages)}
+          subtitleDir="auto"
+          after={isCurrentUserPremium && <StarIcon size="big" type="premium" />}
+          dividerInset={RowDividerInset.Edge}
           onClick={() => openSettingsScreen({ screen: SettingsScreens.PrivacyVoiceMessages })}
-        >
-          <div className="multiline-item">
-            <span className="title">{lang('PrivacyVoiceMessagesTitle')}</span>
-            <span className="subtitle" dir="auto">
-              {getVisibilityValue(privacy.voiceMessages)}
-            </span>
-          </div>
-        </ListItem>
-        <ListItem
-          narrow
-          rightElement={isCurrentUserPremium && <StarIcon size="big" type="premium" />}
-          className="no-icon"
+        />
+        <Row
+          title={lang('PrivacyMessagesTitle')}
+          subtitle={shouldChargeForMessages ? lang('PrivacyPaidMessagesValue')
+            : shouldNewNonContactPeersRequirePremium
+              ? lang('PrivacyMessagesContactsAndPremium')
+              : lang('P2PEverybody')}
+          subtitleDir="auto"
+          after={isCurrentUserPremium && <StarIcon size="big" type="premium" />}
+          dividerInset={RowDividerInset.Edge}
           onClick={() => openSettingsScreen({ screen: SettingsScreens.PrivacyMessages })}
-        >
-          <div className="multiline-item">
-            <span className="title">{lang('PrivacyMessagesTitle')}</span>
-            <span className="subtitle" dir="auto">
-              {shouldChargeForMessages ? lang('PrivacyPaidMessagesValue')
-                : shouldNewNonContactPeersRequirePremium
-                  ? lang('PrivacyMessagesContactsAndPremium')
-                  : lang('P2PEverybody')}
-            </span>
-          </div>
-        </ListItem>
-        <ListItem
-          narrow
-          className="no-icon"
+        />
+        <Row
+          title={lang('WhoCanAddMe')}
+          subtitle={getVisibilityValue(privacy.chatInvite)}
+          subtitleDir="auto"
+          dividerInset={RowDividerInset.Edge}
           onClick={() => openSettingsScreen({ screen: SettingsScreens.PrivacyGroupChats })}
-        >
-          <div className="multiline-item">
-            <span className="title">{lang('WhoCanAddMe')}</span>
-            <span className="subtitle" dir="auto">
-              {getVisibilityValue(privacy.chatInvite)}
-            </span>
-          </div>
-        </ListItem>
+        />
       </Island>
 
       {canChangeSensitive && (
@@ -510,15 +429,13 @@ const SettingsPrivacy = ({
         {lang('DeleteMyAccount')}
       </IslandTitle>
       <Island>
-        <ListItem
-          narrow
+        <Row
+          title={lang('DeleteAccountIfAwayFor')}
+          after={lang('Months', { count: dayOption }, { pluralValue: 1 })}
+          afterClassName="settings-item__current-value"
+          dividerInset={RowDividerInset.WideCompact}
           onClick={handleOpenDeleteAccountModal}
-        >
-          {lang('DeleteAccountIfAwayFor')}
-          <span className="settings-item__current-value">
-            {lang('Months', { count: dayOption }, { pluralValue: 1 })}
-          </span>
-        </ListItem>
+        />
       </Island>
     </div>
   );

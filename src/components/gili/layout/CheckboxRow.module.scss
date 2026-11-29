@@ -1,0 +1,16 @@
+@use "../../../styles/mixins";
+
+@layer ui.layout {
+  .root {
+    position: relative;
+
+    :global(body.is-ios) &,
+    :global(body.is-android) & {
+      @include mixins.list-row-divider-by-inset;
+    }
+
+    :global(body.is-android) & {
+      @include mixins.list-row-divider-android-color;
+    }
+  }
+}

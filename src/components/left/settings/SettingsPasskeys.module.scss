@@ -6,3 +6,14 @@
   padding-inline: 0.25rem;
   font-size: 1.5rem;
 }
+
+.titleOnly {
+  overflow: hidden;
+  justify-self: stretch;
+
+  padding-block: 0.75rem 0.875rem;
+
+  line-height: 1.25rem;
+  text-overflow: ellipsis;
+  white-space: initial;
+}

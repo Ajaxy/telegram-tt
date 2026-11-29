@@ -26,8 +26,8 @@ import useLang from '../../../hooks/useLang';
 import useLastCallback from '../../../hooks/useLastCallback';
 
 import Island, { IslandTitle } from '../../gili/layout/Island';
+import Row, { RowDividerInset, RowIcon } from '../../gili/layout/Row';
 import Checkbox from '../../ui/Checkbox';
-import ListItem from '../../ui/ListItem';
 import Loading from '../../ui/Loading';
 import RangeSlider from '../../ui/RangeSlider';
 import WallpaperTile from './WallpaperTile';
@@ -202,26 +202,27 @@ const SettingsGeneralBackground = ({
   return (
     <div className="SettingsGeneralBackground settings-content custom-scroll">
       <Island>
-        <ListItem
-          icon="camera-add"
-          className="mb-0"
+        <Row
+          before={<RowIcon name="camera-add" />}
+          title={lang('UploadImage')}
+          dividerInset={RowDividerInset.IconRegular}
           disabled={isUploading}
           onClick={handleUploadWallpaper}
-        >
-          {lang('UploadImage')}
-        </ListItem>
+        />
 
-        <ListItem
-          icon="colorize"
-          className="mb-0"
+        <Row
+          before={<RowIcon name="colorize" />}
+          title={lang('SetColor')}
+          dividerInset={RowDividerInset.IconRegular}
           onClick={handleSetColor}
-        >
-          {lang('SetColor')}
-        </ListItem>
+        />
 
-        <ListItem icon="star-regular" onClick={handleResetToDefault}>
-          {lang('ThemeResetToDefaults')}
-        </ListItem>
+        <Row
+          before={<RowIcon name="star-regular" />}
+          title={lang('ThemeResetToDefaults')}
+          dividerInset={RowDividerInset.IconRegular}
+          onClick={handleResetToDefault}
+        />
 
         <Checkbox
           label={lang('BackgroundBlurred')}

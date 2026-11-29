@@ -5,14 +5,15 @@ import type { ApiSession } from '../../../api/types';
 
 import { formatDateTime, secondsToDate } from '../../../util/localization/dateFormat';
 import getSessionIcon, { DEVICE_BACKDROP } from './helpers/getSessionIcon';
+import { getSessionAppInfo, getSessionLocation } from './helpers/sessionInfo';
 
 import useCurrentOrPrev from '../../../hooks/useCurrentOrPrev';
 import useLang from '../../../hooks/useLang';
 
+import Row, { RowDividerInset } from '../../gili/layout/Row';
 import IconBackdrop from '../../gili/primitives/IconBackdrop';
 import Switch from '../../gili/primitives/Switch';
 import Button from '../../ui/Button';
-import ListItem from '../../ui/ListItem';
 import Modal from '../../ui/Modal';
 
 import styles from './SettingsActiveSession.module.scss';
@@ -89,24 +90,15 @@ const SettingsActiveSession = ({
         color={color}
         icon={icon}
       />
-      <h3 className={styles.title} dir="auto">{renderingSession?.deviceModel}</h3>
+      <h3 className={styles.title} dir="auto">{renderingSession.deviceModel}</h3>
       <div className={styles.date} aria-label={lang('PrivacySettingsLastSeen')}>
         {formatDateTime(lang, secondsToDate(renderingSession.dateActive), { date: 'short', time: 'short' })}
       </div>
 
       <dl className={styles.box}>
         <dt>{lang('SessionPreviewApp')}</dt>
-        <dd>
-          {renderingSession?.appName}
-          {' '}
-          {renderingSession?.appVersion}
-          ,
-          {' '}
-          {renderingSession?.platform}
-          {' '}
-          {renderingSession?.systemVersion}
-        </dd>
-        {renderingSession?.ip && (
+        <dd>{getSessionAppInfo(renderingSession)}</dd>
+        {renderingSession.ip && (
           <>
             <dt>{lang('SessionPreviewIp')}</dt>
             <dd>{renderingSession.ip}</dd>
@@ -114,27 +106,35 @@ const SettingsActiveSession = ({
         )}
 
         <dt>{lang('SessionPreviewLocation')}</dt>
-        <dd>{renderingSession && getLocation(renderingSession)}</dd>
+        <dd>{getSessionLocation(renderingSession)}</dd>
       </dl>
 
       <p className={styles.note}>{lang('SessionPreviewIpDesc')}</p>
 
       <h4 className={styles.actionHeader}>{lang('AuthSessionsViewAcceptTitle')}</h4>
 
-      <ListItem onClick={handleSecretChatsStateChange}>
-        <span className={styles.actionName}>{lang('SessionPreviewAcceptSecret')}</span>
-        <Switch
-          id="accept_secrets"
-          checked={renderingSession.areSecretChatsEnabled}
-        />
-      </ListItem>
-      <ListItem onClick={handleCallsStateChange}>
-        <span className={styles.actionName}>{lang('SessionPreviewAcceptCalls')}</span>
-        <Switch
-          id="accept_calls"
-          checked={renderingSession.areCallsEnabled}
-        />
-      </ListItem>
+      <Row
+        title={lang('SessionPreviewAcceptSecret')}
+        after={(
+          <Switch
+            id="accept_secrets"
+            checked={renderingSession.areSecretChatsEnabled}
+          />
+        )}
+        dividerInset={RowDividerInset.WideRegular}
+        onClick={handleSecretChatsStateChange}
+      />
+      <Row
+        title={lang('SessionPreviewAcceptCalls')}
+        after={(
+          <Switch
+            id="accept_calls"
+            checked={renderingSession.areCallsEnabled}
+          />
+        )}
+        dividerInset={RowDividerInset.WideRegular}
+        onClick={handleCallsStateChange}
+      />
       <div className="dialog-buttons mt-2">
         <Button
           color="danger"
@@ -148,10 +148,6 @@ const SettingsActiveSession = ({
     </Modal>
   );
 };
-
-function getLocation(session: ApiSession) {
-  return [session.region, session.country].filter(Boolean).join(', ');
-}
 
 export default memo(withGlobal<OwnProps>((global, { hash }) => {
   return {

@@ -1,0 +1,25 @@
+.sortableText {
+  padding-inline-end: 3rem;
+}
+
+.actionIcon {
+  margin-inline-end: 2.125rem;
+  opacity: 0.9;
+
+  &.primary {
+    opacity: 1;
+  }
+}
+
+.recommendedAdd {
+  margin-inline-start: 1rem;
+}
+
+.sortableMenuButton {
+  margin-inline-end: -1rem;
+
+  &:hover,
+  &:active {
+    background-color: transparent;
+  }
+}

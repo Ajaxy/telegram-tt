@@ -9,9 +9,9 @@ import buildClassName from '../../util/buildClassName';
 import useLang from '../../hooks/useLang';
 import useLastCallback from '../../hooks/useLastCallback';
 
+import Row, { RowDividerInset, RowIcon } from '../gili/layout/Row';
 import StickerSetCover from '../middle/composer/StickerSetCover';
 import Button from '../ui/Button';
-import ListItem from '../ui/ListItem';
 import StickerButton from './StickerButton';
 
 import './StickerSetCard.scss';
@@ -77,21 +77,17 @@ const StickerSetCard = ({
   }
 
   return (
-    <ListItem
-      className={buildClassName('StickerSetCard', 'small-icon', className)}
-      inactive={!firstSticker}
+    <Row
+      before={<RowIcon>{renderPreview()}</RowIcon>}
+      title={stickerSet.title}
+      subtitle={lang('StickerPackStickerCount', {
+        count: lang.number(stickerSet.count),
+      }, { pluralValue: stickerSet.count })}
+      dividerInset={RowDividerInset.Preview}
+      className={buildClassName('StickerSetCard', className)}
+      isInactive={!firstSticker}
       onClick={handleCardClick}
-    >
-      {renderPreview()}
-      <div className="multiline-item">
-        <div className="title">{stickerSet.title}</div>
-        <div className="subtitle">
-          {lang('StickerPackStickerCount', {
-            count: lang.number(stickerSet.count),
-          }, { pluralValue: stickerSet.count })}
-        </div>
-      </div>
-    </ListItem>
+    />
   );
 };
 

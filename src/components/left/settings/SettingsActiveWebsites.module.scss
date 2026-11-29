@@ -18,3 +18,17 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.infoRow {
+  display: block;
+  color: var(--color-text);
+}
+
+.placeRow {
+  display: block;
+  margin-top: 0.125rem;
+}
+
+.botName {
+  overflow: hidden;
+}

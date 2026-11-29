@@ -26,14 +26,15 @@ import useHistoryBack from '../../../hooks/useHistoryBack';
 import useLang from '../../../hooks/useLang';
 import useLastCallback from '../../../hooks/useLastCallback';
 
+import CheckboxRow from '../../gili/layout/CheckboxRow';
 import Island, { IslandDescription } from '../../gili/layout/Island';
+import Row, { RowDividerInset, RowIcon } from '../../gili/layout/Row';
 import Switch from '../../gili/primitives/Switch';
 import AvatarEditable from '../../ui/AvatarEditable';
 import Checkbox from '../../ui/Checkbox';
 import ConfirmDialog from '../../ui/ConfirmDialog';
 import FloatingActionButton from '../../ui/FloatingActionButton';
 import InputText from '../../ui/InputText';
-import ListItem from '../../ui/ListItem';
 import TextArea from '../../ui/TextArea';
 
 import './Management.scss';
@@ -350,99 +351,97 @@ const ManageGroup = ({
             />
           </div>
           {chat.isOwner && (
-            <ListItem icon="lock" multiline onClick={handleClickEditType}>
-              <span className="title">{lang('GroupType')}</span>
-              <span className="subtitle">{isPublicGroup ? lang('TypePublic') : lang('TypePrivate')}</span>
-            </ListItem>
+            <Row
+              before={<RowIcon name="lock" />}
+              title={lang('GroupType')}
+              subtitle={isPublicGroup ? lang('TypePublic') : lang('TypePrivate')}
+              dividerInset={RowDividerInset.IconRegular}
+              onClick={handleClickEditType}
+            />
           )}
           {hasLinkedChannel && (
-            <ListItem
-              icon="message"
-              multiline
+            <Row
+              before={<RowIcon name="message" />}
+              title={lang('LinkedChannel')}
+              subtitle={lang('DiscussionUnlink')}
+              dividerInset={RowDividerInset.IconRegular}
               onClick={handleClickDiscussion}
-            >
-              <span className="title">{lang('LinkedChannel')}</span>
-              <span className="subtitle">{lang('DiscussionUnlink')}</span>
-            </ListItem>
+            />
           )}
-          <ListItem
-            icon="permissions"
-            multiline
+          <Row
+            before={<RowIcon name="permissions" />}
+            title={lang('ChannelPermissions')}
+            subtitle={`${enabledPermissionsCount}/${TOTAL_PERMISSIONS_COUNT - (isForumEnabled ? 0 : 1)}`}
+            subtitleDir="auto"
+            dividerInset={RowDividerInset.IconRegular}
             onClick={handleClickPermissions}
             disabled={!canBanUsers}
-          >
-            <span className="title">{lang('ChannelPermissions')}</span>
-            <span className="subtitle" dir="auto">
-              {enabledPermissionsCount}
-              /
-              {TOTAL_PERMISSIONS_COUNT - (isForumEnabled ? 0 : 1)}
-            </span>
-          </ListItem>
-          <ListItem
-            icon="heart-outline"
-            multiline
+          />
+          <Row
+            before={<RowIcon name="heart-outline" />}
+            title={lang('Reactions')}
+            subtitle={chatReactionsDescription}
+            subtitleDir="auto"
+            dividerInset={RowDividerInset.IconRegular}
             onClick={handleClickReactions}
             disabled={!canChangeInfo}
-          >
-            <span className="title">{lang('Reactions')}</span>
-            <span className="subtitle" dir="auto">
-              {chatReactionsDescription}
-            </span>
-          </ListItem>
-          <ListItem
-            icon="admin"
-            multiline
+          />
+          <Row
+            before={<RowIcon name="admin" />}
+            title={lang('ChannelAdministrators')}
+            subtitle={formatInteger(adminsCount)}
+            dividerInset={RowDividerInset.IconRegular}
             onClick={handleClickAdministrators}
-          >
-            <span className="title">{lang('ChannelAdministrators')}</span>
-            <span className="subtitle">{formatInteger(adminsCount)}</span>
-          </ListItem>
+          />
           {canInvite && (
-            <ListItem
-              icon="link"
+            <Row
+              before={<RowIcon name="link" />}
+              title={lang('GroupInfoInviteLinks')}
+              subtitle={exportedInvites ? formatInteger(exportedInvites.length) : lang('Loading')}
+              dividerInset={RowDividerInset.IconRegular}
               onClick={handleClickInvites}
-              multiline
               disabled={!exportedInvites}
-            >
-              <span className="title">{lang('GroupInfoInviteLinks')}</span>
-              <span className="subtitle">
-                {exportedInvites ? formatInteger(exportedInvites.length) : lang('Loading')}
-              </span>
-            </ListItem>
+            />
           )}
           {Boolean(chat.joinRequests?.length) && (
-            <ListItem
-              icon="add-user-filled"
+            <Row
+              before={<RowIcon name="add-user-filled" />}
+              title={lang('MemberRequests')}
+              subtitle={formatInteger(chat.joinRequests.length)}
+              dividerInset={RowDividerInset.IconRegular}
               onClick={handleClickRequests}
-              multiline
-            >
-              <span className="title">{lang('MemberRequests')}</span>
-              <span className="subtitle">
-                {formatInteger(chat.joinRequests.length)}
-              </span>
-            </ListItem>
+            />
           )}
           {canEditForum && (
             <>
-              <ListItem icon="forums" ripple onClick={handleForumToggle}>
-                <span>{lang('ChannelTopics')}</span>
-                <Switch
-                  id="group-notifications"
-                  checked={Boolean(isForumEnabled)}
-                />
-              </ListItem>
+              <Row
+                before={<RowIcon name="forums" />}
+                title={lang('ChannelTopics')}
+                after={(
+                  <Switch
+                    id="group-notifications"
+                    checked={Boolean(isForumEnabled)}
+                  />
+                )}
+                dividerInset={RowDividerInset.IconRegular}
+                ripple
+                onClick={handleForumToggle}
+              />
               <IslandDescription>{lang('ForumToggleDescription')}</IslandDescription>
             </>
           )}
         </Island>
         <Island>
-          <ListItem icon="group" multiline onClick={handleClickMembers}>
-            <span className="title">{lang('GroupMembers')}</span>
-            <span className="subtitle">{formatInteger(chat.membersCount ?? 0)}</span>
-          </ListItem>
+          <Row
+            before={<RowIcon name="group" />}
+            title={lang('GroupMembers')}
+            subtitle={formatInteger(chat.membersCount ?? 0)}
+            dividerInset={RowDividerInset.IconRegular}
+            onClick={handleClickMembers}
+          />
 
           {!isPublicGroup && !hasLinkedChannel && Boolean(chatFullInfo) && (
-            <div className="ListItem narrow" ref={isPreHistoryHiddenCheckboxRef}>
+            <CheckboxRow dividerInset={RowDividerInset.WideCompact} ref={isPreHistoryHiddenCheckboxRef}>
               <Checkbox
                 checked={!chatFullInfo.isPreHistoryHidden}
                 label={lang('ChatHistory')}
@@ -452,13 +451,18 @@ const ManageGroup = ({
                 }
                 disabled={!canBanUsers}
               />
-            </div>
+            </CheckboxRow>
           )}
         </Island>
         <Island>
-          <ListItem icon="delete" ripple destructive onClick={openDeleteDialog}>
-            {lang('DeleteMega')}
-          </ListItem>
+          <Row
+            before={<RowIcon name="delete" />}
+            title={lang('DeleteMega')}
+            dividerInset={RowDividerInset.IconRegular}
+            tone="destructive"
+            ripple
+            onClick={openDeleteDialog}
+          />
         </Island>
       </div>
       <FloatingActionButton

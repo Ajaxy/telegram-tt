@@ -10,8 +10,11 @@
   margin-right: -1rem;
   margin-bottom: 0;
   margin-left: -1rem;
+}
 
-  :global(.multiline-item) {
-    padding-inline-end: 3rem;
-  }
+.itemText {
+  overflow: hidden;
+  padding-inline-end: 3rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

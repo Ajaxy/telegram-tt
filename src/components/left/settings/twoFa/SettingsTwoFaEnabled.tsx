@@ -11,7 +11,7 @@ import useLang from '../../../../hooks/useLang';
 
 import AnimatedIconWithPreview from '../../../common/AnimatedIconWithPreview';
 import Island from '../../../gili/layout/Island';
-import ListItem from '../../../ui/ListItem';
+import Row, { RowDividerInset, RowIcon } from '../../../gili/layout/Row';
 
 type OwnProps = {
   isActive?: boolean;
@@ -45,27 +45,24 @@ const SettingsTwoFaEnabled = ({
       </div>
 
       <Island>
-        <ListItem
-          icon="edit"
-
+        <Row
+          before={<RowIcon name="edit" />}
+          title={lang('ChangePassword')}
+          dividerInset={RowDividerInset.IconRegular}
           onClick={() => openSettingsScreen({ screen: SettingsScreens.TwoFaChangePasswordCurrent })}
-        >
-          {lang('ChangePassword')}
-        </ListItem>
-        <ListItem
-          icon="lock-crossed"
-
+        />
+        <Row
+          before={<RowIcon name="lock-crossed" />}
+          title={lang('TurnPasswordOff')}
+          dividerInset={RowDividerInset.IconRegular}
           onClick={() => openSettingsScreen({ screen: SettingsScreens.TwoFaTurnOff })}
-        >
-          {lang('TurnPasswordOff')}
-        </ListItem>
-        <ListItem
-          icon="email"
-
+        />
+        <Row
+          before={<RowIcon name="email" />}
+          title={lang('SetRecoveryEmail')}
+          dividerInset={RowDividerInset.IconRegular}
           onClick={() => openSettingsScreen({ screen: SettingsScreens.TwoFaRecoveryEmailCurrentPassword })}
-        >
-          {lang('SetRecoveryEmail')}
-        </ListItem>
+        />
       </Island>
     </div>
   );

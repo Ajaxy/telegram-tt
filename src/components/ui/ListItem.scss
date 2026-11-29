@@ -1,34 +1,20 @@
+@use "../../styles/mixins";
+
 .ListItem {
   position: relative;
 
   body.is-ios &,
   body.is-android & {
-    &::after {
-      content: "";
-
-      position: absolute;
-      inset-inline: calc(4.5rem + var(--divider-shift, 0rem)) 0;
-      bottom: 0;
-
-      height: 0.0625rem;
-
-      /* stylelint-disable-next-line plugin/whole-pixel */
-      box-shadow: inset 0 -0.03125rem 0 0 var(--color-dividers);
-    }
+    @include mixins.list-row-divider(calc(4.5rem + var(--divider-shift, 0rem)));
 
     // Rows with an icon start their text 1rem closer to the edge, and the divider follows the text
     &:has(> .ListItem-button > .ListItem-main-icon-slot, > .ListItem-button > .ListItem-main-icon) {
       --divider-shift: -1rem;
     }
 
-    // Selected and last items, and the item above the selected one, have no divider
+    // Selected items and the item above the selected one have no divider
     &.selected::after,
-    &:last-of-type::after,
     &:has(+ .selected)::after {
-      display: none;
-    }
-
-    &:last-of-type::after {
       display: none;
     }
 
@@ -49,9 +35,8 @@
     }
   }
 
-  body.is-android &::after {
-    /* stylelint-disable-next-line plugin/whole-pixel */
-    box-shadow: inset 0 -0.03125rem 0 0 var(--color-dividers-android);
+  body.is-android & {
+    @include mixins.list-row-divider-android-color;
   }
 
   .ListItem-button {
@@ -145,7 +130,7 @@
     }
   }
 
-  &.disabled:not(.click-allowed) {
+  &.disabled {
     pointer-events: none;
   }
 
@@ -186,18 +171,6 @@
 
   &.focus {
     --background-color: var(--color-chat-hover);
-  }
-
-  &.destructive {
-    .ListItem-button {
-      color: var(--color-error);
-    }
-  }
-
-  &.primary {
-    .ListItem-button {
-      color: var(--color-primary);
-    }
   }
 
   &-context-menu {
@@ -372,49 +345,6 @@
     }
   }
 
-  &.picker-list-item {
-    margin: 0;
-
-    .ListItem-button {
-      display: flex;
-      align-items: center;
-      padding-left: 0;
-    }
-
-    .Avatar {
-      width: 3rem;
-      height: 3rem;
-    }
-
-    .Checkbox {
-      flex-shrink: 0;
-      height: 1.5rem;
-      margin: 0;
-      padding-left: 4rem;
-    }
-
-    .withSubLabel {
-      height: 2.5rem;
-    }
-
-    &[dir="rtl"] {
-      .Checkbox {
-        padding-right: 4rem;
-        padding-left: 0;
-      }
-    }
-  }
-
-  &.chat-item {
-    .ListItem-button {
-      padding: 0.5rem;
-    }
-
-    .Checkbox {
-      padding-left: 3rem;
-    }
-  }
-
   .multiline-item {
     overflow: hidden;
     flex-grow: 1;
@@ -446,10 +376,6 @@
       font-size: 0.875rem;
       line-height: 1rem;
       color: var(--color-text-secondary);
-
-      &.black {
-        color: var(--color-text);
-      }
     }
   }
 

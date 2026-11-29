@@ -13,7 +13,9 @@ import useLang from '../../../hooks/useLang';
 import useLastCallback from '../../../hooks/useLastCallback';
 
 import PrivateChatInfo from '../../common/PrivateChatInfo';
+import CheckboxRow from '../../gili/layout/CheckboxRow';
 import Island, { IslandDescription } from '../../gili/layout/Island';
+import Row, { RowDividerInset, RowIcon } from '../../gili/layout/Row';
 import Checkbox from '../../ui/Checkbox';
 import FloatingActionButton from '../../ui/FloatingActionButton';
 import ListItem from '../../ui/ListItem';
@@ -112,14 +114,13 @@ const ManageChatAdministrators = ({
     <div className="Management">
       <div className="panel-content custom-scroll">
         <Island>
-          <ListItem
-            icon="clock"
-            multiline
+          <Row
+            before={<RowIcon name="clock" />}
+            title={lang('EventLog')}
+            subtitle={lang(isChannel ? 'EventLogInfoDetailChannel' : 'EventLogInfoDetail')}
+            dividerInset={RowDividerInset.IconRegular}
             disabled
-          >
-            <span className="title">{lang('EventLog')}</span>
-            <span className="subtitle">{lang(isChannel ? 'EventLogInfoDetailChannel' : 'EventLogInfoDetail')}</span>
-          </ListItem>
+          />
         </Island>
 
         <IslandDescription dir="auto">
@@ -151,22 +152,22 @@ const ManageChatAdministrators = ({
 
         {canToggleSignatures && (
           <Island>
-            <div className="ListItem narrow">
+            <CheckboxRow dividerInset={RowDividerInset.WideCompact}>
               <Checkbox
                 checked={areSignaturesEnabled}
                 label={lang('ChannelSignMessages')}
                 onChange={handleToggleSignatures}
               />
-            </div>
+            </CheckboxRow>
             {areSignaturesEnabled && (
               <>
-                <div className="ListItem narrow">
+                <CheckboxRow dividerInset={RowDividerInset.WideCompact}>
                   <Checkbox
                     checked={areProfilesEnabled}
                     label={lang('ChannelSignMessagesWithProfile')}
                     onChange={handleToggleProfiles}
                   />
-                </div>
+                </CheckboxRow>
                 <IslandDescription>
                   {lang('ChannelSignProfilesInfo')}
                 </IslandDescription>

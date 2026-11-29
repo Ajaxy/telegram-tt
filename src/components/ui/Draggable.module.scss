@@ -2,10 +2,6 @@
   position: absolute;
   z-index: 1;
   width: 100%;
-
-  &:has(:global(.ListItem-context-menu)) {
-    z-index: 2;
-  }
 }
 
 .isDragging {

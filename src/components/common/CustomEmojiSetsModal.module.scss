@@ -20,16 +20,6 @@
     .modal-content {
       padding: 0;
     }
-
-    .multiline-item {
-      flex-grow: 1;
-    }
-
-    .subtitle {
-      font-size: 0.875rem;
-      line-height: 1.5rem;
-      color: var(--color-text-secondary);
-    }
   }
 
   :global(.sticker-set-cover), :global(.custom-emoji) {

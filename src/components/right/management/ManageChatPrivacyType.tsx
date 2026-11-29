@@ -6,13 +6,14 @@ import { getActions, getGlobal, withGlobal } from '../../../global';
 import type { ApiChat, ApiUser } from '../../../api/types';
 import { ManagementProgress } from '../../../types';
 
-import { PURCHASE_USERNAME, TME_LINK_PREFIX, USERNAME_PURCHASE_ERROR } from '../../../config';
+import { PURCHASE_USERNAME, USERNAME_PURCHASE_ERROR } from '../../../config';
 import { getMainUsername, isChatChannel, isChatPublic } from '../../../global/helpers';
 import {
   selectChat, selectChatFullInfo,
   selectManagement, selectTabState, selectUser,
 } from '../../../global/selectors';
 import { selectCurrentLimit } from '../../../global/selectors/limits';
+import formatUsername from '../../common/helpers/formatUsername';
 
 import useFlag from '../../../hooks/useFlag';
 import useHistoryBack from '../../../hooks/useHistoryBack';
@@ -25,11 +26,11 @@ import ManageUsernames from '../../common/ManageUsernames';
 import SafeLink from '../../common/SafeLink';
 import UsernameInput from '../../common/UsernameInput';
 import Island, { IslandDescription, IslandTitle } from '../../gili/layout/Island';
+import Row, { RowDividerInset, RowIcon } from '../../gili/layout/Row';
 import SwitchField from '../../gili/templates/SwitchField';
 import Button from '../../ui/Button';
 import ConfirmDialog from '../../ui/ConfirmDialog';
 import FloatingActionButton from '../../ui/FloatingActionButton';
-import ListItem from '../../ui/ListItem';
 import Loading from '../../ui/Loading';
 import Modal from '../../ui/Modal';
 import RadioGroup from '../../ui/RadioGroup';
@@ -217,7 +218,7 @@ const ManageChatPrivacyType = ({
 
   const guardBotUsername = guardBot && getMainUsername(guardBot);
   const guardBotLink = guardBotUsername
-    ? <SafeLink url={`${TME_LINK_PREFIX}${guardBotUsername}`} text={`@${guardBotUsername}`} />
+    ? <SafeLink url={formatUsername(guardBotUsername, true)} text={formatUsername(guardBotUsername)} />
     : guardBot?.firstName;
   const approvalInfo = lang(getApprovalInfoKey(isChannel, Boolean(isPublic)));
 
@@ -246,12 +247,10 @@ const ManageChatPrivacyType = ({
   const shouldRenderUsernamesManage = privacyType === 'public' && chat.usernames && chat.usernames.length > 0;
 
   function renderPurchaseLink() {
-    const purchaseInfoLink = `${TME_LINK_PREFIX}${PURCHASE_USERNAME}`;
-
     return (
       <IslandDescription dir="auto">
         {lang('UsernamePurchaseAvailable', {
-          link: <SafeLink url={purchaseInfoLink} text={`@${PURCHASE_USERNAME}`} />,
+          link: <SafeLink url={formatUsername(PURCHASE_USERNAME, true)} text={formatUsername(PURCHASE_USERNAME)} />,
         }, { withNodes: true, withMarkdown: true })}
       </IslandDescription>
     );
@@ -278,9 +277,14 @@ const ManageChatPrivacyType = ({
               {privateInviteLink ? (
                 <>
                   <LinkField link={privateInviteLink} className="invite-link" noTitle />
-                  <ListItem icon="delete" ripple destructive onClick={openRevokeConfirmDialog}>
-                    {lang('RevokeLink')}
-                  </ListItem>
+                  <Row
+                    before={<RowIcon name="delete" />}
+                    title={lang('RevokeLink')}
+                    dividerInset={RowDividerInset.IconRegular}
+                    tone="destructive"
+                    ripple
+                    onClick={openRevokeConfirmDialog}
+                  />
                   <ConfirmDialog
                     isOpen={isRevokeConfirmDialogOpen}
                     onClose={closeRevokeConfirmDialog}

@@ -495,7 +495,6 @@ const DeleteMessageModal = ({
           {lang('UserRestrictionsCanDoUsers', { count: peerList.length }, { pluralValue: peerList.length })}
         </h3>
         <PermissionCheckboxList
-          withCheckbox
           chatId={chat?.id}
           isMediaDropdownOpen={isMediaDropdownOpen}
           setIsMediaDropdownOpen={setIsMediaDropdownOpen}

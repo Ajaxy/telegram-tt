@@ -10,8 +10,8 @@ import useLang from '../../../hooks/useLang';
 
 import Avatar from '../../common/Avatar';
 import Island, { IslandDescription } from '../../gili/layout/Island';
+import Row, { RowDividerInset, RowIcon } from '../../gili/layout/Row';
 import ConfirmDialog from '../../ui/ConfirmDialog';
-import ListItem from '../../ui/ListItem';
 import SelectAvatar from '../../ui/SelectAvatar';
 
 import styles from './SettingsPrivacyPublicPhoto.module.scss';
@@ -65,28 +65,36 @@ const SettingsPrivacyPublicProfilePhoto = ({
   return (
     <>
       <Island>
-        <ListItem
-          narrow
-          icon="camera-add"
+        <Row
+          before={<RowIcon name="camera-add" />}
+          title={(
+            <>
+              <SelectAvatar
+                isOwn
+                onChange={handleSelectAvatar}
+                inputRef={inputRef}
+              />
+              {lang(currentUserFallbackPhoto
+                ? 'PrivacyProfilePhotoUpdatePublicPhoto' : 'PrivacyProfilePhotoSetPublicPhoto')}
+            </>
+          )}
+          dividerInset={RowDividerInset.IconCompact}
           onClick={handleOpenFileSelector}
-        >
-          <SelectAvatar
-            isOwn
-            onChange={handleSelectAvatar}
-            inputRef={inputRef}
-          />
-          {lang(currentUserFallbackPhoto
-            ? 'PrivacyProfilePhotoUpdatePublicPhoto' : 'PrivacyProfilePhotoSetPublicPhoto')}
-        </ListItem>
+        />
         {currentUserFallbackPhoto && (
-          <ListItem
-            narrow
-            leftElement={<Avatar photo={currentUserFallbackPhoto} size="mini" className={styles.fallbackPhoto} />}
-            onClick={openDeleteFallbackPhotoModal}
-            destructive
-          >
-            {lang(currentUserFallbackPhoto.isVideo
-              ? 'PrivacyProfilePhotoRemovePublicVideo' : 'PrivacyProfilePhotoRemovePublicPhoto')}
+          <>
+            <Row
+              before={(
+                <RowIcon>
+                  <Avatar photo={currentUserFallbackPhoto} size="mini" className={styles.fallbackPhoto} />
+                </RowIcon>
+              )}
+              title={lang(currentUserFallbackPhoto.isVideo
+                ? 'PrivacyProfilePhotoRemovePublicVideo' : 'PrivacyProfilePhotoRemovePublicPhoto')}
+              dividerInset={RowDividerInset.WideCompact}
+              tone="destructive"
+              onClick={openDeleteFallbackPhotoModal}
+            />
             <ConfirmDialog
               isOpen={isDeleteFallbackPhotoModalOpen}
               onClose={closeDeleteFallbackPhotoModal}
@@ -95,7 +103,7 @@ const SettingsPrivacyPublicProfilePhoto = ({
               confirmHandler={handleConfirmDelete}
               confirmIsDestructive
             />
-          </ListItem>
+          </>
         )}
       </Island>
       <IslandDescription dir={lang.isRtl ? 'rtl' : undefined}>

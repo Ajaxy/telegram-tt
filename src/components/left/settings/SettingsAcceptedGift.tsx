@@ -9,8 +9,8 @@ import useLang from '../../../hooks/useLang';
 import useLastCallback from '../../../hooks/useLastCallback';
 
 import Island, { IslandDescription, IslandTitle } from '../../gili/layout/Island';
+import Row, { RowDividerInset } from '../../gili/layout/Row';
 import Switch from '../../gili/primitives/Switch';
-import ListItem from '../../ui/ListItem';
 
 type StateProps = {
   disallowedGifts?: ApiDisallowedGiftsSettings;
@@ -95,38 +95,54 @@ const SettingsAcceptedGift = ({
         {lang('PrivacyAcceptedGiftTitle')}
       </IslandTitle>
       <Island>
-        <ListItem onClick={handleLimitedEditionChange}>
-          <span>{lang('PrivacyGiftLimitedEdition')}</span>
-          <Switch
-            id="limited_edition"
-            disabled={!isCurrentUserPremium}
-            checked={!isCurrentUserPremium ? true : !disallowedGifts?.shouldDisallowLimitedStarGifts}
-          />
-        </ListItem>
-        <ListItem onClick={handleUnlimitedEditionChange}>
-          <span>{lang('PrivacyGiftUnlimited')}</span>
-          <Switch
-            id="unlimited"
-            disabled={!isCurrentUserPremium}
-            checked={!isCurrentUserPremium ? true : !disallowedGifts?.shouldDisallowUnlimitedStarGifts}
-          />
-        </ListItem>
-        <ListItem onClick={handleUniqueChange}>
-          <span>{lang('PrivacyGiftUnique')}</span>
-          <Switch
-            id="unique"
-            disabled={!isCurrentUserPremium}
-            checked={!isCurrentUserPremium ? true : !disallowedGifts?.shouldDisallowUniqueStarGifts}
-          />
-        </ListItem>
-        <ListItem onClick={handlePremiumSubscriptionChange}>
-          <span>{lang('PrivacyGiftPremiumSubscription')}</span>
-          <Switch
-            id="premium_subscription"
-            disabled={!isCurrentUserPremium}
-            checked={!isCurrentUserPremium ? true : !disallowedGifts?.shouldDisallowPremiumGifts}
-          />
-        </ListItem>
+        <Row
+          title={lang('PrivacyGiftLimitedEdition')}
+          after={(
+            <Switch
+              id="limited_edition"
+              disabled={!isCurrentUserPremium}
+              checked={!isCurrentUserPremium ? true : !disallowedGifts?.shouldDisallowLimitedStarGifts}
+            />
+          )}
+          dividerInset={RowDividerInset.WideRegular}
+          onClick={handleLimitedEditionChange}
+        />
+        <Row
+          title={lang('PrivacyGiftUnlimited')}
+          after={(
+            <Switch
+              id="unlimited"
+              disabled={!isCurrentUserPremium}
+              checked={!isCurrentUserPremium ? true : !disallowedGifts?.shouldDisallowUnlimitedStarGifts}
+            />
+          )}
+          dividerInset={RowDividerInset.WideRegular}
+          onClick={handleUnlimitedEditionChange}
+        />
+        <Row
+          title={lang('PrivacyGiftUnique')}
+          after={(
+            <Switch
+              id="unique"
+              disabled={!isCurrentUserPremium}
+              checked={!isCurrentUserPremium ? true : !disallowedGifts?.shouldDisallowUniqueStarGifts}
+            />
+          )}
+          dividerInset={RowDividerInset.WideRegular}
+          onClick={handleUniqueChange}
+        />
+        <Row
+          title={lang('PrivacyGiftPremiumSubscription')}
+          after={(
+            <Switch
+              id="premium_subscription"
+              disabled={!isCurrentUserPremium}
+              checked={!isCurrentUserPremium ? true : !disallowedGifts?.shouldDisallowPremiumGifts}
+            />
+          )}
+          dividerInset={RowDividerInset.WideRegular}
+          onClick={handlePremiumSubscriptionChange}
+        />
       </Island>
       <IslandDescription dir={lang.isRtl ? 'rtl' : undefined}>
         {lang('PrivacyAcceptedGiftInfo')}

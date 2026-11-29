@@ -24,10 +24,10 @@ import useLang from '../../../hooks/useLang';
 import useLastCallback from '../../../hooks/useLastCallback';
 
 import Island, { IslandDescription } from '../../gili/layout/Island';
+import Row, { RowDividerInset, RowIcon } from '../../gili/layout/Row';
 import AvatarEditable from '../../ui/AvatarEditable';
 import FloatingActionButton from '../../ui/FloatingActionButton';
 import InputText from '../../ui/InputText';
-import ListItem from '../../ui/ListItem';
 import TextArea from '../../ui/TextArea';
 
 import './Management.scss';
@@ -199,15 +199,27 @@ const ManageBot = ({
         </Island>
         <Island>
           <div className="dialog-buttons">
-            <ListItem icon="bot-commands-filled" ripple onClick={handleChangeEditIntro}>
-              <span>{lang('BotEditIntro')}</span>
-            </ListItem>
-            <ListItem icon="bot-command" ripple onClick={handleChangeEditCommands}>
-              <span>{lang('BotEditCommands')}</span>
-            </ListItem>
-            <ListItem icon="bots" ripple onClick={handleChangeSettings}>
-              <span>{lang('BotChangeSettings')}</span>
-            </ListItem>
+            <Row
+              before={<RowIcon name="bot-commands-filled" />}
+              title={lang('BotEditIntro')}
+              dividerInset={RowDividerInset.IconRegular}
+              ripple
+              onClick={handleChangeEditIntro}
+            />
+            <Row
+              before={<RowIcon name="bot-command" />}
+              title={lang('BotEditCommands')}
+              dividerInset={RowDividerInset.IconRegular}
+              ripple
+              onClick={handleChangeEditCommands}
+            />
+            <Row
+              before={<RowIcon name="bots" />}
+              title={lang('BotChangeSettings')}
+              dividerInset={RowDividerInset.IconRegular}
+              ripple
+              onClick={handleChangeSettings}
+            />
             <IslandDescription>
               {renderText(lang('BotManageInfo'), ['links'])}
             </IslandDescription>

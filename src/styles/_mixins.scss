@@ -463,3 +463,51 @@ $glass-accent-edge:
 
   background: var(--color-primary);
 }
+
+$-list-row-divider-insets: (
+  insetEdge: 1rem,
+  insetIconCompact: 3.1875rem,
+  insetIconRegular: 3.5rem,
+  insetPreview: 3.875rem,
+  insetWideCompact: 4.1875rem,
+  insetWideRegular: 4.5rem,
+);
+
+// Mobile list row divider. Platform selectors (`body.is-ios`, `body.is-android`) stay with the caller,
+// since CSS modules need them wrapped in `:global`
+@mixin list-row-divider($inset-inline-start) {
+  &::after {
+    content: "";
+
+    position: absolute;
+    inset-inline: $inset-inline-start 0;
+    bottom: 0;
+
+    height: 0.0625rem;
+
+    /* stylelint-disable-next-line plugin/whole-pixel */
+    box-shadow: inset 0 -0.03125rem 0 0 var(--color-dividers);
+  }
+
+  &:last-of-type::after {
+    display: none;
+  }
+}
+
+@mixin list-row-divider-android-color {
+  &::after {
+    /* stylelint-disable-next-line plugin/whole-pixel */
+    box-shadow: inset 0 -0.03125rem 0 0 var(--color-dividers-android);
+  }
+}
+
+// Divider for rows that take its inset as a class from `$-list-row-divider-insets`
+@mixin list-row-divider-by-inset {
+  @include list-row-divider(0);
+
+  @each $name, $inset in $-list-row-divider-insets {
+    &.#{$name}::after {
+      inset-inline-start: $inset;
+    }
+  }
+}

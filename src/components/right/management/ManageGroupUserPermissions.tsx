@@ -16,6 +16,7 @@ import useManagePermissions from '../hooks/useManagePermissions';
 
 import PrivateChatInfo from '../../common/PrivateChatInfo';
 import Island, { IslandTitle } from '../../gili/layout/Island';
+import Row, { RowDividerInset, RowIcon } from '../../gili/layout/Row';
 import PermissionCheckboxList, { MEDIA_DROPDOWN_ROW_COUNT } from '../../main/PermissionCheckboxList';
 import ConfirmDialog from '../../ui/ConfirmDialog';
 import FloatingActionButton from '../../ui/FloatingActionButton';
@@ -156,9 +157,14 @@ const ManageGroupUserPermissions = ({
               isMediaDropdownOpen && 'shifted',
             )}
           >
-            <ListItem icon="delete-user" ripple destructive onClick={openBanConfirmationDialog}>
-              {lang('UserRestrictionsBlock')}
-            </ListItem>
+            <Row
+              before={<RowIcon name="delete-user" />}
+              title={lang('UserRestrictionsBlock')}
+              dividerInset={RowDividerInset.IconRegular}
+              tone="destructive"
+              ripple
+              onClick={openBanConfirmationDialog}
+            />
           </Island>
         )}
       </div>

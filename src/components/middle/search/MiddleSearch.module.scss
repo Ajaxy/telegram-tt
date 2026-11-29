@@ -391,9 +391,3 @@
     transform: translateY(0);
   }
 }
-
-.memberItem {
-  :global(.ListItem-button) {
-    padding: 0.375rem 0.75rem !important;
-  }
-}

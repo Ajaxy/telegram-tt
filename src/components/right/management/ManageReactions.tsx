@@ -15,7 +15,9 @@ import useHistoryBack from '../../../hooks/useHistoryBack';
 import useLang from '../../../hooks/useLang';
 
 import ReactionStaticEmoji from '../../common/reactions/ReactionStaticEmoji';
+import CheckboxRow from '../../gili/layout/CheckboxRow';
 import Island, { IslandDescription, IslandTitle } from '../../gili/layout/Island';
+import { RowDividerInset } from '../../gili/layout/Row';
 import Checkbox from '../../ui/Checkbox';
 import FloatingActionButton from '../../ui/FloatingActionButton';
 import RadioGroup from '../../ui/RadioGroup';
@@ -230,7 +232,7 @@ const ManageReactions = ({
             </IslandTitle>
             <Island>
               {availableActiveReactions?.map(({ reaction, title }) => (
-                <div key={reaction.emoticon} className="ListItem">
+                <CheckboxRow key={reaction.emoticon} dividerInset={RowDividerInset.WideRegular}>
                   <Checkbox
                     name={reaction.emoticon}
                     checked={localEnabledReactions?.allowed.some((r) => isSameReaction(reaction, r))}
@@ -243,7 +245,7 @@ const ManageReactions = ({
                     withIcon
                     onChange={handleReactionChange}
                   />
-                </div>
+                </CheckboxRow>
               ))}
             </Island>
           </>

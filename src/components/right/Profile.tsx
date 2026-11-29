@@ -128,6 +128,7 @@ import ProfileInfo from '../common/profile/ProfileInfo.tsx';
 import ProfilePoll from '../common/ProfilePoll';
 import WebLink from '../common/WebLink';
 import Island from '../gili/layout/Island';
+import Row, { RowDividerInset } from '../gili/layout/Row';
 import Surface from '../gili/layout/Surface';
 import ChatList from '../left/main/ChatList';
 import MediaStory from '../story/MediaStory';
@@ -1404,24 +1405,23 @@ const Profile = ({
         />
         {linkedCommunity && (
           <Island className={styles.linkedCommunityIsland}>
-            <ListItem
-              leftElement={(
+            <Row
+              before={(
                 <Avatar
                   className={styles.linkedCommunityAvatar}
                   peer={linkedCommunity}
                   size="medium"
                 />
               )}
-              multiline
-              narrow
+              title={renderText(linkedCommunity.title)}
+              titleClassName={!linkedCommunityStatus ? styles.linkedCommunityTitleOnly : undefined}
+              titleDir="auto"
+              subtitle={linkedCommunityStatus}
+              subtitleDir="auto"
+              dividerInset={RowDividerInset.WideCompact}
               ripple
               onClick={handleOpenLinkedCommunity}
-            >
-              <span className="title" dir="auto">{renderText(linkedCommunity.title)}</span>
-              {linkedCommunityStatus && (
-                <span className="subtitle" dir="auto">{linkedCommunityStatus}</span>
-              )}
-            </ListItem>
+            />
           </Island>
         )}
         <ChatExtra

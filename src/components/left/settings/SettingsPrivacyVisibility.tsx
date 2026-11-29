@@ -13,8 +13,8 @@ import useLastCallback from '../../../hooks/useLastCallback';
 
 import Icon from '../../common/icons/Icon';
 import Island, { IslandDescription, IslandTitle } from '../../gili/layout/Island';
+import Row, { RowDividerInset, RowIcon } from '../../gili/layout/Row';
 import Switch from '../../gili/primitives/Switch';
-import ListItem from '../../ui/ListItem';
 import RadioGroup from '../../ui/RadioGroup';
 import PremiumStatusItem from './PremiumStatusItem';
 import PrivacyLockedOption from './PrivacyLockedOption';
@@ -96,14 +96,18 @@ const SettingsPrivacyVisibility = ({
       {screen === SettingsScreens.PrivacyGifts && (
         <>
           <Island>
-            <ListItem onClick={handleShowGiftIconInChats}>
-              <span>{lang('PrivacyDisplayGiftsButton')}</span>
-              <Switch
-                id="gift"
-                disabled={!isCurrentUserPremium}
-                checked={Boolean(shouldDisplayGiftsButton)}
-              />
-            </ListItem>
+            <Row
+              title={lang('PrivacyDisplayGiftsButton')}
+              after={(
+                <Switch
+                  id="gift"
+                  disabled={!isCurrentUserPremium}
+                  checked={Boolean(shouldDisplayGiftsButton)}
+                />
+              )}
+              dividerInset={RowDividerInset.WideRegular}
+              onClick={handleShowGiftIconInChats}
+            />
           </Island>
           <IslandDescription dir={lang.isRtl ? 'rtl' : undefined}>
             {lang('PrivacyDisplayGiftIconInChats', {
@@ -376,32 +380,26 @@ function PrivacySubsection({
           </IslandTitle>
           <Island>
             {primaryExceptionLists.shouldShowAllowed && (
-              <ListItem
-                narrow
-                icon="add-user"
+              <Row
+                before={<RowIcon name="add-user" />}
+                title={lang('AlwaysAllow')}
+                subtitle={allowedString}
+                dividerInset={RowDividerInset.IconCompact}
                 onClick={() => {
                   openSettingsScreen({ screen: allowedContactsScreen });
                 }}
-              >
-                <div className="multiline-item full-size">
-                  <span className="title">{lang('AlwaysAllow')}</span>
-                  <span className="subtitle">{allowedString}</span>
-                </div>
-              </ListItem>
+              />
             )}
             {primaryExceptionLists.shouldShowDenied && (
-              <ListItem
-                narrow
-                icon="delete-user"
+              <Row
+                before={<RowIcon name="delete-user" />}
+                title={lang('NeverAllow')}
+                subtitle={blockString}
+                dividerInset={RowDividerInset.IconCompact}
                 onClick={() => {
                   openSettingsScreen({ screen: deniedContactsScreen });
                 }}
-              >
-                <div className="multiline-item full-size">
-                  <span className="title">{lang('NeverAllow')}</span>
-                  <span className="subtitle">{blockString}</span>
-                </div>
-              </ListItem>
+              />
             )}
           </Island>
         </>
