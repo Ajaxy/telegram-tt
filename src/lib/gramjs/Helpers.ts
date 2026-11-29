@@ -312,6 +312,32 @@ export function sleep(ms: number) {
   });
 }
 
+// Rejects after `timeout` without activity, so a request queued on a slow but working connection keeps waiting,
+// and after `maxDuration` in any case
+export function rejectOnInactivity(
+  timeout: number, maxDuration: number, getLastActivityAt: () => number, createError: () => Error,
+) {
+  const startedAt = performance.now();
+  let timeoutId: ReturnType<typeof setTimeout> | undefined;
+  const promise = new Promise<never>((resolve, reject) => {
+    function check() {
+      const lastActivityAt = Math.max(startedAt, getLastActivityAt());
+      const deadline = Math.min(lastActivityAt + timeout, startedAt + maxDuration);
+      const delay = deadline - performance.now();
+      if (delay > 0) {
+        timeoutId = setTimeout(check, delay);
+        return;
+      }
+
+      reject(createError());
+    }
+
+    check();
+  });
+
+  return { promise, clear: () => clearTimeout(timeoutId) };
+}
+
 export function bufferXor(a: Uint8Array, b: Uint8Array) {
   const res = new Uint8Array(a.length);
   for (let i = 0; i < a.length; i++) {

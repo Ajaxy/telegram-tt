@@ -246,6 +246,7 @@ export async function invokeWithAccount<T extends GramJs.AnyRequest>(
       autoReconnect: false,
       connectionRetries: 1,
       requestRetries: 1,
+      noMediaPreconnect: true,
     },
   ) : client;
   const controller = new AbortController();

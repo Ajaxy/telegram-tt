@@ -57,6 +57,7 @@ export interface ApiOnProgress {
   ): void;
 
   isCanceled?: boolean;
+  abortController?: AbortController;
 }
 
 export interface ApiAttachment {

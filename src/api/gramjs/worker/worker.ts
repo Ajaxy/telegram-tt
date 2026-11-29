@@ -71,7 +71,7 @@ onmessage = ({ data }: OriginMessageEvent) => {
         } = payload;
         try {
           if (messageId && withCallback) {
-            const callback = (...callbackArgs: any[]) => {
+            const callback: ApiOnProgress = (...callbackArgs: any[]) => {
               const lastArg = callbackArgs[callbackArgs.length - 1];
 
               sendToOrigin({
@@ -80,6 +80,7 @@ onmessage = ({ data }: OriginMessageEvent) => {
                 callbackArgs,
               }, lastArg instanceof ArrayBuffer ? lastArg : undefined);
             };
+            callback.abortController = new AbortController();
 
             callbackState.set(messageId, callback);
 

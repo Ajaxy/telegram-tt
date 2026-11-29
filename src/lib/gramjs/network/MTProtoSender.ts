@@ -96,6 +96,7 @@ interface DefaultOptions {
   isExported?: boolean;
   senderCallback?: any;
   onConnectionBreak?: CallableFunction;
+  getShouldUseFallback?: () => boolean;
   getShouldDebugExportedSenders?: () => boolean;
 }
 
@@ -232,9 +233,13 @@ export default class MTProtoSender {
 
   private readonly _onConnectionBreak?: CallableFunction;
 
+  private readonly _getShouldUseFallback?: () => boolean;
+
   userDisconnected: boolean;
 
   isConnecting = false;
+
+  lastActivityAt = 0;
 
   _authenticated = false;
 
@@ -264,6 +269,7 @@ export default class MTProtoSender {
     this._isMainSender = Boolean(args.isMainSender);
     this._isExported = Boolean(args.isExported);
     this._onConnectionBreak = args.onConnectionBreak;
+    this._getShouldUseFallback = args.getShouldUseFallback;
     this._isFallback = false;
     this._shouldUseFallbackOnReconnect = false;
     this._getShouldDebugExportedSenders = args.getShouldDebugExportedSenders;
@@ -402,9 +408,17 @@ export default class MTProtoSender {
 
     for (let attempt = 0; attempt < this._retries + this._retriesToFallback; attempt++) {
       try {
-        if (attempt >= this._retriesToFallback && this._shouldAllowHttpTransport) {
-          // Attempts alternate between HTTP and WebSocket, so a socket that failed only for a moment is retried
-          this._isFallback = this._shouldForceHttpTransport || (attempt - this._retriesToFallback) % 2 === 0;
+        if (this._getShouldUseFallback && attempt < this._retriesToFallback) {
+          // The first attempt keeps WebSocket, since the main connection may be on HTTP only for a moment
+          this._isFallback = this._shouldAllowHttpTransport && Boolean(
+            this._shouldForceHttpTransport || shouldUseFallback || (attempt > 0 && this._getShouldUseFallback()),
+          );
+        } else if (attempt >= this._retriesToFallback && this._shouldAllowHttpTransport) {
+          // Attempts alternate between HTTP and WebSocket, so a socket that failed only for a moment is retried.
+          // A media connection switches away from the transport it took after the main connection.
+          this._isFallback = this._shouldForceHttpTransport || (this._getShouldUseFallback
+            ? !this._isFallback
+            : (attempt - this._retriesToFallback) % 2 === 0);
 
           if (this._isFallback) {
             this.logWithIndex.warn('Using fallback connection');
@@ -521,6 +535,10 @@ export default class MTProtoSender {
 
   isConnected() {
     return this._userConnected;
+  }
+
+  getIsFallback() {
+    return this._isFallback;
   }
 
   /**
@@ -714,6 +732,7 @@ export default class MTProtoSender {
 
     this._userConnected = true;
     this.isReconnecting = false;
+    this.lastActivityAt = performance.now();
 
     if (!this._sendLoopHandle) {
       this._log.debug('Starting send loop');
@@ -1467,6 +1486,7 @@ export default class MTProtoSender {
    * @private
    */
   _handleRPCResult(message: TLMessage) {
+    this.lastActivityAt = performance.now();
     const result = message.obj;
     const state = this._pendingState.getAndDelete(result.reqMsgId);
     this._log.debug(`Handling RPC result for message ${result.reqMsgId}`);

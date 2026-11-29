@@ -1348,6 +1348,7 @@ async function uploadMedia(
       onProgress(progress, getMessageKey(message));
     }
   };
+  patchedOnProgress.abortController = onProgress.abortController;
 
   const media = await uploadAttachment(chat, attachment, patchedOnProgress);
   // A concurrent upload, such as a video cover, can outlast the cancellation of the main one

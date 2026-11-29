@@ -9,11 +9,12 @@ import { FloodPremiumWaitError, FloodWaitError, RPCError } from '../errors';
 import Api from '../tl/api';
 
 import LocalUpdatePremiumFloodWait from '../../../api/gramjs/updates/UpdatePremiumFloodWait';
-import { sleep } from '../Helpers';
+import { rejectOnInactivity, sleep } from '../Helpers';
 import { getDownloadPartSize } from '../Utils';
 
 interface OnProgress {
   isCanceled?: boolean;
+  abortController?: AbortController;
   (
     progress: number, // Float between 0 and 1.
     ...args: any[]
@@ -45,6 +46,8 @@ const DISCONNECT_SLEEP = 1000;
 
 // Reconnect stalled download requests after one minute
 const SENDER_TIMEOUT = 60 * 1000;
+// A response can be lost while the connection keeps answering other requests
+const MAX_DOWNLOAD_ATTEMPT_DURATION = 4 * 60 * 1000;
 const DOWNLOAD_TIMEOUT_ERROR = 'DOWNLOAD_TIMEOUT';
 // Telegram may have server issues so we try several times
 const SENDER_RETRIES = 5;
@@ -111,6 +114,10 @@ class FileView {
   }
 }
 
+// Parts stop with this marker, and `downloadFile` throws the error itself. A sender that is still connecting keeps
+// the reasons of the requests waiting for it, and an error keeps its stack frames, which reference the file buffer.
+const DOWNLOAD_STOPPED = Symbol('DOWNLOAD_STOPPED');
+
 export async function downloadFile(
   client: TelegramClient,
   inputLocation: Api.TypeInputFileLocation,
@@ -159,11 +166,26 @@ export async function downloadFile(
   const promises: Promise<any>[] = [];
   const abortController = new AbortController();
   const { signal } = abortController;
+  // Aborting retires a connecting sender, so a user cancel leaves it to the other transfers waiting for it
+  const acquisitionAbortController = new AbortController();
   const canceled = new Deferred<never>();
   void canceled.promise.catch(() => undefined);
   let offset = start;
   // Used for files with unknown size and for manual cancellations
   let hasEnded = false;
+  const cancelSignal = progressCallback?.abortController?.signal;
+  if (cancelSignal?.aborted) throw new Error('USER_CANCELED');
+  let stopError: unknown;
+  const stopDownload = (err: unknown) => {
+    if (signal.aborted) return;
+    stopError = err;
+    hasEnded = true;
+    if (!cancelSignal?.aborted) acquisitionAbortController.abort(DOWNLOAD_STOPPED);
+    abortController.abort(DOWNLOAD_STOPPED);
+    canceled.reject(DOWNLOAD_STOPPED);
+  };
+  const handleCancel = () => stopDownload(new Error('USER_CANCELED'));
+  cancelSignal?.addEventListener('abort', handleCancel, { once: true });
 
   let progress = 0;
   progressCallback?.(progress);
@@ -214,7 +236,7 @@ export async function downloadFile(
         let failedAttempts = 0;
         while (true) {
           let sender: MTProtoSender | undefined;
-          let timeoutId: ReturnType<typeof setTimeout> | undefined;
+          let inactivityTimeout: ReturnType<typeof rejectOnInactivity> | undefined;
           const requestAbortController = new AbortController();
           try {
             let isDone = false;
@@ -225,13 +247,7 @@ export async function downloadFile(
               }, 8000);
             }
             sender = await Promise.race([
-              client.getSender(dcId, senderIndexMemo, isPremium, signal).then((acquiredSender) => {
-                if (signal.aborted) {
-                  client.releaseExportedSender(acquiredSender);
-                  throw signal.reason;
-                }
-                return acquiredSender;
-              }),
+              acquireSender(client, dcId, senderIndexMemo, isPremium, acquisitionAbortController.signal, signal),
               canceled.promise,
             ]);
             isDone = true;
@@ -243,6 +259,16 @@ export async function downloadFile(
                 logWithSenderIndex(`❗️️ sender.send took too long ${offsetMemo}`);
               }, 6000);
             }
+            inactivityTimeout = rejectOnInactivity(
+              SENDER_TIMEOUT,
+              MAX_DOWNLOAD_ATTEMPT_DURATION,
+              () => sender!.lastActivityAt,
+              () => {
+                logWithSenderIndex(`Download timed out ${offsetMemo}`);
+                // Main-DC timeouts cancel the download so the user can retry later
+                return new Error(dcId === client.session.dcId ? 'USER_CANCELED' : DOWNLOAD_TIMEOUT_ERROR);
+              },
+            );
             // A stalled sender may never resolve the download request
             const result = (await Promise.race([
               sender.send(new Api.upload.GetFile({
@@ -252,13 +278,7 @@ export async function downloadFile(
                 precise: isPrecise || undefined,
               }), requestAbortController.signal),
               canceled.promise,
-              new Promise<never>((resolve, reject) => {
-                timeoutId = setTimeout(() => {
-                  logWithSenderIndex(`Download timed out ${offsetMemo}`);
-                  // Main-DC timeouts cancel the download so the user can retry later
-                  reject(new Error(dcId === client.session.dcId ? 'USER_CANCELED' : DOWNLOAD_TIMEOUT_ERROR));
-                }, SENDER_TIMEOUT);
-              }),
+              inactivityTimeout.promise,
             ]))!;
             if (signal.aborted) return;
 
@@ -317,7 +337,7 @@ export async function downloadFile(
             logWithSenderIndex(`Ended not gracefully ${offsetMemo}`);
             throw err;
           } finally {
-            clearTimeout(timeoutId);
+            inactivityTimeout?.clear();
             requestAbortController.abort();
             if (sender) client.releaseExportedSender(sender);
           }
@@ -328,11 +348,7 @@ export async function downloadFile(
       }
     })(offset, limit, senderIndex);
     // Stop the remaining parts only when the download cannot recover
-    void promise.catch((err: unknown) => {
-      hasEnded = true;
-      abortController.abort(err);
-      canceled.reject(err);
-    });
+    void promise.catch(stopDownload);
     promises.push(promise);
 
     offset += limit;
@@ -342,6 +358,21 @@ export async function downloadFile(
     }
   }
   await Promise.allSettled(promises);
-  if (signal.aborted) throw signal.reason;
+  cancelSignal?.removeEventListener('abort', handleCancel);
+  if (signal.aborted) throw stopError;
   return fileView.getData();
+}
+
+// The callback is created outside the download, so it does not retain the file buffer while the sender connects
+function acquireSender(
+  client: TelegramClient, dcId: number, index: number, isPremium: boolean,
+  acquisitionSignal: AbortSignal, downloadSignal: AbortSignal,
+) {
+  return client.getSender(dcId, index, isPremium, acquisitionSignal).then((sender) => {
+    if (downloadSignal.aborted) {
+      client.releaseExportedSender(sender);
+      throw downloadSignal.reason;
+    }
+    return sender;
+  });
 }

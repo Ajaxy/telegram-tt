@@ -3,7 +3,9 @@ import { Mutex } from 'async-mutex';
 import { concat } from '../../../util/encoding/buffer';
 
 const closeError = new Error('WebSocket was closed');
-const CONNECTION_TIMEOUT = 3000;
+// As in WebK: Chrome opens one WebSocket at a time to an IP address, and the data centers share addresses,
+// so on a slow network the handshake waits behind other connections, including other tabs
+const CONNECTION_TIMEOUT = 7500;
 const MAX_TIMEOUT = 30000;
 
 export default class PromisedWebSockets {
