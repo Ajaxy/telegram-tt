@@ -20,7 +20,7 @@ export default function splitEmoji(text: string, size: 'big' | 'small'): EmojiPa
     }
     const sourceEmoji = text.slice(sourceStart, sourceOffset);
     const code = nativeToUnifiedExtendedWithCache(emoji);
-    const src = code && `./img-apple-${size === 'big' ? '160' : '64'}/${code}.png`;
+    const src = code && `./img-apple-${size === 'big' ? '160' : '64'}/${code}.avif`;
     result.push(src ? { src, text: sourceEmoji } : sourceEmoji);
 
     const next = parts[i * 2 + 2];

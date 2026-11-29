@@ -30,7 +30,7 @@ const EmojiButton: FC<OwnProps> = ({
     focus && 'focus',
   );
 
-  const src = `./img-apple-64/${emoji.image}.png`;
+  const src = `./img-apple-64/${emoji.image}.avif`;
   const isLoaded = LOADED_EMOJIS.has(src);
 
   return (
