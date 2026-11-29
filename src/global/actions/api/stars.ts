@@ -29,6 +29,7 @@ import {
   updateChats,
   updatePeerFullInfo,
   updatePeerStarGiftCollections,
+  updateResaleGiftsForLoad,
   updateStarsBalance,
   updateStarsSubscriptionLoading,
   updateUsers,
@@ -44,6 +45,7 @@ import {
   selectPeerFullInfo,
   selectPeerSavedGifts,
   selectPeerStarGiftCollections,
+  selectResaleGiftsRequestFilter,
   selectTabState,
 } from '../../selectors';
 
@@ -231,62 +233,52 @@ addActionHandler('loadMyUniqueGifts', async (global, actions, payload): Promise<
 });
 
 addActionHandler('updateResaleGiftsFilter', (global, actions, payload): ActionReturnType => {
-  const {
-    filter, tabId = getCurrentTabId(),
-  } = payload;
-
-  const tabState = selectTabState(global, tabId);
+  const { filter, tabId = getCurrentTabId() } = payload;
+  const { resaleGifts } = selectTabState(global, tabId);
   global = updateTabState(global, {
-    resaleGifts: {
-      ...tabState.resaleGifts,
-      filter,
-    },
+    resaleGifts: { ...resaleGifts, filter },
   }, tabId);
-  if (tabState.resaleGifts.giftId) {
-    actions.loadResaleGifts({ giftId: tabState.resaleGifts.giftId, shouldRefresh: true, tabId });
-  }
-
   setGlobal(global);
+  if (resaleGifts.giftId) actions.loadResaleGifts({ giftId: resaleGifts.giftId, shouldRefresh: true, tabId });
 });
 
 addActionHandler('loadResaleGifts', async (global, actions, payload): Promise<void> => {
-  const {
-    giftId, shouldRefresh, tabId = getCurrentTabId(),
-  } = payload;
-
+  const { giftId, tabId = getCurrentTabId() } = payload;
   let tabState = selectTabState(global, tabId);
-  if (tabState.resaleGifts.isLoading || (tabState.resaleGifts.isAllLoaded && !shouldRefresh)) return;
+  const filter = selectResaleGiftsRequestFilter(global, tabId);
+  const shouldRefresh = Boolean(payload.shouldRefresh || filter !== tabState.resaleGifts.filter);
+  if (!shouldRefresh && (tabState.resaleGifts.isLoading || tabState.resaleGifts.isAllLoaded)) return;
 
-  global = updateTabState(global, {
-    resaleGifts: {
-      ...tabState.resaleGifts,
-      isLoading: true,
-      ...(shouldRefresh && {
-        count: 0,
-        nextOffset: undefined,
-        isAllLoaded: false,
-      }),
-    },
-  }, tabId);
+  const forPeerId = tabState.giftModal?.forPeerId;
+  global = updateResaleGiftsForLoad(global, giftId, filter, shouldRefresh, tabId);
+  const request = selectTabState(global, tabId).resaleGifts;
   setGlobal(global);
-
-  global = getGlobal();
-  tabState = selectTabState(global, tabId);
-  const nextOffset = tabState.resaleGifts.nextOffset;
-  const attributesHash = tabState.resaleGifts.attributesHash;
-  const filter = tabState.resaleGifts.filter;
 
   const result = await callApi('fetchResaleGifts', {
     giftId,
-    offset: nextOffset,
+    offset: request.nextOffset,
     limit: RESALE_GIFTS_LIMIT,
-    attributesHash,
-    filter,
+    attributesHash: request.attributesHash,
+    filter: request.filter,
   });
 
-  if (!result) {
+  global = getGlobal();
+  tabState = selectTabState(global, tabId);
+  if (tabState?.resaleGifts !== request || tabState.giftModal?.forPeerId !== forPeerId) return;
+  if (selectResaleGiftsRequestFilter(global, tabId) !== request.filter) {
+    actions.loadResaleGifts({ giftId, shouldRefresh: true, tabId });
     return;
-  };
+  }
+  if (!result) {
+    global = updateTabState(global, { resaleGifts: { ...request, isLoading: false } }, tabId);
+    setGlobal(global);
+    return;
+  }
+
+  if (!result.gifts.length && request.nextOffset && result.nextOffset === request.nextOffset) {
+    actions.loadResaleGifts({ giftId, shouldRefresh: true, tabId });
+    return;
+  }
 
   const {
     chats,
@@ -296,20 +288,22 @@ addActionHandler('loadResaleGifts', async (global, actions, payload): Promise<vo
   global = getGlobal();
   tabState = selectTabState(global, tabId);
 
+  // A request without a cursor loads the first page, which replaces the gifts kept from a failed refresh
+  const isFirstPage = !request.nextOffset;
   const currentGifts = tabState.resaleGifts.gifts;
-  const newGifts = !shouldRefresh ? currentGifts.concat(result.gifts) : result.gifts;
+  const newGifts = isFirstPage ? result.gifts : currentGifts.concat(result.gifts);
   const currentUpdateIteration = tabState.resaleGifts.updateIteration;
-  const shouldUpdateIteration = tabState.resaleGifts.giftId !== giftId || shouldRefresh;
+  const shouldUpdateIteration = tabState.resaleGifts.giftId !== giftId || isFirstPage;
   const updateIteration = shouldUpdateIteration ? currentUpdateIteration + 1 : currentUpdateIteration;
   global = updateTabState(global, {
     resaleGifts: {
       ...tabState.resaleGifts,
       giftId,
-      count: result.count || tabState.resaleGifts.count,
+      count: result.count,
       gifts: newGifts,
       attributes: result.attributes || tabState.resaleGifts.attributes,
       counters: result.counters || tabState.resaleGifts.counters,
-      attributesHash: result.attributesHash,
+      attributesHash: result.attributesHash ?? tabState.resaleGifts.attributesHash,
       nextOffset: result.nextOffset,
       isLoading: false,
       isAllLoaded: !result.nextOffset,

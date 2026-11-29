@@ -20,7 +20,8 @@ import type {
 } from '../../../api/types';
 import type { ResaleGiftsFilterOptions, ResaleGiftsSortType } from '../../../types';
 
-import { selectTabState,
+import {
+  selectCanIncludeFragmentResaleGifts, selectResaleGiftsRequestFilter, selectTabState,
 } from '../../../global/selectors';
 import buildClassName from '../../../util/buildClassName';
 
@@ -33,6 +34,7 @@ import Icon from '../../common/icons/Icon';
 import RadialPatternBackground from '../../common/profile/RadialPatternBackground';
 import Menu from '../../ui/Menu';
 import MenuItem from '../../ui/MenuItem';
+import MenuSeparator from '../../ui/MenuSeparator';
 import SearchInput from '../../ui/SearchInput';
 import ResaleGiftMenuAttributeSticker from './ResaleGiftMenuAttributeSticker';
 
@@ -49,6 +51,7 @@ type StateProps = {
   filter: ResaleGiftsFilterOptions;
   attributes?: ApiStarGiftAttribute[];
   counters?: ApiStarGiftAttributeCounter[];
+  canIncludeFragment?: boolean;
 };
 
 const DEFAULT_CRAFT_FILTER: ResaleGiftsFilterOptions = { sortType: 'byPrice' };
@@ -60,16 +63,24 @@ const GiftResaleFilters = ({
   dialogRef,
   className,
   filterType = 'resale',
+  canIncludeFragment,
 }: OwnProps & StateProps) => {
-  const lang = useLang();
   const {
     updateResaleGiftsFilter,
     updateCraftGiftsFilter,
   } = getActions();
+  const lang = useLang();
 
   const [searchModelQuery, setSearchModelQuery] = useState('');
   const [searchBackdropQuery, setSearchBackdropQuery] = useState('');
   const [searchPatternQuery, setSearchPatternQuery] = useState('');
+  const handleSourceChange = useLastCallback((source: 'starsOnly' | 'tonOnly' | 'fragmentOnly') => {
+    const updatedFilter = { ...filter, [source]: !filter[source] };
+    if (!updatedFilter.starsOnly && !updatedFilter.tonOnly
+      && !(canIncludeFragment && updatedFilter.fragmentOnly)) return;
+
+    updateResaleGiftsFilter({ filter: updatedFilter });
+  });
   const filteredAttributes = useMemo(() => {
     const map: {
       model: ApiStarGiftAttributeModel[];
@@ -413,6 +424,25 @@ const GiftResaleFilters = ({
             name={filter?.sortType === 'byNumber' ? 'check' : 'placeholder'}
           />
         </MenuItem>
+        {filterType === 'resale' && (
+          <>
+            <MenuSeparator />
+            <MenuItem icon={filter.starsOnly ? 'check' : 'placeholder'} onClick={() => handleSourceChange('starsOnly')}>
+              {lang('GiftResaleFilterForStars')}
+            </MenuItem>
+            <MenuItem icon={filter.tonOnly ? 'check' : 'placeholder'} onClick={() => handleSourceChange('tonOnly')}>
+              {lang('GiftResaleFilterForTon')}
+            </MenuItem>
+            {canIncludeFragment && (
+              <MenuItem
+                icon={filter.fragmentOnly ? 'check' : 'placeholder'}
+                onClick={() => handleSourceChange('fragmentOnly')}
+              >
+                {lang('GiftResaleFilterFromFragment')}
+              </MenuItem>
+            )}
+          </>
+        )}
       </>
     );
   }
@@ -706,13 +736,15 @@ export default memo(withGlobal<OwnProps>((global, { filterType }): Complete<Stat
       filter: craftModal?.marketFilter || DEFAULT_CRAFT_FILTER,
       attributes: craftModal?.marketAttributes,
       counters: craftModal?.marketCounters,
+      canIncludeFragment: selectCanIncludeFragmentResaleGifts(global, true),
     };
   }
 
   const { resaleGifts } = tabState;
   return {
-    filter: resaleGifts.filter,
+    filter: selectResaleGiftsRequestFilter(global),
     attributes: resaleGifts.attributes,
     counters: resaleGifts.counters,
+    canIncludeFragment: selectCanIncludeFragmentResaleGifts(global, false),
   };
 })(GiftResaleFilters));

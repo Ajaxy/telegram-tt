@@ -1981,6 +1981,21 @@ export interface LangPair {
   'GiftWalletUnlistText': undefined;
   'GiftWalletUnlistFragmentText': undefined;
   'GiftWalletContractFee': undefined;
+  'GiftOnchainBuyConfirmTitle': undefined;
+  'GiftOnchainBuyConfirmButton': undefined;
+  'GiftOnchainRowYouReceive': undefined;
+  'GiftOnchainErrorPriceChanged': undefined;
+  'GiftOnchainErrorNotGiftable': undefined;
+  'ErrorStarGiftOnchainSelfBuy': undefined;
+  'GiftMessagePreviewInChat': undefined;
+  'GiftMessageMakeMessagePublic': undefined;
+  'GiftMessagePublicHint': undefined;
+  'GiftMessageHint': undefined;
+  'GiftMessageAddHint': undefined;
+  'GiftMessageSendNow': undefined;
+  'GiftResaleFilterForStars': undefined;
+  'GiftResaleFilterForTon': undefined;
+  'GiftResaleFilterFromFragment': undefined;
   'GiftWalletNotEnoughTitle': undefined;
   'GiftWalletTopUp': undefined;
   'GiftWalletFixedPrice': undefined;
@@ -5136,6 +5151,20 @@ export interface LangPairWithVariables<V = LangVariable> {
   'GiftWalletUnlistTitle': {
     'gift': V;
   };
+  'GiftOnchainBuyConfirmText': {
+    'gift': V;
+    'amount': V;
+  };
+  'GiftOnchainBuyConfirmTextFixed': {
+    'gift': V;
+    'amount': V;
+  };
+  'GiftOnchainBuySent': {
+    'gift': V;
+  };
+  'GiftOnchainBought': {
+    'gift': V;
+  };
   'GiftWalletFeeHint': {
     'amount': V;
   };
@@ -7726,6 +7755,8 @@ export interface LangKeyGroups {
       | 'GiftWalletRepricing'
       | 'GiftWalletUnlisting'
       | 'GiftWalletUnlistTitle'
+      | 'GiftOnchainBuySent'
+      | 'GiftOnchainBought'
       | 'GiftAuctionWonNotification';
     variables: 'gift';
   };
@@ -8053,7 +8084,9 @@ export interface LangKeyGroups {
       | 'GiftWalletSaleDone'
       | 'GiftWalletListFixedText'
       | 'GiftWalletListFragmentText'
-      | 'GiftWalletChangePriceText';
+      | 'GiftWalletChangePriceText'
+      | 'GiftOnchainBuyConfirmText'
+      | 'GiftOnchainBuyConfirmTextFixed';
     variables: 'amount' | 'gift';
   };
   'gift,stars': {

@@ -952,6 +952,8 @@ export type ResaleGiftsFilterOptions = {
   patternAttributes?: ApiStarGiftAttributeIdPattern[];
   backdropAttributes?: ApiStarGiftAttributeIdBackdrop[];
   starsOnly?: boolean;
+  tonOnly?: boolean;
+  fragmentOnly?: boolean;
 };
 
 export type SendMessageParams = {

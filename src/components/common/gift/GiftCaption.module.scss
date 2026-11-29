@@ -1,0 +1,52 @@
+$bubble-background: #ffffff28;
+
+.root {
+  display: flex;
+  align-items: flex-end;
+
+  min-width: 0;
+  max-width: 100%;
+
+  font-size: 0.875rem;
+  color: var(--color-white);
+}
+
+.avatar {
+  flex-shrink: 0;
+  margin-inline-end: 0.125rem;
+}
+
+// The shape of the incoming message tail from `MessageAppendix`, scaled to half of the bubble height as in a one-line
+// message
+.tail {
+  flex-shrink: 0;
+
+  width: 0.4375rem;
+  height: 0.8125rem;
+
+  background: $bubble-background;
+
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 17'%3E%3Cpath d='M3 17h6V0c-.193 2.84-.876 5.767-2.05 8.782-.904 2.325-2.446 4.485-4.625 6.48A1 1 0 003 17z'/%3E%3C/svg%3E");
+  mask-size: 100% 100%;
+
+  :global([dir="rtl"]) & {
+    transform: scaleX(-1);
+  }
+}
+
+// The bubble sets `dir="auto"` for its text, so the corner by the tail uses physical sides of the layout direction
+.bubble {
+  min-width: 0;
+  padding: 0.25rem 0.625rem;
+  border-radius: 1rem 1rem 1rem 0;
+
+  text-align: start;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+
+  background: $bubble-background;
+
+  :global([dir="rtl"]) & {
+    border-radius: 1rem 1rem 0;
+  }
+}

@@ -19,7 +19,7 @@ import type {
 } from '../../types';
 
 import { toNonBounceableAddress, toRawAddress } from '../../../lib/ton/address';
-import { SEND_MODE } from '../../../lib/ton/wallet';
+import { SEND_MODE_CARRY_ALL_BALANCE, WALLET_MAX_BATCH_MESSAGES } from '../../../lib/ton/wallet';
 import { bufferToBase64 } from '../../../util/encoding/buffer';
 import { getBigIntAbs } from '../../../util/numbers';
 import { addWebDocumentToLocalDb } from '../helpers/localDb';
@@ -31,6 +31,7 @@ import { buildApiMediaAreaCoordinates } from './stories';
 
 const FRAGMENT_NFT_HOST = 'nft.fragment.com';
 const MAX_PERCENT = 100;
+const MAX_SEND_MODE = 255;
 const FRAGMENT_URL = 'https://fragment.com';
 const FRAGMENT_METADATA_EXTENSION = '.json';
 // Usernames and numbers come only from these Telegram collections: anyone can point an item's metadata at Fragment
@@ -195,14 +196,14 @@ function buildApiWalletOnchainGiftAction(
   return undefined;
 }
 
-// The wallet signs what the server built, as the native apps do. Its contract sends every message with `SEND_MODE`,
-// so a sale that asks for another mode is not signed.
+// The wallet preserves the server's message order, values and send modes
 export function buildApiWalletGiftSale(
   sale: GramJs.payments.TypeStarGiftOnchainSalePayload,
 ): ApiWalletGiftSale | undefined {
   if (sale instanceof GramJs.payments.StarGiftOnchainSalePayload) {
     return {
       messages: [{ address: sale.nftAddress, amount: sale.amount, payload: bufferToBase64(sale.payload) }],
+      isGaslessAvailable: sale.gaslessAvailable,
     };
   }
 
@@ -217,13 +218,19 @@ export function buildApiWalletGiftSale(
 function buildApiWalletPreparedMessages(
   messages: GramJs.payments.TypeStarGiftOnchainOfferTxMessage[],
 ): ApiWalletPreparedMessage[] | undefined {
-  if (messages.some(({ mode }) => mode !== SEND_MODE)) return undefined;
+  // A gift quote cannot bound a carry-all transfer, which ignores the server's `value`
+  if (messages.length > WALLET_MAX_BATCH_MESSAGES
+    || messages.some(({ mode, value }) => !Number.isInteger(mode) || mode < 0 || mode > MAX_SEND_MODE
+      || (mode & SEND_MODE_CARRY_ALL_BALANCE) !== 0 || value < 0n)) {
+    return undefined;
+  }
 
   return messages.map(({
-    destination, value, body, initState,
+    destination, value, mode, body, initState,
   }) => ({
     address: destination,
     amount: value,
+    mode,
     payload: bufferToBase64(body),
     stateInit: initState && { code: bufferToBase64(initState.code), data: bufferToBase64(initState.data) },
   }));
@@ -258,6 +265,7 @@ export function buildApiWalletGaslessInfo(info: GramJs.UpdateWalletGaslessInfo):
     left: info.left,
     resetAt: info.resetAt,
     minAmount: info.minAmount,
+    relayerAddress: info.relayerAddress,
   };
 }
 

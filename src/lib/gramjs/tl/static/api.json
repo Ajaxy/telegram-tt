@@ -408,6 +408,7 @@
     "payments.getStarGiftUpgradeAttributes",
     "payments.depositStarGift",
     "payments.displayStarGift",
+    "payments.buyStarGiftOnchain",
     "payments.updateStarGiftOnchainPrice",
     "payments.cancelStarGiftOnchainSale",
     "langpack.getLangPack",

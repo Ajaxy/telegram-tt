@@ -1,4 +1,3 @@
-import type { FC } from '../../../lib/teact/teact';
 import {
   memo,
   useMemo,
@@ -40,8 +39,10 @@ type StateProps = {
 };
 
 const INTERSECTION_THROTTLE = 200;
+const INTERSECTION_LOAD_MARGIN = 500;
+const GRID_COLUMN_COUNT = 3;
 
-const GiftModalResaleScreen: FC<OwnProps & StateProps> = ({
+const GiftModalResaleScreen = ({
   resellGifts,
   gift,
   filter,
@@ -49,7 +50,7 @@ const GiftModalResaleScreen: FC<OwnProps & StateProps> = ({
   areGiftsLoading,
   updateIteration,
   onGiftClick,
-}) => {
+}: OwnProps & StateProps) => {
   const {
     loadResaleGifts,
     updateResaleGiftsFilter,
@@ -62,7 +63,8 @@ const GiftModalResaleScreen: FC<OwnProps & StateProps> = ({
   }, [resellGifts]);
 
   const hasFilter = Boolean(filter?.modelAttributes?.length
-    || filter?.patternAttributes?.length || filter?.backdropAttributes?.length || filter?.starsOnly);
+    || filter?.patternAttributes?.length || filter?.backdropAttributes?.length
+    || !filter.starsOnly || !filter.tonOnly || filter.fragmentOnly);
 
   const handleLoadMoreResellGifts = useLastCallback(() => {
     if (gift) {
@@ -75,14 +77,19 @@ const GiftModalResaleScreen: FC<OwnProps & StateProps> = ({
 
   const isGiftsEmpty = Boolean(!resellGifts || resellGifts.length === 0);
 
-  const [viewportIds, onLoadMore] = useInfiniteScroll(
+  const [viewportIds, onLoadMore, viewportOffset = 0] = useInfiniteScroll(
     handleLoadMoreResellGifts,
     resellGiftsIds,
     !gift,
     RESALE_GIFTS_LIMIT,
   );
 
-  const { observe } = useIntersectionObserver({ rootRef: scrollerRef, throttleMs: INTERSECTION_THROTTLE });
+  const { observe } = useIntersectionObserver({ rootRef: scrollerRef });
+  const { observe: observeForLoading } = useIntersectionObserver({
+    rootRef: scrollerRef,
+    throttleMs: INTERSECTION_THROTTLE,
+    margin: INTERSECTION_LOAD_MARGIN,
+  });
 
   const handleResetGiftsFilter = useLastCallback(() => {
     updateResaleGiftsFilter({ filter: {
@@ -90,7 +97,9 @@ const GiftModalResaleScreen: FC<OwnProps & StateProps> = ({
       modelAttributes: [],
       backdropAttributes: [],
       patternAttributes: [],
-      starsOnly: undefined,
+      starsOnly: true,
+      tonOnly: true,
+      fragmentOnly: undefined,
     } });
   });
 
@@ -109,19 +118,20 @@ const GiftModalResaleScreen: FC<OwnProps & StateProps> = ({
         )}
         <InfiniteScroll
           className={buildClassName(styles.resaleStarGiftsContainer)}
+          style={`--_resale-start-column: ${viewportOffset % GRID_COLUMN_COUNT + 1}`}
           items={viewportIds}
           onLoadMore={onLoadMore}
           itemSelector=".starGiftItem"
-          noFastList
           preloadBackwards={RESALE_GIFTS_LIMIT}
           scrollContainerClosest={`.${styles.resaleScreenRoot}`}
         >
-          {resellGifts?.map((g) => (
+          {viewportIds?.map((id, index) => (
             <GiftItemStar
-              key={g.id}
-              gift={g}
-              observeIntersection={observe}
+              key={id}
+              gift={resellGifts![viewportOffset + index]}
               isResale
+              observeIntersection={observe}
+              observeIntersectionForLoading={observeForLoading}
               onClick={onGiftClick}
             />
           ))}

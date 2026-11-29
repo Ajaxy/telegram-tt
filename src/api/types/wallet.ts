@@ -231,6 +231,7 @@ export interface ApiWalletGaslessInfo {
   resetAt: number;
   // Nanotons
   minAmount: bigint;
+  relayerAddress: string;
 }
 
 // `type` is what Fragment sells the item as; an item from elsewhere is `other`
@@ -280,16 +281,18 @@ export interface ApiWalletPreparedMessage {
   address: string;
   // Nanotons
   amount: bigint;
+  mode?: number;
   // Base64 BOCs
   payload?: string;
   stateInit?: { code: string; data: string };
 }
 
-// The messages that list, reprice or unlist a gift, sent in one transfer
+// The messages of an on-chain gift operation, sent in one transfer
 export interface ApiWalletGiftSale {
   messages: ApiWalletPreparedMessage[];
   // The same operation for the relayer to pay the network fee, sent instead of `messages`
   gaslessMessages?: ApiWalletPreparedMessage[];
+  isGaslessAvailable?: boolean;
   // Nanotons, the network fee of `messages`
   fee?: bigint;
   // The server prepared a sale at a fixed price, not a sale on Fragment
@@ -345,6 +348,7 @@ export interface ApiWalletTransferFee {
 export type SendTonTransferError =
   'INVALID_ADDRESS' | 'INSUFFICIENT_FUNDS' | 'UNSUPPORTED_WALLET' | 'SEND_FAILED'
   | 'TRANSFER_PENDING' | 'COMMENT_ENCRYPTION_UNAVAILABLE' | 'WALLET_CHANGED' | 'GASLESS_UNAVAILABLE'
+  | 'GIFT_PRICE_CHANGED'
   | 'NFT_NOT_OWNED' | 'NFT_ON_SALE' | 'NFT_NOT_INITIALIZED' | 'NFT_UNAVAILABLE'
   // The key was changed elsewhere since the transfer was signed
   | 'KEY_MISMATCH' | ExportSecretPhraseError;

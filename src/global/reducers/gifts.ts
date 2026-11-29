@@ -2,13 +2,52 @@ import type {
   ApiSavedStarGift,
   ApiStarGiftAuctionState,
   ApiStarGiftAuctionUserState,
+  ApiStarGiftUnique,
   ApiTypeStarGiftAuctionState,
 } from '../../api/types';
+import type { ResaleGiftsFilterOptions } from '../../types';
 import type { GlobalState } from '../types';
 
 import { getCurrentTabId } from '../../util/establishMultitabRole';
 import { omit, unique } from '../../util/iteratees';
+import { selectTabState } from '../selectors/tabs';
 import { updateTabState } from './tabs';
+
+export function updateGiftInfo<T extends GlobalState>(global: T, gift: ApiStarGiftUnique, tabId: number): T {
+  const modal = selectTabState(global, tabId).giftInfoModal;
+  const displayedGift = modal?.gift;
+  if (!displayedGift) return global;
+
+  const uniqueGift = 'gift' in displayedGift ? displayedGift.gift : displayedGift;
+  if (uniqueGift.id !== gift.id) return global;
+
+  return updateTabState(global, {
+    giftInfoModal: {
+      ...modal,
+      gift: 'gift' in displayedGift ? { ...displayedGift, gift } : gift,
+    },
+  }, tabId);
+}
+
+export function updateResaleGiftsForLoad<T extends GlobalState>(
+  global: T, giftId: string, filter: ResaleGiftsFilterOptions, shouldRefresh: boolean, tabId: number,
+): T {
+  const { resaleGifts } = selectTabState(global, tabId);
+
+  return updateTabState(global, {
+    resaleGifts: {
+      ...resaleGifts,
+      filter,
+      giftId,
+      isLoading: true,
+      // Shown gifts stay until the answer replaces them, so a failed refresh does not empty the list
+      nextOffset: shouldRefresh ? undefined : resaleGifts.nextOffset,
+      attributesHash: shouldRefresh ? undefined : resaleGifts.attributesHash,
+      counters: shouldRefresh ? undefined : resaleGifts.counters,
+      isAllLoaded: shouldRefresh ? false : resaleGifts.isAllLoaded,
+    },
+  }, tabId);
+}
 
 export function removeGiftInfoOriginalDetails<T extends GlobalState>(
   global: T,

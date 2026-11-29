@@ -75,9 +75,13 @@
 
 .buy {
   margin-top: 0.625rem;
+
   font-size: 0.75rem !important;
   font-weight: var(--font-weight-semibold) !important;
   line-height: 1;
+
+  // Avoid large `backdrop-filter` surfaces over the animated gift grid
+  backdrop-filter: none;
 }
 
 .transferBadge {

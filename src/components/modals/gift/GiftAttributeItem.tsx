@@ -32,6 +32,7 @@ type OwnProps<T> = {
   className?: string;
   clickArg?: T;
   observeIntersection?: ObserveFn;
+  observeIntersectionForLoading?: ObserveFn;
   onClick?: (arg: T) => void;
 };
 
@@ -50,6 +51,7 @@ const GiftAttributeItem = <T,>({
   clickArg,
   children,
   observeIntersection,
+  observeIntersectionForLoading,
   onClick,
 }: OwnProps<T>) => {
   const stickerRef = useRef<HTMLDivElement>();
@@ -102,7 +104,7 @@ const GiftAttributeItem = <T,>({
             sticker={sticker}
             size={stickerSize}
             observeIntersectionForPlaying={observeIntersection}
-            observeIntersectionForLoading={observeIntersection}
+            observeIntersectionForLoading={observeIntersectionForLoading || observeIntersection}
             shouldPreloadPreview
             noPlay={stickerNoPlay}
             customColor={customColor}

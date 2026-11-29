@@ -23,6 +23,7 @@ import useFlag from '../../../../hooks/useFlag.ts';
 import { type ObserveFn } from '../../../../hooks/useIntersectionObserver';
 import useLang from '../../../../hooks/useLang';
 
+import GiftCaption from '../../../common/gift/GiftCaption';
 import GiftRibbon from '../../../common/gift/GiftRibbon';
 import MiniTable, { type TableEntry } from '../../../common/MiniTable';
 import RadialPatternBackground from '../../../common/profile/RadialPatternBackground';
@@ -78,7 +79,7 @@ const StarGiftAction = ({
     [lang('ActionStarGiftUniqueSymbol'), pattern.name],
   ], [lang, model, pattern, backdrop]);
 
-  const shouldShowFrom = !isOutgoing || action.isUpgrade;
+  const shouldShowFrom = !isOutgoing || action.isUpgrade || Boolean(action.isAssigned && action.resaleAmount);
   const peer = shouldShowFrom && !action.isUpgrade ? sender : recipient;
 
   const fallbackPeerTitle = lang('ActionFallbackSomeone');
@@ -144,11 +145,15 @@ const StarGiftAction = ({
         <div className={styles.subtitle} style={`color: ${backdrop.textColor}`}>
           {lang('GiftUnique', { title: action.gift.title, number: action.gift.number })}
         </div>
-        <MiniTable data={tableData} style={`color: ${backdrop.textColor}`} valueClassName={styles.uniqueValue} />
-        {action.message && (
-          <div className={styles.subtitle} style={`color: ${backdrop.textColor}`}>
-            {renderTextWithEntities(action.message)}
+        {/* As in the Android app, the caption takes the place of the attributes */}
+        {action.message ? (
+          <div className={styles.uniqueCaption}>
+            <GiftCaption peer={action.isNameHidden ? undefined : sender}>
+              {renderTextWithEntities(action.message)}
+            </GiftCaption>
           </div>
+        ) : (
+          <MiniTable data={tableData} style={`color: ${backdrop.textColor}`} valueClassName={styles.uniqueValue} />
         )}
       </div>
       <div

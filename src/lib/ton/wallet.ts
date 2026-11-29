@@ -37,10 +37,12 @@ export const WALLET_MAX_BATCH_MESSAGES = 255;
 // A linked chunk spends one of its four refs on the link to the next one
 const MESSAGES_PER_LINKED_CHUNK = 3;
 const MESSAGES_PER_LAST_CHUNK = 4;
-// Pay fees separately and ignore action errors. Every message of a batch goes with it.
+// Pay fees separately and ignore action errors for messages without a server mode
 export const SEND_MODE = 3;
+const SEND_MODE_IGNORE_ERRORS = 2;
+export const SEND_MODE_CARRY_ALL_BALANCE = 128;
 // Carry the whole balance, fees included, and ignore action errors
-const SEND_ALL_MODE = 130;
+const SEND_ALL_MODE = SEND_MODE_CARRY_ALL_BALANCE | SEND_MODE_IGNORE_ERRORS;
 const TEXT_COMMENT_OPCODE = 0;
 // TEP-62 `transfer`
 const NFT_TRANSFER_OPCODE = 0x5fcc3d14;
@@ -112,6 +114,7 @@ type KeyRotationParams = Omit<KeyRotationBodyParams, 'encryptedOldSeed'> & {
 type WalletBatchMessage = {
   to: TonAddress;
   amount: bigint;
+  mode?: number;
   payload?: Cell;
   stateInit?: Cell;
 };
@@ -228,30 +231,33 @@ export async function buildSignedBatchTransferWithHash({
 
 // A blank signature takes the same 64 bytes, so the size is known before the key is unlocked
 export async function getBatchTransferSize(params: WalletBatchMessageParams): Promise<number> {
-  return (await buildBatchTransfer(params)).length;
+  return (await buildBatchTransfer(params)).boc.length;
 }
 
 // The external message with a blank signature, for an emulation that ignores the signature
 export async function buildUnsignedBatchTransferBoc(params: WalletBatchMessageParams): Promise<string> {
-  return bufferToBase64(await buildBatchTransfer(params));
+  return bufferToBase64((await buildBatchTransfer(params)).boc);
 }
 
 async function buildBatchTransfer(
   { ownAddress, anchorPublicKey, shouldDeploy, ...bodyParams }: WalletBatchMessageParams, secretSeed?: Uint8Array,
-): Promise<Uint8Array<ArrayBuffer>> {
+): Promise<SignedTransfer> {
   const unsignedBody = await buildUnsignedBatchTransferBody(bodyParams);
   const signature = secretSeed ? await signEd25519(unsignedBody.hash, secretSeed) : new Uint8Array(SIGNATURE_BYTES);
   const body = await attachSignature(unsignedBody, signature);
   const stateInit = shouldDeploy ? await buildWalletStateInit(anchorPublicKey) : undefined;
 
   if (!bodyParams.isInternal) {
-    return serializeBoc(await buildExternalMessage(ownAddress, body, stateInit));
+    return { boc: serializeBoc(await buildExternalMessage(ownAddress, body, stateInit)), bodyHash: body.hash };
   }
 
   // The relayer pays for this message, so a failure must not send its coins back
-  return serializeBoc(await buildInternalMessage(
-    { ...ownAddress, isBounceable: false }, 0n, undefined, undefined, body, stateInit,
-  ));
+  return {
+    boc: serializeBoc(await buildInternalMessage(
+      { ...ownAddress, isBounceable: false }, 0n, undefined, undefined, body, stateInit,
+    )),
+    bodyHash: body.hash,
+  };
 }
 
 export async function buildUnsignedBatchTransferBodyBoc(params: WalletBatchBodyParams): Promise<string> {
@@ -269,8 +275,13 @@ async function buildUnsignedBatchTransferBody({
 
   if (validUntil > MAX_VALID_UNTIL) throw new Error('Expiration exceeds the wallet field');
 
-  const internalMessages = await Promise.all(messages.map(({ to, amount, payload, stateInit }) => {
+  const internalMessages = await Promise.all(messages.map(({ to, amount, mode = SEND_MODE, payload, stateInit }) => {
     if (amount < 0n) throw new Error('Invalid amount');
+    if (!Number.isInteger(mode) || mode < 0 || mode >= 2 ** UINT8_BITS) throw new Error('Invalid send mode');
+
+    // `WalletTg` rejects external sends without `+2` after committing `seqno`
+    // https://docs.ton.org/contracts/standard/wallets/telegram/messages#send-modes
+    if (!isInternal && !(mode & SEND_MODE_IGNORE_ERRORS)) throw new Error('Invalid external send mode');
 
     return buildInternalMessage(to, amount, undefined, undefined, payload, stateInit);
   }));
@@ -282,17 +293,19 @@ async function buildUnsignedBatchTransferBody({
     .storeUint(WALLET_TG_SUBWALLET_ID, UINT32_BITS)
     .storeUint(validUntil, UINT32_BITS)
     .storeUint(seqno, UINT32_BITS);
-  if (messages.length === 1) return builder.storeUint(SEND_MODE, UINT8_BITS).storeRef(internalMessages[0]).build();
+  if (messages.length === 1) {
+    return builder.storeUint(messages[0].mode ?? SEND_MODE, UINT8_BITS).storeRef(internalMessages[0]).build();
+  }
 
   return builder
     .storeUint(messages.length, UINT8_BITS)
     .storeBit(1)
-    .storeRef(await buildMessageArrayChunks(internalMessages))
+    .storeRef(await buildMessageArrayChunks(internalMessages, messages))
     .build();
 }
 
 // A chunk starts with an optional ref to the next one, then its messages in order; built from the tail
-async function buildMessageArrayChunks(internalMessages: Cell[]): Promise<Cell> {
+async function buildMessageArrayChunks(internalMessages: Cell[], messages: WalletBatchMessage[]): Promise<Cell> {
   const chunkSizes: number[] = [];
   let rest = internalMessages.length;
 
@@ -308,8 +321,8 @@ async function buildMessageArrayChunks(internalMessages: Cell[]): Promise<Cell> 
   for (const size of chunkSizes.reverse()) {
     const chunk = next ? new Builder().storeBit(1).storeRef(next) : new Builder().storeBit(0);
 
-    for (const message of internalMessages.slice(end - size, end)) {
-      chunk.storeUint(SEND_MODE, UINT8_BITS).storeRef(message);
+    for (let index = end - size; index < end; index++) {
+      chunk.storeUint(messages[index].mode ?? SEND_MODE, UINT8_BITS).storeRef(internalMessages[index]);
     }
 
     next = await chunk.build();

@@ -637,7 +637,7 @@ async function processTonConnectRequest({
         const signed = await buildSignedBatchTransfer({ ...params, secretSeed: keys.seeds.signing });
         await rememberSentTransfer(credentials.ownAddress, current.seqno, validUntil);
 
-        const updates = await sendTransferData(signed, undefined, generateRandomBigInt()).catch((err: unknown) => {
+        const updates = await sendTransferData(signed.boc, undefined, generateRandomBigInt()).catch((err: unknown) => {
           forgetRefusedTransfer(credentials.ownAddress, current.seqno, err);
           throw err;
         });
@@ -650,7 +650,7 @@ async function processTonConnectRequest({
           };
         }
 
-        return signed;
+        return signed.boc;
       });
 
       response = { id: appRequest.id, result: bufferToBase64(data) };
@@ -702,7 +702,7 @@ async function signTonConnectMessage(
     const signed = await buildSignedInternalBatchTransfer({ ...params, secretSeed: keys.seeds.signing });
     await rememberSentTransfer(ownAddress, current.seqno, params.validUntil, undefined, true);
 
-    return signed;
+    return signed.boc;
   });
 }
 

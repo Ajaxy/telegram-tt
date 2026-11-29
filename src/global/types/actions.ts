@@ -3516,12 +3516,14 @@ export interface ActionPayloads {
     gift: ApiStarGiftUnique;
     operation: GiftWalletOperation;
     recipientId?: string;
+    message?: ApiFormattedText;
+    shouldShowName?: boolean;
     // Nanotons
     price?: bigint;
   } & WithTabId;
   closeGiftWalletOperationModal: WithTabId | undefined;
   clearGiftWalletSaleTransfer: WithTabId | undefined;
-  loadGiftWalletOperation: WithTabId | undefined;
+  loadGiftWalletOperation: ({ shouldRefresh?: boolean } & WithTabId) | undefined;
   sendGiftWalletOperation: {
     password?: string;
     passcode?: string;

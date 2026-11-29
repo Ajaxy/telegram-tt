@@ -158,7 +158,7 @@ const InfiniteScroll = ({
       return () => {
         resetScroll(scrollContainer, newScrollTop);
 
-        state.isScrollTopJustUpdated = true;
+        state.isScrollTopJustUpdated = newScrollTop !== undefined && newScrollTop !== scrollTop;
       };
     });
   }, [

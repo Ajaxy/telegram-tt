@@ -137,6 +137,8 @@ export async function fetchResaleGifts({
     sortByPrice: filter?.sortType === 'byPrice' || undefined,
     sortByNum: filter?.sortType === 'byNumber' || undefined,
     starsOnly: filter?.starsOnly || undefined,
+    tonOnly: filter?.tonOnly || undefined,
+    fragmentOnly: !forCraft ? filter?.fragmentOnly || undefined : undefined,
   };
 
   const result = await invokeRequest(new GramJs.payments.GetResaleStarGifts(params));

@@ -21,7 +21,7 @@ import type { RequiredGlobalActions } from '../../index';
 import type { ActionReturnType, GiftWalletOperation, GlobalState, TabState } from '../../types';
 
 import {
-  DEBUG, NFT_TRANSFER_FORWARD_NANOS, RE_TME_LINK, WALLET_FIRST_TRANSFER_SUGGESTION,
+  DEBUG, NFT_TRANSFER_FORWARD_NANOS, RE_TME_LINK, TON_CURRENCY_CODE, WALLET_FIRST_TRANSFER_SUGGESTION,
 } from '../../../config';
 import { toNonBounceableAddress, toRawAddress } from '../../../lib/ton/address';
 import { isUserId } from '../../../util/entities/ids';
@@ -47,13 +47,15 @@ import { getStickerFromGift } from '../../../components/common/helpers/gifts';
 import { WALLET_COLLECTIBLES_LIMIT, WALLET_TRANSACTIONS_LIMIT } from '../../../limits';
 import { getPeerTitle } from '../../helpers/peers';
 import {
-  buildWalletTransferFeeKey, getAreWalletCardLayoutsEqual, getIsGiftSaleSettled, getIsWalletGiftDepositConfirmed,
+  buildWalletTransferFeeKey, getAreWalletCardLayoutsEqual, getIsGiftSaleSettled, getIsOnchainGiftLot,
+  getIsWalletGiftDepositConfirmed,
   getSentCollectibleAddresses, keepRecipientUser, WALLET_ERROR_LANG_KEYS,
   WALLET_STICKER_LIMIT_MESSAGE,
 } from '../../helpers/wallet';
 import {
   addActionHandler, getActions, getGlobal, getPromiseActions, setGlobal,
 } from '../../index';
+import { updateGiftInfo } from '../../reducers/gifts';
 import { updateTabState } from '../../reducers/tabs';
 import { addUsers, updateUserFullInfo } from '../../reducers/users';
 import {
@@ -75,17 +77,16 @@ import { selectTabState } from '../../selectors/tabs';
 import { selectTheme } from '../../selectors/ui';
 import { selectUser, selectUserFullInfo } from '../../selectors/users';
 import {
-  selectCanEditOwnWalletCard, selectWalletAddress, selectWalletCollectibleGift, selectWalletPublicKey,
-  selectWalletTransactions, selectWalletTransferInFlight,
+  selectCanEditOwnWalletCard, selectIsWalletActiveInTab, selectWalletAddress, selectWalletCollectibleGift,
+  selectWalletPublicKey, selectWalletTransactions, selectWalletTransferInFlight,
 } from '../../selectors/wallet';
 import { fetchChatByUsername } from './chats';
 import { verifyPasscodeWithLimit } from './passcode';
 
 const NOT_FOUND_NOTIFICATION_DURATION = 6000;
-// The server shows a change of the sale a few seconds after the blockchain accepts it, so the app checks the gift with
-// these pauses, as the Android app does. The last check is later than 120 s. After this time, a transfer without an
-// answer is either done or never happens.
+// Telegram can index a gift later than the transaction. A timeout leaves an unanswered payment unknown.
 const GIFT_SALE_RECHECK_DELAYS = [3000, 3000, 4000, 5000, 10000, 15000, 30000, 60000];
+const GIFT_PAYMENT_RECHECK_DELAYS = [0, ...GIFT_SALE_RECHECK_DELAYS];
 
 const PENDING_TTL_SECONDS = 300;
 // The time in seconds after `validUntil`. After it, a transfer without an answer counts as not executed. The indexer
@@ -1917,31 +1918,60 @@ addActionHandler('sendWalletTransfer', async (global, actions, payload): Promise
 });
 
 addActionHandler('loadGiftWalletOperation', async (global, actions, payload): Promise<void> => {
-  const { tabId = getCurrentTabId() } = payload || {};
+  const { shouldRefresh, tabId = getCurrentTabId() } = payload || {};
 
   const modal = selectTabState(global, tabId).giftWalletOperationModal;
   const ownAddress = selectWalletAddress(global);
   const ownPublicKey = selectWalletPublicKey(global);
-  if (!modal || modal.walletAddress || !ownAddress || !ownPublicKey) return;
+  if (!modal || (modal.walletAddress && !shouldRefresh) || !ownAddress || !ownPublicKey) return;
 
   const {
-    gift, operation, recipientId, price,
+    gift, operation, recipientId, price, message, shouldShowName,
   } = modal;
   const recipient = recipientId ? selectPeer(global, recipientId) : undefined;
-  if (operation === 'transfer' && !recipient) return;
+  if ((operation === 'transfer' || (operation === 'buy' && recipientId)) && !recipient) return;
+  if (operation === 'buy' && (!getIsOnchainGiftLot(gift) || (recipientId && !gift.isFixedSale))) return;
 
-  // Without a price, the request removes the gift from sale. So a list or a price change stops here if the price is
-  // missing.
-  if ((operation === 'list' || operation === 'changePrice') && price === undefined) return;
+  if ((operation === 'list' || operation === 'changePrice' || operation === 'buy') && price === undefined) return;
 
   // The answer belongs to this request only while the window still shows it
   const request: NonNullable<TabState['giftWalletOperationModal']> = {
-    gift, operation, recipientId, price, walletAddress: ownAddress, isLoading: true,
+    gift, operation, recipientId, price, message, shouldShowName, walletAddress: ownAddress, isLoading: true,
   };
   global = updateTabState(global, { giftWalletOperationModal: request }, tabId);
   setGlobal(global);
 
   actions.loadWalletGaslessInfo();
+
+  if (operation === 'buy') {
+    const result = await callApi('prepareWalletGiftPurchase', {
+      slug: gift.slug, expectedAmount: price!, peer: recipient, message, shouldShowName, ownAddress, ownPublicKey,
+    });
+    if (result && 'error' in result && result.error === 'GIFT_PRICE_CHANGED') {
+      const freshGift = await callApi('fetchUniqueStarGift', { slug: gift.slug });
+      const updatedGift = freshGift && !('error' in freshGift) ? freshGift : undefined;
+      const newPrice = updatedGift?.resellPrice?.find(({ currency }) => currency === TON_CURRENCY_CODE)?.amount;
+      finishGiftWalletOperationLoad(request, tabId, {
+        gift: updatedGift ?? gift,
+        price: newPrice !== undefined ? BigInt(newPrice) : price,
+        error: 'GIFT_PRICE_CHANGED',
+      });
+
+      // The market orders lots by price and may no longer list this one, so it reloads instead of changing the lot
+      global = getGlobal();
+      const { resaleGifts } = selectTabState(global, tabId);
+      if (resaleGifts.giftId && resaleGifts.gifts.some(({ id }) => id === gift.id)) {
+        actions.loadResaleGifts({ giftId: resaleGifts.giftId, shouldRefresh: true, tabId });
+      }
+      return;
+    }
+    if (!result || 'error' in result || 'errorKey' in result) {
+      finishGiftWalletOperationLoad(request, tabId, buildGiftWalletOperationError(result));
+      return;
+    }
+    finishGiftWalletOperationLoad(request, tabId, { sale: result });
+    return;
+  }
 
   if (operation === 'transfer') {
     const result = await callApi('fetchWalletGiftDeposit', {
@@ -1985,8 +2015,7 @@ addActionHandler('sendGiftWalletOperation', async (global, actions, payload): Pr
     gift, operation, recipientId, price, deposit, sale, walletAddress: ownAddress,
   } = modal;
 
-  // The messages were built for the wallet that held the gift. Another wallet swapped in meanwhile, in this tab or
-  // another one, would pay for them with nothing to gain.
+  // The prepared messages belong to this wallet. A replacement wallet must not sign them.
   if (selectWalletAddress(global) !== ownAddress) {
     const walletChanged = { status: 'error', error: 'WALLET_CHANGED' } as const;
     global = operation === 'transfer'
@@ -2052,30 +2081,24 @@ addActionHandler('sendGiftWalletOperation', async (global, actions, payload): Pr
   }
 
   global = getGlobal();
-  if (selectTabState(global, tabId).giftWalletOperationModal?.saleTransfer !== pending) return;
+  if (selectTabState(global, tabId)?.giftWalletOperationModal?.saleTransfer !== pending) return;
+  if (selectWalletAddress(global) !== ownAddress) {
+    actions.closeGiftWalletOperationModal({ tabId });
+    return;
+  }
 
   const lang = getTranslationFn();
   const giftTitle = lang('GiftUnique', { title: gift.title, number: gift.number });
   const customEmojiIconId = getStickerFromGift(gift)?.id;
   const newPrice = operation === 'unlist' ? undefined : price;
-  const doneMessage: RegularLangFnParameters = operation === 'unlist'
-    ? { key: 'NotificationGiftIsUnlist', variables: { gift: giftTitle } }
-    : { key: 'GiftWalletSaleDone', variables: { gift: giftTitle, amount: formatTonTextFromNanos(lang, newPrice!) } };
+  const doneMessage: RegularLangFnParameters = operation === 'buy'
+    ? { key: 'GiftOnchainBought', variables: { gift: giftTitle } }
+    : operation === 'unlist'
+      ? { key: 'NotificationGiftIsUnlist', variables: { gift: giftTitle } }
+      : { key: 'GiftWalletSaleDone', variables: { gift: giftTitle, amount: formatTonTextFromNanos(lang, newPrice!) } };
   const doneNotification = { message: doneMessage, customEmojiIconId, tabId };
 
-  if (!result || 'error' in result) {
-    // A transfer without an answer may still execute, so the window closes and a dialog warns against sending it again
-    if (result?.isSent) {
-      global = updateGiftWalletSaleTransfer(global, tabId, { status: 'queued' });
-      setGlobal(global);
-      actions.showDialog({ data: { type: 'localized', text: { key: 'WalletSendPending' } }, tabId });
-
-      if (await refreshGiftAfterSale(actions, gift, newPrice)) {
-        actions.showNotification(doneNotification);
-      }
-      return;
-    }
-
+  if (!result || ('error' in result && !result.isSent)) {
     const error: SendTonTransferError = result ? result.error : 'SEND_FAILED';
     const isGaslessRefusal = error === 'GASLESS_UNAVAILABLE';
 
@@ -2108,8 +2131,37 @@ addActionHandler('sendGiftWalletOperation', async (global, actions, payload): Pr
 
   actions.loadWalletState();
 
-  // As in the Android app, a toast says that the operation is in progress. The result shows when the gift shows the
-  // change: the server can show it later than the blockchain confirms the transaction.
+  if (operation === 'buy') {
+    if ('error' in result || !result.transaction?.isFailed) {
+      actions.showNotification({
+        message: getGiftSaleProgressMessage(operation, giftTitle, gift.isFixedSale), customEmojiIconId, tabId,
+      });
+    }
+
+    const confirmed = await fetchGiftPurchaseTransaction(result, ownAddress, tabId);
+    global = getGlobal();
+    if (!selectIsWalletActiveInTab(global, ownAddress, tabId)) return;
+
+    if (!confirmed) {
+      actions.showDialog({ data: { type: 'localized', text: { key: 'WalletSendPending' } }, tabId });
+      return;
+    }
+
+    actions.loadWalletState();
+    actions.loadWalletTransactions({ shouldRefresh: true });
+    actions.showNotification(confirmed.isFailed ? failedNotification : doneNotification);
+    if (!confirmed.isFailed) {
+      await refreshGiftAfterPurchase(actions, gift, recipientId, ownAddress, tabId);
+    }
+    return;
+  }
+
+  if ('error' in result) {
+    actions.showDialog({ data: { type: 'localized', text: { key: 'WalletSendPending' } }, tabId });
+    if (await refreshGiftAfterSale(actions, gift, newPrice)) actions.showNotification(doneNotification);
+    return;
+  }
+
   if (!result.transaction?.isFailed) {
     actions.showNotification({
       message: getGiftSaleProgressMessage(operation, giftTitle, sale.isFixedSale),
@@ -2139,12 +2191,75 @@ function getGiftSaleProgressMessage(
   operation: GiftWalletOperation, gift: string, isFixedSale?: boolean,
 ): RegularLangFnParameters {
   switch (operation) {
+    case 'buy':
+      return { key: 'GiftOnchainBuySent', variables: { gift } };
     case 'unlist':
       return { key: 'GiftWalletUnlisting', variables: { gift } };
     case 'changePrice':
       return { key: 'GiftWalletRepricing', variables: { gift } };
     default:
       return { key: isFixedSale ? 'GiftWalletListing' : 'GiftWalletListingFragment', variables: { gift } };
+  }
+}
+
+async function fetchGiftPurchaseTransaction(sent: SendTonTransferResult, ownAddress: string, tabId: number) {
+  let msgHash = 'error' in sent ? undefined : sent.msgHash;
+  let transaction = 'error' in sent ? undefined : sent.transaction;
+
+  for (const delay of GIFT_PAYMENT_RECHECK_DELAYS) {
+    if (delay) await pause(delay);
+    let global = getGlobal();
+    if (!selectIsWalletActiveInTab(global, ownAddress, tabId)) return undefined;
+
+    if (!msgHash && 'error' in sent && sent.bodyHashes?.length) {
+      msgHash = await callApi('fetchWalletMsgHashByBody', { ownAddress, bodyHashes: sent.bodyHashes });
+      global = getGlobal();
+      if (!selectIsWalletActiveInTab(global, ownAddress, tabId)) return undefined;
+    }
+
+    if (msgHash && (!transaction || transaction.isPending)) {
+      transaction = await lookupSentTransaction(msgHash) ?? transaction;
+    }
+
+    if (transaction && !transaction.isPending && (transaction.isFailed
+      || (!transaction.isIncoming && transaction.peer.type === 'onchainGift'
+        && transaction.peer.action.type === 'buy'))) return transaction;
+    transaction = undefined;
+  }
+
+  return undefined;
+}
+
+async function refreshGiftAfterPurchase(
+  actions: RequiredGlobalActions, gift: ApiStarGiftUnique, recipientId: string | undefined,
+  ownAddress: string, tabId: number,
+) {
+  let global = getGlobal();
+  const targetId = recipientId ?? global.currentUserId!;
+  for (const delay of GIFT_SALE_RECHECK_DELAYS) {
+    await pause(delay);
+    global = getGlobal();
+    if (!selectIsWalletActiveInTab(global, ownAddress, tabId)) return;
+
+    const result = await callApi('fetchUniqueStarGift', { slug: gift.slug });
+    global = getGlobal();
+    if (!selectIsWalletActiveInTab(global, ownAddress, tabId)) return;
+    if (!result || 'error' in result) continue;
+
+    // A gift bought for another peer comes back with only the address of its new wallet, so the purchase is settled
+    // once the lot leaves the market
+    if (getIsOnchainGiftLot(result)) continue;
+
+    actions.reloadPeerSavedGifts({ peerId: targetId });
+    if (isUserId(targetId)) {
+      actions.loadFullUser({ userId: targetId });
+    } else {
+      actions.loadFullChat({ chatId: targetId });
+    }
+    if (targetId === global.currentUserId) actions.loadWalletCollectibles({ shouldRefresh: true });
+    const marketGiftId = selectTabState(global, tabId).resaleGifts.giftId;
+    if (marketGiftId) actions.loadResaleGifts({ giftId: marketGiftId, shouldRefresh: true, tabId });
+    return;
   }
 }
 
@@ -2195,10 +2310,13 @@ function updateGiftWalletSaleTransfer<T extends GlobalState>(
 function finishGiftWalletOperationLoad(
   request: NonNullable<TabState['giftWalletOperationModal']>,
   tabId: number,
-  update: Pick<NonNullable<TabState['giftWalletOperationModal']>, 'deposit' | 'sale' | 'error' | 'errorKey'>,
+  update: Partial<Pick<NonNullable<TabState['giftWalletOperationModal']>,
+  'deposit' | 'sale' | 'error' | 'errorKey' | 'gift' | 'price'>>,
 ) {
   let global = getGlobal();
-  if (selectTabState(global, tabId).giftWalletOperationModal !== request) return;
+  if (selectTabState(global, tabId)?.giftWalletOperationModal !== request) return;
+
+  if (update.gift) global = updateGiftInfo(global, update.gift, tabId);
 
   global = updateTabState(global, {
     giftWalletOperationModal: { ...request, isLoading: undefined, ...update },

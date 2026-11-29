@@ -78,6 +78,7 @@ export type OwnProps = {
   isStoryInput?: boolean;
   editableInputId?: string;
   isActive: boolean;
+  isInvalid?: boolean;
   placeholder: TeactNode | string;
   noFocusInterception?: boolean;
   canAutoFocus: boolean;
@@ -126,6 +127,7 @@ const MessageInput = ({
   isStoryInput,
   editableInputId,
   isActive,
+  isInvalid,
   placeholder,
   canSendPlainText,
   isRichInputExpanded,
@@ -585,7 +587,7 @@ const MessageInput = ({
       return;
     }
 
-    if (!richEditor.isEmpty()) return;
+    if (!isMainInput || !richEditor.isEmpty()) return;
 
     if (getIsKeyboardShortcut(e, 'editLastMessage')) {
       handleEmptyInputShortcut(e);
@@ -769,6 +771,7 @@ const MessageInput = ({
               contentEditable={canRenderRichEditor && isRichEditorEditable}
               role="textbox"
               aria-disabled={canRenderRichEditor && !isRichEditorReady}
+              aria-invalid={isInvalid || undefined}
               aria-readonly={isCollapsedRichOnlyPreview || undefined}
               dir="auto"
               spellCheck={IS_TAURI ? false : undefined}

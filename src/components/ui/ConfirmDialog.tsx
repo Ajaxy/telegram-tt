@@ -1,4 +1,4 @@
-import type { FC, TeactNode } from '../../lib/teact/teact';
+import type { ElementRef, TeactNode } from '../../lib/teact/teact';
 import { memo, useCallback, useRef } from '../../lib/teact/teact';
 
 import type { TextPart } from '../../types';
@@ -25,13 +25,14 @@ type OwnProps = {
   isOnlyConfirm?: boolean;
   areButtonsInColumn?: boolean;
   className?: string;
+  dialogRef?: ElementRef<HTMLDivElement>;
   children?: React.ReactNode;
   confirmHandler: NoneToVoidFunction;
   onClose: NoneToVoidFunction;
   onCloseAnimationEnd?: NoneToVoidFunction;
 };
 
-const ConfirmDialog: FC<OwnProps> = ({
+const ConfirmDialog = ({
   isOpen,
   title,
   noDefaultTitle,
@@ -45,11 +46,12 @@ const ConfirmDialog: FC<OwnProps> = ({
   isOnlyConfirm,
   areButtonsInColumn,
   className,
+  dialogRef,
   children,
   confirmHandler,
   onClose,
   onCloseAnimationEnd,
-}) => {
+}: OwnProps) => {
   const lang = useLang();
 
   const containerRef = useRef<HTMLDivElement>();
@@ -66,6 +68,7 @@ const ConfirmDialog: FC<OwnProps> = ({
   return (
     <Modal
       className={buildClassName('confirm', className)}
+      dialogRef={dialogRef}
       title={(title || (!noDefaultTitle ? lang('Telegram') : undefined))}
       header={header}
       isOpen={isOpen}

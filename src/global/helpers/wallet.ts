@@ -145,7 +145,8 @@ export function getIsGiftSaleSettled(gift: ApiStarGiftUnique, price?: bigint) {
 export function getIsWalletGiftSaleGasless(
   gaslessInfo: ApiWalletGaslessInfo | undefined, sale: ApiWalletGiftSale, isRefused?: boolean,
 ) {
-  return Boolean(!isRefused && gaslessInfo?.isAvailable && gaslessInfo.left > 0 && sale.gaslessMessages);
+  return Boolean(!isRefused && gaslessInfo?.isAvailable && gaslessInfo.left > 0
+    && gaslessInfo.relayerAddress && (sale.gaslessMessages || sale.isGaslessAvailable));
 }
 
 export const WALLET_ERROR_LANG_KEYS: Record<WalletFlowError, RegularLangKey> = {
@@ -167,6 +168,7 @@ export const WALLET_ERROR_LANG_KEYS: Record<WalletFlowError, RegularLangKey> = {
   INSUFFICIENT_FUNDS: 'WalletSendInsufficientFunds',
   UNSUPPORTED_WALLET: 'WalletUnsupportedWallet',
   SEND_FAILED: 'WalletSendError',
+  GIFT_PRICE_CHANGED: 'GiftOnchainErrorPriceChanged',
   SEND_UNCERTAIN: 'WalletSendPending',
   WALLET_CHANGED: 'WalletSendWalletChanged',
   NFT_NOT_OWNED: 'WalletCollectibleNotOwned',

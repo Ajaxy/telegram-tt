@@ -87,6 +87,10 @@
 
 .resaleStarGiftsContainer {
   padding-bottom: 0.625rem;
+
+  > :global(.starGiftItem):first-child {
+    grid-column-start: var(--_resale-start-column, 1);
+  }
 }
 
 .header {

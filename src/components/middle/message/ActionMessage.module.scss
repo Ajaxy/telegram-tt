@@ -274,6 +274,12 @@ $service-hover-background: color-mix(in srgb, var(--message-service-background),
   color: white;
 }
 
+.uniqueCaption {
+  display: flex;
+  justify-content: center;
+  margin-block: 0.5rem 0.25rem;
+}
+
 .suggestedPostContainer {
   padding: 0.5rem 0.75rem !important;
 }

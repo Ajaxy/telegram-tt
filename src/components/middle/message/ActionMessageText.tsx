@@ -778,6 +778,12 @@ const ActionMessageText = ({
         if (resaleAmount && !transferStars) {
           const amountText = formatCurrencyAmountAsText(lang, resaleAmount);
 
+          if (isAssigned && !isSavedMessages && !isToChannel) {
+            return lang(isOutgoing ? 'ActionStarGiftSent' : 'ActionStarGiftReceived', {
+              user: fromLink, cost: asPreview ? amountText : renderStrong(amountText),
+            }, { withNodes: true });
+          }
+
           return lang(
             isOutgoing
               ? 'ApiMessageMessageActionResaleStarGiftUniqueOutgoing'

@@ -1,13 +1,13 @@
 import { memo, useMemo, useRef, useState } from '@teact';
 import { getActions, withGlobal } from '../../../global';
 
-import type { ApiStarGift, ApiTypeCurrencyAmount } from '../../../api/types';
+import type { ApiStarGift } from '../../../api/types';
 
 import { STARS_CURRENCY_CODE, TON_CURRENCY_CODE } from '../../../config';
 import { selectIsCurrentUserPremium } from '../../../global/selectors';
 import buildClassName from '../../../util/buildClassName';
 import { formatStarsAsIcon, formatTonAsIcon } from '../../../util/localization/format';
-import { getGiftAttributes, getStickerFromGift } from '../../common/helpers/gifts';
+import { getGiftAttributes, getGiftResalePrice, getStickerFromGift } from '../../common/helpers/gifts';
 
 import { type ObserveFn, useOnIntersect } from '../../../hooks/useIntersectionObserver';
 import useLang from '../../../hooks/useLang';
@@ -27,6 +27,7 @@ export type OwnProps = {
   hideBadge?: boolean;
   noClickable?: boolean;
   observeIntersection?: ObserveFn;
+  observeIntersectionForLoading?: ObserveFn;
   onClick?: (gift: ApiStarGift, target: 'original' | 'resell') => void;
 };
 
@@ -37,25 +38,14 @@ type StateProps = {
 const GIFT_STICKER_SIZE = 90;
 
 function GiftItemStar({
-  gift, isResale, isCurrentUserPremium, withTransferBadge, hideBadge, noClickable, observeIntersection, onClick,
+  gift, isResale, isCurrentUserPremium, withTransferBadge, hideBadge, noClickable,
+  observeIntersection, observeIntersectionForLoading, onClick,
 }: OwnProps & StateProps) {
   const {
     openGiftInfoModal, openPremiumModal, showNotification, checkCanSendGift, openGiftAuctionModal,
   } = getActions();
 
   const ref = useRef<HTMLDivElement>();
-
-  function getPriceAmount(amounts?: ApiTypeCurrencyAmount[]) {
-    if (!amounts) return undefined;
-
-    if (gift.type === 'starGiftUnique' && gift.resaleTonOnly) {
-      const tonAmount = amounts.find((amount) => amount.currency === TON_CURRENCY_CODE);
-      if (tonAmount) return tonAmount;
-    }
-
-    const starsAmount = amounts.find((amount) => amount.currency === STARS_CURRENCY_CODE);
-    return starsAmount;
-  }
 
   const lang = useLang();
 
@@ -66,7 +56,7 @@ function GiftItemStar({
   const uniqueGift = isGiftUnique ? gift : undefined;
   const regularGift = !isGiftUnique ? gift : undefined;
 
-  const uniquePrice = getPriceAmount(uniqueGift?.resellPrice);
+  const uniquePrice = uniqueGift && getGiftResalePrice(uniqueGift);
   const tonPrice = uniquePrice?.currency === TON_CURRENCY_CODE ? uniquePrice.amount : undefined;
   const resellMinStars = regularGift?.resellMinStars;
   const starsPrice = !isGiftUnique && isResale && resellMinStars
@@ -198,6 +188,7 @@ function GiftItemStar({
       sticker={sticker}
       stickerSize={GIFT_STICKER_SIZE}
       observeIntersection={observeIntersection}
+      observeIntersectionForLoading={observeIntersectionForLoading}
       className={buildClassName(
         'interactive-gift',
         styles.container,

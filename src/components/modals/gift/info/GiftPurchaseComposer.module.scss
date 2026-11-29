@@ -1,0 +1,252 @@
+.modal :global(.modal-dialog) {
+  overflow: clip;
+}
+
+.content {
+  overflow: visible !important;
+  max-height: none !important;
+  padding: 0 !important;
+}
+
+.header {
+  position: absolute;
+  z-index: 2;
+  inset: 0 0 auto;
+  background: transparent;
+}
+
+.header :global(.modal-title) {
+  position: absolute;
+
+  overflow: clip;
+
+  width: 1px;
+  height: 1px;
+
+  clip-path: inset(50%);
+}
+
+.header :global(.modal-absolute-close-button) {
+  inset-inline-start: auto;
+  inset-inline-end: 0.75rem;
+
+  width: 2.75rem;
+  height: 2.75rem;
+
+  background: var(--action-message-bg);
+}
+
+.wallpaper {
+  isolation: isolate;
+  position: relative;
+
+  overflow: clip;
+  display: flex;
+  flex-direction: column;
+
+  height: min(46rem, calc(var(--vh, 1vh) * 90));
+
+  color: var(--color-white);
+}
+
+.preview {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: safe center;
+
+  min-height: 0;
+  padding: 3.5rem 1rem 1rem;
+}
+
+.previewLabel {
+  flex-shrink: 0;
+
+  padding: 0.25rem 0.75rem;
+  border-radius: 2rem;
+
+  font-size: 0.875rem;
+  font-weight: var(--font-weight-medium);
+
+  background: var(--action-message-bg);
+}
+
+.card {
+  isolation: isolate;
+  position: relative;
+
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: center;
+
+  width: min(100%, 16rem);
+  padding: 1.25rem 1rem 0.75rem;
+  border: 0.1875rem solid var(--action-message-bg);
+  border-radius: 1.5rem;
+
+  text-align: center;
+}
+
+.background {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: calc(1.5rem - 0.1875rem);
+}
+
+.sticker {
+  position: relative;
+  width: 7.5rem;
+  height: 7.5rem;
+}
+
+.title {
+  margin: 1rem 0 0.25rem;
+  font-size: 1rem;
+  font-weight: var(--font-weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.number {
+  font-size: 0.875rem;
+  opacity: 0.85;
+}
+
+.caption {
+  display: flex;
+  justify-content: center;
+
+  min-width: 0;
+  max-width: 100%;
+  min-height: 3rem;
+  margin-block: 0.25rem;
+  padding: 0.25rem;
+  border: 0;
+  border-radius: 1rem;
+
+  color: inherit;
+
+  background: transparent;
+}
+
+.bubble {
+  overflow-y: auto;
+  max-height: 5rem;
+}
+
+.cardSend {
+  width: auto;
+  min-width: 7rem;
+  min-height: 3rem;
+
+  color: var(--color-white);
+
+  background: rgba(0, 0, 0, 0.2);
+}
+
+.footer {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 0.75rem;
+  align-items: center;
+
+  padding: 0.75rem 0.625rem max(0.75rem, env(safe-area-inset-bottom));
+}
+
+.publicToggle {
+  min-height: 3rem;
+  margin: 0;
+  padding: 0.75rem 1rem 0.75rem 3rem;
+  border-radius: 2rem;
+
+  font-size: 0.9375rem;
+  font-weight: var(--font-weight-medium);
+  color: var(--color-white);
+
+  background: var(--action-message-bg);
+
+  transition: background-color 0.15s ease;
+
+  &:hover,
+  &:focus-within {
+    border-radius: 2rem;
+    background-color: color-mix(in srgb, var(--action-message-bg), var(--color-white) 8%);
+  }
+
+  :global(body.no-page-transitions) & {
+    transition: none;
+  }
+}
+
+.inputRow {
+  display: flex;
+  gap: 0.25rem;
+  align-items: flex-end;
+
+  width: 100%;
+  padding: 0.25rem;
+  border-radius: 2rem;
+
+  color: var(--color-text);
+
+  background: var(--color-background);
+}
+
+.input {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.input :global(.form-control) {
+  padding-inline: 0.5rem !important;
+  font-size: 1rem;
+}
+
+.input :global(.input-scroller:not(.clone)) {
+  overflow-y: auto;
+  max-height: 5.75rem;
+}
+
+.input :global(.placeholder-text) {
+  inset-inline-start: 0.5rem;
+}
+
+// Clears the scrollbar of the input and covers the end of the last line under it
+.counter {
+  pointer-events: none;
+
+  position: absolute;
+  inset-inline-end: 0.75rem;
+  bottom: 0;
+
+  padding-inline: 0.125rem;
+  border-radius: 0.25rem;
+
+  font-size: 0.75rem;
+  color: var(--color-text-secondary);
+
+  background: var(--color-background);
+}
+
+.emojiAnchor {
+  position: relative;
+}
+
+.emojiMenu :global(.bubble) {
+  width: var(--symbol-menu-width);
+  max-width: calc(100vw - 2rem);
+  height: min(var(--symbol-menu-height), 50vh);
+  padding: 0;
+}
+
+.caption:focus-visible {
+  outline: 0.125rem solid var(--color-white);
+  outline-offset: 0.125rem;
+}

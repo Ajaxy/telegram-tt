@@ -353,12 +353,12 @@ addActionHandler('unlistGift', (global, actions, payload): ActionReturnType => {
 
 addActionHandler('openGiftWalletOperationModal', (global, actions, payload): ActionReturnType => {
   const {
-    gift, operation, recipientId, price, tabId = getCurrentTabId(),
+    gift, operation, recipientId, price, message, shouldShowName, tabId = getCurrentTabId(),
   } = payload;
 
   global = updateTabState(global, {
     giftWalletOperationModal: {
-      gift, operation, recipientId, price,
+      gift, operation, recipientId, price, message, shouldShowName,
     },
   }, tabId);
 

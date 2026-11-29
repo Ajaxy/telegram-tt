@@ -188,7 +188,7 @@ type ReportCommentSection = {
 
 export type ReportSection = ReportOptionsSection | ReportCommentSection;
 
-export type GiftWalletOperation = 'transfer' | 'list' | 'changePrice' | 'unlist';
+export type GiftWalletOperation = 'transfer' | 'list' | 'changePrice' | 'unlist' | 'buy';
 
 type MessageReportContext = {
   option: string;
@@ -1229,11 +1229,13 @@ export type TabState = {
     gift: ApiStarGiftUnique;
     operation: GiftWalletOperation;
     recipientId?: string;
-    // Nanotons, for listing and repricing
+    message?: ApiFormattedText;
+    shouldShowName?: boolean;
+    // Nanotons, for buying, listing and repricing
     price?: bigint;
     // The wallet the operation is prepared for; a wallet swapped in since must not sign it
     walletAddress?: string;
-    // The prepared operation: `deposit` hands the gift over, `sale` lists, reprices or unlists it
+    // `deposit` transfers the gift, `sale` prepares a market operation
     deposit?: ApiWalletGiftDeposit;
     sale?: ApiWalletGiftSale;
     isLoading?: boolean;

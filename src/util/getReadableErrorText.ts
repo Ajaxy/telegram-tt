@@ -79,7 +79,12 @@ const READABLE_ERROR_KEYS: Record<string, RegularLangKey> = {
   STARGIFT_ONCHAIN_SALE_INACTIVE: 'ErrorStarGiftOnchainInactive',
   STARGIFT_ONCHAIN_SALE_DISABLED: 'ErrorStarGiftOnchainDisabled',
   STARGIFT_ONCHAIN_NOT_OWNER: 'ErrorStarGiftOnchainNotOwner',
+  STARGIFT_ONCHAIN_PRICE_CHANGED: 'GiftOnchainErrorPriceChanged',
+  STARGIFT_ONCHAIN_SELF_PURCHASE: 'ErrorStarGiftOnchainSelfBuy',
+  STARGIFT_ONCHAIN_NOT_MINTED: 'WalletCollectibleNotReady',
+  WALLET_UNAVAILABLE: 'WalletUnavailable',
   WALLET_CREATING: 'ErrorWalletCreating',
+  WALLET_INSUFFICIENT_BALANCE: 'WalletSendInsufficientFunds',
   TRANSACTION_CREATION_FAILED: 'ErrorTransactionCreation',
 };
 
@@ -149,8 +154,12 @@ export default function getReadableErrorText(lang: LangFn, error: ApiError) {
       ? lang('ErrorMessageTooLong', { count }, { pluralValue: count })
       : lang('ErrorMessageTooLongText');
   }
-  const key = READABLE_ERROR_KEYS[message];
+  const key = getReadableErrorKey(message);
   return key ? lang(key) : undefined;
+}
+
+export function getReadableErrorKey(message: string): RegularLangKey | undefined {
+  return READABLE_ERROR_KEYS[message];
 }
 
 export function getShippingError(error: ApiError): ApiFieldError | undefined {

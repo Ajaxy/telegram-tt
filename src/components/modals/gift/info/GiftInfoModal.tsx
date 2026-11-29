@@ -1,4 +1,4 @@
-import { memo, useMemo, useRef, useState } from '../../../../lib/teact/teact';
+import { memo, useEffect, useMemo, useRef, useState } from '../../../../lib/teact/teact';
 import { getActions, getGlobal, withGlobal } from '../../../../global';
 
 import type {
@@ -9,11 +9,12 @@ import type {
 import type { TabState } from '../../../../global/types';
 
 import { STARS_CURRENCY_CODE, TON_CURRENCY_CODE } from '../../../../config';
-import { getHasAdminRight, getIsOnchainGiftLot } from '../../../../global/helpers';
+import { getHasAdminRight } from '../../../../global/helpers';
 import { getPeerTitle, isApiPeerChat, isApiPeerUser } from '../../../../global/helpers/peers';
 import { getMainUsername } from '../../../../global/helpers/users';
+import { getIsOnchainGiftLot } from '../../../../global/helpers/wallet';
 import {
-  selectIsGiftLotHidden, selectIsWalletGift, selectPeer, selectPeerPaidMessagesStars, selectUser,
+  selectIsGiftLotHidden, selectIsWalletGift, selectPeer, selectPeerPaidMessagesStars, selectTabState, selectUser,
 } from '../../../../global/selectors';
 import buildClassName from '../../../../util/buildClassName';
 import { copyTextToClipboard } from '../../../../util/clipboard';
@@ -25,6 +26,7 @@ import {
 } from '../../../../util/localization/format';
 import { CUSTOM_PEER_HIDDEN } from '../../../../util/objects/customPeer';
 import { getServerTime } from '../../../../util/serverTime';
+import { getUtf8Length } from '../../../../util/text/textFormat';
 import { renderGiftOriginalInfo } from '../../../common/helpers/giftOriginalInfo';
 import { getGiftAttributes, getGiftResalePrice, getStickerFromGift } from '../../../common/helpers/gifts';
 import { renderTextWithEntities } from '../../../common/helpers/renderTextWithEntities';
@@ -33,6 +35,7 @@ import useCurrentOrPrev from '../../../../hooks/useCurrentOrPrev';
 import useFlag from '../../../../hooks/useFlag';
 import useLang from '../../../../hooks/useLang';
 import useLastCallback from '../../../../hooks/useLastCallback';
+import useRichEditor from '../../../middle/composer/hooks/useRichEditor';
 
 import AnimatedIconFromSticker from '../../../common/AnimatedIconFromSticker';
 import BadgeButton from '../../../common/BadgeButton';
@@ -48,6 +51,7 @@ import Link from '../../../ui/Link';
 import TextArea from '../../../ui/TextArea';
 import TableInfoModal, { type TableData } from '../../common/TableInfoModal';
 import UniqueGiftHeader from '../UniqueGiftHeader';
+import GiftPurchaseComposer from './GiftPurchaseComposer';
 
 import styles from './GiftInfoModal.module.scss';
 
@@ -72,6 +76,7 @@ type StateProps = {
   paidMessagesStars?: number;
   isWalletGift?: boolean;
   isLotHidden?: boolean;
+  isWalletOpen?: boolean;
 };
 
 const STICKER_SIZE = 120;
@@ -94,6 +99,7 @@ const GiftInfoModal = ({
   paidMessagesStars,
   isWalletGift,
   isLotHidden,
+  isWalletOpen,
 }: OwnProps & StateProps) => {
   const {
     closeGiftInfoModal,
@@ -110,6 +116,7 @@ const GiftInfoModal = ({
     openGiftInfoValueModal,
     openGiftDescriptionRemoveModal,
     openGiftPreviewModal,
+    openGiftWalletOperationModal,
   } = getActions();
 
   const [isConvertConfirmOpen, openConvertConfirm, closeConvertConfirm] = useFlag();
@@ -121,10 +128,21 @@ const GiftInfoModal = ({
   const [shouldPayInTon, setShouldPayInTon] = useState<boolean>(false);
   const [giftMessage, setGiftMessage] = useState('');
   const [shouldHideName, setShouldHideName] = useState(true);
+  const giftMessageEditor = useRichEditor();
+  const resetGiftMessageEditor = useLastCallback(() => giftMessageEditor.setValue());
 
   const uniqueGiftHeaderRef = useRef<HTMLDivElement>();
 
   const isOpen = Boolean(modal);
+
+  useEffect(() => {
+    if (isOpen) return;
+
+    setIsConfirmModalOpen(false);
+    setGiftMessage('');
+    resetGiftMessageEditor();
+  }, [isOpen]);
+
   const renderingModal = useCurrentOrPrev(modal);
   const renderingFromPeer = useCurrentOrPrev(fromPeer);
   const renderingTargetPeer = useCurrentOrPrev(targetPeer);
@@ -146,6 +164,7 @@ const GiftInfoModal = ({
 
   const isGiftUnique = gift && gift.type === 'starGiftUnique';
   const uniqueGift = isGiftUnique ? gift : undefined;
+  const isOnchainLot = Boolean(uniqueGift && getIsOnchainGiftLot(uniqueGift));
 
   const starGiftUniqueSlug = gift?.type === 'starGiftUnique' ? gift.slug : undefined;
 
@@ -185,9 +204,11 @@ const GiftInfoModal = ({
   const resellPriceInStars = resellPrice?.currency === TON_CURRENCY_CODE && isGiftUnique
     ? gift.resellPrice?.find((amount) => amount.currency === STARS_CURRENCY_CODE)
     : undefined;
-  // An on-chain lot is bought through the wallet, which this client does not do yet
+  const isForOtherPeer = Boolean(renderingModal?.recipientId && renderingModal.recipientId !== currentUserId);
   const canBuyGift = !isSelfUnique && !isWalletGift && gift?.type === 'starGiftUnique'
-    && gift.ownerId !== currentUserId && Boolean(resellPrice) && !getIsOnchainGiftLot(gift);
+    && gift.ownerId !== currentUserId && Boolean(resellPrice)
+    && (!isForOtherPeer || Boolean(recipientPeer))
+    && (!isOnchainLot || !isForOtherPeer || gift.isFixedSale);
 
   const giftOwnerTitle = (() => {
     if (!isGiftUnique) return undefined;
@@ -248,9 +269,18 @@ const GiftInfoModal = ({
   });
 
   const handleBuyGift = useLastCallback(() => {
-    if (gift?.type !== 'starGiftUnique' || !getResalePrice()) return;
+    const price = getResalePrice();
+    if (!canBuyGift || gift?.type !== 'starGiftUnique' || !price) return;
+    if (isOnchainLot && !isForOtherPeer) {
+      if (price.currency !== TON_CURRENCY_CODE) return;
+      openGiftWalletOperationModal({
+        gift, operation: 'buy', price: BigInt(price.amount),
+      });
+      return;
+    }
     setGiftMessage('');
-    setShouldHideName(true);
+    resetGiftMessageEditor();
+    setShouldHideName(!isOnchainLot);
     setIsConfirmModalOpen(true);
   });
 
@@ -259,9 +289,25 @@ const GiftInfoModal = ({
   });
 
   const handleConfirmBuyGift = useLastCallback(() => {
+    if (isForOtherPeer && !recipientPeer) return;
     const peer = recipientPeer || currentUser;
     const price = getResalePrice(shouldPayInTon);
     if (!peer || !price || gift?.type !== 'starGiftUnique') return;
+    if (isOnchainLot) {
+      if (price.currency !== TON_CURRENCY_CODE || (isForOtherPeer && !gift.isFixedSale)) return;
+      const message = giftMessageEditor.getAsFormatted();
+      if (!paidMessagesStars && (!message
+        || (giftMessageLimit !== undefined && getUtf8Length(message.text) > giftMessageLimit))) return;
+      openGiftWalletOperationModal({
+        gift,
+        operation: 'buy',
+        price: BigInt(price.amount),
+        recipientId: isForOtherPeer ? peer.id : undefined,
+        message: recipientPeer && !paidMessagesStars && message?.text ? message : undefined,
+        shouldShowName: recipientPeer && !shouldHideName ? true : undefined,
+      });
+      return;
+    }
     closeConfirmModal();
     closeGiftModal();
     buyStarGift({
@@ -908,11 +954,26 @@ const GiftInfoModal = ({
         closeButtonColor={isGiftUnique ? 'translucent-white' : undefined}
         moreMenuItems={moreMenuItems}
         onClose={handleClose}
-        withBalanceBar={Boolean(canBuyGift)}
+        withBalanceBar={Boolean(canBuyGift && !isOnchainLot)}
         currencyInBalanceBar={confirmPrice?.currency}
         isLowStackPriority={renderingModal?.craftSlotIndex !== undefined ? true : undefined}
       />
-      {uniqueGift && currentUser && Boolean(confirmPrice) && (
+      {isOnchainLot && currentUser && recipientPeer && (
+        <GiftPurchaseComposer
+          gift={uniqueGift!}
+          sender={currentUser}
+          recipient={recipientPeer}
+          isOpen={Boolean(isOpen && isConfirmModalOpen && canBuyGift && !isWalletOpen)}
+          richEditor={giftMessageEditor}
+          shouldHideName={shouldHideName}
+          maxLength={giftMessageLimit}
+          hasPaidMessages={Boolean(paidMessagesStars)}
+          onHideNameChange={setShouldHideName}
+          onConfirm={handleConfirmBuyGift}
+          onClose={closeConfirmModal}
+        />
+      )}
+      {uniqueGift && !isOnchainLot && currentUser && Boolean(confirmPrice) && (
         <ConfirmDialog
           isOpen={isConfirmModalOpen}
           noDefaultTitle
@@ -1059,6 +1120,7 @@ export default memo(withGlobal<OwnProps>(
     const typeGift = modal?.gift;
     const isSavedGift = typeGift && 'gift' in typeGift;
     const currentUserId = global.currentUserId;
+    const { giftWalletOperationModal, walletModal } = selectTabState(global);
 
     const fromId = isSavedGift && typeGift.fromId;
     const fromPeer = fromId ? selectPeer(global, fromId) : undefined;
@@ -1093,6 +1155,8 @@ export default memo(withGlobal<OwnProps>(
       paidMessagesStars: recipientPeer ? selectPeerPaidMessagesStars(global, recipientPeer.id) : undefined,
       isWalletGift: selectIsWalletGift(global, gift),
       isLotHidden: selectIsGiftLotHidden(global, gift),
+      // The caption dialog waits under the purchase and the wallet it leads to, keeping the caption
+      isWalletOpen: giftWalletOperationModal?.operation === 'buy' || Boolean(walletModal),
     };
   },
 )(GiftInfoModal));

@@ -17,9 +17,12 @@ export function getBatchTransferCost(messages: TransferMessage[], fee: bigint | 
 
 // If the relayer pays, only the gasless messages count, as in the Android app
 export function getWalletGiftSaleCost(
-  { messages, gaslessMessages }: Pick<ApiWalletGiftSale, 'messages' | 'gaslessMessages'>,
+  { messages, gaslessMessages, isGaslessAvailable }: Pick<
+    ApiWalletGiftSale, 'messages' | 'gaslessMessages' | 'isGaslessAvailable'
+  >,
   fee: bigint | undefined,
   isGasless?: boolean,
 ) {
-  return isGasless && gaslessMessages ? getMessagesAmount(gaslessMessages) : getBatchTransferCost(messages, fee);
+  return isGasless && (gaslessMessages || isGaslessAvailable)
+    ? getMessagesAmount(gaslessMessages ?? messages) : getBatchTransferCost(messages, fee);
 }

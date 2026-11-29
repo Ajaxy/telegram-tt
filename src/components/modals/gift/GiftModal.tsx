@@ -188,7 +188,7 @@ const GiftModal = ({
       const giftId = 'regularGiftId' in selectedResaleGift
         ? selectedResaleGift.regularGiftId
         : selectedResaleGift.id;
-      loadResaleGifts({ giftId });
+      loadResaleGifts({ giftId, shouldRefresh: true });
     }
   }, [selectedResaleGift]);
 
@@ -464,12 +464,14 @@ const GiftModal = ({
       filter: {
         ...resaleFilter,
         sortType: resaleFilter?.sortType || 'byDate',
-        starsOnly: isChecked,
+        starsOnly: true,
+        tonOnly: !isChecked || undefined,
+        fragmentOnly: undefined,
       },
     });
   });
 
-  const isStarsOnly = Boolean(resaleFilter?.starsOnly);
+  const isStarsOnly = Boolean(resaleFilter?.starsOnly && !resaleFilter.tonOnly && !resaleFilter.fragmentOnly);
 
   useEffect(() => {
     resetStarsOnlyToggleShown();

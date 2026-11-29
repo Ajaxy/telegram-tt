@@ -1,8 +1,50 @@
+.animatedHeight :global(.modal-dialog) {
+  background-color: transparent;
+  box-shadow: none;
+
+  &::before {
+    pointer-events: none;
+    content: "";
+
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+
+    border-radius: inherit;
+
+    background-color: var(--color-background);
+    box-shadow: 0 0.25rem 0.5rem 0.125rem var(--color-default-shadow);
+
+    corner-shape: inherit;
+  }
+}
+
+.purchasePreview {
+  display: flex;
+  width: 7.5rem;
+  margin: 1rem auto;
+}
+
 .table {
   margin-top: 1rem;
 }
 
-// The line keeps its place while the operation loads, so the dialog does not grow when the fee arrives
+.price,
+.attribute {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  align-items: center;
+}
+
+.fiat {
+  color: var(--color-text-secondary);
+}
+
+.message {
+  white-space: pre-wrap;
+}
+
 .status {
   min-height: 1.25rem;
   margin-top: 1rem;

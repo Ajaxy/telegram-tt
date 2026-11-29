@@ -12,10 +12,15 @@ import {
   getIsOnchainGiftLot, getWalletPeerId, isDeletedUser, isUserBot,
 } from '../helpers';
 import { selectPeer } from './peers';
+import { selectTabState } from './tabs';
 import { selectUser, selectUserFullInfo } from './users';
 
 export function selectWalletAddress<T extends GlobalState>(global: T) {
   return global.wallet?.state?.address;
+}
+
+export function selectIsWalletActiveInTab<T extends GlobalState>(global: T, address: string, tabId: number) {
+  return selectWalletAddress(global) === address && Boolean(selectTabState(global, tabId));
 }
 
 export function selectWalletPublicKey<T extends GlobalState>(global: T) {

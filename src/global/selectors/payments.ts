@@ -1,8 +1,10 @@
+import type { ResaleGiftsFilterOptions } from '../../types';
 import type { GlobalState, TabArgs } from '../types';
 
 import { DEFAULT_GIFT_PROFILE_FILTER_OPTIONS } from '../../config';
 import { areRecordsShallowEqual } from '../../util/areShallowEqual';
 import { getCurrentTabId } from '../../util/establishMultitabRole';
+import memoized from '../../util/memoized';
 import {
   getHasAdminRight, isChatAdmin, isChatChannel,
 } from '../helpers';
@@ -11,6 +13,30 @@ import { selectTabState } from './tabs';
 import { selectUser } from './users';
 
 export type ProfileCollectionKey = number | 'all';
+
+export function selectCanIncludeFragmentResaleGifts<T extends GlobalState>(
+  global: T, isForCraft: boolean, ...[tabId = getCurrentTabId()]: TabArgs<T>
+) {
+  const forPeerId = selectTabState(global, tabId).giftModal?.forPeerId;
+  return !isForCraft && global.appConfig.isStarGiftFragmentResaleEnabled
+    && (!forPeerId || forPeerId === global.currentUserId);
+}
+
+export function selectResaleGiftsRequestFilter<T extends GlobalState>(
+  global: T, ...[tabId = getCurrentTabId()]: TabArgs<T>
+) {
+  const { filter } = selectTabState(global, tabId).resaleGifts;
+  return getResaleGiftsRequestFilter(filter, selectCanIncludeFragmentResaleGifts(global, false, tabId));
+}
+
+const getResaleGiftsRequestFilter = memoized((filter: ResaleGiftsFilterOptions, canIncludeFragment?: boolean) => {
+  const fragmentOnly = canIncludeFragment ? filter.fragmentOnly : undefined;
+  if (!filter.starsOnly && !filter.tonOnly && !fragmentOnly) {
+    return { ...filter, starsOnly: true, tonOnly: true, fragmentOnly };
+  }
+
+  return fragmentOnly === filter.fragmentOnly ? filter : { ...filter, fragmentOnly };
+});
 
 export function selectPaymentInputInvoice<T extends GlobalState>(
   global: T,
