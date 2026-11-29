@@ -60,6 +60,7 @@ const MAC_KEY_LABELS: Record<string, string> = {
 };
 
 export function getKeyComboFromEvent(e: KeyboardEvent | React.KeyboardEvent) {
+  if (e.key === undefined || e.code === undefined) return undefined;
   if (MODIFIER_EVENT_KEYS.has(e.key) || getIsAltGraphCharacter(e)) return undefined;
 
   const key = getKeyFromEvent(e);
