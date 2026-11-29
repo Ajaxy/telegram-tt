@@ -274,11 +274,11 @@ const ToDoListModal = ({
         todo: payload,
         messageId: editingMessage.id,
       });
-    } else {
-      onSend(payload);
+      closeTodoListModal();
+      return;
     }
 
-    closeTodoListModal();
+    onSend(payload);
   });
 
   const renderHeader = useMemo(() => (

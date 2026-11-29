@@ -343,15 +343,16 @@ addActionHandler('copyStoryLink', async (global, actions, payload): Promise<void
 });
 
 addActionHandler('sendMessage', async (global, actions, payload): Promise<void> => {
-  const { tabId = getCurrentTabId() } = payload;
-  const { storyId, peerId: storyPeerId } = selectCurrentViewedStory(global, tabId);
-  const isStoryReply = Boolean(storyId && storyPeerId);
+  const { storyReplyInfo, noCurrentStoryReply, tabId = getCurrentTabId() } = payload;
+  const { storyId, peerId } = selectCurrentViewedStory(global, tabId);
+  const storyPeerId = storyReplyInfo?.peerId || (storyId && !noCurrentStoryReply ? peerId : undefined);
 
-  if (!isStoryReply) {
+  if (!storyPeerId) {
     return;
   }
-  const messagePriceInStars = await getPeerStarsForMessage(global, storyPeerId!);
+  const messagePriceInStars = await getPeerStarsForMessage(global, storyPeerId);
   if (messagePriceInStars === undefined) return;
+  if (messagePriceInStars > (payload.confirmedStars || 0)) return;
 
   const { gif, sticker, isReaction } = payload;
 

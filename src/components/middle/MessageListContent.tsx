@@ -442,7 +442,8 @@ const MessageListContent = ({
 
           return compact([
             message.id === memoUnreadDividerBeforeIdRef.current && unreadDivider,
-            message.paidMessageStars && !withUsers && renderPaidMessageAction(message, album),
+            message.paidMessageStars && !withUsers && message.sendingState !== 'messageSendingStateFailed'
+            && renderPaidMessageAction(message, album),
             message.suggestedPostInfo && renderSuggestedPostInfoAction(message),
             <Message
               key={key}

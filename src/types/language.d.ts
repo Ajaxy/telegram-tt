@@ -1944,6 +1944,7 @@ export interface LangPair {
   'ButtonBuyStars': undefined;
   'TitleConfirmPayment': undefined;
   'ButtonUndo': undefined;
+  'PaidMessagePriceChanged': undefined;
   'ConfirmRemoveMessageFee': undefined;
   'NoPaidTokenInvalid': undefined;
   'NoPaidTokenUserInvalid': undefined;

@@ -44,6 +44,7 @@ import useContextMenuHandlers from '../../../hooks/useContextMenuHandlers';
 import useDerivedSignal from '../../../hooks/useDerivedSignal';
 import useEffectOnce from '../../../hooks/useEffectOnce';
 import useFlag from '../../../hooks/useFlag';
+import useFrozenProps from '../../../hooks/useFrozenProps';
 import { useIntersectionObserver } from '../../../hooks/useIntersectionObserver';
 import useLang from '../../../hooks/useLang';
 import useLastCallback from '../../../hooks/useLastCallback';
@@ -80,7 +81,9 @@ export type OwnProps = {
   canScheduleUntilOnline?: boolean;
   canSchedule?: boolean;
   canSendGifs?: boolean;
-  paidMessagesStars?: number;
+  starsForAllMessages: number;
+  shouldSendGrouped: boolean;
+  onSendGroupedChange: (shouldSendGrouped: boolean) => void;
   onSend: (sendCompressed: boolean, sendGrouped: boolean, isInvertedMedia?: true) => void;
   onFileAppend: (files: File[], isSpoiler?: boolean) => void;
   onAttachmentsUpdate: StateHookSetter<ApiAttachment[]>;
@@ -146,13 +149,15 @@ const AttachmentModal = ({
   canScheduleUntilOnline,
   canSchedule,
   canSendGifs,
-  paidMessagesStars,
+  starsForAllMessages,
+  shouldSendGrouped,
   shouldOpenMessageMediaEditor,
   messageMediaEditorVideoTime,
   aiMessageEditorPendingResult,
   canSetVideoCover,
   onAttachmentsUpdate,
   onSend,
+  onSendGroupedChange,
   onFileAppend,
   onClear,
   onSendSilent,
@@ -217,7 +222,6 @@ const AttachmentModal = ({
   const isSendingCompressed = Boolean(
     (shouldSendCompressed || shouldForceCompression || isInAlbum || hasGifFromPicker) && !shouldForceAsFile,
   );
-  const [shouldSendGrouped, setShouldSendGrouped] = useState(attachmentSettings.shouldSendGrouped);
   const [canEncodeVideo, setCanEncodeVideo] = useState<boolean | undefined>();
   const hasVideoAttachments = attachments.some(({ mimeType }) => SUPPORTED_VIDEO_CONTENT_TYPES.has(mimeType));
   useEffect(() => {
@@ -254,6 +258,7 @@ const AttachmentModal = ({
   const [renderingShouldSendInHighQuality, setRenderingShouldSendInHighQuality] = useState(shouldSendInHighQuality);
 
   const isOpen = Boolean(attachments.length);
+  const { starsForAllMessages: frozenStarsForAllMessages } = useFrozenProps({ starsForAllMessages }, !isOpen);
   const { observe: observeIntersection } = useIntersectionObserver({ rootRef: attachmentsRef, isDisabled: !isOpen });
   const renderingIsOpen = Boolean(renderingAttachments?.length);
   const hasPreparingAttachments = attachments.some(({ isPreparing }) => isPreparing);
@@ -271,9 +276,9 @@ const AttachmentModal = ({
   useEffect(() => {
     if (hasGifFromPicker) {
       updateShouldSaveAttachmentsCompression({ shouldSave: false });
-      setShouldSendGrouped(false);
+      onSendGroupedChange(false);
     }
-  }, [hasGifFromPicker, updateShouldSaveAttachmentsCompression]);
+  }, [hasGifFromPicker, updateShouldSaveAttachmentsCompression, onSendGroupedChange]);
 
   const [hasMedia, hasOnlyMedia] = useMemo(() => {
     const onlyMedia = Boolean(renderingAttachments?.every((a) => a.quick || a.audio));
@@ -353,10 +358,10 @@ const AttachmentModal = ({
 
   useEffect(() => {
     if (isOpen) {
-      setShouldSendGrouped(attachmentSettings.shouldSendGrouped);
+      onSendGroupedChange(attachmentSettings.shouldSendGrouped);
       setShouldSendInHighQuality(attachmentSettings.shouldSendInHighQuality);
     }
-  }, [attachmentSettings, isOpen]);
+  }, [attachmentSettings, isOpen, onSendGroupedChange]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -829,13 +834,13 @@ const AttachmentModal = ({
                   <MenuItem
                     icon="grouped-disable"
 
-                    onClick={() => setShouldSendGrouped(false)}
+                    onClick={() => onSendGroupedChange(false)}
                   >
                     {lang('AttachmentMenuUngroupAllMedia')}
                   </MenuItem>
                 ) : (
 
-                  <MenuItem icon="grouped" onClick={() => setShouldSendGrouped(true)}>
+                  <MenuItem icon="grouped" onClick={() => onSendGroupedChange(true)}>
                     {lang('AttachmentMenuGroupAllMedia')}
                   </MenuItem>
                 )
@@ -846,9 +851,9 @@ const AttachmentModal = ({
     );
   }
 
-  const paidSendButtonCaption = paidMessagesStars ? formatStarsAsIcon(
+  const paidSendButtonCaption = frozenStarsForAllMessages ? formatStarsAsIcon(
     lang,
-    attachmentsLength * paidMessagesStars,
+    frozenStarsForAllMessages,
     {
       asFont: true,
     },
@@ -973,7 +978,7 @@ const AttachmentModal = ({
                 disabled={hasPreparingAttachments}
                 onClick={handleSendClick}
                 onContextMenu={canShowCustomSendMenu ? handleContextMenu : undefined}
-                iconName={!editingMessage && !shouldSchedule && !paidMessagesStars ? 'new-send' : undefined}
+                iconName={!editingMessage && !shouldSchedule && !frozenStarsForAllMessages ? 'new-send' : undefined}
                 iconClassName={styles.sendIcon}
               >
                 {shouldSchedule && !editingMessage ? lang('Next')

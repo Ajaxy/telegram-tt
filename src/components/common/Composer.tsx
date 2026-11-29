@@ -30,7 +30,7 @@ import type {
   ApiVideo,
   ApiWebPage,
 } from '../../api/types';
-import type { GlobalState, TabState } from '../../global/types';
+import type { ActionPayloads, GlobalState, TabState } from '../../global/types';
 import type {
   EditingDraft,
   IAnchorPosition,
@@ -68,6 +68,7 @@ import {
   getMessageDocumentPhoto,
   getMessagePhoto,
   getMessageVideo,
+  getOutgoingMessagesCount,
   getPhotoFullDimensions,
   getReactionKey,
   getStoryKey,
@@ -105,6 +106,7 @@ import {
   selectIsCurrentUserFrozen,
   selectIsCurrentUserPremium,
   selectIsInSelectMode,
+  selectIsPeerPaidMessagesStarsUnknown,
   selectIsPremiumPurchaseBlocked,
   selectIsReactionPickerOpen,
   selectIsRightColumnShown,
@@ -135,6 +137,7 @@ import {
   selectNoWebPage,
   selectTabThreadParam,
 } from '../../global/selectors/threads';
+import { areDeepEqual } from '../../util/areDeepEqual';
 import { revokeAttachmentUrls } from '../../util/attachments';
 import {
   IS_ANDROID, IS_IOS, IS_TOUCH_ENV, IS_VIDEO_RECORDING_SUPPORTED, IS_VOICE_RECORDING_SUPPORTED,
@@ -343,6 +346,7 @@ type StateProps = {
   noWebPage?: boolean;
   isContactRequirePremium?: boolean;
   paidMessagesStars?: number;
+  isPaidMessagesStarsUnknown?: boolean;
   effect?: ApiAvailableEffect;
   effectReactions?: ApiReaction[];
   areEffectsSupported?: boolean;
@@ -491,6 +495,7 @@ const Composer = ({
   noWebPage,
   isContactRequirePremium,
   paidMessagesStars,
+  isPaidMessagesStarsUnknown,
   effect,
   effectReactions,
   areEffectsSupported,
@@ -603,7 +608,7 @@ const Composer = ({
   const chatEmojiSetId = emojiSet?.id;
 
   const isEphemeralReply = draft?.replyInfo?.type === 'ephemeral';
-  const canSchedule = !paidMessagesStars && !isMonoforum && !isEphemeralReply;
+  const canSchedule = !paidMessagesStars && !isPaidMessagesStarsUnknown && !isMonoforum && !isEphemeralReply;
 
   const {
     canSendStickers, canSendGifs, canAttachMedia, canAttachPolls, canAttachEmbedLinks, canAttachToDoLists,
@@ -615,13 +620,13 @@ const Composer = ({
       isChatWithBot,
       isChatWithSelf,
       isInStoryViewer,
-      paidMessagesStars,
+      Boolean(paidMessagesStars) || isPaidMessagesStarsUnknown,
       isInScheduledList,
       isEphemeralReply,
     ),
     [
-      chat, chatFullInfo, isChatWithBot, isChatWithSelf, isInStoryViewer, paidMessagesStars, isInScheduledList,
-      isEphemeralReply,
+      chat, chatFullInfo, isChatWithBot, isChatWithSelf, isInStoryViewer, paidMessagesStars, isPaidMessagesStarsUnknown,
+      isInScheduledList, isEphemeralReply,
     ],
   );
 
@@ -853,12 +858,13 @@ const Composer = ({
   const isNeedPremium = isContactRequirePremium && isInStoryViewer;
   const isSendTextBlocked = isNeedPremium || (Boolean(chat) && !canSendPlainText);
 
-  const messagesCount = useDerivedState(() => {
-    if (hasAttachments) return attachments.length;
-    const messagesInInput = hasInputContent ? 1 : 0;
-    if (!isForwarding || !forwardedMessagesCount) return messagesInInput || 1;
-    return forwardedMessagesCount + messagesInInput;
-  }, [hasInputContent, hasAttachments, attachments, isForwarding, forwardedMessagesCount]);
+  const [shouldSendGrouped, setShouldSendGrouped] = useState(attachmentSettings.shouldSendGrouped);
+  const messagesCount = useDerivedState(() => getOutgoingMessagesCount({
+    attachmentsCount: attachments.length,
+    hasText: hasInputContent,
+    isGrouped: shouldSendGrouped,
+    forwardedCount: isForwarding ? forwardedMessagesCount : undefined,
+  }), [hasInputContent, attachments, shouldSendGrouped, isForwarding, forwardedMessagesCount]);
   const paymentDialogKey = `composer-${type}-${messageListType}-${chatId}-${threadId}-${storyId}`;
   const starsForAllMessages = paidMessagesStars ? messagesCount * paidMessagesStars : 0;
 
@@ -867,10 +873,71 @@ const Composer = ({
     dialogHandler: paymentMessageConfirmDialogHandler,
     shouldAutoApprove: shouldPaidMessageAutoApprove,
     setAutoApprove: setShouldPaidMessageAutoApprove,
-    handleWithConfirmation: handleActionWithPaymentConfirmation,
-  } = usePaidMessageConfirmation(paymentDialogKey, starsForAllMessages, isStarsBalanceModalOpen, starsBalance);
+    handleWithConfirmation: handleWithMainPaymentConfirmation,
+    cancelWaitingForStars: cancelWaitingForPaidMessagesStars,
+  } = usePaidMessageConfirmation(paymentDialogKey, chatId, starsForAllMessages, isStarsBalanceModalOpen, starsBalance);
 
-  const isPaidSendDeferred = starsForAllMessages > 0 && !shouldPaidMessageAutoApprove;
+  const singleMessagePaymentDialogKey = `${paymentDialogKey}-single`;
+  const {
+    closeConfirmDialog: closeSingleMessagePaymentDialog,
+    dialogHandler: singleMessagePaymentDialogHandler,
+    shouldAutoApprove: shouldSingleMessageAutoApprove,
+    setAutoApprove: setShouldSingleMessageAutoApprove,
+    handleWithConfirmation: handleWithSingleMessagePaymentConfirmation,
+    cancelWaitingForStars: cancelWaitingForSingleMessageStars,
+  } = usePaidMessageConfirmation(
+    singleMessagePaymentDialogKey, chatId, paidMessagesStars || 0, isStarsBalanceModalOpen, starsBalance,
+  );
+
+  const prevPaidSendRichMessageRef = useRef<ApiInputRichMessage>();
+  useEffect(() => {
+    const richMessage = getRichMessage();
+    if (areDeepEqual(richMessage, prevPaidSendRichMessageRef.current)) return;
+
+    prevPaidSendRichMessageRef.current = richMessage;
+    cancelWaitingForPaidMessagesStars();
+    cancelWaitingForSingleMessageStars();
+  }, [getRichMessage, cancelWaitingForPaidMessagesStars, cancelWaitingForSingleMessageStars]);
+
+  const handleActionWithPaymentConfirmation = useLastCallback(<T extends (...args: any[]) => void>(
+    handler: T,
+    ...args: Parameters<T>
+  ) => {
+    cancelWaitingForSingleMessageStars();
+    handleWithMainPaymentConfirmation(handler, ...args);
+  });
+
+  const handleSingleMessageWithPaymentConfirmation = useLastCallback(<T extends (...args: any[]) => void>(
+    handler: T,
+    ...args: Parameters<T>
+  ) => {
+    cancelWaitingForPaidMessagesStars();
+    handleWithSingleMessagePaymentConfirmation(handler, ...args);
+  });
+
+  const sendMessageWithPrice = useLastCallback((
+    params: ActionPayloads['sendMessage'], confirmedStars = paidMessagesStars || 0,
+  ) => {
+    sendMessage({ ...params, confirmedStars });
+  });
+
+  const sendMessageAndResetComposer = useLastCallback((
+    params: ActionPayloads['sendMessage'], shouldPreserveInput?: boolean,
+  ) => {
+    sendMessageWithPrice(params);
+    clearDraft({ chatId, threadId, isLocalOnly: true });
+    requestMeasure(() => {
+      resetComposer(shouldPreserveInput);
+    });
+  });
+
+  const sendInlineBotResultAndResetComposer = useLastCallback((params: ActionPayloads['sendInlineBotResult']) => {
+    sendInlineBotResult({ ...params, confirmedStars: paidMessagesStars || 0 });
+    clearDraft({ chatId, threadId, isLocalOnly: true });
+    requestMeasure(() => {
+      resetComposer();
+    });
+  });
 
   const hasWebPagePreview = !hasAttachments && canAttachEmbedLinks && !noWebPage
     && webPagePreview?.webpageType === 'full';
@@ -1522,6 +1589,7 @@ const Composer = ({
     scheduledAt,
     scheduleRepeatPeriod,
     isInvertedMedia,
+    confirmedStars,
   }: {
     attachments: ApiAttachment[];
     sendCompressed?: boolean;
@@ -1530,6 +1598,7 @@ const Composer = ({
     scheduledAt?: number;
     scheduleRepeatPeriod?: number;
     isInvertedMedia?: true;
+    confirmedStars?: number;
   }) => {
     if (!validateEphemeralReply()) return;
 
@@ -1553,7 +1622,7 @@ const Composer = ({
         attachments: prepareAttachmentsToSend(attachmentsToSend, sendCompressed),
       });
     } else {
-      sendMessage({
+      sendMessageWithPrice({
         messageList: currentMessageList,
         text,
         entities,
@@ -1564,7 +1633,8 @@ const Composer = ({
         attachments: prepareAttachmentsToSend(attachmentsToSend, sendCompressed),
         shouldGroupMessages: sendGrouped,
         isInvertedMedia,
-      });
+        shouldSendForwards: true,
+      }, confirmedStars);
     }
 
     lastMessageSendTimeSecondsRef.current = getServerTime();
@@ -1583,6 +1653,7 @@ const Composer = ({
     sendCompressed: boolean,
     sendGrouped: boolean,
     isInvertedMedia?: true,
+    isSilent?: boolean,
   ) => {
     if (canSendAttachments(attachments)) {
       if (editingMessage) {
@@ -1595,13 +1666,32 @@ const Composer = ({
         return;
       }
 
-      handleActionWithPaymentConfirmation(sendAttachments, {
-        attachments,
-        sendCompressed,
-        sendGrouped,
-        isInvertedMedia,
-      });
+      handleActionWithPaymentConfirmation(sendModalAttachments, sendCompressed, isInvertedMedia, isSilent);
     }
+  });
+
+  const sendModalAttachments = useLastCallback((
+    sendCompressed: boolean, isInvertedMedia?: true, isSilent?: boolean,
+  ) => {
+    if (!attachments.length) return;
+
+    sendAttachments({
+      attachments,
+      sendCompressed,
+      sendGrouped: shouldSendGrouped,
+      isInvertedMedia,
+      isSilent,
+    });
+  });
+
+  const handleAttachmentModalClear = useLastCallback(() => {
+    cancelWaitingForPaidMessagesStars();
+    handleClearAttachments();
+  });
+
+  const handleTodoListModalClear = useLastCallback(() => {
+    cancelWaitingForSingleMessageStars();
+    closeTodoListModal();
   });
 
   const handleSendAttachments = useLastCallback((
@@ -1628,6 +1718,7 @@ const Composer = ({
   const handleSendCore = useLastCallback(
     (
       currentAttachments: ApiAttachment[],
+      confirmedStars: number,
       isSilent = false,
       scheduledAt?: number,
       scheduleRepeatPeriod?: number,
@@ -1648,6 +1739,7 @@ const Composer = ({
             scheduledAt,
             scheduleRepeatPeriod,
             isSilent,
+            confirmedStars,
           });
         }
         return;
@@ -1673,7 +1765,7 @@ const Composer = ({
             richMessage: richMessageToSend,
           });
         } else {
-          sendMessage({
+          sendMessageWithPrice({
             messageList: currentMessageList,
             richMessage: richMessageToSend,
             scheduledAt,
@@ -1681,7 +1773,8 @@ const Composer = ({
             isSilent,
             shouldUpdateStickerSetOrder,
             effectId,
-          });
+            shouldSendForwards: true,
+          }, confirmedStars);
         }
 
         lastMessageSendTimeSecondsRef.current = getServerTime();
@@ -1715,7 +1808,7 @@ const Composer = ({
 
         if (areEffectsSupported) saveEffectInDraft({ chatId, threadId, effectId: undefined });
 
-        sendMessage({
+        sendMessageWithPrice({
           messageList: currentMessageList,
           text,
           entities,
@@ -1727,7 +1820,8 @@ const Composer = ({
           effectId,
           webPageMediaSize: shouldSkipWebPagePreview ? undefined : attachmentSettings.webPageMediaSize,
           webPageUrl: shouldUseWebPagePreview ? webPagePreview.url : undefined,
-        });
+          shouldSendForwards: true,
+        }, confirmedStars);
       }
 
       lastMessageSendTimeSecondsRef.current = getServerTime();
@@ -1759,6 +1853,7 @@ const Composer = ({
     }
 
     isSilent = isSilent || isSilentPosting;
+    const confirmedStars = paidMessagesStars || 0;
 
     let currentAttachments = attachments;
 
@@ -1792,7 +1887,9 @@ const Composer = ({
       }
     }
 
-    handleSendCore(currentAttachments, isSilent, scheduledAt, scheduleRepeatPeriod, shouldSkipWebPagePreview);
+    handleSendCore(
+      currentAttachments, confirmedStars, isSilent, scheduledAt, scheduleRepeatPeriod, shouldSkipWebPagePreview,
+    );
   });
 
   const handleSendWithConfirmation = useLastCallback((
@@ -1912,6 +2009,7 @@ const Composer = ({
         queryId,
         scheduledAt,
         isSilent: isSilent || isSilentPosting,
+        confirmedStars: paidMessagesStars || 0,
       });
       return;
     }
@@ -1925,7 +2023,7 @@ const Composer = ({
       void handleSendAttachments(sendCompressed, sendGrouped, isSilent, scheduledAt, isInvertedMedia,
         scheduleRepeatPeriod);
     } else {
-      sendMessage({
+      sendMessageWithPrice({
         ...args,
         messageList,
         scheduledAt,
@@ -2035,14 +2133,12 @@ const Composer = ({
           resetComposer(true);
         });
       });
+      clearDraft({ chatId, threadId, isLocalOnly: true });
     } else {
-      handleActionWithPaymentConfirmation(sendMessage, { messageList: currentMessageList, gif, isSilent });
-      requestMeasure(() => {
-        resetComposer(true);
-      });
+      handleSingleMessageWithPaymentConfirmation(
+        sendMessageAndResetComposer, { messageList: currentMessageList, gif, isSilent }, true,
+      );
     }
-
-    clearDraft({ chatId, threadId, isLocalOnly: true });
   });
 
   const handleGifAddCaption = useLastCallback((gif: ApiVideo) => {
@@ -2077,24 +2173,20 @@ const Composer = ({
           currentMessageList!,
         );
         requestMeasure(() => {
-          resetComposer(shouldPreserveInput, !isInScheduledList || isPaidSendDeferred);
+          resetComposer(shouldPreserveInput, !isInScheduledList);
         });
       });
     } else {
-      handleActionWithPaymentConfirmation(
-        sendMessage,
+      handleSingleMessageWithPaymentConfirmation(
+        sendMessageAndResetComposer,
         {
           messageList: currentMessageList,
           sticker,
           isSilent,
           shouldUpdateStickerSetOrder: shouldUpdateStickerSetOrder && canUpdateStickerSetsOrder,
         },
+        shouldPreserveInput,
       );
-      clearDraft({ chatId, threadId, isLocalOnly: true });
-
-      requestMeasure(() => {
-        resetComposer(shouldPreserveInput, isPaidSendDeferred);
-      });
     }
   });
 
@@ -2124,9 +2216,13 @@ const Composer = ({
           currentMessageList!,
         );
       });
+      clearDraft({ chatId, threadId, isLocalOnly: true });
+      requestMeasure(() => {
+        resetComposer(false, Boolean(isScheduleRequested && !isInScheduledList));
+      });
     } else {
-      handleActionWithPaymentConfirmation(
-        sendInlineBotResult,
+      handleSingleMessageWithPaymentConfirmation(
+        sendInlineBotResultAndResetComposer,
         {
           id: inlineResult.id,
           queryId: inlineResult.queryId,
@@ -2141,11 +2237,6 @@ const Composer = ({
     if (IS_IOS && messageInput && messageInput === document.activeElement) {
       applyIosAutoCapitalizationFix(messageInput);
     }
-
-    clearDraft({ chatId, threadId, isLocalOnly: true });
-    requestMeasure(() => {
-      resetComposer(false, Boolean(isScheduleRequested && !isInScheduledList) || isPaidSendDeferred);
-    });
   });
 
   const handleBotCommandSelect = useLastCallback(() => {
@@ -2255,6 +2346,7 @@ const Composer = ({
     const convertedSource = todoListModal?.initialCheckList ? { chatId, threadId } : undefined;
 
     if (isInScheduledList) {
+      closeTodoListModal();
       requestMessageSchedule((scheduledAt, scheduleRepeatPeriod) => {
         handleActionWithPaymentConfirmation(
           scheduleTodoList,
@@ -2266,7 +2358,7 @@ const Composer = ({
         );
       });
     } else {
-      handleActionWithPaymentConfirmation(
+      handleSingleMessageWithPaymentConfirmation(
         sendTodoList,
         { messageList: currentMessageList, todo, isSilent: isSilentPosting },
         convertedSource,
@@ -2278,7 +2370,8 @@ const Composer = ({
     params: { messageList: MessageList; todo: ApiNewMediaTodo; isSilent?: boolean },
     convertedSource?: ConvertedCheckListSource,
   ) => {
-    sendMessage(params);
+    sendMessageWithPrice(params);
+    closeTodoListModal();
     if (convertedSource) clearConvertedDraft(convertedSource);
   });
 
@@ -2301,7 +2394,7 @@ const Composer = ({
     }
 
     requestMeasure(() => {
-      resetComposer(false, isPaidSendDeferred);
+      resetComposer();
     });
   });
 
@@ -2315,9 +2408,6 @@ const Composer = ({
           currentMessageList!,
         );
       });
-    } else if (additionalArgs && ('sendCompressed' in additionalArgs || 'sendGrouped' in additionalArgs)) {
-      const { sendCompressed = false, sendGrouped = false, isInvertedMedia } = additionalArgs;
-      void handleSendAttachments(sendCompressed, sendGrouped, true, undefined, isInvertedMedia);
     } else {
       void handleSend(true);
     }
@@ -2713,7 +2803,7 @@ const Composer = ({
       }] : undefined;
     }
 
-    handleActionWithPaymentConfirmation(sendMessage, { text, entities, isReaction: true });
+    handleActionWithPaymentConfirmation(sendMessageWithPrice, { text, entities, isReaction: true });
     closeReactionPicker();
   });
 
@@ -2809,7 +2899,12 @@ const Composer = ({
 
   const handleSendSilentAttachments = useLastCallback(
     (sendCompressed: boolean, sendGrouped: boolean, isInvertedMedia?: true) => {
-      handleActionWithPaymentConfirmation(sendSilent, { sendCompressed, sendGrouped, isInvertedMedia });
+      if (isInScheduledList) {
+        handleActionWithPaymentConfirmation(sendSilent, { sendCompressed, sendGrouped, isInvertedMedia });
+        return;
+      }
+
+      handleSendAttachmentsFromModal(sendCompressed, sendGrouped, isInvertedMedia, true);
     },
   );
 
@@ -2929,12 +3024,14 @@ const Composer = ({
         onSend={handleSendAttachmentsFromModal}
         onSendScheduled={handleSendScheduledAttachments}
         onFileAppend={handleAppendFiles}
-        onClear={handleClearAttachments}
+        onClear={handleAttachmentModalClear}
         onAttachmentsUpdate={handleSetAttachments}
         editingMessage={editingMessage}
         onSendWhenOnline={sendWhenOnline}
         canScheduleUntilOnline={canSchedule && canScheduleUntilOnline && !isViewOnceEnabled}
-        paidMessagesStars={paidMessagesStars}
+        starsForAllMessages={starsForAllMessages}
+        shouldSendGrouped={shouldSendGrouped}
+        onSendGroupedChange={setShouldSendGrouped}
       />
       <MediaEditor
         isOpen={Boolean(editingRichMediaAttachment)}
@@ -2947,7 +3044,7 @@ const Composer = ({
       {isForCurrentMessageList && (
         <ToDoListModal
           modal={todoListModal}
-          onClear={closeTodoListModal}
+          onClear={handleTodoListModalClear}
           onSend={handleToDoListSend}
         />
       )}
@@ -3437,6 +3534,16 @@ const Composer = ({
         setAutoApprove={setShouldPaidMessageAutoApprove}
         confirmHandler={paymentMessageConfirmDialogHandler}
       />
+      <PaymentMessageConfirmDialog
+        isOpen={paymentMessageConfirmDialogKey === singleMessagePaymentDialogKey && Boolean(paidMessagesStars)}
+        onClose={closeSingleMessagePaymentDialog}
+        userName={chat ? getPeerTitle(lang, chat) : undefined}
+        messagePriceInStars={paidMessagesStars || 0}
+        messagesCount={1}
+        shouldAutoApprove={shouldSingleMessageAutoApprove}
+        setAutoApprove={setShouldSingleMessageAutoApprove}
+        confirmHandler={singleMessagePaymentDialogHandler}
+      />
       <ConfirmDialog
         isOpen={isRemoveUnsupportedDialogOpen}
         title={lang('RemoveUnsupportedBlocksTitle')}
@@ -3569,7 +3676,7 @@ export default memo(withGlobal<OwnProps>(
     const effectReactions = global.reactions.effectReactions;
 
     const maxMessageLength = selectCurrentLimit(global, 'messageLength');
-    const isForwarding = chatId === tabState.forwardMessages.toChatId;
+    const isForwarding = type !== 'story' && chatId === tabState.forwardMessages.toChatId;
     const isReplying = Boolean(draft?.replyInfo);
     const hasSuggestedPost = Boolean(draft?.suggestedPostInfo);
     const starsBalance = global.stars?.balance.amount || 0;
@@ -3675,6 +3782,7 @@ export default memo(withGlobal<OwnProps>(
       richMessageMaxMedia: global.appConfig.richMessageMaxMedia,
       richMessageMaxTableColumns: global.appConfig.richMessageMaxTableColumns,
       paidMessagesStars,
+      isPaidMessagesStarsUnknown: selectIsPeerPaidMessagesStarsUnknown(global, chatId),
       shouldPaidMessageAutoApprove,
       isSilentPosting,
       paymentMessageConfirmDialogKey: tabState.paymentMessageConfirmDialogKey,

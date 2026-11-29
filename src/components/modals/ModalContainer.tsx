@@ -69,6 +69,7 @@ import MapModal from './map/MapModal.async';
 import MediaAccessModal from './mediaAccess/MediaAccessModal.async';
 import MusicPickerModal from './musicPicker/MusicPickerModal.async';
 import OneTimeMediaModal from './oneTimeMedia/OneTimeMediaModal.async';
+import PaidMessageConfirmModal from './paidMessageConfirm/PaidMessageConfirmModal.async';
 import PaidReactionModal from './paidReaction/PaidReactionModal.async';
 import PasskeyModal from './passkey/PasskeyModal.async';
 import PollModal from './poll/PollModal.async';
@@ -191,10 +192,12 @@ type ModalKey = keyof Pick<TabState,
   'botCreationModal' |
   'settingsConfirmation' |
   'mediaAccessModal' |
-  'joinGroupCallModal'
+  'joinGroupCallModal' |
+  'paidMessageConfirmModal'
 >;
 type WrappedModalKey = 'pollModal' | 'musicPicker' | 'mapModal' | 'safeLinkModalUrl' | 'autoDeleteTimerModal'
-  | 'botCreationModal' | 'settingsConfirmation' | 'mediaAccessModal' | 'joinGroupCallModal';
+  | 'botCreationModal' | 'settingsConfirmation' | 'mediaAccessModal' | 'joinGroupCallModal'
+  | 'paidMessageConfirmModal';
 type LegacyModalKey = Exclude<ModalKey, WrappedModalKey>;
 
 type ModalStateProps = {
@@ -343,6 +346,7 @@ const WRAPPED_MODALS: WrappedModalRegistry = {
   settingsConfirmation: SettingsConfirmationModal,
   mediaAccessModal: MediaAccessModal,
   joinGroupCallModal: JoinGroupCallModal,
+  paidMessageConfirmModal: PaidMessageConfirmModal,
 };
 
 const LEGACY_MODAL_KEYS = Object.keys(LEGACY_MODALS) as LegacyModalKey[];

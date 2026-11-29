@@ -429,6 +429,11 @@ export type TabState = {
   };
 
   paymentMessageConfirmDialogKey?: string;
+  paidMessageConfirmModal?: {
+    chatId: string;
+    messagePriceInStars: number;
+    messagesCount: number;
+  };
 
   storyViewer: {
     isRibbonShown?: boolean;
@@ -527,7 +532,6 @@ export type TabState = {
     messageIds?: number[];
     storyId?: number;
     audioItem?: PlaybackItemRef;
-    audioPendingSend?: { toChatId: string; toThreadId?: ThreadId; stars: number };
     toChatId?: string;
     toThreadId?: ThreadId;
     withMyScore?: boolean;

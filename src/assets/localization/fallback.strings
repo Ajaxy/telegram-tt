@@ -2599,6 +2599,7 @@
 "ActionPaidOneMessageOutgoing" = "You paid {amount} to send a message";
 "ActionPaidOneMessageIncoming" = "{user} paid {amount} to send a message";
 "PaneMessagePaidMessageCharge" = "{peer} must pay {amount} for each message to you.";
+"PaidMessagePriceChanged" = "The fee for messages has changed. Please try again.";
 "ConfirmRemoveMessageFee" = "Yes";
 "ConfirmDialogMessageRemoveFee" = "Are you sure you want to allow **{peer}** to message you for free?";
 "ConfirmDialogRemoveFeeRefundStars" = "Refund already paid **{amount}**";

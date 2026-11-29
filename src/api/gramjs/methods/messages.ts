@@ -135,7 +135,7 @@ import { processMessageAndUpdateThreadInfo } from '../updates/entityProcessor';
 import { processAffectedHistory, updateChannelState } from '../updates/updateManager';
 import { requestChatUpdate } from './chats';
 import {
-  handleGramJsUpdate, invokeRequest, invokeRequestBeacon, repairFileReference,
+  dispatchErrorUpdate, handleGramJsUpdate, invokeRequest, invokeRequestBeacon, repairFileReference,
 } from './client';
 
 const FAST_SEND_TIMEOUT = 1000;
@@ -992,7 +992,7 @@ function sendGroupedMedia(
     delete groupedUploads[groupedId];
     const count = Object.values(singleMediaByIndex).length;
 
-    const update = await invokeRequest(new GramJs.messages.SendMultiMedia({
+    const request = new GramJs.messages.SendMultiMedia({
       clearDraft: true,
       peer: buildInputPeer(chat.id, chat.accessHash),
       multiMedia: Object.values(singleMediaByIndex), // Object keys are usually ordered
@@ -1003,14 +1003,26 @@ function sendGroupedMedia(
       ...(sendAs && { sendAs: buildInputPeer(sendAs.id, sendAs.accessHash) }),
       ...(messagePriceInStars && { allowPaidStars: BigInt(messagePriceInStars * count) }),
       ...(suggestedPostInfo && { suggestedPost: buildInputSuggestedPost(suggestedPostInfo) }),
-    }), {
-      shouldIgnoreUpdates: true,
     });
 
-    if (!update) return;
+    try {
+      const update = await invokeRequest(request, {
+        shouldThrow: true,
+        shouldIgnoreUpdates: true,
+      });
 
-    Object.values(cancelSendingStatusTimeouts).forEach((cancel) => cancel());
-    handleMultipleLocalMessagesUpdate(localMessages, update);
+      Object.values(cancelSendingStatusTimeouts).forEach((cancel) => cancel());
+      if (update) handleMultipleLocalMessagesUpdate(localMessages, update);
+    } catch (error: any) {
+      Object.values(cancelSendingStatusTimeouts).forEach((cancel) => cancel());
+      dispatchErrorUpdate(error, request);
+
+      if (error.errorMessage === 'PRIVACY_PREMIUM_REQUIRED') {
+        sendApiUpdate({ '@type': 'updateRequestUserUpdate', id: chat.id });
+      }
+
+      Object.values(localMessages).forEach((message) => markMessageAsFailed(message, error));
+    }
   })();
 
   return mediaQueue;
@@ -2415,7 +2427,7 @@ export async function forwardApiMessages(params: ForwardMessagesParams) {
         '@type': localMessage.isScheduled ? 'updateScheduledMessageSendFailed' : 'updateMessageSendFailed',
         chatId: toChat.id,
         localId: localMessage.id,
-        error: error.errorMessage,
+        error: buildApiError(error).message,
       });
     });
   }

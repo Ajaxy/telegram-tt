@@ -215,8 +215,10 @@ const PollModal = ({
     shouldAutoApprove,
     setAutoApprove,
     handleWithConfirmation,
+    cancelWaitingForStars,
   } = usePaidMessageConfirmation(
     PAYMENT_DIALOG_KEY,
+    modal.chatId,
     paidMessagesStars || 0,
     isStarsBalanceModalOpen,
     starsBalance,
@@ -322,6 +324,7 @@ const PollModal = ({
   };
 
   const handleClose = useLastCallback(() => {
+    cancelWaitingForStars();
     closePollModal();
   });
 
@@ -555,6 +558,7 @@ const PollModal = ({
       messageList,
       text: description,
       poll,
+      confirmedStars: paidMessagesStars || 0,
       isSilent: scheduledAt ? undefined : (isSilent || isSilentPosting),
       scheduledAt,
       scheduleRepeatPeriod,

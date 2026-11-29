@@ -1,5 +1,6 @@
 import type { InlineBotSettings, ThreadId } from '../../../types';
 import type { WebApp } from '../../../types/webapp';
+import type { RequiredGlobalActions } from '../../index';
 import type {
   ActionReturnType, GlobalState, TabArgs,
 } from '../../types';
@@ -16,7 +17,7 @@ import { BOT_FATHER_USERNAME, GENERAL_REFETCH_INTERVAL } from '../../../config';
 import { copyTextToClipboard } from '../../../util/clipboard';
 import { getUsernameFromDeepLink } from '../../../util/deepLinkParser';
 import { getCurrentTabId } from '../../../util/establishMultitabRole';
-import { pick } from '../../../util/iteratees.ts';
+import { omit, pick } from '../../../util/iteratees.ts';
 import { type AdvancedLangFnParameters, getTranslationFn } from '../../../util/localization';
 import { formatStarsAsText } from '../../../util/localization/format';
 import requestActionTimeout from '../../../util/requestActionTimeout';
@@ -79,7 +80,9 @@ import {
 import { selectCurrentLimit, selectPremiumLimit } from '../../selectors/limits';
 import { selectDraft, selectThreadIdFromMessage } from '../../selectors/threads.ts';
 import { fetchChatByUsername } from './chats';
-import { getPeerStarsForMessage, sendEphemeralMessages } from './messages';
+import {
+  getPeerStarsForMessage, getStarsToPay, handlePaidMessageSendError, sendEphemeralMessages,
+} from './messages';
 
 import { getIsWebAppsFullscreenSupported } from '../../../hooks/useAppLayout';
 
@@ -482,10 +485,11 @@ addActionHandler('switchBotInline', (global, actions, payload): ActionReturnType
 
 addActionHandler('sendInlineBotApiResult', async (global, actions, payload): Promise<void> => {
   const {
-    chat, id, queryId, replyInfo, sendAs, isSilent, scheduledAt, allowPaidStars,
+    chat, id, queryId, replyInfo, sendAs, isSilent, scheduledAt, allowPaidStars, webAppKey,
+    tabId = getCurrentTabId(),
   } = payload;
 
-  await callApi('sendInlineBotResult', {
+  const result = await callApi('sendInlineBotResult', {
     chat,
     resultId: id,
     queryId,
@@ -495,13 +499,37 @@ addActionHandler('sendInlineBotApiResult', async (global, actions, payload): Pro
     scheduleDate: scheduledAt,
     allowPaidStars,
   });
+  const isSent = Boolean(result?.isSent);
 
-  if (allowPaidStars) actions.loadStarStatus();
+  reportPreparedMessageResult(actions, webAppKey, isSent, tabId);
+
+  if (!isSent) {
+    global = getGlobal();
+    if (result?.error) handlePaidMessageSendError(global, actions, chat.id, result.error);
+    return;
+  }
+
+  if (!allowPaidStars) return;
+
+  actions.loadStarStatus();
+
+  actions.showNotification({
+    localId: queryId,
+    title: { key: 'MessageSentPaidToastTitle', variables: { count: 1 }, options: { pluralValue: 1 } },
+    message: {
+      key: 'MessageSentPaidToastText', variables: { amount: formatStarsAsText(getTranslationFn(), allowPaidStars) },
+    },
+
+    icon: 'star',
+    shouldUseCustomIcon: true,
+    type: 'paidMessage',
+    tabId,
+  });
 });
 
 addActionHandler('sendInlineBotResult', async (global, actions, payload): Promise<void> => {
   const {
-    id, queryId, isSilent, scheduledAt, threadId, chatId,
+    id, queryId, isSilent, scheduledAt, threadId, chatId, confirmedStars, webAppKey,
     tabId = getCurrentTabId(),
   } = payload;
   if (!id) {
@@ -510,15 +538,31 @@ addActionHandler('sendInlineBotResult', async (global, actions, payload): Promis
 
   const chat = selectChat(global, chatId)!;
   const draftReplyInfo = selectDraft(global, chatId, threadId)?.replyInfo;
-  if (draftReplyInfo?.type === 'ephemeral') return;
+  const replyInfo = draftReplyInfo?.type !== 'ephemeral'
+    ? selectMessageReplyInfo(global, chatId, threadId, draftReplyInfo)
+    : undefined;
+  if (draftReplyInfo?.type === 'ephemeral' || replyInfo?.type === 'ephemeral') {
+    reportPreparedMessageResult(actions, webAppKey, false, tabId);
+    return;
+  }
 
-  const replyInfo = selectMessageReplyInfo(global, chatId, threadId, draftReplyInfo);
-  if (replyInfo?.type === 'ephemeral') return;
+  const peerStars = await getPeerStarsForMessage(global, chatId);
+  if (peerStars && confirmedStars === undefined) {
+    actions.requestPaidMessageConfirmation({
+      chatId,
+      messagePriceInStars: peerStars,
+      messagesCount: 1,
+      onConfirm: { action: 'sendInlineBotResult', payload: omit(payload, ['tabId', 'confirmedStars']) },
+      tabId,
+    });
+    return;
+  }
+
+  const starsForOneMessage = getStarsToPay(peerStars, confirmedStars);
 
   actions.resetDraftReplyInfo({ chatId, threadId });
   actions.clearWebPagePreview({ chatId, threadId });
 
-  const starsForOneMessage = await getPeerStarsForMessage(global, chatId);
   const params = {
     chat,
     id,
@@ -528,31 +572,15 @@ addActionHandler('sendInlineBotResult', async (global, actions, payload): Promis
     isSilent,
     scheduledAt,
     allowPaidStars: starsForOneMessage,
+    webAppKey,
+    tabId,
   };
 
   if (!scheduledAt) {
     actions.animateMessageSending({ chatId, threadId, tabId });
   }
 
-  if (!starsForOneMessage) {
-    actions.sendInlineBotApiResult(params);
-    return;
-  }
-
-  actions.sendInlineBotApiResult({ ...params });
-
-  actions.showNotification({
-    localId: queryId,
-    title: { key: 'MessageSentPaidToastTitle', variables: { count: 1 }, options: { pluralValue: 1 } },
-    message: {
-      key: 'MessageSentPaidToastText', variables: { amount: formatStarsAsText(getTranslationFn(), starsForOneMessage) },
-    },
-
-    icon: 'star',
-    shouldUseCustomIcon: true,
-    type: 'paidMessage',
-    tabId,
-  });
+  actions.sendInlineBotApiResult(params);
 });
 
 addActionHandler('resetInlineBot', (global, actions, payload): ActionReturnType => {
@@ -1600,6 +1628,20 @@ async function searchInlineBot<T extends GlobalState>(global: T, {
   }, tabId);
 
   setGlobal(global);
+}
+
+function reportPreparedMessageResult(
+  actions: RequiredGlobalActions, webAppKey: string | undefined, isSent: boolean, tabId: number,
+) {
+  if (!webAppKey) return;
+
+  actions.sendWebAppEvent({
+    webAppKey,
+    event: isSent
+      ? { eventType: 'prepared_message_sent' }
+      : { eventType: 'prepared_message_failed', eventData: { error: 'MESSAGE_SEND_FAILED' } },
+    tabId,
+  });
 }
 
 async function sendBotCommand(

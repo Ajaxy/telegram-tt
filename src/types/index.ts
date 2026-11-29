@@ -122,6 +122,7 @@ export type ThreadId = string | number;
 export type ForwardTarget = {
   chatId: string;
   topicId?: number;
+  confirmedStars?: number;
 };
 
 export type ThemeKey = 'light' | 'dark';

@@ -81,6 +81,7 @@
     "account.deletePasskey",
     "users.getUsers",
     "users.getFullUser",
+    "users.getRequirementsToContact",
     "users.getSavedMusic",
     "users.getSavedMusicByID",
     "users.suggestBirthday",

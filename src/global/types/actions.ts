@@ -27,6 +27,7 @@ import type {
   ApiInputMessageReplyInfo,
   ApiInputRichMessage,
   ApiInputSavedStarGift,
+  ApiInputStoryReplyInfo,
   ApiInputSuggestedPostInfo,
   ApiKeyboardButton,
   ApiLanguage,
@@ -589,7 +590,12 @@ export interface ActionPayloads {
     chatId?: string;
     messageIds?: number[];
   } | undefined;
-  sendMessage: Partial<SendMessageParams> & WithTabId;
+  sendMessage: Partial<SendMessageParams> & {
+    confirmedStars?: number;
+    storyReplyInfo?: ApiInputStoryReplyInfo;
+    shouldSendForwards?: true;
+    noCurrentStoryReply?: true;
+  } & WithTabId;
   sendMessages: {
     sendParams: SendMessageParams[];
   };
@@ -2575,7 +2581,6 @@ export interface ActionPayloads {
     toChatId: string;
   } & WithTabId;
   forwardAudio: { toChatId: string; toThreadId?: ThreadId; confirmedStars?: number } & WithTabId;
-  clearAudioPendingSend: WithTabId | undefined;
   sendAudioToSavedMessages: { audio: ApiAudio } & WithTabId;
 
   // GIFs
@@ -2694,7 +2699,8 @@ export interface ActionPayloads {
     threadId: ThreadId;
     isSilent?: boolean;
     scheduledAt?: number;
-    paidMessagesStars?: number;
+    confirmedStars?: number;
+    webAppKey?: string;
   } & WithTabId;
   sendInlineBotApiResult: {
     chat: ApiChat;
@@ -2706,7 +2712,8 @@ export interface ActionPayloads {
     isSilent?: boolean;
     scheduledAt?: number;
     allowPaidStars?: number;
-  };
+    webAppKey?: string;
+  } & WithTabId;
   resetInlineBot: {
     username: string;
     force?: boolean;
@@ -3788,6 +3795,14 @@ export interface ActionPayloads {
 
   openPaymentMessageConfirmDialogOpen: { dialogKey: string } & WithTabId;
   closePaymentMessageConfirmDialogOpen: WithTabId | undefined;
+  requestPaidMessageConfirmation: {
+    chatId: string;
+    messagePriceInStars: number;
+    messagesCount: number;
+    onConfirm: PaidMessageAction;
+  } & WithTabId;
+  sendConfirmedPaidMessage: WithTabId | undefined;
+  closePaidMessageConfirmModal: WithTabId | undefined;
   openPriceConfirmModal: {
     originalAmount: ApiTypeCurrencyAmount;
     newAmount: ApiTypeCurrencyAmount;
@@ -3943,4 +3958,8 @@ export type CallbackAction = Values<{
     action: ActionName;
     payload: (ActionPayloads)[ActionName];
   }
+}>;
+
+export type PaidMessageAction = Extract<CallbackAction, {
+  action: 'sendMessage' | 'sendInlineBotResult' | 'forwardAudio';
 }>;

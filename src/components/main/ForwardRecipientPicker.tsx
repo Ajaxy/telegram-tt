@@ -3,7 +3,7 @@ import {
 } from '../../lib/teact/teact';
 import { getActions, getGlobal, withGlobal } from '../../global';
 
-import type { TabState } from '../../global/types';
+import type { GlobalState } from '../../global/types';
 import type { ForwardTarget, ThreadId } from '../../types';
 import type { ChatSelectionKey } from '../../util/keys/chatSelectionKey';
 
@@ -12,6 +12,7 @@ import {
   selectCanCopyMessageLink,
   selectChat,
   selectChatMessages,
+  selectIsPeerPaidMessagesStarsUnknown,
   selectPeerPaidMessagesStars,
   selectTabState,
   selectUser,
@@ -21,11 +22,13 @@ import captureKeyboardListeners from '../../util/captureKeyboardListeners';
 import { isUserId } from '../../util/entities/ids';
 import { formatStarsAsIcon, formatStarsAsText } from '../../util/localization/format';
 
+import { useShallowSelector } from '../../hooks/data/useSelector';
 import useFlag from '../../hooks/useFlag';
 import useFrozenProps from '../../hooks/useFrozenProps';
 import useLang from '../../hooks/useLang';
 import useLastCallback from '../../hooks/useLastCallback';
 import usePreviousDeprecated from '../../hooks/usePreviousDeprecated';
+import useWaitForPaidMessagesStars from '../middle/composer/hooks/useWaitForPaidMessagesStars';
 
 import AnimatedCounter from '../common/AnimatedCounter';
 import Icon from '../common/icons/Icon';
@@ -49,7 +52,6 @@ interface StateProps {
   fromChatId?: string;
   forwardMessageIds?: number[];
   shouldPaidMessageAutoApprove?: boolean;
-  audioPendingSend?: TabState['forwardMessages']['audioPendingSend'];
 }
 
 const ForwardRecipientPicker = ({
@@ -61,7 +63,6 @@ const ForwardRecipientPicker = ({
   fromChatId,
   forwardMessageIds,
   shouldPaidMessageAutoApprove,
-  audioPendingSend,
 }: OwnProps & StateProps) => {
   const {
     openChatOrTopicWithReplyInDraft,
@@ -75,7 +76,7 @@ const ForwardRecipientPicker = ({
     copyMessageLink,
     openStarsBalanceModal,
     setPaidMessageAutoApprove,
-    clearAudioPendingSend,
+    loadFullUser,
   } = getActions();
 
   const lang = useLang();
@@ -86,32 +87,36 @@ const ForwardRecipientPicker = ({
   const [caption, setCaption] = useState('');
   const [isPaymentConfirmOpen, openPaymentConfirm, closePaymentConfirm] = useFlag();
   const [shouldAutoApprove, setShouldAutoApprove] = useState(shouldPaidMessageAutoApprove);
-  const [pendingMusicTarget, setPendingMusicTarget] = useState<
-  { recipientId: string; threadId?: ThreadId; stars: number } | undefined
-  >();
 
   const isMultiSelect = isForwarding && !isStory && !isAudioTrack;
   const messageCount = forwardMessageIds?.length || 0;
 
-  const paidChatsInfo = useMemo(() => {
-    if (!selectedIds.length) return { paidChatsCount: 0, totalStars: 0, totalMessages: 0 };
+  const paidStarsSelector = useMemo(() => (global: GlobalState) => (
+    selectedIds.map(({ peerId }) => selectPeerPaidMessagesStars(global, peerId))
+  ), [selectedIds]);
+  const selectedPaidStars = useShallowSelector(paidStarsSelector);
 
-    const global = getGlobal();
-    const paidChatIds = new Set<string>();
+  const selectedPeerIds = useMemo(() => selectedIds.map(({ peerId }) => peerId), [selectedIds]);
+  const { isWaitingForStars, runWithKnownStars, cancelWaitingForStars } = useWaitForPaidMessagesStars(selectedPeerIds);
+
+  const paidChatsInfo = useMemo(() => {
+    const starsByChatId: Record<string, number> = {};
     let totalStars = 0;
-    const hasCaption = caption.trim().length > 0;
+    const hasCaption = selectedIds.length > 1 && caption.trim().length > 0;
     const totalMessages = messageCount + (hasCaption ? 1 : 0);
 
-    for (const { peerId: chatId } of selectedIds) {
-      const paidStars = selectPeerPaidMessagesStars(global, chatId);
+    selectedIds.forEach(({ peerId: chatId }, i) => {
+      const paidStars = selectedPaidStars[i];
       if (paidStars) {
-        paidChatIds.add(chatId);
+        starsByChatId[chatId] = paidStars;
         totalStars += paidStars * totalMessages;
       }
-    }
+    });
 
-    return { paidChatsCount: paidChatIds.size, totalStars, totalMessages };
-  }, [selectedIds, messageCount, caption]);
+    return {
+      paidChatsCount: Object.keys(starsByChatId).length, totalStars, totalMessages, starsByChatId,
+    };
+  }, [selectedIds, selectedPaidStars, messageCount, caption]);
 
   const canCopyLink = useMemo(() => {
     if (!fromChatId || forwardMessageIds?.length !== 1) return false;
@@ -134,7 +139,6 @@ const ForwardRecipientPicker = ({
     if (!isOpen) {
       setSelectedIds([]);
       setCaption('');
-      setPendingMusicTarget(undefined);
     }
   }, [isOpen]);
 
@@ -152,26 +156,10 @@ const ForwardRecipientPicker = ({
     });
   });
 
-  const sendAudio = useLastCallback((recipientId: string, threadId?: ThreadId, confirmedStars?: number) => {
-    forwardAudio({ toChatId: recipientId, toThreadId: threadId, confirmedStars });
-  });
-
-  useEffect(() => {
-    if (!audioPendingSend) return;
-
-    setPendingMusicTarget({
-      recipientId: audioPendingSend.toChatId,
-      threadId: audioPendingSend.toThreadId,
-      stars: audioPendingSend.stars,
-    });
-    clearAudioPendingSend();
-    openPaymentConfirm();
-  }, [audioPendingSend]);
-
   const handleSelectRecipient = useCallback((recipientId: string, threadId?: ThreadId) => {
     const isSelf = recipientId === currentUserId;
     if (isAudioTrack) {
-      sendAudio(recipientId, threadId);
+      forwardAudio({ toChatId: recipientId, toThreadId: threadId });
       return;
     }
 
@@ -220,11 +208,19 @@ const ForwardRecipientPicker = ({
   }, [currentUserId, isStory, isAudioTrack, lang, isForwarding]);
 
   const handleClose = useCallback(() => {
+    cancelWaitingForStars();
     exitForwardMode();
-  }, [exitForwardMode]);
+  }, [exitForwardMode, cancelWaitingForStars]);
 
   const handleSelectedIdsChange = useLastCallback((ids: ChatSelectionKey[]) => {
     setSelectedIds(ids);
+
+    const global = getGlobal();
+    ids.forEach(({ peerId }) => {
+      if (selectIsPeerPaidMessagesStarsUnknown(global, peerId)) {
+        loadFullUser({ userId: peerId });
+      }
+    });
   });
 
   const handleCopyLink = useLastCallback(() => {
@@ -250,6 +246,10 @@ const ForwardRecipientPicker = ({
       return;
     }
 
+    runWithKnownStars(confirmForwardToMultiple);
+  });
+
+  const confirmForwardToMultiple = useLastCallback(() => {
     if (paidChatsInfo.totalStars > 0 && !shouldPaidMessageAutoApprove) {
       openPaymentConfirm();
       return;
@@ -300,26 +300,13 @@ const ForwardRecipientPicker = ({
     const targets: ForwardTarget[] = selectedIds.map(({ peerId, topicId }) => ({
       chatId: peerId,
       topicId,
+      confirmedStars: paidChatsInfo.starsByChatId[peerId],
     }));
-    forwardToMultipleChats({ targets, comment: caption || undefined });
-
-    showNotification({
-      message: {
-        key: 'FwdMessagesToChats',
-        variables: { count: selectedIds.length },
-        options: {
-          pluralValue: selectedIds.length,
-          withNodes: true,
-          withMarkdown: true,
-          renderTextFilters: ['br', 'links'],
-        },
-      },
-    });
-    exitForwardMode();
+    forwardToMultipleChats({ targets, comment: caption.trim() || undefined });
   });
 
   const handlePaymentConfirm = useLastCallback(() => {
-    const totalStars = pendingMusicTarget?.stars ?? paidChatsInfo.totalStars;
+    const { totalStars } = paidChatsInfo;
     const starsBalance = getGlobal().stars?.balance?.amount || 0;
 
     if (totalStars > starsBalance) {
@@ -336,20 +323,9 @@ const ForwardRecipientPicker = ({
       setPaidMessageAutoApprove();
     }
 
-    if (pendingMusicTarget) {
-      sendAudio(pendingMusicTarget.recipientId, pendingMusicTarget.threadId, pendingMusicTarget.stars);
-      setPendingMusicTarget(undefined);
-      return;
-    }
-
-    if (isAudioTrack || !selectedIds.length) return;
+    if (!selectedIds.length) return;
 
     executeForward();
-  });
-
-  const handlePaymentClose = useLastCallback(() => {
-    closePaymentConfirm();
-    setPendingMusicTarget(undefined);
   });
 
   const viewportFooter = useMemo(() => (
@@ -407,6 +383,7 @@ const ForwardRecipientPicker = ({
           <Button
             className="picker-send-button"
             color="primary"
+            disabled={isWaitingForStars}
             onClick={handleForwardToMultiple}
             ariaLabel={lang('Forward')}
           >
@@ -432,15 +409,15 @@ const ForwardRecipientPicker = ({
       </div>
     );
   }, [isForwarding, isStory, selectedCount, showComposer, caption, canCopyLink, displayedTotalStars,
-    paidChatsInfo, handleForwardToMultiple, handleCopyLink, lang]);
+    paidChatsInfo, isWaitingForStars, handleForwardToMultiple, handleCopyLink, lang]);
 
   if (!isOpen && !isShown) {
     return undefined;
   }
 
-  const confirmTotalStars = pendingMusicTarget?.stars ?? paidChatsInfo.totalStars;
-  const confirmChatsCount = pendingMusicTarget ? 1 : paidChatsInfo.paidChatsCount;
-  const confirmMessagesCount = pendingMusicTarget ? 1 : paidChatsInfo.totalMessages;
+  const {
+    totalStars: confirmTotalStars, paidChatsCount: confirmChatsCount, totalMessages: confirmMessagesCount,
+  } = paidChatsInfo;
 
   const confirmPaymentMessage = confirmTotalStars > 0 ? lang(
     'ForwardPaidChatsConfirmation',
@@ -489,7 +466,7 @@ const ForwardRecipientPicker = ({
         title={lang('TitleConfirmPayment')}
         confirmLabel={confirmLabel}
         isOpen={isPaymentConfirmOpen}
-        onClose={handlePaymentClose}
+        onClose={closePaymentConfirm}
         confirmHandler={handlePaymentConfirm}
       >
         {confirmPaymentMessage}
@@ -517,6 +494,5 @@ export default memo(withGlobal<OwnProps>((global): Complete<StateProps> => {
     fromChatId,
     forwardMessageIds: messageIds,
     shouldPaidMessageAutoApprove: global.settings.byKey.shouldPaidMessageAutoApprove,
-    audioPendingSend: selectTabState(global).forwardMessages.audioPendingSend,
   };
 })(ForwardRecipientPicker));

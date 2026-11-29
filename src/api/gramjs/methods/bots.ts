@@ -44,9 +44,11 @@ import {
   addUserToLocalDb,
   addWebDocumentToLocalDb,
 } from '../helpers/localDb';
-import { checkErrorType, deserializeBytes, wrapError } from '../helpers/misc';
+import {
+  buildApiError, checkErrorType, deserializeBytes, wrapError,
+} from '../helpers/misc';
 import { sendApiUpdate } from '../updates/apiUpdateEmitter';
-import { invokeRequest } from './client';
+import { dispatchErrorUpdate, invokeRequest } from './client';
 import { returnTonConnectOauthSession, takeTonConnectOauthSession } from './tonConnect';
 
 const BOT_USERNAME_ERRORS = new Set(['USERNAME_OCCUPIED', 'USERNAME_INVALID', 'USERNAME_SUFFIX_MISSING']);
@@ -126,8 +128,7 @@ export async function sendInlineBotResult({
   allowPaidStars?: number;
 }) {
   const randomId = generateRandomBigInt();
-
-  await invokeRequest(new GramJs.messages.SendInlineBotResult({
+  const request = new GramJs.messages.SendInlineBotResult({
     clearDraft: true,
     randomId,
     queryId: BigInt(queryId),
@@ -138,7 +139,15 @@ export async function sendInlineBotResult({
     ...(isSilent && { silent: true }),
     ...(sendAs && { sendAs: buildInputPeer(sendAs.id, sendAs.accessHash) }),
     ...(allowPaidStars && { allowPaidStars: BigInt(allowPaidStars) }),
-  }));
+  });
+
+  try {
+    await invokeRequest(request, { shouldThrow: true });
+    return { isSent: true };
+  } catch (err) {
+    dispatchErrorUpdate(err as Error, request);
+    return { isSent: false, error: buildApiError(err as Error).message };
+  }
 }
 
 export async function startBot({

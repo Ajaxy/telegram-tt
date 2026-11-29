@@ -34,4 +34,5 @@ export { default as GiftDescriptionRemoveModal } from '../components/modals/gift
 export { default as GiftOfferAcceptModal } from '../components/modals/gift/offer/GiftOfferAcceptModal';
 export { default as ChatRefundModal } from '../components/modals/stars/chatRefund/ChatRefundModal';
 export { default as PriceConfirmModal } from '../components/modals/priceConfirm/PriceConfirmModal';
+export { default as PaidMessageConfirmModal } from '../components/modals/paidMessageConfirm/PaidMessageConfirmModal';
 export { default as ActiveGiftAuctionsModal } from '../components/modals/gift/auction/ActiveGiftAuctionsModal';

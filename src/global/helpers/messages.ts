@@ -688,3 +688,17 @@ export function prepareMessageReplyInfo(
     replyToTopId: additionalReplyInfo?.replyToTopId || (!isMainThread ? Number(threadId) : undefined),
   };
 }
+
+export function getOutgoingMessagesCount({
+  attachmentsCount = 0, hasText, isGrouped, forwardedCount = 0,
+}: {
+  attachmentsCount?: number;
+  hasText?: boolean;
+  isGrouped?: boolean;
+  forwardedCount?: number;
+}) {
+  if (!forwardedCount && attachmentsCount <= 1) return 1;
+
+  const hasSeparateText = hasText && !(isGrouped && attachmentsCount);
+  return forwardedCount + attachmentsCount + (hasSeparateText ? 1 : 0);
+}

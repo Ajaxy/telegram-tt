@@ -79,6 +79,7 @@ const FOCUS_NO_HIGHLIGHT_DURATION = SCROLL_MAX_DURATION + ANIMATION_END_DELAY;
 const POLL_RESULT_OPEN_DELAY_MS = 450;
 const SERVICE_NOTIFICATIONS_MAX_AMOUNT = 1e3;
 
+const sharePreparedMessageRecipientRequests = new Map<number, symbol>();
 let blurTimeout: number | undefined;
 
 addActionHandler('setMessageWidgetStorage', (global, actions, payload): ActionReturnType => {
@@ -748,13 +749,6 @@ addActionHandler('setForwardNoCaptions', (global, actions, payload): ActionRetur
   }, tabId);
 });
 
-addActionHandler('clearAudioPendingSend', (global, actions, payload): ActionReturnType => {
-  const { tabId = getCurrentTabId() } = payload || {};
-  const { audioPendingSend, ...forwardMessages } = selectTabState(global, tabId).forwardMessages;
-
-  return updateTabState(global, { forwardMessages }, tabId);
-});
-
 addActionHandler('exitForwardMode', (global, actions, payload): ActionReturnType => {
   const { tabId = getCurrentTabId() } = payload || {};
 
@@ -1304,16 +1298,17 @@ addActionHandler('closeSharePreparedMessageModal', (global, actions, payload): A
 
 addActionHandler('updateSharePreparedMessageModalSendArgs', async (global, actions, payload): Promise<void> => {
   const { args, tabId = getCurrentTabId() } = payload || {};
-  const tabState = selectTabState(global, tabId);
+  const modal = selectTabState(global, tabId).sharePreparedMessageModal;
 
-  if (!tabState.sharePreparedMessageModal) {
+  if (!modal) {
     return;
   }
 
   if (!args) {
+    sharePreparedMessageRecipientRequests.delete(tabId);
     global = updateTabState(global, {
       sharePreparedMessageModal: {
-        ...tabState.sharePreparedMessageModal,
+        ...modal,
         pendingSendArgs: undefined,
       },
     }, tabId);
@@ -1321,12 +1316,21 @@ addActionHandler('updateSharePreparedMessageModalSendArgs', async (global, actio
     return;
   }
 
+  const request = Symbol('sharePreparedMessageRecipient');
+  sharePreparedMessageRecipientRequests.set(tabId, request);
+
   const starsForSendMessage = await getPeerStarsForMessage(global, args.peerId);
 
   global = getGlobal();
+  if (sharePreparedMessageRecipientRequests.get(tabId) !== request
+    || selectTabState(global, tabId).sharePreparedMessageModal !== modal) {
+    return;
+  }
+  sharePreparedMessageRecipientRequests.delete(tabId);
+
   global = updateTabState(global, {
     sharePreparedMessageModal: {
-      ...tabState.sharePreparedMessageModal,
+      ...modal,
       pendingSendArgs: {
         peerId: args.peerId,
         threadId: args.threadId,

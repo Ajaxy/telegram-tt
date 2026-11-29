@@ -139,8 +139,10 @@ const MusicPickerModal = ({
     shouldAutoApprove,
     setAutoApprove,
     handleWithConfirmation,
+    cancelWaitingForStars,
   } = usePaidMessageConfirmation(
     PAYMENT_DIALOG_KEY,
+    modal.chatId,
     paidMessagesStars || 0,
     isStarsBalanceModalOpen,
     starsBalance,
@@ -306,6 +308,7 @@ const MusicPickerModal = ({
     sendMessage({
       messageList,
       audio,
+      confirmedStars: paidMessagesStars || 0,
       attachments: attachment && [attachment],
       isSilent: scheduledAt ? undefined : isSilentPosting,
       scheduledAt,
@@ -322,6 +325,11 @@ const MusicPickerModal = ({
     }
 
     handleWithConfirmation(submitContent, content);
+  });
+
+  const handleClose = useLastCallback(() => {
+    cancelWaitingForStars();
+    closeMusicPicker();
   });
 
   const insertToRichInput = useLastCallback((media: RichInputMedia) => {
@@ -503,7 +511,7 @@ const MusicPickerModal = ({
     <>
       <Modal
         isOpen={isOpen}
-        onClose={closeMusicPicker}
+        onClose={handleClose}
         header={header}
         ariaLabel={lang('AttachMusic')}
         width="slim"
