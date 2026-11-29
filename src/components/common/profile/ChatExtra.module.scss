@@ -52,6 +52,7 @@
 
 .botVerificationSection {
   padding-inline: 1.25rem;
+  overflow-wrap: anywhere;
 
   @include mixins.with-vt-type('chatExtra');
 }

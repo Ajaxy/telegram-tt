@@ -714,7 +714,7 @@ const ChatExtra = ({
               documentId={botVerification.iconId}
               size={BOT_VERIFICATION_ICON_SIZE}
             />
-            {botVerification.description}
+            {renderText(botVerification.description, ['links', 'emoji'])}
           </div>
         )}
       </Island>

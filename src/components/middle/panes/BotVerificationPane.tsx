@@ -7,6 +7,7 @@ import type { ApiBotVerification } from '../../../api/types';
 import {
   selectPeerFullInfo,
 } from '../../../global/selectors';
+import renderText from '../../common/helpers/renderText';
 
 import useFrozenProps from '../../../hooks/useFrozenProps';
 import useLastCallback from '../../../hooks/useLastCallback';
@@ -68,7 +69,7 @@ const BotVerificationPane: FC<OwnProps & StateProps> = ({
           size={BOT_VERIFICATION_ICON_SIZE}
         />
       </span>
-      {renderingBotVerification.description}
+      <span>{renderText(renderingBotVerification.description, ['links', 'emoji'])}</span>
     </div>
   );
 };
