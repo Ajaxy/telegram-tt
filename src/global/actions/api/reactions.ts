@@ -288,11 +288,10 @@ addActionHandler('addLocalPaidReaction', (global, actions, payload): ActionRetur
     return;
   }
 
-  const currentReactions = message.reactions?.results || [];
-  const newReactions = addPaidReaction(currentReactions, count, isPrivate, peerId);
+  const newReactions = addPaidReaction(message.reactions?.results || [], count, isPrivate, peerId);
   global = updateChatMessage(global, message.chatId, message.id, {
     reactions: {
-      ...currentReactions,
+      ...message.reactions,
       results: newReactions,
     },
   });
