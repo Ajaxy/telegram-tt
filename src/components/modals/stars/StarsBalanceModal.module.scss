@@ -2,6 +2,8 @@
 
 $header-title-scale: 0.75;
 $content-padding-bottom: 1rem;
+$withdraw-fade-duration: 0.15s;
+$withdraw-fade-in-delay: 0.3s;
 
 // The header and tab strips paint the panel color, so the panel stays opaque
 .dialog {
@@ -173,6 +175,34 @@ $content-padding-bottom: 1rem;
 
 .tonBalanceIsland {
   padding: 1rem;
+}
+
+.withdrawReveal {
+  display: grid;
+  grid-template-rows: 0fr;
+
+  visibility: hidden;
+  opacity: 0;
+
+  transition:
+    opacity $withdraw-fade-duration ease,
+    visibility $withdraw-fade-duration,
+    grid-template-rows var(--slide-transition) $withdraw-fade-duration;
+}
+
+.withdrawRevealOpen {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  opacity: 1;
+  transition:
+    grid-template-rows var(--slide-transition),
+    opacity $withdraw-fade-duration ease $withdraw-fade-in-delay,
+    visibility $withdraw-fade-duration;
+}
+
+.withdrawClip {
+  overflow: hidden;
+  min-height: 0;
 }
 
 .withdrawButton {

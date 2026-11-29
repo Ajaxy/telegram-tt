@@ -26,6 +26,7 @@ import useFlag from '../../../hooks/useFlag';
 import useLang from '../../../hooks/useLang';
 import useLastCallback from '../../../hooks/useLastCallback';
 
+import AnimatedCounter from '../../common/AnimatedCounter';
 import GramIcon from '../../common/icons/GramIcon';
 import Icon from '../../common/icons/Icon';
 import SafeLink from '../../common/SafeLink';
@@ -241,31 +242,31 @@ const StarsBalanceModal = ({
         <Island className={styles.tonBalanceIsland}>
           <div className={styles.tonBalance}>
             <GramIcon className={styles.tonIconBalance} />
-            {convertTonFromNanos(tonNanos)}
+            <AnimatedCounter text={convertTonFromNanos(tonNanos).toString()} />
           </div>
           {Boolean(tonUsdRate) && (
             <div className={styles.tonInUsd}>
-              {`≈ ${formatCurrencyAsString(
-                convertTonToUsd(tonNanos, tonUsdRate),
-                'USD',
-                lang.code,
-              )}`}
+              <AnimatedCounter
+                text={`≈ ${formatCurrencyAsString(convertTonToUsd(tonNanos, tonUsdRate), 'USD', lang.code)}`}
+              />
             </div>
           )}
-          {canWithdraw && (
-            <Button
-              pill
-              className={styles.withdrawButton}
-              onClick={handleWithdraw}
-            >
-              <span className={buildClassName(styles.withdrawLabel, isWithdrawalChecking && styles.withdrawHidden)}>
-                {lang('GramEarningsWithdraw')}
-              </span>
-              <div className={buildClassName(styles.withdrawSpinner, !isWithdrawalChecking && styles.withdrawHidden)}>
-                <Spinner color="white" />
-              </div>
-            </Button>
-          )}
+          <div className={buildClassName(styles.withdrawReveal, canWithdraw && styles.withdrawRevealOpen)}>
+            <div className={styles.withdrawClip}>
+              <Button
+                pill
+                className={styles.withdrawButton}
+                onClick={handleWithdraw}
+              >
+                <span className={buildClassName(styles.withdrawLabel, isWithdrawalChecking && styles.withdrawHidden)}>
+                  {lang('GramEarningsWithdraw')}
+                </span>
+                <div className={buildClassName(styles.withdrawSpinner, !isWithdrawalChecking && styles.withdrawHidden)}>
+                  <Spinner color="white" />
+                </div>
+              </Button>
+            </div>
+          </div>
         </Island>
       </>
     );
