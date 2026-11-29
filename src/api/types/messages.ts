@@ -1255,6 +1255,12 @@ export interface ApiTopicWithState {
   lastMessageId?: number;
 }
 
+export interface ApiChatTopicsState {
+  chatId: string;
+  topics: ApiTopicWithState[];
+  deletedTopicIds: number[];
+}
+
 export const MAIN_THREAD_ID = -1;
 
 // `Symbol` can not be transferred from worker

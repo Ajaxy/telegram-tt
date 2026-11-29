@@ -1,12 +1,13 @@
 import { Api as GramJs } from '../../../lib/gramjs';
 
 import type {
-  ApiChat, ApiMessagePoll, ApiThreadInfo, ApiUser,
+  ApiChat, ApiChatTopicsState, ApiMessagePoll, ApiThreadInfo, ApiUser,
   ApiWebPage,
 } from '../../types';
 
 import { buildCollectionByKey } from '../../../util/iteratees';
 import { buildApiChatFromPreview } from '../apiBuilders/chats';
+import { buildApiChatTopicsStates } from '../apiBuilders/forums';
 import { buildMessagePollFromMedia, buildWebPagesFromMedia } from '../apiBuilders/messageContent';
 import { buildApiThreadInfoFromMessage } from '../apiBuilders/messages';
 import { buildApiUser } from '../apiBuilders/users';
@@ -18,6 +19,7 @@ const TYPE_CHAT = new Set([
   'ChatEmpty', 'Chat', 'ChatForbidden', 'Channel', 'ChannelForbidden', 'Community', 'CommunityForbidden',
 ]);
 const TYPE_MESSAGE = new Set(['Message', 'MessageEmpty', 'MessageService']);
+const TYPE_TOPIC = new Set(['ForumTopic', 'ForumTopicDeleted']);
 
 export function processAndUpdateEntities(response?: GramJs.AnyRequest['__response']) {
   if (!response || typeof response !== 'object') return;
@@ -28,6 +30,7 @@ export function processAndUpdateEntities(response?: GramJs.AnyRequest['__respons
   const threadInfos: ApiThreadInfo[] | undefined = [];
   const polls: ApiMessagePoll[] | undefined = [];
   const webPages: ApiWebPage[] | undefined = [];
+  let topics: ApiChatTopicsState[] | undefined;
 
   if ('users' in response && Array.isArray(response.users) && TYPE_USER.has(response.users[0]?.className)) {
     const users = response.users.map((user: GramJs.TypeUser) => {
@@ -72,7 +75,17 @@ export function processAndUpdateEntities(response?: GramJs.AnyRequest['__respons
     });
   }
 
-  if (!userById && !chatById && !threadInfos?.length && !polls?.length && !webPages?.length) return;
+  if ('topics' in response && Array.isArray(response.topics) && TYPE_TOPIC.has(response.topics[0]?.className)) {
+    const messages: GramJs.TypeMessage[] = response instanceof GramJs.updates.Difference
+      || response instanceof GramJs.updates.DifferenceSlice || response instanceof GramJs.updates.ChannelDifference
+      ? response.newMessages
+      : 'messages' in response && Array.isArray(response.messages) ? response.messages : [];
+    topics = buildApiChatTopicsStates(response.topics, messages);
+  }
+
+  if (!userById && !chatById && !threadInfos?.length && !polls?.length && !webPages?.length && !topics?.length) {
+    return;
+  }
 
   sendImmediateApiUpdate({
     '@type': 'updateEntities',
@@ -81,6 +94,7 @@ export function processAndUpdateEntities(response?: GramJs.AnyRequest['__respons
     threadInfos: threadInfos?.length ? threadInfos : undefined,
     polls: polls?.length ? polls : undefined,
     webPages: webPages?.length ? webPages : undefined,
+    topics: topics?.length ? topics : undefined,
   });
 }
 

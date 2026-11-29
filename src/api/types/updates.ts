@@ -21,6 +21,7 @@ import type {
   ApiTypingStatus,
 } from './chats';
 import type {
+  ApiChatTopicsState,
   ApiFormattedText,
   ApiMediaExtendedPreview,
   ApiMessage,
@@ -1032,6 +1033,7 @@ export type ApiUpdateEntities = {
   threadInfos?: ApiThreadInfo[];
   polls?: ApiMessagePoll[];
   webPages?: ApiWebPage[];
+  topics?: ApiChatTopicsState[];
 };
 
 export type ApiUpdatePaidReactionPrivacy = {

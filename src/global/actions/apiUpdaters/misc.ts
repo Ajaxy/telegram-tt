@@ -14,6 +14,7 @@ import {
   removeBlockedUser,
   removePeerStory,
   replaceWebPage,
+  updateChatTopicsState,
   updateFullWebPage,
   updateLastReadStoryForPeer,
   updatePeerStory,
@@ -35,7 +36,7 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
   switch (update['@type']) {
     case 'updateEntities': {
       const {
-        users, chats, threadInfos, polls, webPages,
+        users, chats, threadInfos, polls, webPages, topics,
       } = update;
       if (users) global = addUsers(global, users);
       if (chats) global = addChats(global, chats);
@@ -61,6 +62,9 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
           }
         });
       }
+      topics?.forEach((topicsState) => {
+        global = updateChatTopicsState(global, topicsState);
+      });
       setGlobal(global);
       break;
     }

@@ -1,4 +1,4 @@
-import type { ApiTopic, ApiTopicWithState } from '../../api/types';
+import type { ApiChatTopicsState, ApiTopic, ApiTopicWithState } from '../../api/types';
 import type { TopicsInfo } from '../../types';
 import type { GlobalState } from '../types';
 
@@ -22,6 +22,7 @@ const SAFE_MIN_PROPERTIES: (keyof ApiTopic)[] = [
   'fromId',
   'isOwner',
   'isClosed',
+  'isHidden',
 ];
 
 export function updateTopicsInfo<T extends GlobalState>(
@@ -121,6 +122,19 @@ export function deleteTopic<T extends GlobalState>(
 
   global = updateTopicsInfo(global, chatId, {
     topicsById: omit(topics, [topicId]),
+  });
+
+  return global;
+}
+
+export function updateChatTopicsState<T extends GlobalState>(
+  global: T, { chatId, topics, deletedTopicIds }: ApiChatTopicsState,
+): T {
+  topics.forEach((topicWithState) => {
+    global = updateTopicWithState(global, chatId, topicWithState);
+  });
+  deletedTopicIds.forEach((topicId) => {
+    global = deleteTopic(global, chatId, topicId);
   });
 
   return global;
