@@ -8,6 +8,7 @@ import { defineConfig, loadEnv, normalizePath, type Plugin, type PluginOption, t
 import { type Target, viteStaticCopy } from 'vite-plugin-static-copy';
 import { watchAndRun } from 'vite-plugin-watch-and-run';
 
+import browserslistToEsbuild from './plugins/browserslistToEsbuild.ts';
 import buildGitInfoPlugin from './plugins/gitInfo.ts';
 import buildWebManifestPlugin from './plugins/webManifest.ts';
 import { createWidgetSandbox } from './src/lib/widget-sandbox/vite.ts';
@@ -233,6 +234,7 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
     },
     build: {
       sourcemap: true,
+      cssTarget: browserslistToEsbuild(),
       assetsInlineLimit: (filePath) => (IMAGE_ASSET_RE.test(filePath) ? false : undefined),
     },
     worker: {
