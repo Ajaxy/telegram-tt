@@ -41,6 +41,7 @@ import { getRichMessageText } from './helpers/richEditorComposer';
 
 import useAppLayout from '../../../hooks/useAppLayout';
 import useContextMenuHandlers from '../../../hooks/useContextMenuHandlers';
+import useDerivedSignal from '../../../hooks/useDerivedSignal';
 import useEffectOnce from '../../../hooks/useEffectOnce';
 import useFlag from '../../../hooks/useFlag';
 import { useIntersectionObserver } from '../../../hooks/useIntersectionObserver';
@@ -166,7 +167,7 @@ const AttachmentModal = ({
   } = getActions();
 
   const lang = useLang();
-  const richValue = richEditor.value;
+  const getRichValue = richEditor.getCurrentValue;
 
   const mainButtonRef = useRef<HTMLButtonElement>();
   const inputRef = useRef<HTMLDivElement>();
@@ -192,7 +193,6 @@ const AttachmentModal = ({
   // attachment only exists to be edited — cancelling the editor should dismiss the whole modal.
   const wasOpenedAsEditorRef = useRef(false);
   const [shouldShowAiButton, setShouldShowAiButton] = useState(false);
-  const richText = useMemo(() => getRichMessageText(richValue), [richValue]);
   const editingAttachment = editingAttachmentIndex !== undefined
     ? attachments[editingAttachmentIndex] : undefined;
   const editorSource = useMemo(() => (editingAttachment ? {
@@ -383,21 +383,37 @@ const AttachmentModal = ({
     mainButtonRef, !canShowCustomSendMenu || !isOpen || hasPreparingAttachments,
   );
 
+  // Follows the caption only while it is shown, so typing in the main composer schedules no measurement
+  const getCaptionText = useDerivedSignal(
+    () => (isOpen && isForMessage ? getRichMessageText(getRichValue()) : undefined),
+    [getRichValue, isForMessage, isOpen],
+  );
+
   useEffect(() => {
+    if (!isOpen) {
+      // Sending clears the caption, while cancelling keeps it and the button through the close animation
+      if (richEditor.isEmpty()) setShouldShowAiButton(false);
+      return;
+    }
+
     requestMeasure(() => {
       const input = inputRef.current;
-      if (!isForMessage || !richText || !input) {
+      if (!getCaptionText() || !input) {
         setShouldShowAiButton(false);
         return;
       }
       const { totalLines } = calcTextLineHeightAndCount(input, true);
       setShouldShowAiButton(totalLines >= 3);
     });
-  }, [isForMessage, richText, isOpen]);
+  }, [getCaptionText, isOpen, richEditor]);
+
+  const handleCloseAnimationEnd = useLastCallback(() => {
+    setShouldShowAiButton(false);
+  });
 
   const handleOpenAiEditor = useLastCallback(() => {
     if (!isForMessage) return;
-    const { text, entities } = richValue ? getRichInputAsFormatted(richValue) || { text: '' } : { text: '' };
+    const { text, entities } = getRichInputAsFormatted(getRichValue()) || { text: '' };
     openAiMessageEditorModal({
       chatId,
       threadId,
@@ -855,6 +871,7 @@ const AttachmentModal = ({
       isLowStackPriority
       noFreezeOnClose
       onClose={onClear}
+      onCloseAnimationEnd={handleCloseAnimationEnd}
     >
       <div
         className={styles.dropTarget}

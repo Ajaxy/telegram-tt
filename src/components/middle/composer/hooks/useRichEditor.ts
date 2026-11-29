@@ -1,6 +1,6 @@
 import type { Editor, JSONContent as TiptapJsonContent } from '@tiptap/core';
 import {
-  useEffect, useMemo, useRef, useState, useUnmountCleanup,
+  useEffect, useMemo, useRef, useSignal, useState, useUnmountCleanup,
 } from '../../../../lib/teact/teact';
 
 import type { ApiInputRichMessage } from '../../../../api/types';
@@ -41,22 +41,19 @@ type EditorBundle = {
 export default function useRichEditor(
   canSendPhotos?: boolean, canSendVideos?: boolean, canSendDocuments?: boolean, canSendAudios?: boolean,
 ) {
-  const valueRef = useRef(EMPTY_RICH_MESSAGE);
   const metadataRef = useRef<Pick<ApiInputRichMessage, 'isRtl' | 'shouldDisableAutoLink'>>({});
   const ownedUploadIdsRef = useRef(new Set<string>());
   const editorRef = useRef<Editor>();
   const editorBundleRef = useRef<EditorBundle>();
   const isEditorEmptyRef = useRef<(editor: Editor) => boolean>();
   const rootRef = useRef<RichEditorRoot>();
-  const [currentValue, setCurrentValue] = useState(EMPTY_RICH_MESSAGE);
-  const [isValueEdited, setIsValueEdited] = useState(false);
+  const isValueEditedRef = useRef(false);
+  const [getCurrentValue, setCurrentValue] = useSignal(EMPTY_RICH_MESSAGE);
+  const [getCanUndo, setCanUndo] = useSignal(false);
+  const [getCanRedo, setCanRedo] = useSignal(false);
   const [root, setRoot] = useState<RichEditorRoot | undefined>();
-  const [isReady, setIsReady] = useState(false);
+  const [editor, setEditor] = useState<Editor>();
   const [hasUnresolvedMedia, setHasUnresolvedMedia] = useState(false);
-  const canUndo = Boolean(editorRef.current && editorBundleRef.current?.getRichEditorCanUndo(editorRef.current));
-  const canRedo = Boolean(editorRef.current && editorBundleRef.current?.getRichEditorCanRedo(editorRef.current));
-
-  valueRef.current = currentValue;
 
   const getCanInsertMedia = useLastCallback((type: RichEditorMediaItem['type']) => (
     Boolean(type === 'document' ? canSendDocuments : type === 'audio' ? canSendAudios
@@ -69,6 +66,13 @@ export default function useRichEditor(
   });
 
   useUnmountCleanup(clearMediaUploads);
+
+  const updateHistoryState = useLastCallback(() => {
+    const currentEditor = editorRef.current;
+    const editorBundle = editorBundleRef.current;
+    setCanUndo(Boolean(currentEditor && editorBundle?.getRichEditorCanUndo(currentEditor)));
+    setCanRedo(Boolean(currentEditor && editorBundle?.getRichEditorCanRedo(currentEditor)));
+  });
 
   const registerRoot = useLastCallback((nextRoot: RichEditorRoot) => {
     rootRef.current = nextRoot;
@@ -86,23 +90,24 @@ export default function useRichEditor(
     if (!root) {
       editorRef.current?.destroy();
       editorRef.current = undefined;
-      setIsReady(false);
+      setEditor(undefined);
+      updateHistoryState();
       return undefined;
     }
 
     const currentRoot = root;
     let isDestroyed = false;
-    setIsReady(false);
+    setEditor(undefined);
 
     async function initEditor() {
       const editorBundle = await loadBundle(Bundles.Editor);
       const { createRichEditor, isRichEditorEmpty } = editorBundle;
       editorBundleRef.current = editorBundle;
       isEditorEmptyRef.current = isRichEditorEmpty;
-      const editor = createRichEditor({
+      const createdEditor = createRichEditor({
         element: currentRoot.element,
         sharedCanvasRef: currentRoot.sharedCanvasRef,
-        content: buildTiptapJsonFromRichMessage(valueRef.current),
+        content: buildTiptapJsonFromRichMessage(getCurrentValue()),
         tooltips: currentRoot.tooltips,
         getIsRichInputExpanded: currentRoot.getIsRichInputExpanded,
         getCanInsertMedia,
@@ -110,56 +115,59 @@ export default function useRichEditor(
           if (isDestroyed) return;
 
           const json = updatedEditor.getJSON();
-          const richMessage = buildRichMessage(json, metadataRef.current);
-          valueRef.current = richMessage;
-          setCurrentValue(richMessage);
-          setIsValueEdited(true);
+          isValueEditedRef.current = true;
           setHasUnresolvedMedia(checkHasUnresolvedMedia(json));
           // Undo history retains media blocks and their local uploads until the document is reset
           getRichMediaUploadIds(json).forEach((uploadId) => ownedUploadIdsRef.current.add(uploadId));
-          currentRoot.onUpdate(isRichEditorEmpty(updatedEditor), updatedEditor.view.dom);
+          updateHistoryState();
+          // Subscribers read the editor, undo state and edit flag synchronously, so the value is set last
+          setCurrentValue(buildRichMessage(json, metadataRef.current));
         },
         onDateClick: currentRoot.onDateClick,
         onMediaEdit: currentRoot.onMediaEdit,
         onMediaFiles: currentRoot.onMediaFiles,
       });
       if (isDestroyed) {
-        editor.destroy();
+        createdEditor.destroy();
         return;
       }
 
-      editorRef.current = editor;
-      setIsReady(true);
-      currentRoot.onReady(editor.view.dom);
+      editorRef.current = createdEditor;
+      setEditor(createdEditor);
+      updateHistoryState();
+      currentRoot.onReady(createdEditor.view.dom);
     }
 
     void initEditor();
 
     return () => {
       isDestroyed = true;
-      const editor = editorRef.current;
+      const prevEditor = editorRef.current;
       editorRef.current = undefined;
-      setIsReady(false);
-      if (!editor) return;
+      setEditor(undefined);
+      updateHistoryState();
+      if (!prevEditor) return;
 
       // In the mutate phase this is an unmount cleanup that runs mid-render, when the root can still be connected
       // and `destroy` forces a layout. Dependency-change cleanups run in the measure phase and destroy synchronously,
       // as the next editor can mount on the same root.
       if (getPhase() === 'mutate') {
-        requestMutation(() => editor.destroy());
+        requestMutation(() => prevEditor.destroy());
       } else {
-        editor.destroy();
+        prevEditor.destroy();
       }
     };
+    // `getCurrentValue` in deps would subscribe the effect and recreate the editor on every value change
+    // eslint-disable-next-line react-hooks-static-deps/exhaustive-deps
   }, [getCanInsertMedia, root]);
 
   return useMemo<RichEditor>(() => ({
-    editor: editorRef.current,
-    isReady,
-    value: currentValue,
-    isValueEdited,
-    canUndo,
-    canRedo,
+    editor,
+    isReady: Boolean(editor),
+    getCurrentValue,
+    getCanUndo,
+    getCanRedo,
+    getIsValueEdited: () => isValueEditedRef.current,
     deleteCharacterBeforeSelection: () => deleteEditorCharacterBeforeSelection(editorRef.current),
     focus: () => {
       editorRef.current?.commands.focus();
@@ -167,7 +175,7 @@ export default function useRichEditor(
     getAsFormatted: () => {
       const valueToFormat = editorRef.current
         ? buildRichMessage(editorRef.current.getJSON(), metadataRef.current)
-        : valueRef.current;
+        : getCurrentValue();
 
       return getRichInputAsFormatted(valueToFormat);
     },
@@ -176,17 +184,17 @@ export default function useRichEditor(
         return buildRichMessage(editorRef.current.getJSON(), metadataRef.current);
       }
 
-      return valueRef.current;
+      return getCurrentValue();
     },
     hasCollapsedSelection: () => hasEditorCollapsedSelection(editorRef.current),
     hasUnresolvedMedia,
     isEmpty: () => {
-      const editor = editorRef.current;
-      if (!editor) {
-        return !valueRef.current.blocks.length;
+      const currentEditor = editorRef.current;
+      if (!currentEditor) {
+        return !getCurrentValue().blocks.length;
       }
 
-      return isEditorEmptyRef.current ? isEditorEmptyRef.current(editor) : !valueRef.current.blocks.length;
+      return isEditorEmptyRef.current ? isEditorEmptyRef.current(currentEditor) : !getCurrentValue().blocks.length;
     },
     insertContent: (content, shouldPrepend) => insertEditorContent(editorRef.current, content, shouldPrepend),
     insertMedia: (items, position, shouldAppend) => (
@@ -197,15 +205,15 @@ export default function useRichEditor(
     },
     replaceValue: (nextValue) => {
       metadataRef.current = getRichMessageMetadata(nextValue);
-      valueRef.current = nextValue;
-      setCurrentValue(nextValue);
-      setIsValueEdited(false);
+      isValueEditedRef.current = false;
       const json = buildTiptapJsonFromRichMessage(nextValue);
       setHasUnresolvedMedia(checkHasUnresolvedMedia(json));
       editorRef.current?.chain()
         .setContent(json, { emitUpdate: false })
         .focus('end')
         .run();
+      updateHistoryState();
+      setCurrentValue(nextValue);
     },
     replaceRange: (range, content) => {
       replaceEditorRange(editorRef.current, range, content);
@@ -221,19 +229,22 @@ export default function useRichEditor(
       clearMediaUploads();
       const valueToSet = nextValue || EMPTY_RICH_MESSAGE;
       metadataRef.current = getRichMessageMetadata(valueToSet);
-      valueRef.current = valueToSet;
-      setCurrentValue(valueToSet);
-      setIsValueEdited(false);
+      isValueEditedRef.current = false;
       const json = buildTiptapJsonFromRichMessage(valueToSet);
       setHasUnresolvedMedia(checkHasUnresolvedMedia(json));
       if (editorRef.current) {
         setEditorContentWithoutHistory(editorRef.current, json);
       }
+      updateHistoryState();
+      setCurrentValue(valueToSet);
     },
     undo: () => {
       editorRef.current?.chain().focus().undo().run();
     },
-  }), [canRedo, canUndo, clearMediaUploads, currentValue, hasUnresolvedMedia, isReady, isValueEdited, registerRoot]);
+  }), [
+    clearMediaUploads, editor, getCanRedo, getCanUndo, getCurrentValue, hasUnresolvedMedia, registerRoot,
+    setCurrentValue, updateHistoryState,
+  ]);
 }
 
 function insertRichEditorMedia(

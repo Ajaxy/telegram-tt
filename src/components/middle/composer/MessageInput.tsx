@@ -43,9 +43,11 @@ import {
 import { RICH_INPUT_MODE_CHANGED_META } from './helpers/richEditorMode';
 
 import useAppLayout from '../../../hooks/useAppLayout';
+import useDerivedState from '../../../hooks/useDerivedState';
 import useFlag from '../../../hooks/useFlag';
 import useLang from '../../../hooks/useLang';
 import useLastCallback from '../../../hooks/useLastCallback';
+import useLayoutEffectWithPrevDeps from '../../../hooks/useLayoutEffectWithPrevDeps';
 import useScrollableHint from '../../../hooks/useScrollableHint';
 import { useStateRef } from '../../../hooks/useStateRef';
 
@@ -163,7 +165,6 @@ const MessageInput = ({
   const scrollerCloneRef = useRef<HTMLDivElement>();
   const sharedCanvasRef = useRef<HTMLCanvasElement>();
   const scrollerRef = useRef<HTMLDivElement>();
-  const updateRafRef = useRef<number>();
 
   const lang = useLang();
   const onBlurRef = useStateRef(onBlur);
@@ -174,10 +175,12 @@ const MessageInput = ({
   const [isDateEditorOpen, openDateEditor, closeDateEditor] = useFlag();
   const { isMobile } = useAppLayout();
   const isMobileDevice = isMobile && (IS_IOS || IS_ANDROID);
-  const richValue = richEditor.value;
-  const richValueRef = useStateRef(richValue);
+  const getRichValue = richEditor.getCurrentValue;
   const isRichEditorReady = richEditor.isReady;
-  const isInputEmpty = isRichEditorReady ? richEditor.isEmpty() : !richValue.blocks.length;
+  const isInputEmpty = useDerivedState(
+    () => (isRichEditorReady ? richEditor.isEmpty() : !getRichValue().blocks.length),
+    [getRichValue, isRichEditorReady, richEditor],
+  );
 
   const maxInputHeight = isAttachmentModalInput
     ? MAX_ATTACHMENT_MODAL_INPUT_HEIGHT
@@ -194,13 +197,10 @@ const MessageInput = ({
   const placeholderAriaLabel = typeof placeholder === 'string' ? placeholder : undefined;
   const canRenderRichEditor = Boolean(isAttachmentModalInput || canSendPlainText);
   const isMainInput = !isAttachmentModalInput && !isStoryInput;
-  const hasUnsupportedRichContent = canRenderRichEditor && Boolean(richValue && hasUnsupportedRichBlocks(richValue));
-  const isCollapsedRichOnlyPreview = Boolean(
-    isMainInput
-    && !isRichInputExpanded
-    && isRichOnlyContent
-    && !hasUnsupportedRichContent,
-  );
+  const isCollapsedRichOnlyPreview = useDerivedState(() => Boolean(
+    isMainInput && !isRichInputExpanded && isRichOnlyContent
+    && !(canRenderRichEditor && hasUnsupportedRichBlocks(getRichValue())),
+  ), [canRenderRichEditor, getRichValue, isMainInput, isRichInputExpanded, isRichOnlyContent]);
   const isRichEditorEditable = isRichEditorReady && !isCollapsedRichOnlyPreview;
   useScrollableHint(scrollerRef, { isDisabled: !isRichInputExpanded });
   const registerRichEditorRoot = richEditor.registerRoot;
@@ -225,15 +225,13 @@ const MessageInput = ({
     } : undefined,
     getContext: getTooltipContext,
   } : undefined), [getIsRootFormatterEnabled, getTooltipContext, tooltips]);
-  const remainingLength = useMemo(() => {
-    if (maxLength === undefined || !richValue) {
-      return undefined;
-    }
+  const remainingLength = useDerivedState(() => {
+    if (maxLength === undefined) return undefined;
 
-    return maxLength - getRichInputLength(richValue);
-  }, [maxLength, richValue]);
-  const canShowLengthIndicator = remainingLength !== undefined
-    && remainingLength < MAX_REMAINING_LENGTH_TO_SHOW;
+    const length = maxLength - getRichInputLength(getRichValue());
+    return length < MAX_REMAINING_LENGTH_TO_SHOW ? length : undefined;
+  }, [getRichValue, maxLength]);
+  const canShowLengthIndicator = remainingLength !== undefined;
 
   const handleDateClick = useLastCallback((target: RichEditorDateClickTarget) => {
     setDateEditTarget(target);
@@ -333,20 +331,6 @@ const MessageInput = ({
     clone.replaceChildren(...Array.from(source.childNodes).map((child) => child.cloneNode(true)));
   });
 
-  const handleEditorUpdate = useLastCallback((
-    isEmpty: boolean,
-    source: HTMLElement,
-  ) => {
-    if (updateRafRef.current) {
-      cancelAnimationFrame(updateRafRef.current);
-    }
-
-    updateRafRef.current = requestAnimationFrame(() => {
-      syncCloneWithSource(source);
-      updateInputHeight(isEmpty);
-    });
-  });
-
   const wasRichOnlyContentRef = useRef(isRichOnlyContent);
   useEffect(() => {
     const shouldExpandRichInput = isMainInput
@@ -429,28 +413,19 @@ const MessageInput = ({
     }
 
     syncEditorElementAttributes(input);
-    const unregisterRichEditorRoot = registerRichEditorRoot({
+    return registerRichEditorRoot({
       element: input,
       sharedCanvasRef,
       tooltips: rootTooltips,
       getIsRichInputExpanded,
       onReady: handleEditorReady,
-      onUpdate: handleEditorUpdate,
       onDateClick: handleDateClick,
       onMediaEdit: handleMediaEdit,
       onMediaFiles: handleMediaFiles,
     });
-
-    return () => {
-      if (updateRafRef.current) {
-        cancelAnimationFrame(updateRafRef.current);
-      }
-      unregisterRichEditorRoot();
-    };
   }, [
     canRenderRichEditor, getIsRichInputExpanded, handleDateClick, handleEditorReady,
-    handleEditorUpdate, handleMediaEdit, handleMediaFiles,
-    isActive, registerRichEditorRoot, richValueRef, rootTooltips,
+    handleMediaEdit, handleMediaFiles, isActive, registerRichEditorRoot, rootTooltips,
     syncCloneWithSource, syncEditorElementAttributes, updateInputHeight,
   ]);
 
@@ -487,10 +462,13 @@ const MessageInput = ({
     return subscribeToCodeLanguageLoad(throttleWith(requestMutation, refreshCodeBlockHighlighting));
   }, [refreshCodeBlockHighlighting]);
 
-  useLayoutEffect(() => {
-    if (!isActive && inputRef.current) {
-      inputRef.current.blur();
-      updateInputHeight(true);
+  useLayoutEffectWithPrevDeps(([prevIsActive]) => {
+    if (!isActive) {
+      // The shared value signal also changes while another input is active, so this runs on deactivation only
+      if (prevIsActive !== isActive) {
+        inputRef.current?.blur();
+        updateInputHeight(true);
+      }
       return;
     }
 
@@ -498,8 +476,11 @@ const MessageInput = ({
       syncCloneWithSource(editor.view.dom);
     }
 
-    updateInputHeight(isInputEmpty);
-  }, [editor, isActive, isInputEmpty, isRichEditorReady, richValue, syncCloneWithSource, updateInputHeight]);
+    // A value change can run this before the render that updates `isInputEmpty`
+    updateInputHeight(richEditor.isEmpty());
+  }, [
+    isActive, editor, isInputEmpty, isRichEditorReady, getRichValue, richEditor, syncCloneWithSource, updateInputHeight,
+  ]);
 
   useLayoutEffect(() => {
     if (!inputRef.current || !canRenderRichEditor) {

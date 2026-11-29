@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useRef } from '../../../../lib/teact/teact';
 import { getActions } from '../../../../global';
 
-import type { ApiDraft, ApiMessage } from '../../../../api/types';
+import type { ApiDraft, ApiInputRichMessage, ApiMessage } from '../../../../api/types';
 import type { ThreadId } from '../../../../types';
+import type { Signal } from '../../../../util/signals';
 import { ApiMessageEntityTypes } from '../../../../api/types';
 
 import { DRAFT_DEBOUNCE, EDITABLE_INPUT_CSS_SELECTOR } from '../../../../config';
@@ -23,21 +24,11 @@ import { useStateRef } from '../../../../hooks/useStateRef';
 import useBackgroundMode from '../../../../hooks/window/useBackgroundMode';
 import useBeforeUnload from '../../../../hooks/window/useBeforeUnload';
 
-let isFrozen = false;
-
-function freeze() {
-  isFrozen = true;
-
-  requestMeasure(() => {
-    isFrozen = false;
-  });
-}
-
 const useDraft = ({
   draft,
   chatId,
   threadId,
-  richMessage,
+  getRichMessage,
   replaceRichMessage,
   editedMessage,
   isDisabled,
@@ -46,7 +37,7 @@ const useDraft = ({
   draft?: ApiDraft;
   chatId: string;
   threadId: ThreadId;
-  richMessage?: ApiDraft['richMessage'];
+  getRichMessage: Signal<ApiInputRichMessage>;
   replaceRichMessage: (richMessage?: ApiDraft['richMessage']) => void;
   editedMessage?: ApiMessage;
   isDisabled?: boolean;
@@ -56,27 +47,29 @@ const useDraft = ({
 
   const isTouchedRef = useRef(false);
 
+  // Runs before the check, so a draft restored on chat change is compared rather than reset
+  useEffect(() => {
+    isTouchedRef.current = false;
+  }, [chatId, threadId]);
   useEffect(() => {
     if (
       !hasUnresolvedMedia
-      && areDeepEqual(getDraftRichMessage(draft), richMessage)
+      && areDeepEqual(getDraftRichMessage(draft), getRichMessage())
       && !draft?.isLocal
     ) {
       isTouchedRef.current = false;
     } else {
       isTouchedRef.current = true;
     }
-  }, [draft, hasUnresolvedMedia, richMessage]);
-  useEffect(() => {
-    isTouchedRef.current = false;
-  }, [chatId, threadId]);
+  }, [draft, getRichMessage, hasUnresolvedMedia]);
 
   const isEditing = Boolean(editedMessage);
 
   const updateDraft = useLastCallback((prevState: { chatId?: string; threadId?: ThreadId } = {}) => {
     if (isDisabled || isEditing || !isTouchedRef.current) return;
 
-    const currentRichMessage = richMessage?.blocks.length ? richMessage : undefined;
+    const richMessage = getRichMessage();
+    const currentRichMessage = richMessage.blocks.length ? richMessage : undefined;
     const formattedRichMessage = currentRichMessage ? getRichInputAsFormatted(currentRichMessage) : undefined;
 
     if (currentRichMessage && !formattedRichMessage) {
@@ -166,19 +159,17 @@ const useDraft = ({
       if (!isEditing) {
         updateDraft({ chatId, threadId });
       }
-
-      freeze();
     };
   }, [chatId, threadId, isEditing, updateDraft, isDisabled]);
 
   const chatIdRef = useStateRef(chatId);
   const threadIdRef = useStateRef(threadId);
   useEffect(() => {
-    if (isDisabled || isFrozen) {
+    if (isDisabled) {
       return;
     }
 
-    if (!richMessage?.blocks.length) {
+    if (!getRichMessage().blocks.length) {
       updateDraft();
 
       return;
@@ -193,7 +184,7 @@ const useDraft = ({
       }
     });
   }, [
-    chatIdRef, isDisabled, richMessage, runDebouncedForSaveDraft, threadIdRef, updateDraft,
+    chatIdRef, getRichMessage, isDisabled, runDebouncedForSaveDraft, threadIdRef, updateDraft,
   ]);
 
   useBackgroundMode(updateDraft);

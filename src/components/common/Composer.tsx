@@ -179,6 +179,7 @@ import useInterval from '../../hooks/schedulers/useInterval';
 import useTimeout from '../../hooks/schedulers/useTimeout';
 import useContextMenuHandlers from '../../hooks/useContextMenuHandlers';
 import useCurrentOrPrev from '../../hooks/useCurrentOrPrev';
+import useDerivedSignal from '../../hooks/useDerivedSignal';
 import useDerivedState from '../../hooks/useDerivedState';
 import useEffectWithPrevDeps from '../../hooks/useEffectWithPrevDeps';
 import useFlag from '../../hooks/useFlag';
@@ -710,20 +711,24 @@ const Composer = ({
   const handleRichMediaSelect = useLastCallback((files: File[], shouldSendAsFile?: boolean) => {
     handleRichMediaFiles(files, undefined, undefined, shouldSendAsFile);
   });
-  const richMessage = richEditor.value;
-  const richMessageAsFormatted = richMessage ? getRichInputAsFormatted(richMessage) : undefined;
-  const hasInputContent = richEditor.isReady ? !richEditor.isEmpty() : false;
-  const isOverRegularMessageLimit = Boolean(
-    richMessageAsFormatted
-    && getUtf8Length(richMessageAsFormatted.text) > maxMessageLength,
+  const getRichMessage = richEditor.getCurrentValue;
+  const getHasInputContent = useDerivedSignal(
+    () => richEditor.isReady && !richEditor.isEmpty(),
+    // The value signal in deps is required to subscribe to its updates
+    // eslint-disable-next-line react-hooks-static-deps/exhaustive-deps
+    [getRichMessage, richEditor],
   );
-  const hasRichOnlyContent = Boolean(
-    hasInputContent
-    && (
-      !richMessageAsFormatted
-      || (isCurrentUserPremium && isOverRegularMessageLimit)
-    ),
-  );
+  const getHasRichOnlyContent = useDerivedSignal(() => {
+    if (!getHasInputContent()) return false;
+
+    const richMessageAsFormatted = getRichInputAsFormatted(getRichMessage());
+    return !richMessageAsFormatted
+      || Boolean(isCurrentUserPremium && getUtf8Length(richMessageAsFormatted.text) > maxMessageLength);
+  }, [getHasInputContent, getRichMessage, isCurrentUserPremium, maxMessageLength]);
+  const hasInputContent = useDerivedState(getHasInputContent);
+  const hasRichOnlyContent = useDerivedState(getHasRichOnlyContent);
+  const canUndo = useDerivedState(richEditor.getCanUndo);
+  const canRedo = useDerivedState(richEditor.getCanRedo);
 
   const expandRichInput = useLastCallback(() => {
     setIsRichInputExpanded({ isRichInputExpanded: true });
@@ -1059,14 +1064,18 @@ const Composer = ({
     };
   }, [chatId, threadId, discardRecordingVideo]);
 
-  const canSendTyping = isForCurrentMessageList && !isInStoryViewer
-    && !isRichInputExpansionActive && !hasRichOnlyContent && hasInputContent && !editingMessage;
-  const isRichMessageEdited = richEditor.isValueEdited;
-  useEffectWithPrevDeps(([prevRichMessage]) => {
-    if (canSendTyping && isRichMessageEdited && richMessage !== prevRichMessage) {
+  const canSendTyping = isForCurrentMessageList && !isInStoryViewer && !isRichInputExpansionActive && !editingMessage;
+  const prevTypingRichMessageRef = useRef<ApiInputRichMessage>();
+  useEffect(() => {
+    const richMessage = getRichMessage();
+    const isChanged = richMessage !== prevTypingRichMessageRef.current;
+    prevTypingRichMessageRef.current = richMessage;
+    // Content flags come from signals, as a value change runs this before the render that updates them
+    if (canSendTyping && isChanged && richEditor.getIsValueEdited()
+      && getHasInputContent() && !getHasRichOnlyContent()) {
       sendMessageAction({ type: 'typing' });
     }
-  }, [richMessage, canSendTyping, isRichMessageEdited, sendMessageAction]);
+  }, [canSendTyping, getHasInputContent, getHasRichOnlyContent, getRichMessage, richEditor, sendMessageAction]);
 
   const isAdmin = chat && isChatAdmin(chat);
 
@@ -1097,7 +1106,7 @@ const Composer = ({
     updateInsertingPeerIdMention({ peerId: undefined });
   }, [insertingPeerIdMention, insertMention]);
 
-  const aiMessageToSendRef = useRef<ApiInputRichMessage>();
+  const [aiMessageToSend, setAiMessageToSend] = useState<ApiInputRichMessage>();
   useEffect(() => {
     if (!isInMessageList || !aiMessageEditorPendingResult) return;
 
@@ -1109,9 +1118,9 @@ const Composer = ({
     if (shouldSendWithAttachments) return;
     if (resultChatId !== chatId || resultThreadId !== threadId) return;
 
-    aiMessageToSendRef.current = updateRichMessage(
+    setAiMessageToSend(updateRichMessage(
       content.type === 'rich' ? content.richMessage : buildRichMessageFromFormatted(content.text), true,
-    );
+    ));
 
     if (!shouldSend) clearAiMessageEditorPendingResult();
   }, [isInMessageList, aiMessageEditorPendingResult, chatId,
@@ -1123,7 +1132,7 @@ const Composer = ({
     draft,
     chatId,
     threadId,
-    richMessage,
+    getRichMessage,
     replaceRichMessage: updateRichMessage,
     editedMessage: editingMessage,
     isDisabled: isInStoryViewer || Boolean(requestedDraft) || (!hasSuggestedPost && isMonoforum),
@@ -1133,7 +1142,7 @@ const Composer = ({
   useLoadLinkPreview({
     chatId,
     threadId,
-    richMessage,
+    getRichMessage,
   });
 
   const resetComposer = useLastCallback((shouldPreserveInput = false, shouldSkipCollapseLatch = false) => {
@@ -1245,7 +1254,7 @@ const Composer = ({
   });
 
   const [handleEditComplete, handleEditCancel, shouldForceShowEditing] = useEditing(
-    richMessage,
+    getRichMessage,
     updateRichMessage,
     editingMessage,
     resetComposer,
@@ -1801,9 +1810,11 @@ const Composer = ({
     );
   });
 
+  // Runs after the render that applies `aiMessageToSend`, so content flags and the paid message count match it.
+  // The value signal stays out of deps, as it notifies before that render.
   useEffect(() => {
     if (!isInMessageList || !aiMessageEditorPendingResult?.shouldSend
-      || richMessage !== aiMessageToSendRef.current
+      || richEditor.getCurrentValue() !== aiMessageToSend
       || aiMessageEditorPendingResult.chatId !== chatId
       || aiMessageEditorPendingResult.threadId !== threadId) return;
 
@@ -1812,8 +1823,8 @@ const Composer = ({
     if (!editingMessage && !isComposerBlocked) {
       handleSendWithConfirmation(isSilent, scheduledAt, scheduleRepeatPeriod, true);
     }
-  }, [isInMessageList, aiMessageEditorPendingResult, richMessage, chatId, threadId, editingMessage, isComposerBlocked,
-    clearAiMessageEditorPendingResult, handleSendWithConfirmation]);
+  }, [isInMessageList, aiMessageEditorPendingResult, aiMessageToSend, richEditor, chatId, threadId, editingMessage,
+    isComposerBlocked, clearAiMessageEditorPendingResult, handleSendWithConfirmation]);
 
   const handleOpenAiEditor = useLastCallback(() => {
     if (!isInMessageList || hasRichMediaBlocking) return;
@@ -3077,7 +3088,7 @@ const Composer = ({
               color="translucent"
               ariaLabel={undoLabel}
               iconName="undo"
-              disabled={!richEditor.canUndo}
+              disabled={!canUndo}
               onClick={richEditor.undo}
             />
             <Button
@@ -3087,7 +3098,7 @@ const Composer = ({
               color="translucent"
               ariaLabel={redoLabel}
               iconName="redo"
-              disabled={!richEditor.canRedo}
+              disabled={!canRedo}
               onClick={richEditor.redo}
             />
           </div>

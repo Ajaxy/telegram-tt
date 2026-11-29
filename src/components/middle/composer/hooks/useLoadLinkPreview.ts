@@ -2,6 +2,7 @@ import { useEffect, useRef } from '@teact';
 import { getActions } from '../../../../global';
 
 import type { ThreadId } from '../../../../types';
+import type { Signal } from '../../../../util/signals';
 import {
   type ApiFormattedText,
   type ApiInputRichMessage,
@@ -14,20 +15,19 @@ import { getRichInputAsFormatted } from '../../../ui/textInput/richText';
 
 import { useDebouncedResolver } from '../../../../hooks/useAsyncResolvers';
 import useDerivedSignal from '../../../../hooks/useDerivedSignal';
-import { useStateRef } from '../../../../hooks/useStateRef';
 import useSyncEffect from '../../../../hooks/useSyncEffect';
 
 const DEBOUNCE_MS = 300;
 const RE_LINK = new RegExp(RE_LINK_TEMPLATE, 'i');
 
 export default function useLoadLinkPreview({
-  richMessage,
+  getRichMessage,
   chatId,
   threadId,
 }: {
   chatId: string;
   threadId: ThreadId;
-  richMessage?: ApiInputRichMessage;
+  getRichMessage: Signal<ApiInputRichMessage>;
 }) {
   const {
     loadWebPagePreview,
@@ -36,11 +36,9 @@ export default function useLoadLinkPreview({
   } = getActions();
 
   const formattedTextWithLinkRef = useRef<ApiFormattedText>();
-  const richMessageRef = useStateRef(richMessage);
 
   const detectLinkDebounced = useDebouncedResolver(() => {
-    const currentRichMessage = richMessageRef.current;
-    const formattedText = (currentRichMessage && getRichInputAsFormatted(currentRichMessage)) || { text: '' };
+    const formattedText = getRichInputAsFormatted(getRichMessage()) || { text: '' };
     const linkEntity = formattedText.entities?.find((entity): entity is ApiMessageEntityTextUrl => (
       entity.type === ApiMessageEntityTypes.TextUrl
     ));
@@ -48,9 +46,9 @@ export default function useLoadLinkPreview({
     formattedTextWithLinkRef.current = formattedText;
 
     return linkEntity?.url || formattedText.text.match(RE_LINK)?.[0];
-  }, [richMessageRef], DEBOUNCE_MS, true);
+  }, [getRichMessage], DEBOUNCE_MS, true);
 
-  const getLink = useDerivedSignal(detectLinkDebounced, [detectLinkDebounced, richMessage], true);
+  const getLink = useDerivedSignal(detectLinkDebounced, [detectLinkDebounced, getRichMessage], true);
 
   useEffect(() => {
     const link = getLink();
