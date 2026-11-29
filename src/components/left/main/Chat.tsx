@@ -603,7 +603,7 @@ const Chat = ({
 
 export default memo(withGlobal<OwnProps>(
   (global, {
-    chatId, isSavedDialog, isPreview,
+    chatId, isSavedDialog, isPreview, withTags,
   }): Complete<StateProps> => {
     const chat = selectChat(global, chatId);
     const user = selectUser(global, chatId);
@@ -613,9 +613,9 @@ export default memo(withGlobal<OwnProps>(
       } as Complete<StateProps>;
     }
 
-    const chatFolderIds = getChatFolderIds(chatId);
     const { areTagsEnabled } = global.chatFolders;
     const isPremium = selectIsCurrentUserPremium(global);
+    const isTagsMode = withTags && areTagsEnabled && isPremium;
 
     const isCommunity = isChatCommunity(chat);
 
@@ -655,9 +655,10 @@ export default memo(withGlobal<OwnProps>(
       isSynced: global.isSynced,
       isAccountFrozen,
       monoforumChannel,
-      chatFolderIds,
-      orderedFolderIds: global.chatFolders.orderedIds,
-      chatFoldersById: global.chatFolders.byId,
+      // Folder data is only for tags, and each folder reload would rerender every row
+      chatFolderIds: isTagsMode ? getChatFolderIds(chatId) : undefined,
+      orderedFolderIds: isTagsMode ? global.chatFolders.orderedIds : undefined,
+      chatFoldersById: isTagsMode ? global.chatFolders.byId : undefined,
       areTagsEnabled: areTagsEnabled && isPremium,
     };
   },
