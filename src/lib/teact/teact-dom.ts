@@ -65,6 +65,8 @@ const extraStyles = new WeakMap<Element, Record<string, string>>();
 const controlledInputProps = new WeakMap<Element, AnyLiteral>();
 const composingInputs = new WeakSet<Element>();
 const selectionStates = new WeakMap<Element, SelectionState>();
+// The handlers that props came with. Props shared by two mounts of reused JSX already hold the first mount's wrappers.
+const controlledHandlersByProps = new WeakMap<AnyLiteral, AnyLiteral>();
 
 const uniqueChildKeysCache = new WeakMap<VirtualElementChildren, (keyof any)[]>();
 
@@ -743,9 +745,21 @@ function processControlled(element: DOMElement, props: AnyLiteral) {
 
   controlledInputProps.set(element, props);
 
+  let handlers = controlledHandlersByProps.get(props);
+  if (!handlers) {
+    handlers = {
+      onInput: props.onInput,
+      onChange: props.onChange,
+      onBlur: props.onBlur,
+      onCompositionStart: props.onCompositionStart,
+      onCompositionEnd: props.onCompositionEnd,
+    };
+    controlledHandlersByProps.set(props, handlers);
+  }
+
   const {
     onInput, onChange, onBlur, onCompositionStart, onCompositionEnd,
-  } = props;
+  } = handlers;
 
   props.onCompositionStart = (e: CompositionEvent<HTMLInputElement>) => {
     composingInputs.add(element);
