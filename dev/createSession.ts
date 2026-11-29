@@ -3,10 +3,12 @@ import { Writable } from 'node:stream';
 import { loadEnv, runnerImport } from 'vite';
 
 import type * as GramJs from '../src/lib/gramjs';
+import type { SessionData } from '../src/lib/gramjs/types';
 
 import { version } from '../package.json';
 
 const GRAMJS_ENTRY = './src/lib/gramjs/index.ts';
+const isCopy = process.argv.includes('--copy');
 
 let isOutputMuted = false;
 const output = new Writable({
@@ -36,23 +38,40 @@ async function main() {
   if (!apiId || !apiHash) {
     throw new Error('Set `TELEGRAM_API_ID` and `TELEGRAM_API_HASH` in `.env`');
   }
+  if (isCopy && !env.TEST_SESSION) {
+    throw new Error('Set `TEST_SESSION` to the session to copy');
+  }
 
   // GramJS imports app modules that read `import.meta.env`, so it is loaded through Vite
-  const { module: { TelegramClient, extensions, sessions } } = await runnerImport<typeof GramJs>(GRAMJS_ENTRY, {
+  const { module: { Api, TelegramClient, extensions, sessions } } = await runnerImport<typeof GramJs>(GRAMJS_ENTRY, {
     configFile: false,
     logLevel: 'error',
   });
   extensions.Logger.setLevel('warn');
 
-  const session = new sessions.CallbackSession(undefined, () => undefined);
-  const client = new TelegramClient(session, apiId, apiHash, {
-    deviceModel: `Node.js ${process.version}`,
-    systemVersion: process.platform,
-    appVersion: `${version} CLI`,
-    useWSS: true,
-  });
+  const createClient = (sessionData?: SessionData) => {
+    const session = new sessions.CallbackSession(sessionData, () => undefined);
+    const client = new TelegramClient(session, apiId, apiHash, {
+      deviceModel: `Node.js ${process.version}`,
+      systemVersion: process.platform,
+      appVersion: `${version} CLI`,
+      useWSS: true,
+    });
+    return { session, client };
+  };
 
+  // The copied session approves the QR login of the new one, as a phone scanning the code does
+  const approver = isCopy ? createClient(JSON.parse(env.TEST_SESSION) as SessionData).client : undefined;
+  await approver?.connect();
+
+  const { session, client } = createClient();
   await client.start({
+    initialMethod: approver ? 'qrCode' : 'phoneNumber',
+    qrCode: async ({ token }) => {
+      await approver!.invoke(new Api.auth.AcceptLoginToken({ token }));
+      // The login completes on `UpdateLoginToken`, while resolving would export the next token
+      await new Promise(() => undefined);
+    },
     phoneNumber: () => rl.question('Phone number: '),
     phoneCode: () => rl.question('Code: '),
     password: (hint) => askHidden(`Cloud password${hint ? ` (hint: ${hint})` : ''}: `),
@@ -65,7 +84,6 @@ async function main() {
       // eslint-disable-next-line no-console
       console.error(err.message);
     },
-    qrCode: () => Promise.resolve(),
     webAuthTokenFailed: () => undefined,
     onPasskeyOption: () => undefined,
   });
