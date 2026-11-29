@@ -768,7 +768,7 @@ class TLottie {
     }
 
     const prevFrameIndex = cycleRestrict(this.framesCount!, frameIndex - 1);
-    if (this.frames[prevFrameIndex] === GPU_FRAME) dropGpuCanvasFrame(this.renderId, prevFrameIndex);
+    this.releaseFrame(this.frames[prevFrameIndex], prevFrameIndex);
     this.frames[prevFrameIndex] = undefined;
   }
 

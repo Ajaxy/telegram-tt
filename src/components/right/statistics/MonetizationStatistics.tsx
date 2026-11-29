@@ -18,6 +18,7 @@ import useFlag from '../../../hooks/useFlag';
 import useForceUpdate from '../../../hooks/useForceUpdate';
 import useLang from '../../../hooks/useLang';
 import useLastCallback from '../../../hooks/useLastCallback';
+import useStatisticsCharts from './hooks/useStatisticsCharts';
 
 import AboutMonetizationModal from '../../common/AboutMonetizationModal.async';
 import GramIcon from '../../common/icons/GramIcon';
@@ -63,6 +64,7 @@ const MonetizationStatistics = ({
   const [isReady, setIsReady] = useState(false);
   const loadedChartsRef = useRef<Set<string>>(new Set());
   const errorChartsRef = useRef<Set<string>>(new Set());
+  const { addChart, destroyCharts } = useStatisticsCharts();
 
   const forceUpdate = useForceUpdate();
   const [isAboutMonetizationModalOpen, openAboutMonetizationModal, closeAboutMonetizationModal] = useFlag(false);
@@ -88,6 +90,7 @@ const MonetizationStatistics = ({
         return;
       }
 
+      destroyCharts();
       if (containerRef.current) {
         Array.from(containerRef.current.children).forEach((child) => {
           child.innerHTML = '';
@@ -121,10 +124,10 @@ const MonetizationStatistics = ({
           return;
         }
 
-        new LovelyChart(containerRef.current!.children[index] as HTMLElement, {
+        addChart(new LovelyChart(containerRef.current!.children[index] as HTMLElement, {
           ...graph,
           title: lang(MONETIZATION_GRAPHS_TITLES[name]),
-        });
+        }));
 
         loadedChartsRef.current.add(name);
 
@@ -133,7 +136,7 @@ const MonetizationStatistics = ({
 
       forceUpdate();
     })();
-  }, [isReady, statistics, lang, chatId, dcId, forceUpdate]);
+  }, [isReady, statistics, lang, chatId, dcId, forceUpdate, addChart, destroyCharts]);
 
   function renderAvailableReward() {
     const tonAmount = availableBalance?.currency === TON_CURRENCY_CODE

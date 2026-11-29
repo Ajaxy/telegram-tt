@@ -19,6 +19,7 @@ import { isGraph } from './helpers/isGraph';
 import useForceUpdate from '../../../hooks/useForceUpdate';
 import useLang from '../../../hooks/useLang';
 import useLastCallback from '../../../hooks/useLastCallback';
+import useStatisticsCharts from './hooks/useStatisticsCharts';
 
 import InfiniteScroll from '../../ui/InfiniteScroll';
 import Loading from '../../ui/Loading';
@@ -61,6 +62,7 @@ function StoryStatistics({
   const [isReady, setIsReady] = useState(false);
   const loadedChartsRef = useRef<Set<string>>(new Set());
   const errorChartsRef = useRef<Set<string>>(new Set());
+  const { addChart, destroyCharts } = useStatisticsCharts();
 
   const { loadStoryStatistics, loadStoryPublicForwards, loadStatisticsAsyncGraph } = getActions();
   const forceUpdate = useForceUpdate();
@@ -78,6 +80,13 @@ function StoryStatistics({
       setIsReady(false);
     }
   }, [isActive, storyId]);
+
+  // Unsetting `isReady` replaces the chart container with `Loading`, and the charts are created again
+  useEffect(() => {
+    if (!isReady) return undefined;
+
+    return destroyCharts;
+  }, [isReady, destroyCharts]);
 
   // Load async graphs
   useEffect(() => {
@@ -132,14 +141,14 @@ function StoryStatistics({
 
         const { zoomToken } = graph;
 
-        new LovelyChart(containerRef.current!.children[index] as HTMLElement, {
+        addChart(new LovelyChart(containerRef.current!.children[index] as HTMLElement, {
           ...graph,
           title: lang(GRAPH_TITLES[name]),
           onZoom: zoomToken
             ? (x: number) => callApi('fetchStatisticsAsyncGraph', { token: zoomToken, x, dcId })
             : undefined,
           zoomOutLabel: zoomToken ? lang('GraphZoomOut') : undefined,
-        });
+        }));
 
         loadedChartsRef.current.add(name);
       });
@@ -147,7 +156,7 @@ function StoryStatistics({
       forceUpdate();
     })();
   }, [
-    isReady, statistics, lang, chatId, storyId, loadStatisticsAsyncGraph, dcId, forceUpdate,
+    isReady, statistics, lang, chatId, storyId, loadStatisticsAsyncGraph, dcId, forceUpdate, addChart,
   ]);
 
   const handleLoadMore = useLastCallback(() => {

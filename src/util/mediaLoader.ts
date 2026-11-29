@@ -60,6 +60,12 @@ export function fetch<T extends ApiMediaFormat>(
     );
   }
 
+  // Fetching again would replace the cached blob URL, which stays in use, without revoking it
+  const cached = memoryCache.get(url);
+  if (cached !== undefined) {
+    return Promise.resolve(cached);
+  }
+
   if (!fetchPromises.has(url)) {
     const generation = memoryCacheGeneration;
     const promise = fetchFromCacheOrRemote(url, mediaFormat, generation)
