@@ -41,6 +41,7 @@ type OwnProps = {
   canAutoLoadMedia?: boolean;
   isProtected?: boolean;
   noPlaylist?: boolean;
+  isAtBubbleTop?: boolean;
   theme: ThemeKey;
   observeIntersectionForLoading?: ObserveFn;
   observeIntersectionForPlaying?: ObserveFn;
@@ -59,6 +60,7 @@ const MessageRichText = ({
   canAutoLoadMedia,
   isProtected,
   noPlaylist,
+  isAtBubbleTop,
   theme,
   observeIntersectionForLoading,
   observeIntersectionForPlaying,
@@ -145,6 +147,7 @@ const MessageRichText = ({
       canAutoLoadMedia={canAutoLoadMedia}
       isProtected={isProtected}
       noPlaylist={noPlaylist}
+      isAtBubbleTop={isAtBubbleTop}
       // Scheduled, ephemeral and draft messages have no media list, a translation can't be mapped to original blocks
       withMediaNavigation={isRichMediaMessage(message) && !forcedRichMessage
         && !message.isScheduled && !message.isEphemeral && !message.isTypingDraft}

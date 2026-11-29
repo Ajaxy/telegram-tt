@@ -213,10 +213,9 @@ export default function useBubbleCanvas(
       const width = bubble.offsetWidth;
       const height = bubble.offsetHeight;
       const bounds = bubble.getBoundingClientRect();
-      const mediaBounds = bubble.classList.contains('media')
-        ? bubble.querySelector<HTMLElement>(':scope > .content-inner > .media-inner, :scope > .content-inner > .Album')
-          ?.getBoundingClientRect()
-        : undefined;
+      const mediaBounds = bubble.querySelector<HTMLElement>(bubble.classList.contains('media')
+        ? ':scope > .content-inner > .media-inner, :scope > .content-inner > .Album'
+        : '[data-bubble-top-media]')?.getBoundingClientRect();
       const message = bubble.closest<HTMLElement>('.Message')!;
       const wrapper = bubble.closest<HTMLElement>('.message-content-wrapper')!;
       const isOwn = message.classList.contains('own');

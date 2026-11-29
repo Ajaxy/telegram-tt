@@ -103,6 +103,7 @@ type OwnProps = {
   isProtected?: boolean;
   noPlaylist?: boolean;
   withMediaNavigation?: boolean;
+  isAtBubbleTop?: boolean;
   theme: ThemeKey;
   fontSizeAdjust?: number;
   pageUrl?: string;
@@ -143,6 +144,7 @@ const RichContent = ({
   isProtected,
   noPlaylist,
   withMediaNavigation,
+  isAtBubbleTop,
   theme,
   fontSizeAdjust,
   pageUrl,
@@ -308,7 +310,10 @@ const RichContent = ({
     }
 
     return (
-      <Breakout className={buildClassName(styles.mediaBreakout, isMessageContent && styles.paddedCaption)}>
+      <Breakout
+        className={buildClassName(styles.mediaBreakout, isMessageContent && styles.paddedCaption)}
+        data-bubble-top-media={(isAtBubbleTop && index === 0 && isMediaFrameBlock(block)) || undefined}
+      >
         {content}
       </Breakout>
     );
@@ -595,6 +600,14 @@ function isBreakoutMediaBlock(block: ApiPageBlock) {
     || block.type === 'video'
     || block.type === 'collage'
     || block.type === 'slideshow';
+}
+
+function isMediaFrameBlock(block: ApiPageBlock) {
+  if (block.type === 'collage' || block.type === 'slideshow') {
+    return getPageMediaBlocks(block.items).length > 0;
+  }
+
+  return block.type === 'photo' || block.type === 'video';
 }
 
 function TableBlock({

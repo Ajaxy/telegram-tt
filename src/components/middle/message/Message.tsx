@@ -60,6 +60,7 @@ import {
   getMessageSingleCustomEmoji,
   getMessageSingleRegularEmoji,
   getMessageWebPage,
+  hasMessageMedia,
   hasMessageText,
   hasMessageTtl,
   isAnonymousForwardsChat,
@@ -1150,6 +1151,9 @@ const Message = ({
     if (!textMessage) return undefined;
 
     if (textMessage.content.richMessage) {
+      const isAtBubbleTop = !hasMessageMedia(textMessage) && !webPage && !asForwarded && !hasSubheader
+        && !shouldRenderSenderName();
+
       return (
         <MessageRichText
           message={textMessage}
@@ -1161,6 +1165,7 @@ const Message = ({
           canAutoLoadMedia={canAutoLoadMedia}
           isProtected={isProtected}
           noPlaylist={isScheduled}
+          isAtBubbleTop={isAtBubbleTop}
           theme={theme}
           observeIntersectionForLoading={observeIntersectionForLoading}
           observeIntersectionForPlaying={observeIntersectionForPlaying}
