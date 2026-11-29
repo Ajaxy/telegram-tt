@@ -1,20 +1,5 @@
-# Set the default behavior, in case people don't have core.autocrlf set.
-* text=auto
-
-# Declare files that will always have LF line endings on checkout.
-.htaccess text eol=lf
-*.html text eol=lf
-*.css text eol=lf
-*.scss text eol=lf
-*.js text eol=lf
-*.ts text eol=lf
-*.tsx text eol=lf
-*.json text eol=lf
-*.map text eol=lf
-*.md text eol=lf
-*.svg text eol=lf
-*.sh text eol=lf
-dev/icons-templates/*.template text eol=lf
+# Check out every text file with LF, overriding core.autocrlf
+* text=auto eol=lf
 
 # Denote all files that are truly binary and should not be modified.
 *.avif binary
