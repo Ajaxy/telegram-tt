@@ -560,7 +560,8 @@ const MessageListContent = ({
       const shouldShowGuestAvatar = isPrivate && !withUsers && Boolean(lastMessage.guestChatViaId);
       if (!withUsers && !shouldShowGuestAvatar) return senderGroupElements;
 
-      const key = `${firstMessageId}-${lastMessageId}`;
+      // Keyed by the first message only, so appending a message updates the group instead of remounting it
+      const key = `group-${firstMessageId}`;
       const id = (firstMessageId === lastMessageId) ? `message-group-${firstMessageId}`
         : `message-group-${firstMessageId}-${lastMessageId}`;
 

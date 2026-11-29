@@ -114,11 +114,16 @@ export function useSharedCanvasRecalculation(
   }, [lastCallback, sharedCanvasRef]);
 }
 
-export default function useCoordsInSharedCanvas(containerRef: ElementRef<HTMLDivElement>) {
+export default function useCoordsInSharedCanvas(containerRef: ElementRef<HTMLDivElement>, isDisabled?: boolean) {
   const sharedCanvasRef = useSharedCanvas()?.canvasRef;
   const [coords, setCoords] = useState<SharedCanvasCoords>();
 
-  useSharedCanvasRecalculation(sharedCanvasRef, (metrics) => {
+  // Coords stop updating while disabled, so a view enabled again waits for new ones
+  useEffect(() => {
+    if (isDisabled) setCoords(undefined);
+  }, [isDisabled]);
+
+  useSharedCanvasRecalculation(isDisabled ? undefined : sharedCanvasRef, (metrics) => {
     const container = containerRef.current;
     if (!container) {
       return;

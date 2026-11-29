@@ -31,7 +31,6 @@ import type {
 import type { ObserveFn } from '../../../hooks/useIntersectionObserver';
 import type {
   ActiveEmojiInteraction,
-  ChatTranslatedMessages,
   FocusDirection,
   IAlbum,
   IDocumentGroup,
@@ -40,6 +39,7 @@ import type {
   TextSummary,
   ThemeKey,
   ThreadId,
+  TranslatedMessage,
   TranslationTone,
 } from '../../../types';
 import type { Signal } from '../../../util/signals';
@@ -88,7 +88,7 @@ import {
   selectChat,
   selectChatFullInfo,
   selectChatMessage,
-  selectChatTranslations,
+  selectChatTranslationCacheKey,
   selectCurrentMiddleSearch,
   selectDefaultReaction,
   selectEphemeralOutgoingStatus,
@@ -105,6 +105,8 @@ import {
   selectIsMessageProtected,
   selectIsMessageSelected,
   selectMessageSummary,
+  selectMessageTranslation,
+  selectMessageTranslationCacheKey,
   selectOutgoingStatus,
   selectPeer,
   selectPeerStory,
@@ -330,7 +332,8 @@ type StateProps = {
   isSenderOwner?: boolean;
   senderRank?: string;
   messageTopic?: ApiTopic;
-  chatTranslations?: ChatTranslatedMessages;
+  messageTranslation?: TranslatedMessage;
+  replyMessageTranslation?: TranslatedMessage;
   areTranslationsEnabled?: boolean;
   shouldDetectChatLanguage?: boolean;
   requestedTranslationLanguage?: string;
@@ -339,7 +342,7 @@ type StateProps = {
   withAnimatedEffects?: boolean;
   canAnimateTextStreaming?: boolean;
   webPageStory?: ApiTypeStory;
-  isConnected: boolean;
+  isConnected?: boolean;
   isLoadingComments?: boolean;
   shouldWarnAboutFiles?: boolean;
   senderBoosts?: number;
@@ -468,7 +471,8 @@ const Message = ({
   isSenderOwner,
   senderRank,
   messageTopic,
-  chatTranslations,
+  messageTranslation,
+  replyMessageTranslation,
   areTranslationsEnabled,
   shouldDetectChatLanguage,
   requestedTranslationLanguage,
@@ -902,7 +906,7 @@ const Message = ({
   const translationToneForHook = parsedManualTranslation?.tone || requestedTranslationTone;
 
   const { isPending: isTranslationPending, translatedText, translatedRichMessage } = useMessageTranslation(
-    chatTranslations, chatId, shouldTranslate ? messageId : undefined, translationLanguageForHook,
+    messageTranslation, chatId, shouldTranslate ? messageId : undefined, translationLanguageForHook,
     translationToneForHook,
   );
   const isSummaryPending = Boolean(summary?.isPending);
@@ -1351,7 +1355,7 @@ const Message = ({
                 sender={replyMessageSender}
                 senderChat={replyMessageChat}
                 forwardSender={replyMessageForwardSender}
-                chatTranslations={chatTranslations}
+                translation={replyMessageTranslation}
                 isMediaNsfw={isReplyMediaNsfw}
                 requestedChatTranslationLanguage={requestedChatTranslationLanguage}
                 requestedChatTranslationTone={requestedTranslationTone}
@@ -2326,8 +2330,6 @@ export default memo(withGlobal<OwnProps>(
 
     const messageTopic = selectTopicFromMessage(global, message);
 
-    const chatTranslations = selectChatTranslations(global, chatId);
-
     const requestedTranslationLanguage = selectRequestedMessageTranslationLanguage(global, chatId, message.id);
     const requestedChatTranslationLanguage = selectRequestedChatTranslationLanguage(global, chatId);
     const requestedTranslationTone = selectRequestedChatTranslationTone(global, chatId);
@@ -2335,7 +2337,9 @@ export default memo(withGlobal<OwnProps>(
     const areTranslationsEnabled = IS_TRANSLATION_SUPPORTED && global.settings.byKey.canTranslate
       && !requestedChatTranslationLanguage; // Stop separate language detection if chat translation is requested
 
-    const isConnected = global.connectionState === 'connectionStateReady';
+    // Only web page previews and paid media previews read the connection state
+    const isConnected = webPage || message.content.invoice?.extendedMedia
+      ? global.connectionState === 'connectionStateReady' : undefined;
 
     const hasActiveReactions = Boolean(reactionMessage && activeReactions[getMessageKey(reactionMessage)]?.length);
 
@@ -2425,7 +2429,7 @@ export default memo(withGlobal<OwnProps>(
       defaultReaction: message.isEphemeral || isMessageLocal(message) || messageListType === 'scheduled'
         ? undefined : selectDefaultReaction(global, chatId),
       hasActiveReactions: message.isEphemeral ? false : hasActiveReactions,
-      activeEmojiInteractions,
+      activeEmojiInteractions: animatedEmoji || animatedCustomEmoji ? activeEmojiInteractions : undefined,
       hasUnreadReaction,
       hasUnreadPollVote,
       isTranscribing: transcriptionId !== undefined && global.transcriptions[transcriptionId]?.isPending,
@@ -2436,7 +2440,11 @@ export default memo(withGlobal<OwnProps>(
       isSenderOwner: senderChatMember?.isOwner,
       senderRank: senderChatMember?.rank,
       messageTopic,
-      chatTranslations,
+      messageTranslation: selectMessageTranslation(
+        global, chatId, id, selectMessageTranslationCacheKey(global, chatId, id),
+      ),
+      replyMessageTranslation: replyMessage
+        && selectMessageTranslation(global, chatId, replyMessage.id, selectChatTranslationCacheKey(global, chatId)),
       areTranslationsEnabled,
       shouldDetectChatLanguage: selectShouldDetectChatLanguage(global, chatId),
       requestedTranslationLanguage,

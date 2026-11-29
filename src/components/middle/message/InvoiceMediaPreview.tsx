@@ -21,7 +21,7 @@ import mediaStyles from './media.module.scss';
 
 type OwnProps = {
   message: ApiMessage;
-  isConnected: boolean;
+  isConnected?: boolean;
 };
 
 const POLLING_INTERVAL = 30000;

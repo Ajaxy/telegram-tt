@@ -74,7 +74,7 @@ const PaidReactionEmoji = ({
 
   useEffectWithPrevDeps(([prevLocalAmount]) => {
     if (!shouldPlayEffect) {
-      setEffectsIds([]);
+      setEffectsIds((prev) => (prev.length ? [] : prev));
       return;
     }
 

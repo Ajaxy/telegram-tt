@@ -7,7 +7,7 @@ import type {
 } from '../../../api/types';
 import type { GlobalState } from '../../../global/types';
 import type { ObserveFn } from '../../../hooks/useIntersectionObserver';
-import type { ChatTranslatedMessages, TranslationTone } from '../../../types';
+import type { TranslatedMessage, TranslationTone } from '../../../types';
 import type { IconName } from '../../../types/icons';
 
 import { TON_CURRENCY_CODE } from '../../../config';
@@ -58,7 +58,7 @@ type OwnProps = {
   noUserColors?: boolean;
   isProtected?: boolean;
   isInComposer?: boolean;
-  chatTranslations?: ChatTranslatedMessages;
+  translation?: TranslatedMessage;
   requestedChatTranslationLanguage?: string;
   requestedChatTranslationTone?: TranslationTone;
   isOpen?: boolean;
@@ -88,7 +88,7 @@ const EmbeddedMessage = ({
   isProtected,
   isInComposer,
   noUserColors,
-  chatTranslations,
+  translation,
   requestedChatTranslationLanguage,
   requestedChatTranslationTone,
   isMediaNsfw,
@@ -132,7 +132,7 @@ const EmbeddedMessage = ({
 
   const shouldTranslate = message && isMessageTranslatable(message);
   const { translatedText, translatedRichMessage } = useMessageTranslation(
-    chatTranslations, message?.chatId, shouldTranslate ? message?.id : undefined,
+    translation, message?.chatId, shouldTranslate ? message?.id : undefined,
     requestedChatTranslationLanguage, requestedChatTranslationTone,
   );
   const translatedPreview = useMemo(() => translatedRichMessage

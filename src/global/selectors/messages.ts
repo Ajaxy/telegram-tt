@@ -15,6 +15,7 @@ import type {
   MessageListType,
   TextSummary,
   ThreadId,
+  TranslatedMessage,
   TranslationTone,
 } from '../../types';
 import type { IAllowedAttachmentOptions } from '../helpers';
@@ -1523,14 +1524,32 @@ export function selectMessageCopyContent<T extends GlobalState>(
 ) {
   if (message.isEphemeral) return message.content;
 
-  const chatLanguage = selectRequestedChatTranslationLanguage(global, message.chatId, tabId);
-  const messageLanguage = selectRequestedMessageTranslationLanguage(global, message.chatId, message.id, tabId);
-  const cacheKey = chatLanguage
-    ? getTranslationCacheKey(chatLanguage, selectRequestedChatTranslationTone(global, message.chatId, tabId))
-    : messageLanguage;
-
-  const translation = cacheKey ? selectMessageTranslations(global, message.chatId, cacheKey)[message.id] : undefined;
+  const cacheKey = selectMessageTranslationCacheKey(global, message.chatId, message.id, tabId);
+  const translation = selectMessageTranslation(global, message.chatId, message.id, cacheKey);
   return translation?.text || translation?.richMessage ? translation : message.content;
+}
+
+export function selectChatTranslationCacheKey<T extends GlobalState>(
+  global: T, chatId: string, ...[tabId = getCurrentTabId()]: TabArgs<T>
+) {
+  const chatLanguage = selectRequestedChatTranslationLanguage(global, chatId, tabId);
+  return chatLanguage
+    ? getTranslationCacheKey(chatLanguage, selectRequestedChatTranslationTone(global, chatId, tabId))
+    : undefined;
+}
+
+// A manual translation of one message is requested by its cache key
+export function selectMessageTranslationCacheKey<T extends GlobalState>(
+  global: T, chatId: string, messageId: number, ...[tabId = getCurrentTabId()]: TabArgs<T>
+) {
+  return selectChatTranslationCacheKey(global, chatId, tabId)
+    || selectRequestedMessageTranslationLanguage(global, chatId, messageId, tabId);
+}
+
+export function selectMessageTranslation<T extends GlobalState>(
+  global: T, chatId: string, messageId: number, cacheKey?: string,
+): TranslatedMessage | undefined {
+  return cacheKey ? selectMessageTranslations(global, chatId, cacheKey)[messageId] : undefined;
 }
 
 export function selectRequestedMessageTranslationLanguage<T extends GlobalState>(

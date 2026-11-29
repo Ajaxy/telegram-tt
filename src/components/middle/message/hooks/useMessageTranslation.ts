@@ -1,7 +1,7 @@
 import { useEffect } from '../../../../lib/teact/teact';
 import { getActions } from '../../../../global';
 
-import type { ChatTranslatedMessages, TranslationTone } from '../../../../types';
+import type { TranslatedMessage, TranslationTone } from '../../../../types';
 
 import { getTranslationCacheKey, parseTranslationCacheKey } from '../../../../util/keys/translationKey';
 import { throttle } from '../../../../util/schedulers';
@@ -10,18 +10,19 @@ const MESSAGE_LIMIT_PER_REQUEST = 20;
 const THROTTLE_DELAY = 500;
 const PENDING_TRANSLATIONS = new Map<string, Map<string, number[]>>();
 
+/**
+ * @param messageTranslation - The entry for `messageId` in the `requestedLanguageCode` and `tone` translations
+ */
 export default function useMessageTranslation(
-  chatTranslations: ChatTranslatedMessages | undefined,
+  messageTranslation: TranslatedMessage | undefined,
   chatId?: string,
   messageId?: number,
   requestedLanguageCode?: string,
   tone?: TranslationTone,
 ) {
   const cacheKey = requestedLanguageCode ? getTranslationCacheKey(requestedLanguageCode, tone) : undefined;
-  const messageTranslation = cacheKey && messageId
-    ? chatTranslations?.byLangCode[cacheKey]?.[messageId] : undefined;
 
-  const { isPending, text, richMessage } = messageTranslation || {};
+  const { isPending, text, richMessage } = (cacheKey && messageId && messageTranslation) || {};
 
   useEffect(() => {
     if (!chatId || !messageId || !cacheKey || !requestedLanguageCode) return;

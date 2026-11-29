@@ -139,7 +139,8 @@ const StickerView = ({
 
   const thumbDataUri = useThumbnail(sticker.thumbnail);
   const thumbData = !skipPreview ? (cachedPreview || previewMediaData || thumbDataUri) : undefined;
-  const { sharedCanvasRef, coords } = useCoordsInSharedCanvas(containerRef);
+  // Only Lottie animations draw on the shared canvas
+  const { sharedCanvasRef, coords } = useCoordsInSharedCanvas(containerRef, !isLottie);
   const isThumbOpaque = sharedCanvasRef && !withTranslucentThumb;
 
   const noCrossTransition = Boolean(isLottie && withPreview);
