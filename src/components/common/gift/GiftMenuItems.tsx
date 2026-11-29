@@ -8,7 +8,9 @@ import type { GlobalState } from '../../../global/types';
 
 import { DEFAULT_STATUS_ICON_ID, TME_LINK_PREFIX } from '../../../config';
 import { getIsOnchainGiftLot } from '../../../global/helpers/wallet';
-import { selectGiftOnchainSaleStatus, selectIsWalletGift } from '../../../global/selectors';
+import {
+  selectCanOfferOnchainGift, selectGiftOnchainSaleStatus, selectIsWalletGift,
+} from '../../../global/selectors';
 import { copyTextToClipboard } from '../../../util/clipboard';
 import { formatCalendarDate, secondsToDate } from '../../../util/localization/dateFormat';
 import { getServerTime } from '../../../util/serverTime';
@@ -46,6 +48,7 @@ const GiftMenuItems = ({
     toggleSavedGiftPinned,
     changeGiftVisibility,
     unlistGift,
+    openGiftOnchainOfferModal,
   } = getActions();
 
   const lang = useLang();
@@ -60,6 +63,8 @@ const GiftMenuItems = ({
     (global: GlobalState) => selectGiftOnchainSaleStatus(global, gift), [gift],
   );
   const onchainSaleStatus = useSelector(onchainSaleStatusSelector);
+  const canOfferSelector = useCallback((global: GlobalState) => selectCanOfferOnchainGift(global, gift), [gift]);
+  const canOffer = useSelector(canOfferSelector);
 
   const starGiftUniqueSlug = gift?.type === 'starGiftUnique' ? gift.slug : undefined;
   const starGiftUniqueLink = useMemo(() => {
@@ -84,6 +89,11 @@ const GiftMenuItems = ({
   const hasPinOptions = canManage && savedGift?.inputGift && !savedGift.isUnsaved && isGiftUnique;
   // A lot of the on-chain market, which the Android app reprices and unlists through the wallet
   const isOnchainLot = onchainSaleStatus === 'available' && isGiftUnique && getIsOnchainGiftLot(gift);
+
+  const handleOffer = useLastCallback(() => {
+    if (gift.type !== 'starGiftUnique') return;
+    openGiftOnchainOfferModal({ gift });
+  });
 
   const handleTriggerVisibility = useLastCallback(() => {
     const { inputGift, isUnsaved } = savedGift!;
@@ -178,6 +188,11 @@ const GiftMenuItems = ({
       <MenuItem icon="forward" onClick={handleLinkShare}>
         {lang('Share')}
       </MenuItem>
+      {canOffer && (
+        <MenuItem icon="cash-circle" onClick={handleOffer}>
+          {lang('GiftOnchainOfferMenu')}
+        </MenuItem>
+      )}
       {canManage && isGiftUnique && (!isWalletGift || !giftResalePrice) && (
         <MenuItem icon="diamond" onClick={handleTransfer}>
           {lang('GiftInfoTransfer')}

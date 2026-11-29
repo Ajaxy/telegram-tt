@@ -433,6 +433,31 @@ export interface ApiMessageActionStarGiftPurchaseOfferDeclined extends ActionMed
   price: ApiTypeCurrencyAmount;
 }
 
+// The buyer and the owner each get their own card. A message that replies to the card reports the final status.
+export interface ApiMessageActionStarGiftOnchainOffer extends ActionMediaType {
+  type: 'starGiftOnchainOffer';
+  offerId: string;
+  gift: ApiStarGiftUnique;
+  // Nanotons, the gross price of the buyer
+  amount: bigint;
+  feeBps: number;
+  expiresAt: number;
+  offerAddress: string;
+  // The card of the buyer, not a sign of a completed purchase
+  isBuyer?: true;
+  // The NFT reached the buyer
+  isAccepted?: true;
+  // The contract executed the acceptance; the NFT transfer may still be in progress
+  isSettled?: true;
+  isDeclined?: true;
+  isCancelled?: true;
+  isExpired?: true;
+  isCancelling?: true;
+  // Nanotons, the executed amounts
+  buyerRefund?: bigint;
+  fine?: bigint;
+}
+
 export interface ApiMessageActionNewCreatorPending extends ActionMediaType {
   type: 'newCreatorPending';
   newCreatorId: string;
@@ -483,6 +508,7 @@ export type ApiMessageAction = ApiMessageActionUnsupported | ApiMessageActionCha
   | ApiMessageActionSuggestedPostSuccess | ApiMessageActionSuggestedPostRefund | ApiMessageActionTodoCompletions
   | ApiMessageActionTodoAppendTasks | ApiMessageActionPollAppendAnswer | ApiMessageActionPollDeleteAnswer
   | ApiMessageActionStarGiftPurchaseOffer
-  | ApiMessageActionStarGiftPurchaseOfferDeclined | ApiMessageActionNewCreatorPending
+  | ApiMessageActionStarGiftPurchaseOfferDeclined | ApiMessageActionStarGiftOnchainOffer
+  | ApiMessageActionNewCreatorPending
   | ApiMessageActionChangeCreator | ApiMessageActionNoForwardsToggle | ApiMessageActionNoForwardsRequest
   | ApiMessageActionChangeCommunity | ApiMessageActionGramTransfer | ApiMessageActionWalletTonConnectRequest;

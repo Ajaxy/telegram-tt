@@ -42,6 +42,7 @@ import {
 } from '../../../util/localization/format';
 import { conjuctionWithNodes } from '../../../util/localization/utils';
 import { getServerTime } from '../../../util/serverTime';
+import { getStarGiftOnchainOfferStatus } from '../../common/helpers/gifts';
 import renderText from '../../common/helpers/renderText';
 import { renderTextWithEntities } from '../../common/helpers/renderTextWithEntities';
 import {
@@ -1321,6 +1322,61 @@ const ActionMessageText = ({
           },
           { withNodes: true },
         );
+      }
+
+      case 'starGiftOnchainOffer': {
+        const { gift, amount, isBuyer } = action;
+        const giftName = lang('GiftUnique', { title: gift.title, number: gift.number });
+        const amountText = formatTonTextFromNanos(lang, amount, true);
+        const variables = {
+          gift: asPreview ? giftName : renderStrong(giftName),
+          amount: asPreview ? amountText : renderStrong(amountText),
+        };
+
+        if (!getMessageReplyInfo(message)) {
+          return lang(isBuyer ? 'GiftOnchainOfferOutgoing' : 'GiftOnchainOfferIncoming', variables,
+            { withNodes: true });
+        }
+
+        const status = getStarGiftOnchainOfferStatus(action, getServerTime());
+        const isSold = status === 'accepted' || status === 'settled';
+        const lines: TeactNode[] = [];
+        if (isBuyer) {
+          lines.push(lang(isSold ? 'GiftOnchainOfferAcceptedBuyer'
+            : status === 'declined' ? 'GiftOnchainOfferDeclinedBuyer'
+              : status === 'cancelled' ? 'GiftOnchainOfferWithdrawnBuyer'
+                : 'GiftOnchainOfferExpiredBuyer', variables, { withNodes: true }));
+
+          if (!isSold && action.buyerRefund !== undefined) {
+            const refundText = formatTonTextFromNanos(lang, action.buyerRefund, true);
+            lines.push(lang('GiftOnchainOfferRefunded', {
+              amount: asPreview ? refundText : renderStrong(refundText),
+            }, { withNodes: true }));
+          }
+
+          if (status === 'cancelled' && action.fine) {
+            const fineText = formatTonTextFromNanos(lang, action.fine, true);
+            lines.push(lang('GiftOnchainOfferFined', {
+              amount: asPreview ? fineText : renderStrong(fineText),
+            }, { withNodes: true }));
+          }
+        } else if (isSold) {
+          lines.push(lang('GiftOnchainOfferAcceptedOwner'));
+          lines.push(lang('GiftOnchainOfferSoldOwner', variables, { withNodes: true }));
+        } else {
+          lines.push(status === 'declined' ? lang('GiftOnchainOfferDeclinedOwner')
+            : lang(
+              status === 'cancelled' ? 'GiftOnchainOfferWithdrawnOwner' : 'GiftOnchainOfferExpiredOwner',
+              variables,
+              { withNodes: true },
+            ));
+        }
+
+        return lines.reduce<TeactNode[]>((nodes, line, i) => {
+          if (i > 0) nodes.push(asPreview ? ' ' : <br key={`break-${i}`} />);
+          nodes.push(line);
+          return nodes;
+        }, []);
       }
 
       case 'starGiftPurchaseOfferDeclined': {

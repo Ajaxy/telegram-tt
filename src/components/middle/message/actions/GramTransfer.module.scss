@@ -31,11 +31,19 @@
   background-color: transparent;
 }
 
-// The wrapper fades the ribbon in and out. It covers the whole card, so the ribbon keeps its usual place.
+// The wrapper fades the ribbon in and out. The ribbon overhangs its parent by 2px, so the inset keeps it 2px inside
+// the card, as in the mockup.
 .ribbon {
   pointer-events: none;
   position: absolute;
-  inset: 0;
+  inset: 0.25rem;
+}
+
+.ribbonText {
+  font-family: var(--font-family-rounded);
+  font-size: 0.6875rem;
+  text-transform: lowercase;
+  letter-spacing: 0.0357rem;
 }
 
 // The wallet's pending clock, placed as in the iOS app: its ring is about 14px wide and 12px from the card edges

@@ -419,6 +419,13 @@ export const NFT_TRANSFER_FORWARD_NANOS = 10_000_000n;
 export const MIN_SHOWN_WALLET_NANOS = 10_000_000n;
 // The most a server-built gift deposit may attach; the item contract returns the unspent part
 export const GIFT_DEPOSIT_MAX_NANOS = 1_000_000_000n;
+// The price range and the durations of an on-chain gift offer
+export const GIFT_ONCHAIN_OFFER_MIN_NANOS = 1_000_000_000n;
+export const GIFT_ONCHAIN_OFFER_MAX_NANOS = 1_000_000_000_000_000n;
+export const GIFT_ONCHAIN_OFFER_DURATION_HOURS = [6, 12, 24, 36, 48, 72];
+export const GIFT_ONCHAIN_OFFER_DEFAULT_DURATION_HOURS = 48;
+// As in the Android app, an offer shows the value its wallet sends rounded up to 0.0001 Gram
+export const GIFT_ONCHAIN_OFFER_DISPLAY_STEP_NANOS = 100_000n;
 // Errors with which the server refuses a typed or temporary payment password
 export const GIFT_PASSWORD_ERRORS = new Set(['TMP_PASSWORD_INVALID', 'PASSWORD_HASH_INVALID', 'SRP_PASSWORD_CHANGED']);
 export const TON_CONNECT_BAD_REQUEST_ERROR_CODE = 1;

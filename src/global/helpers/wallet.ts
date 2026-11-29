@@ -5,7 +5,7 @@ import type {
 } from '../../api/types';
 import type { RegularLangKey } from '../../types/language';
 import type { RegularLangFnParameters } from '../../util/localization';
-import type { TabState } from '../types';
+import type { GiftWalletOperation, TabState } from '../types';
 
 import { TON_CURRENCY_CODE } from '../../config';
 import { toNonBounceableAddress } from '../../lib/ton/address';
@@ -134,6 +134,10 @@ export function getIsWalletGiftDepositConfirmed({ peer, isIncoming, isPending, i
 }
 
 // A lot of the on-chain market, as the Android app tells it apart from a sale inside Telegram
+export function getIsGiftOfferOperation(operation?: GiftWalletOperation) {
+  return operation === 'offer' || operation === 'acceptOffer' || operation === 'cancelOffer';
+}
+
 export function getIsOnchainGiftLot(gift: ApiStarGiftUnique) {
   return Boolean(gift.resellPrice?.length && (gift.isOnchainSale || gift.isFixedSale));
 }

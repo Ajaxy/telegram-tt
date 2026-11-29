@@ -158,6 +158,7 @@ type OwnProps = {
   userFullName?: string;
   canGift?: boolean;
   canSendGram?: boolean;
+  canDeclineOnchainOffer?: boolean;
   noForwardsNotice?: string;
 };
 
@@ -266,11 +267,13 @@ const MessageContextMenu = ({
   userFullName,
   canGift,
   canSendGram,
+  canDeclineOnchainOffer,
   noForwardsNotice,
 }: OwnProps) => {
   const {
     showNotification, openStickerSet, openCustomEmojiSets, loadStickers, openGiftModal,
     openWalletTransferLink,
+    openGiftOnchainOfferDeclineModal,
   } = getActions();
   const menuRef = useRef<HTMLDivElement>();
   const scrollableRef = useRef<HTMLDivElement>();
@@ -327,6 +330,14 @@ const MessageContextMenu = ({
 
   const handleGiftClick = useLastCallback(() => {
     openGiftModal({ forUserId: message.chatId });
+    onClose();
+  });
+
+  const handleDeclineOnchainOfferClick = useLastCallback(() => {
+    const action = message.content.action;
+    if (action?.type !== 'starGiftOnchainOffer') return;
+
+    openGiftOnchainOfferDeclineModal({ messageId: message.id, gift: action.gift, amount: action.amount });
     onClose();
   });
 
@@ -477,6 +488,11 @@ const MessageContextMenu = ({
                 : lang('ConversationContextMenuSendGiftTo', { user: userFullName })}
             </MenuItem>
           )}
+        {canDeclineOnchainOffer && (
+          <MenuItem icon="close" destructive onClick={handleDeclineOnchainOfferClick}>
+            {lang('GiftOnchainOfferDeclineTitle')}
+          </MenuItem>
+        )}
         {canSendGram && (
           <MenuItem icon="gram-outline" onClick={handleSendGramClick}>
             {lang('WalletSendMoney')}

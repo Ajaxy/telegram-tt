@@ -9,6 +9,7 @@ import type {
   ApiStarGiftUnique,
   ApiSticker,
 } from '../../../api/types';
+import type { ApiMessageActionStarGiftOnchainOffer } from '../../../api/types/messageActions';
 import type { LangFn } from '../../../util/localization';
 import { ApiMediaFormat } from '../../../api/types';
 
@@ -165,4 +166,22 @@ export function getGiftRarityTitle(
     default:
       return undefined;
   }
+}
+
+export type StarGiftOnchainOfferStatus = 'accepted' | 'settled' | 'declined' | 'cancelled' | 'expired' | 'cancelling'
+  | 'awaitingRefund' | 'active';
+
+// The flags arrive as the chain executes the offer, so a final one wins over the one that preceded it. The end of the
+// term is not a refund: the server confirms it with its own flag.
+export function getStarGiftOnchainOfferStatus(
+  action: ApiMessageActionStarGiftOnchainOffer, serverTime: number,
+): StarGiftOnchainOfferStatus {
+  if (action.isAccepted) return 'accepted';
+  if (action.isSettled) return 'settled';
+  if (action.isDeclined) return 'declined';
+  if (action.isCancelled) return 'cancelled';
+  if (action.isExpired) return 'expired';
+  if (action.isCancelling) return 'cancelling';
+
+  return action.expiresAt <= serverTime ? 'awaitingRefund' : 'active';
 }

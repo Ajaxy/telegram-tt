@@ -60,6 +60,7 @@ import {
   selectResaleGiftsRequestFilter,
   selectTabState,
 } from '../../selectors';
+import { clearOnchainOfferBusy, markOnchainOfferBusy } from './wallet';
 
 const loadingQrCodeGiftsKeys = new Set<string>();
 
@@ -1077,6 +1078,27 @@ addActionHandler('declineStarGiftOffer', async (global, actions, payload): Promi
     offerMsgId: messageId,
     shouldDecline: true,
   });
+});
+
+addActionHandler('declineStarGiftOnchainOffer', async (global, actions, payload): Promise<void> => {
+  const { messageId, tabId = getCurrentTabId() } = payload;
+
+  // The review of the same offer closes first, so its sale cannot be signed while the decline is on its way
+  if (selectTabState(global, tabId).giftWalletOperationModal?.offerMessageId === messageId) {
+    actions.closeGiftWalletOperationModal({ tabId });
+  }
+
+  // The card stays busy until the server answers, so the offer cannot be reviewed and accepted meanwhile
+  markOnchainOfferBusy(messageId, tabId, 'declineOffer');
+
+  const result = await callApi('declineStarGiftOnchainOffer', { offerMsgId: messageId });
+  clearOnchainOfferBusy(messageId, tabId);
+  if (!result) {
+    actions.showNotification({ message: { key: 'ErrorUnexpected' }, tabId });
+    return;
+  }
+
+  actions.showNotification({ message: { key: 'GiftOnchainOfferDeclined' }, tabId });
 });
 
 addActionHandler('loadActiveGiftAuctions', async (global, actions, payload): Promise<void> => {

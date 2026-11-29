@@ -3520,6 +3520,17 @@ export interface ActionPayloads {
     peerId?: string;
     gift: ApiSavedStarGift | ApiStarGiftUnique;
   }) & WithTabId;
+  openGiftOnchainOfferModal: {
+    gift: ApiStarGiftUnique;
+  } & WithTabId;
+  closeGiftOnchainOfferModal: WithTabId | undefined;
+  openGiftOnchainOfferDeclineModal: {
+    messageId: number;
+    gift: ApiStarGiftUnique;
+    // Nanotons
+    amount: bigint;
+  } & WithTabId;
+  closeGiftOnchainOfferDeclineModal: WithTabId | undefined;
   openGiftWalletOperationModal: {
     gift: ApiStarGiftUnique;
     operation: GiftWalletOperation;
@@ -3528,6 +3539,10 @@ export interface ActionPayloads {
     shouldShowName?: boolean;
     // Nanotons
     price?: bigint;
+    // Seconds
+    offerDuration?: number;
+    offerChatId?: string;
+    offerMessageId?: number;
   } & WithTabId;
   closeGiftWalletOperationModal: WithTabId | undefined;
   clearGiftWalletSaleTransfer: WithTabId | undefined;
@@ -3763,6 +3778,10 @@ export interface ActionPayloads {
     messageId: number;
   } & WithTabId;
   declineStarGiftOffer: {
+    messageId: number;
+  } & WithTabId;
+  declineStarGiftOnchainOffer: {
+    // The offer card of the current user
     messageId: number;
   } & WithTabId;
 

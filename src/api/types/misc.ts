@@ -411,6 +411,7 @@ export interface ApiAppConfig {
   tonStargiftResaleCommissionPermille?: number;
   isStarGiftFixedSaleEnabled?: boolean;
   isStarGiftFragmentResaleEnabled?: boolean;
+  isStarGiftOnchainOfferEnabled?: boolean;
   starGiftTonResale?: ApiStarGiftResaleAvailability;
   starGiftStarsResale?: ApiStarGiftResaleAvailability;
   tonUsdRate?: number;

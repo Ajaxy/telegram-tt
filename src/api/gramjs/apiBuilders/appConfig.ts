@@ -122,6 +122,7 @@ export interface GramJsAppConfig extends LimitsConfig {
   ton_stargift_resale_commission_permille?: number;
   stargifts_fixed_sale_enabled?: boolean;
   stargifts_fragment_resale_enabled?: boolean;
+  onchain_stargift_offers_enabled?: boolean;
   stargifts_ton_resale?: ApiAppConfig['starGiftTonResale'];
   stargifts_stars_resale?: ApiAppConfig['starGiftStarsResale'];
   stars_suggested_post_amount_max?: number;
@@ -312,6 +313,8 @@ export function buildAppConfig(json: GramJs.TypeJSONValue, hash: number): ApiApp
     tonStargiftResaleCommissionPermille: appConfig.ton_stargift_resale_commission_permille,
     isStarGiftFixedSaleEnabled: appConfig.stargifts_fixed_sale_enabled,
     isStarGiftFragmentResaleEnabled: appConfig.stargifts_fragment_resale_enabled,
+    // Enabled unless the config turns it off, as in Telegram Desktop
+    isStarGiftOnchainOfferEnabled: appConfig.onchain_stargift_offers_enabled ?? true,
     starGiftTonResale: appConfig.stargifts_ton_resale ?? 'default',
     starGiftStarsResale: appConfig.stargifts_stars_resale ?? 'default',
     starsSuggestedPostAmountMax: appConfig.stars_suggested_post_amount_max,

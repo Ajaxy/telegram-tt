@@ -33,6 +33,16 @@
   white-space: pre-wrap;
 }
 
+.hint {
+  margin-top: 1rem;
+  margin-bottom: 0;
+  text-align: center;
+}
+
+.multilineText {
+  white-space: pre-line;
+}
+
 .status {
   min-height: 1.25rem;
   margin-top: 1rem;

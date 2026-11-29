@@ -21,11 +21,11 @@ import useLastCallback from '../../../../hooks/useLastCallback';
 import useShowTransition from '../../../../hooks/useShowTransition';
 import useShrinkToFit from '../../../../hooks/useShrinkToFit';
 
+import GiftRibbon from '../../../common/gift/GiftRibbon';
 import Spoiler from '../../../common/spoiler/Spoiler';
 import WalletPendingClock from '../../../modals/wallet/WalletPendingClock';
 import Spinner from '../../../ui/Spinner';
 import GramTransferDiamond from './GramTransferDiamond';
-import GramTransferRibbon from './GramTransferRibbon';
 
 import styles from './GramTransfer.module.scss';
 
@@ -191,9 +191,11 @@ const GramTransfer = ({
       )}
       {shouldRenderRibbon && (
         <div ref={ribbonRef} className={styles.ribbon}>
-          <GramTransferRibbon
+          <GiftRibbon
             color={isFailed ? RIBBON_COLOR_FAILED : isOutgoing ? RIBBON_COLOR_OUT : RIBBON_COLOR_IN}
             text={lang(ribbonTextKey)}
+            textClassName={styles.ribbonText}
+            shouldFitText
           />
         </div>
       )}

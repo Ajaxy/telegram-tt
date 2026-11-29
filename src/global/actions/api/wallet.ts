@@ -1,6 +1,7 @@
 import type {
   ApiStarGiftUnique,
   ApiWalletCollectible,
+  ApiWalletGiftOfferRequest,
   ApiWalletTransaction,
   DecryptWalletCommentError,
   DecryptWalletCommentResult,
@@ -21,7 +22,8 @@ import type { RequiredGlobalActions } from '../../index';
 import type { ActionReturnType, GiftWalletOperation, GlobalState, TabState } from '../../types';
 
 import {
-  DEBUG, NFT_TRANSFER_FORWARD_NANOS, RE_TME_LINK, TON_CURRENCY_CODE, WALLET_FIRST_TRANSFER_SUGGESTION,
+  DEBUG, GIFT_ONCHAIN_OFFER_DISPLAY_STEP_NANOS, NFT_TRANSFER_FORWARD_NANOS, RE_TME_LINK, TON_CURRENCY_CODE,
+  WALLET_FIRST_TRANSFER_SUGGESTION,
 } from '../../../config';
 import { toNonBounceableAddress, toRawAddress } from '../../../lib/ton/address';
 import { isUserId } from '../../../util/entities/ids';
@@ -29,8 +31,10 @@ import { getCurrentTabId } from '../../../util/establishMultitabRole';
 import generateUniqueId from '../../../util/generateUniqueId';
 import { buildCollectionByKey, omit, uniqueByField } from '../../../util/iteratees';
 import { getTranslationFn } from '../../../util/localization';
+import { formatCalendarDate, secondsToDate } from '../../../util/localization/dateFormat';
 import { formatTonTextFromNanos } from '../../../util/localization/format';
 import { ACCOUNT_SLOT } from '../../../util/multiaccount';
+import { roundUpBigInt } from '../../../util/numbers';
 import {
   hasWalletVaultSecret,
   listWalletVaultSecrets,
@@ -42,12 +46,14 @@ import { pause } from '../../../util/schedulers';
 import { getServerTime } from '../../../util/serverTime';
 import { extractCurrentThemeParams } from '../../../util/themeStyle';
 import { parseTonTransferAddress } from '../../../util/tonAddress';
+import { getMessagesAmount } from '../../../util/walletTransferCost';
 import { callApi } from '../../../api/gramjs';
 import { getStickerFromGift } from '../../../components/common/helpers/gifts';
 import { WALLET_COLLECTIBLES_LIMIT, WALLET_TRANSACTIONS_LIMIT } from '../../../limits';
 import { getPeerTitle } from '../../helpers/peers';
 import {
-  buildWalletTransferFeeKey, getAreWalletCardLayoutsEqual, getIsGiftSaleSettled, getIsOnchainGiftLot,
+  buildWalletTransferFeeKey, getAreWalletCardLayoutsEqual, getIsGiftOfferOperation, getIsGiftSaleSettled,
+  getIsOnchainGiftLot,
   getIsWalletGiftDepositConfirmed,
   getSentCollectibleAddresses, keepRecipientUser, WALLET_ERROR_LANG_KEYS,
   WALLET_STICKER_LIMIT_MESSAGE,
@@ -77,8 +83,8 @@ import { selectTabState } from '../../selectors/tabs';
 import { selectTheme } from '../../selectors/ui';
 import { selectUser, selectUserFullInfo } from '../../selectors/users';
 import {
-  selectCanEditOwnWalletCard, selectIsWalletActiveInTab, selectWalletAddress, selectWalletCollectibleGift,
-  selectWalletPublicKey, selectWalletTransactions, selectWalletTransferInFlight,
+  selectCanEditOwnWalletCard, selectIsGiftOfferInactive, selectIsWalletActiveInTab, selectWalletAddress,
+  selectWalletCollectibleGift, selectWalletPublicKey, selectWalletTransactions, selectWalletTransferInFlight,
 } from '../../selectors/wallet';
 import { fetchChatByUsername } from './chats';
 import { verifyPasscodeWithLimit } from './passcode';
@@ -88,6 +94,9 @@ const NOT_FOUND_NOTIFICATION_DURATION = 6000;
 const GIFT_SALE_RECHECK_DELAYS = [3000, 3000, 4000, 5000, 10000, 15000, 30000, 60000];
 const GIFT_PAYMENT_RECHECK_DELAYS = [0, ...GIFT_SALE_RECHECK_DELAYS];
 
+// As in the Android app
+const ONCHAIN_OFFER_BUSY_DURATION = 30000;
+const onchainOfferBusyTimeouts = new Map<string, ReturnType<typeof setTimeout>>();
 const PENDING_TTL_SECONDS = 300;
 // The time in seconds after `validUntil`. After it, a transfer without an answer counts as not executed. The indexer
 // and the clock can be behind the blockchain, the same as for a key rotation.
@@ -1926,17 +1935,33 @@ addActionHandler('loadGiftWalletOperation', async (global, actions, payload): Pr
   if (!modal || (modal.walletAddress && !shouldRefresh) || !ownAddress || !ownPublicKey) return;
 
   const {
-    gift, operation, recipientId, price, message, shouldShowName,
+    gift, operation, recipientId, price, message, shouldShowName, offerDuration, offerRandomId, offerChatId,
+    offerMessageId,
   } = modal;
   const recipient = recipientId ? selectPeer(global, recipientId) : undefined;
   if ((operation === 'transfer' || (operation === 'buy' && recipientId)) && !recipient) return;
   if (operation === 'buy' && (!getIsOnchainGiftLot(gift) || (recipientId && !gift.isFixedSale))) return;
 
-  if ((operation === 'list' || operation === 'changePrice' || operation === 'buy') && price === undefined) return;
+  if ((operation === 'list' || operation === 'changePrice' || operation === 'buy' || operation === 'offer')
+    && price === undefined) return;
+
+  const offerRequest = getGiftOfferRequest(modal);
+  if (getIsGiftOfferOperation(operation) && !offerRequest) return;
 
   // The answer belongs to this request only while the window still shows it
   const request: NonNullable<TabState['giftWalletOperationModal']> = {
-    gift, operation, recipientId, price, message, shouldShowName, walletAddress: ownAddress, isLoading: true,
+    gift,
+    operation,
+    recipientId,
+    price,
+    message,
+    shouldShowName,
+    offerDuration,
+    offerRandomId,
+    offerChatId,
+    offerMessageId,
+    walletAddress: ownAddress,
+    isLoading: true,
   };
   global = updateTabState(global, { giftWalletOperationModal: request }, tabId);
   setGlobal(global);
@@ -1965,6 +1990,16 @@ addActionHandler('loadGiftWalletOperation', async (global, actions, payload): Pr
       }
       return;
     }
+    if (!result || 'error' in result || 'errorKey' in result) {
+      finishGiftWalletOperationLoad(request, tabId, buildGiftWalletOperationError(result));
+      return;
+    }
+    finishGiftWalletOperationLoad(request, tabId, { sale: result });
+    return;
+  }
+
+  if (offerRequest) {
+    const result = await callApi('prepareWalletGiftOffer', { request: offerRequest, ownAddress, ownPublicKey });
     if (!result || 'error' in result || 'errorKey' in result) {
       finishGiftWalletOperationLoad(request, tabId, buildGiftWalletOperationError(result));
       return;
@@ -2055,13 +2090,19 @@ addActionHandler('sendGiftWalletOperation', async (global, actions, payload): Pr
   setGlobal(global);
 
   let result: SendTonTransferResult | undefined;
+  let isOfferInactive = false;
 
   try {
     const secret: LocalSecret = passcode ? await readSigningSecret(global, passcode, ownAddress) : {};
 
-    result = 'error' in secret
-      ? secret
-      : await callApi('sendWalletGiftSale', {
+    // The card could change while the wallet was unlocked, and the window no longer closes during the send
+    global = getGlobal();
+    isOfferInactive = selectIsGiftOfferInactive(global, selectTabState(global, tabId).giftWalletOperationModal);
+
+    if ('error' in secret) {
+      result = secret;
+    } else if (!isOfferInactive) {
+      result = await callApi('sendWalletGiftSale', {
         sale,
         isGasless,
         ownAddress,
@@ -2071,6 +2112,7 @@ addActionHandler('sendGiftWalletOperation', async (global, actions, payload): Pr
         words: secret.words,
         password,
       });
+    }
   } catch (err: unknown) {
     if (DEBUG) {
       // eslint-disable-next-line no-console
@@ -2084,6 +2126,12 @@ addActionHandler('sendGiftWalletOperation', async (global, actions, payload): Pr
   if (selectTabState(global, tabId)?.giftWalletOperationModal?.saleTransfer !== pending) return;
   if (selectWalletAddress(global) !== ownAddress) {
     actions.closeGiftWalletOperationModal({ tabId });
+    return;
+  }
+
+  if (isOfferInactive) {
+    actions.closeGiftWalletOperationModal({ tabId });
+    actions.showNotification({ message: { key: 'GiftOnchainOfferErrorInactive' }, tabId });
     return;
   }
 
@@ -2130,6 +2178,73 @@ addActionHandler('sendGiftWalletOperation', async (global, actions, payload): Pr
   } as const;
 
   actions.loadWalletState();
+
+  // The offer cards from the service chat show the outcome; only a failed transaction is reported here
+  if (getIsGiftOfferOperation(operation)) {
+    const { offerMessageId } = modal;
+    const failedOfferNotification = {
+      message: { key: getGiftOfferFailedLangKey(operation), variables: { gift: giftTitle } },
+      customEmojiIconId,
+      tabId,
+    } as const;
+
+    if (!('error' in result) && result.transaction?.isFailed) {
+      actions.showNotification(failedOfferNotification);
+      return;
+    }
+
+    if (offerMessageId && operation !== 'offer') {
+      markOnchainOfferBusy(offerMessageId, tabId, operation, ONCHAIN_OFFER_BUSY_DURATION);
+    }
+
+    if ('error' in result) {
+      actions.showDialog({ data: { type: 'localized', text: { key: 'WalletSendPending' } }, tabId });
+    } else {
+      actions.showNotification(operation === 'offer' ? {
+        title: { key: 'GiftOnchainOfferSentTitle' },
+        message: {
+          key: 'GiftOnchainOfferSentText',
+          variables: {
+            // The escrow holds what the wallet sends, with its rent and execution on top of the price
+            amount: formatTonTextFromNanos(
+              lang, roundUpBigInt(getMessagesAmount(sale.messages), GIFT_ONCHAIN_OFFER_DISPLAY_STEP_NANOS),
+            ),
+            date: formatCalendarDate(
+              lang, secondsToDate(sale.offerExpiresAt!), { variant: 'absolute', withTime: true },
+            ),
+          },
+        },
+        customEmojiIconId,
+        tabId,
+      } : {
+        message: operation === 'acceptOffer'
+          ? { key: 'GiftOnchainOfferAccepting', variables: { gift: giftTitle } }
+          : { key: 'GiftOnchainOfferWithdrawing' },
+        customEmojiIconId,
+        tabId,
+      });
+    }
+
+    // A send without an answer is found by its message bodies, and its outcome is handled as an answered one's
+    const confirmed = 'error' in result
+      ? await fetchUnansweredTransaction(result.bodyHashes, ownAddress, tabId)
+      : result.transaction ?? await fetchSentTransaction(result.msgHash);
+    if (confirmed) actions.loadWalletTransactions({ shouldRefresh: true });
+
+    if (confirmed?.isFailed) {
+      // The card keeps its state after a failed transaction, so the operation can be retried at once
+      if (offerMessageId) clearOnchainOfferBusy(offerMessageId, tabId);
+      actions.showNotification(failedOfferNotification);
+      return;
+    }
+
+    // The confirmed acceptance has sent the NFT to the offer contract, so the gift leaves the seller's profile
+    if (confirmed && operation === 'acceptOffer') {
+      global = getGlobal();
+      actions.reloadPeerSavedGifts({ peerId: global.currentUserId! });
+    }
+    return;
+  }
 
   if (operation === 'buy') {
     if ('error' in result || !result.transaction?.isFailed) {
@@ -2187,6 +2302,47 @@ addActionHandler('sendGiftWalletOperation', async (global, actions, payload): Pr
   }
 });
 
+function getGiftOfferFailedLangKey(operation: GiftWalletOperation) {
+  switch (operation) {
+    case 'acceptOffer':
+      return 'GiftOnchainOfferSellFailed';
+    case 'cancelOffer':
+      return 'GiftOnchainOfferWithdrawFailed';
+    default:
+      return 'GiftOnchainOfferFailed';
+  }
+}
+
+export function markOnchainOfferBusy(
+  messageId: number, tabId: number, operation: 'acceptOffer' | 'cancelOffer' | 'declineOffer', duration?: number,
+) {
+  let global = getGlobal();
+  const busyMessages = selectTabState(global, tabId).busyOnchainOfferMessages;
+  global = updateTabState(global, { busyOnchainOfferMessages: { ...busyMessages, [messageId]: operation } }, tabId);
+  setGlobal(global);
+
+  // A retry restarts the period, so the timer of an earlier attempt must not end it
+  const key = `${tabId}:${messageId}`;
+  clearTimeout(onchainOfferBusyTimeouts.get(key));
+  onchainOfferBusyTimeouts.delete(key);
+  if (duration) {
+    onchainOfferBusyTimeouts.set(key, setTimeout(() => clearOnchainOfferBusy(messageId, tabId), duration));
+  }
+}
+
+export function clearOnchainOfferBusy(messageId: number, tabId: number) {
+  const key = `${tabId}:${messageId}`;
+  clearTimeout(onchainOfferBusyTimeouts.get(key));
+  onchainOfferBusyTimeouts.delete(key);
+
+  let global = getGlobal();
+  const busyMessages = selectTabState(global, tabId)?.busyOnchainOfferMessages;
+  if (!busyMessages?.[messageId]) return;
+
+  global = updateTabState(global, { busyOnchainOfferMessages: omit(busyMessages, [messageId]) }, tabId);
+  setGlobal(global);
+}
+
 function getGiftSaleProgressMessage(
   operation: GiftWalletOperation, gift: string, isFixedSale?: boolean,
 ): RegularLangFnParameters {
@@ -2200,6 +2356,22 @@ function getGiftSaleProgressMessage(
     default:
       return { key: isFixedSale ? 'GiftWalletListing' : 'GiftWalletListingFragment', variables: { gift } };
   }
+}
+
+async function fetchUnansweredTransaction(bodyHashes: string[] | undefined, ownAddress: string, tabId: number) {
+  if (!bodyHashes?.length) return undefined;
+
+  // The indexer can see the message later than the wallet sent it
+  for (const delay of GIFT_PAYMENT_RECHECK_DELAYS) {
+    if (delay) await pause(delay);
+    const global = getGlobal();
+    if (!selectIsWalletActiveInTab(global, ownAddress, tabId)) return undefined;
+
+    const msgHash = await callApi('fetchWalletMsgHashByBody', { ownAddress, bodyHashes });
+    if (msgHash) return fetchSentTransaction(msgHash);
+  }
+
+  return undefined;
 }
 
 async function fetchGiftPurchaseTransaction(sent: SendTonTransferResult, ownAddress: string, tabId: number) {
@@ -2305,6 +2477,24 @@ function updateGiftWalletSaleTransfer<T extends GlobalState>(
   return updateTabState(global, {
     giftWalletOperationModal: { ...modal, saleTransfer, isGaslessRefused: modal.isGaslessRefused || isGaslessRefused },
   }, tabId);
+}
+
+function getGiftOfferRequest({
+  gift, operation, price, offerDuration, offerRandomId, offerMessageId,
+}: NonNullable<TabState['giftWalletOperationModal']>): ApiWalletGiftOfferRequest | undefined {
+  switch (operation) {
+    case 'offer':
+      if (price === undefined || !offerDuration || offerRandomId === undefined) return undefined;
+      return {
+        type: 'create', slug: gift.slug, amount: price, duration: offerDuration, randomId: offerRandomId,
+      };
+    case 'acceptOffer':
+    case 'cancelOffer':
+      if (!offerMessageId) return undefined;
+      return { type: operation === 'acceptOffer' ? 'accept' : 'cancel', messageId: offerMessageId };
+    default:
+      return undefined;
+  }
 }
 
 function finishGiftWalletOperationLoad(

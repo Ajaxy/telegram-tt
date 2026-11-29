@@ -38,6 +38,7 @@ export function buildApiStarGift(starGift: GramJs.TypeStarGift): ApiStarGift {
       id, num, ownerId, ownerName, title, attributes, availabilityIssued, availabilityTotal, slug, ownerAddress,
       giftAddress, resellAmount, releasedBy, resaleTonOnly, requirePremium, valueCurrency, valueAmount, giftId,
       valueUsdAmount, burned, crafted, craftChancePermille, hostId, onchainSale, fixedSale, mySale,
+      offerMinAmount, feeBps,
     } = starGift;
 
     return {
@@ -65,6 +66,8 @@ export function buildApiStarGift(starGift: GramJs.TypeStarGift): ApiStarGift {
       valueUsdAmount: toJSNumber(valueUsdAmount),
       regularGiftId: giftId.toString(),
       offerMinStars: starGift.offerMinStars,
+      offerMinAmount,
+      feeBps,
       hostPeerId: hostId && getApiChatIdFromMtpPeer(hostId),
       isBurned: burned,
       isCrafted: crafted,

@@ -46,6 +46,7 @@ import {
   isOwnMessage,
   isUserRightBanned,
 } from '../../../global/helpers';
+import { getMessageReplyInfo } from '../../../global/helpers/replies';
 import {
   selectActiveDownloads,
   selectAlbumMessageIdToEdit,
@@ -74,6 +75,7 @@ import {
   selectRequestedChatTranslationTone,
   selectRequestedMessageTranslationLanguage,
   selectStickerSet,
+  selectTabState,
   selectTopic,
   selectUser,
   selectUserFullInfo,
@@ -87,6 +89,8 @@ import { copyTextToClipboard } from '../../../util/clipboard';
 import { isUserId } from '../../../util/entities/ids';
 import { getTranslationCacheKey, parseTranslationCacheKey } from '../../../util/keys/translationKey';
 import { MEMO_EMPTY_ARRAY } from '../../../util/memo';
+import { getServerTime } from '../../../util/serverTime';
+import { getStarGiftOnchainOfferStatus } from '../../common/helpers/gifts';
 import { getSelectionAsFormattedText } from './helpers/getSelectionAsFormattedText';
 import { getSelectionAsRichQuote } from './helpers/getSelectionAsRichQuote';
 import { isSelectionRangeInsideMessage } from './helpers/isSelectionRangeInsideMessage';
@@ -177,6 +181,7 @@ type StateProps = {
   user?: ApiUser;
   canGift?: boolean;
   canSendGram?: boolean;
+  canDeclineOnchainOffer?: boolean;
   savedDialogId?: string;
   noForwardsMyEnabled?: boolean;
   noForwardsPeerEnabled?: boolean;
@@ -255,6 +260,7 @@ const ContextMenuContainer = ({
   user,
   canGift,
   canSendGram,
+  canDeclineOnchainOffer,
   className,
   savedDialogId,
   noForwardsMyEnabled,
@@ -927,6 +933,7 @@ const ContextMenuContainer = ({
         userFullName={userFullName}
         canGift={canGift}
         canSendGram={canSendGram}
+        canDeclineOnchainOffer={canDeclineOnchainOffer}
         noForwardsNotice={noForwardsNotice}
       />
       <PinMessageModal
@@ -1073,6 +1080,12 @@ export default memo(withGlobal<OwnProps>(
     const canSendGram = message.content.action?.type === 'gramTransfer'
       && selectCanSendMoneyToUser(global, message.chatId);
 
+    const action = message.content.action;
+    const canDeclineOnchainOffer = action?.type === 'starGiftOnchainOffer' && !action.isBuyer
+      && !getMessageReplyInfo(message)
+      && getStarGiftOnchainOfferStatus(action, getServerTime()) === 'active'
+      && !selectTabState(global).busyOnchainOfferMessages?.[message.id];
+
     const savedDialogId = selectSavedDialogIdFromMessage(global, message);
     const todoItemsMax = global.appConfig.todoItemsMax;
     const canAppendTodoList = message.content.todo?.todo.othersCanAppend
@@ -1139,6 +1152,7 @@ export default memo(withGlobal<OwnProps>(
       user,
       canGift: !message.isEphemeral && canGift,
       canSendGram,
+      canDeclineOnchainOffer,
       savedDialogId,
       webPage,
       noForwardsMyEnabled: userFullInfo?.noForwardsMyEnabled,

@@ -19,6 +19,7 @@ type OwnProps = {
   textParts?: TextPart;
   text?: string;
   confirmLabel?: TeactNode;
+  cancelLabel?: TeactNode;
   confirmIsDestructive?: boolean;
   isConfirmDisabled?: boolean;
   isConfirmLoading?: boolean;
@@ -28,6 +29,8 @@ type OwnProps = {
   dialogRef?: ElementRef<HTMLDivElement>;
   children?: React.ReactNode;
   confirmHandler: NoneToVoidFunction;
+  // The second button does this instead of closing the dialog
+  cancelHandler?: NoneToVoidFunction;
   onClose: NoneToVoidFunction;
   onCloseAnimationEnd?: NoneToVoidFunction;
 };
@@ -40,6 +43,7 @@ const ConfirmDialog = ({
   text,
   textParts,
   confirmLabel,
+  cancelLabel,
   confirmIsDestructive,
   isConfirmDisabled,
   isConfirmLoading,
@@ -49,6 +53,7 @@ const ConfirmDialog = ({
   dialogRef,
   children,
   confirmHandler,
+  cancelHandler,
   onClose,
   onCloseAnimationEnd,
 }: OwnProps) => {
@@ -99,8 +104,13 @@ const ConfirmDialog = ({
           {confirmLabel || lang('GeneralConfirm')}
         </Button>
         {!isOnlyConfirm && (
-          <Button className="confirm-dialog-button" isText onClick={onClose} autoFocus={confirmIsDestructive}>
-            {lang('Cancel')}
+          <Button
+            className="confirm-dialog-button"
+            isText
+            onClick={cancelHandler ?? onClose}
+            autoFocus={confirmIsDestructive}
+          >
+            {cancelLabel || lang('Cancel')}
           </Button>
         )}
       </div>

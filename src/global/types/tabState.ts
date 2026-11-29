@@ -189,7 +189,8 @@ type ReportCommentSection = {
 
 export type ReportSection = ReportOptionsSection | ReportCommentSection;
 
-export type GiftWalletOperation = 'transfer' | 'list' | 'changePrice' | 'unlist' | 'buy';
+export type GiftWalletOperation = 'transfer' | 'list' | 'changePrice' | 'unlist' | 'buy'
+  | 'offer' | 'acceptOffer' | 'cancelOffer';
 
 type MessageReportContext = {
   option: string;
@@ -1230,6 +1231,23 @@ export type TabState = {
     gift: ApiSavedStarGift | ApiStarGift;
   };
 
+  giftOnchainOfferModal?: {
+    gift: ApiStarGiftUnique;
+  };
+
+  giftOnchainOfferDeclineModal?: {
+    // The offer card of the current user
+    messageId: number;
+    gift: ApiStarGiftUnique;
+    // Nanotons
+    amount: bigint;
+  };
+
+  // Offer cards with an operation in progress. As in the Android app, a sent acceptance or withdrawal keeps the card
+  // busy for a while, so the same operation is not prepared again before the card shows the result. A decline keeps it
+  // busy until the server answers.
+  busyOnchainOfferMessages?: Record<number, 'acceptOffer' | 'cancelOffer' | 'declineOffer'>;
+
   // An operation on a gift in the wallet, signed by the wallet
   giftWalletOperationModal?: {
     gift: ApiStarGiftUnique;
@@ -1237,8 +1255,15 @@ export type TabState = {
     recipientId?: string;
     message?: ApiFormattedText;
     shouldShowName?: boolean;
-    // Nanotons, for buying, listing and repricing
+    // Nanotons, for buying, listing, repricing and offering
     price?: bigint;
+    // Seconds, how long a new offer stays open
+    offerDuration?: number;
+    // The intent of a new offer. A retry of the same offer reuses it, so the server returns the same deployment.
+    offerRandomId?: bigint;
+    // The offer card of the current user, for accepting and cancelling
+    offerChatId?: string;
+    offerMessageId?: number;
     // The wallet the operation is prepared for; a wallet swapped in since must not sign it
     walletAddress?: string;
     // `deposit` transfers the gift, `sale` prepares a market operation

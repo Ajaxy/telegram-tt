@@ -28,6 +28,10 @@ export function getBigIntMax(left: bigint, right: bigint) {
   return left > right ? left : right;
 }
 
+export function roundUpBigInt(value: bigint, step: bigint) {
+  return ((value + step - 1n) / step) * step;
+}
+
 // Integer math keeps every nanoton, unlike multiplying a float share
 export function multiplyBigIntByPermille(value: bigint, permille: number) {
   return (value * BigInt(Math.round(permille))) / PERMILLE_DIVISOR;

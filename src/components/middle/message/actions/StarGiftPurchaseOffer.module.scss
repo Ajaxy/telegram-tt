@@ -30,6 +30,17 @@
   border-radius: 1rem;
 }
 
+// Holds the ribbon outside the clipped tile, so it overhangs the corner
+.onchainGiftTile {
+  position: relative;
+}
+
+.onchainGiftContainer {
+  width: 5.5rem;
+  height: 5.5rem;
+  border-radius: 1.25rem;
+}
+
 .uniqueBackgroundWrapper,
 .uniqueBackground {
   position: absolute;

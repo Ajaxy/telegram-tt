@@ -6,11 +6,13 @@ import type { TabState } from '../../../../global/types';
 import type { TableData } from '../../common/TableInfo';
 import { WalletScreen } from '../../wallet/types';
 
+import { GIFT_ONCHAIN_OFFER_DISPLAY_STEP_NANOS } from '../../../../config';
 import { getPeerTitle } from '../../../../global/helpers/peers';
 import {
   getIsOnchainGiftLot, getIsWalletGiftSaleGasless, WALLET_ERROR_LANG_KEYS,
 } from '../../../../global/helpers/wallet';
 import {
+  selectIsGiftOfferInactive,
   selectPeer,
   selectTabState,
   selectWalletAddress,
@@ -20,19 +22,24 @@ import {
 } from '../../../../global/selectors';
 import { formatTonInFiat } from '../../../../util/formatCurrency';
 import { animateHeightReveal, animateShift } from '../../../../util/layoutChangeAnimation';
+import { formatCalendarDate, secondsToDate } from '../../../../util/localization/dateFormat';
 import { formatTonAsIcon, formatTonNumber, formatTonTextFromNanos } from '../../../../util/localization/format';
+import { getBigIntMax, roundUpBigInt } from '../../../../util/numbers';
+import { getServerTime } from '../../../../util/serverTime';
 import { getBatchTransferCost, getMessagesAmount, getWalletGiftSaleCost } from '../../../../util/walletTransferCost';
 import { getGiftAttributes } from '../../../common/helpers/gifts';
 import { renderTextWithEntities } from '../../../common/helpers/renderTextWithEntities';
 import useWalletCredentials from '../../wallet/useWalletCredentials';
 import useWalletNavigation from '../../wallet/useWalletNavigation';
 
+import useTimeout from '../../../../hooks/schedulers/useTimeout';
 import useCurrentOrPrev from '../../../../hooks/useCurrentOrPrev';
 import useFlag from '../../../../hooks/useFlag';
 import useHeightChange from '../../../../hooks/useHeightChange';
 import useLang from '../../../../hooks/useLang';
 import useLastCallback from '../../../../hooks/useLastCallback';
 
+import BadgeButton from '../../../common/BadgeButton';
 import GiftTransferPreview from '../../../common/gift/GiftTransferPreview';
 import GiftRarityBadge from '../../../common/GiftRarityBadge';
 import ConfirmDialog from '../../../ui/ConfirmDialog';
@@ -53,6 +60,11 @@ export type OwnProps = {
 const FEE_SKELETON_WIDTH = 64;
 const FEE_SKELETON_HEIGHT = 16;
 const NO_VALUE = '—';
+const BPS_IN_WHOLE = 10000n;
+const BPS_IN_PERCENT = 100;
+// Seconds
+const OFFER_REVIEW_EXPIRY_MARGIN = 10;
+const MS_IN_SECOND = 1000;
 
 type StateProps = {
   recipient?: ApiPeer;
@@ -66,16 +78,17 @@ type StateProps = {
   hasLocalSecret?: boolean;
   hasAppPasscode?: boolean;
   isFixedSaleEnabled?: boolean;
+  isOfferInactive?: boolean;
 };
 
 const GiftWalletOperationModal = ({
   modal, recipient, walletTransfer, balance, gaslessInfo, hasSigningWallet, hasLocalSecret, hasAppPasscode,
-  isFixedSaleEnabled, tonUsdRate, currency, currencyRate,
+  isFixedSaleEnabled, isOfferInactive, tonUsdRate, currency, currencyRate,
 }: OwnProps & StateProps) => {
   const {
     closeGiftWalletOperationModal, sendGiftWalletOperation, clearWalletTransfer, clearGiftWalletSaleTransfer,
     closeGiftInfoModal, closeGiftModal, loadGiftWalletOperation,
-    closeGiftTransferModal, openWalletModal,
+    closeGiftTransferModal, openWalletModal, openGiftOnchainOfferDeclineModal, showNotification,
   } = getActions();
 
   const lang = useLang();
@@ -108,7 +121,10 @@ const GiftWalletOperationModal = ({
     const content = dialog.querySelector<HTMLElement>('.modal-content')!;
     animateHeightReveal(dialog, content, prevHeight, nextHeight, ANIMATION_DURATION);
   });
-  useHeightChange(dialogRef, handleHeightChange, !isOpen || isCredentialsStep || operation !== 'buy');
+  const hasPreview = operation === 'buy' || operation === 'offer' || operation === 'acceptOffer';
+  // The withdrawal text arrives with the prepared transaction, so that dialog grows as well
+  const isHeightAnimated = hasPreview || operation === 'cancelOffer';
+  useHeightChange(dialogRef, handleHeightChange, !isOpen || isCredentialsStep || !isHeightAnimated);
 
   const isSending = sendFlow?.status === 'pending';
   const isGasless = sale ? getIsWalletGiftSaleGasless(gaslessInfo, sale, isGaslessRefused) : false;
@@ -137,23 +153,110 @@ const GiftWalletOperationModal = ({
     const rows: TableData = [];
     const attachedAmount = attachedMessages ? getMessagesAmount(attachedMessages) : undefined;
 
-    if (operation === 'buy') {
-      if (price !== undefined) {
-        const fiatPrice = formatTonInFiat(price, tonUsdRate, currency, currencyRate, lang.code);
+    function renderTonAmount(nanos: bigint) {
+      return formatTonAsIcon(lang, formatTonNumber(lang, nanos), { withWrapper: true });
+    }
+
+    function renderPriceWithFiat(nanos: bigint) {
+      const fiatPrice = formatTonInFiat(nanos, tonUsdRate, currency, currencyRate, lang.code);
+
+      return (
+        <span className={styles.price}>
+          {renderTonAmount(nanos)}
+          {fiatPrice && <span className={styles.fiat}>{`(~${fiatPrice})`}</span>}
+        </span>
+      );
+    }
+
+    function pushContractFeeRow(includedAmount: bigint) {
+      if (attachedAmount === undefined || attachedAmount <= includedAmount) return;
+
+      rows.push([lang('GiftWalletContractFee'), renderTonAmount(attachedAmount - includedAmount)]);
+    }
+
+    function pushAttributeRows(giftAttributes: ReturnType<typeof getGiftAttributes>) {
+      for (const [key, attribute] of [
+        ['GiftAttributeModel', giftAttributes?.model],
+        ['GiftAttributeSymbol', giftAttributes?.pattern],
+        ['GiftAttributeBackdrop', giftAttributes?.backdrop],
+      ] as const) {
+        if (!attribute) continue;
+
         rows.push([
-          lang('TitlePrice'),
-          <span className={styles.price}>
-            {formatTonAsIcon(lang, formatTonNumber(lang, price), { withWrapper: true })}
-            {fiatPrice && <span className={styles.fiat}>{`(~${fiatPrice})`}</span>}
+          lang(key),
+          <span className={styles.attribute}>
+            <span>{attribute.name}</span>
+            <GiftRarityBadge rarity={attribute.rarity} />
           </span>,
         ]);
+      }
+    }
 
-        if (attachedAmount !== undefined && attachedAmount > price) {
-          rows.push([
-            lang('GiftWalletContractFee'),
-            formatTonAsIcon(lang, formatTonNumber(lang, attachedAmount - price), { withWrapper: true }),
-          ]);
-        }
+    // As in the Android app, the TON attached to accepting and withdrawing are not shown; the balance check counts them
+    if (operation === 'cancelOffer') return undefined;
+
+    function pushPlatformFeeRow(platformFee: bigint, feeBps: number) {
+      if (!platformFee) return;
+
+      rows.push([
+        lang('GiftOnchainOfferRowFee'),
+        <span className={styles.price}>
+          {renderTonAmount(platformFee)}
+          <BadgeButton>{`${lang.number(feeBps / BPS_IN_PERCENT)}%`}</BadgeButton>
+        </span>,
+      ]);
+    }
+
+    if (operation === 'offer') {
+      if (price === undefined) return undefined;
+
+      const feeBps = gift.feeBps ?? 0;
+      const platformFee = getPlatformFee(price, feeBps);
+      const expiresAt = sale?.offerExpiresAt;
+
+      rows.push([lang('GiftOnchainOfferRowYourOffer'), renderTonAmount(price - platformFee)]);
+      pushPlatformFeeRow(platformFee, feeBps);
+      const shownValue = attachedAmount !== undefined
+        ? roundUpBigInt(attachedAmount, GIFT_ONCHAIN_OFFER_DISPLAY_STEP_NANOS) : price;
+      if (shownValue > price) {
+        rows.push([lang('GiftWalletContractFee'), renderTonAmount(shownValue - price)]);
+      }
+      rows.push([lang('GiftOnchainOfferRowYouPay'), renderTonAmount(shownValue)]);
+      rows.push([lang('GiftOnchainRowYouReceive'), lang('GiftUnique', { title: gift.title, number: gift.number })]);
+      rows.push([
+        lang('GiftOnchainOfferRowExpires'),
+        expiresAt
+          ? formatCalendarDate(lang, secondsToDate(expiresAt), { variant: 'absolute', withTime: true })
+          : isLoading
+            ? <Skeleton width={FEE_SKELETON_WIDTH} height={FEE_SKELETON_HEIGHT} variant="rounded-rect" inline />
+            : NO_VALUE,
+      ]);
+
+      return rows;
+    }
+
+    if (operation === 'acceptOffer') {
+      if (price === undefined) return undefined;
+
+      const feeBps = gift.feeBps ?? 0;
+      const platformFee = getPlatformFee(price, feeBps);
+
+      rows.push([lang('TitlePrice'), renderPriceWithFiat(price)]);
+      pushPlatformFeeRow(platformFee, feeBps);
+      rows.push([lang('GiftOnchainRowYouReceive'), renderTonAmount(price - platformFee)]);
+      pushAttributeRows(getGiftAttributes(gift));
+      rows.push([
+        lang('GiftInfoAvailability'),
+        lang('GiftInfoIssued', { issued: gift.issuedCount, total: gift.totalCount }),
+      ]);
+
+      return rows;
+    }
+
+    if (operation === 'buy') {
+      if (price !== undefined) {
+        rows.push([lang('TitlePrice'), renderPriceWithFiat(price)]);
+        pushContractFeeRow(price);
       }
 
       if (renderingRecipient) {
@@ -168,22 +271,7 @@ const GiftWalletOperationModal = ({
         rows.push([lang('GiftOnchainRowYouReceive'), lang('GiftUnique', { title: gift.title, number: gift.number })]);
       }
 
-      const attributes = getGiftAttributes(gift);
-      for (const [key, attribute] of [
-        ['GiftAttributeModel', attributes?.model],
-        ['GiftAttributeSymbol', attributes?.pattern],
-        ['GiftAttributeBackdrop', attributes?.backdrop],
-      ] as const) {
-        if (!attribute) continue;
-
-        rows.push([
-          lang(key),
-          <span className={styles.attribute}>
-            <span>{attribute.name}</span>
-            <GiftRarityBadge rarity={attribute.rarity} />
-          </span>,
-        ]);
-      }
+      pushAttributeRows(getGiftAttributes(gift));
 
       return rows;
     }
@@ -202,7 +290,7 @@ const GiftWalletOperationModal = ({
     rows.push([lang('GiftWalletContractFee'), contractFee]);
 
     return rows;
-  }, [lang, gift, operation, price, message, attachedMessages, isLoading, renderingRecipient,
+  }, [lang, gift, operation, price, message, attachedMessages, isLoading, renderingRecipient, sale,
     tonUsdRate, currency, currencyRate]);
 
   // As in the wallet, a request already out keeps the window until the answer lands, or its outcome would be lost
@@ -227,6 +315,13 @@ const GiftWalletOperationModal = ({
     closeGiftInfoModal();
     closeGiftModal();
   }, [isOpen, isQueued]);
+
+  useEffect(() => {
+    if (!isOpen || !isOfferInactive || isSending || isQueued) return;
+
+    handleClose();
+    showNotification({ message: { key: 'GiftOnchainOfferErrorInactive' } });
+  }, [isOpen, isOfferInactive, isSending, isQueued]);
 
   const shouldPrepare = isOpen && hasSigningWallet && !modal?.walletAddress;
   useEffect(() => {
@@ -266,6 +361,23 @@ const GiftWalletOperationModal = ({
     closeGiftTransferModal();
     openWalletModal({ shouldOpenReceive: true });
   });
+
+  const handleDeclineClick = useLastCallback(() => {
+    if (isSending) return;
+
+    openGiftOnchainOfferDeclineModal({ messageId: renderingModal!.offerMessageId!, gift: gift!, amount: price! });
+  });
+
+  // As in the Android app, the review closes shortly before the offer expires, so a sale is not signed too late
+  const offerExpiresAt = operation === 'acceptOffer' ? sale?.offerExpiresAt : undefined;
+  const closeBeforeExpiryDelay = isOpen && offerExpiresAt
+    ? Math.max((offerExpiresAt - OFFER_REVIEW_EXPIRY_MARGIN - getServerTime()) * MS_IN_SECOND, 0) : undefined;
+  useTimeout(() => {
+    if (isSending) return;
+
+    handleClose();
+    showNotification({ message: { key: 'GiftOnchainOfferStatusExpired' } });
+  }, closeBeforeExpiryDelay);
 
   const handleConfirm = useLastCallback(() => {
     if (unavailableLangKey) {
@@ -338,6 +450,27 @@ const GiftWalletOperationModal = ({
           gift: giftTitle,
           amount,
         }, { withNodes: true, withMarkdown: true });
+      case 'offer':
+        return lang('GiftOnchainOfferConfirmText', { gift: giftTitle }, {
+          withNodes: true, withMarkdown: true,
+        });
+      case 'acceptOffer':
+        return lang('GiftOnchainOfferSellText', { gift: giftTitle, amount }, { withNodes: true, withMarkdown: true });
+      case 'cancelOffer': {
+        if (!sale || price === undefined) return undefined;
+
+        // An estimate, as in the Android app: the card shows the refund and the fine that the chain executed
+        const fine = sale.offerFine && sale.offerFine > 0n ? sale.offerFine : 0n;
+        const refund = getBigIntMax(price - fine, 0n);
+        return fine
+          ? lang('GiftOnchainOfferWithdrawFine', {
+            fine: formatTonTextFromNanos(lang, fine),
+            amount: formatTonTextFromNanos(lang, refund),
+          }, { withNodes: true, withMarkdown: true })
+          : lang('GiftOnchainOfferWithdrawRefund', {
+            amount: formatTonTextFromNanos(lang, refund),
+          }, { withNodes: true, withMarkdown: true });
+      }
       case 'list':
         return lang(isFixedSale ? 'GiftWalletListFixedText' : 'GiftWalletListFragmentText', {
           gift: giftTitle, amount,
@@ -353,6 +486,12 @@ const GiftWalletOperationModal = ({
     switch (operation) {
       case 'buy':
         return lang('GiftOnchainBuyConfirmTitle');
+      case 'offer':
+        return lang('GiftOnchainOfferConfirmTitle');
+      case 'acceptOffer':
+        return lang('GiftOnchainOfferSellTitle');
+      case 'cancelOffer':
+        return lang('GiftOnchainOfferWithdrawTitle');
       case 'transfer':
         return undefined;
       case 'list':
@@ -372,6 +511,14 @@ const GiftWalletOperationModal = ({
     switch (operation) {
       case 'buy':
         return lang('GiftOnchainBuyConfirmButton');
+      case 'offer':
+        return lang('GeneralConfirm');
+      case 'acceptOffer':
+        return lang('GiftOnchainOfferSellButton');
+      case 'cancelOffer':
+        return sale?.offerFine
+          ? lang('GiftOnchainOfferWithdrawFor', { amount: formatTonTextFromNanos(lang, sale.offerFine) })
+          : lang('GiftOnchainOfferWithdraw');
       case 'transfer':
         return lang('GiftTransferConfirmButtonFree');
       case 'list':
@@ -390,7 +537,7 @@ const GiftWalletOperationModal = ({
   return (
     <>
       <ConfirmDialog
-        className={operation === 'buy' ? styles.animatedHeight : undefined}
+        className={isHeightAnimated ? styles.animatedHeight : undefined}
         dialogRef={dialogRef}
         isOpen={isOpen && !isCredentialsStep}
         title={renderTitle()}
@@ -402,20 +549,23 @@ const GiftWalletOperationModal = ({
           </>
         )}
         isConfirmDisabled={isBusy || (!unavailableLangKey && ((!isWalletMissing && !isPrepared && !error && !errorKey)
-          || (operation === 'buy' && price === undefined)))}
+          || ((operation === 'buy' || operation === 'offer') && price === undefined)))}
+        cancelLabel={operation === 'acceptOffer' ? lang('GiftOnchainOfferDecline') : undefined}
         confirmHandler={handleConfirm}
+        cancelHandler={operation === 'acceptOffer' ? handleDeclineClick : undefined}
         onClose={handleClose}
       >
         {operation === 'transfer' && renderingRecipient && (
           <GiftTransferPreview peer={renderingRecipient} gift={gift} />
         )}
-        {operation === 'buy' && (
+        {hasPreview && (
           <div className={styles.purchasePreview}>
             <GiftItemStar gift={gift} hideBadge noClickable />
           </div>
         )}
-        <p>{renderText()}</p>
+        <p className={operation === 'cancelOffer' ? styles.multilineText : undefined}>{renderText()}</p>
         {tableData && <TableInfo className={styles.table} tableData={tableData} />}
+        {operation === 'offer' && <p className={styles.hint}>{lang('GiftOnchainOfferRefundHint')}</p>}
         <div className={styles.status}>{renderStatus()}</div>
       </ConfirmDialog>
       <Modal
@@ -439,7 +589,8 @@ const GiftWalletOperationModal = ({
         isOpen={isNotEnoughOpen}
         title={lang('GiftWalletNotEnoughTitle')}
         text={cost !== undefined
-          ? lang(operation === 'transfer' || operation === 'buy' ? 'GiftWalletTransferHint' : 'GiftWalletFeeHint', {
+          ? lang(operation === 'transfer' || operation === 'buy' || operation === 'offer'
+            ? 'GiftWalletTransferHint' : 'GiftWalletFeeHint', {
             amount: formatTonTextFromNanos(lang, cost),
           })
           : undefined}
@@ -450,6 +601,10 @@ const GiftWalletOperationModal = ({
     </>
   );
 };
+
+function getPlatformFee(price: bigint, feeBps: number) {
+  return price * BigInt(feeBps) / BPS_IN_WHOLE;
+}
 
 export default memo(withGlobal<OwnProps>(
   (global, { modal }): Complete<StateProps> => {
@@ -467,6 +622,7 @@ export default memo(withGlobal<OwnProps>(
       hasLocalSecret: global.wallet?.hasLocalSecret,
       hasAppPasscode: global.passcode.hasPasscode,
       isFixedSaleEnabled: global.appConfig.isStarGiftFixedSaleEnabled,
+      isOfferInactive: selectIsGiftOfferInactive(global, modal),
     };
   },
 )(GiftWalletOperationModal));

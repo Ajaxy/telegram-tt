@@ -297,7 +297,24 @@ export interface ApiWalletGiftSale {
   fee?: bigint;
   // The server prepared a sale at a fixed price, not a sale on Fragment
   isFixedSale?: boolean;
+  offerExpiresAt?: number;
+  // Nanotons
+  offerFine?: bigint;
 }
+
+export type ApiWalletGiftOfferRequest = {
+  type: 'create';
+  slug: string;
+  // Nanotons
+  amount: bigint;
+  // Seconds
+  duration: number;
+  randomId: bigint;
+} | {
+  type: 'accept' | 'cancel';
+  // The offer card of the current user
+  messageId: number;
+};
 
 export interface ApiOnrampSession {
   provider: string;

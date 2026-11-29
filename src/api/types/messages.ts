@@ -1100,6 +1100,7 @@ export type ApiLocalButtonAction =
   { type: 'suggestedMessage'; buttonType: 'approve' | 'decline' | 'suggestChanges'; disabled?: boolean }
   | { type: 'openThread' }
   | { type: 'giftOffer'; buttonType: 'accept' | 'reject' }
+  | { type: 'giftOnchainOffer'; buttonType: 'review' | 'withdraw' }
   | { type: 'noForwardsRequest'; buttonType: 'accept' | 'reject' };
 
 export type ApiKeyboardButton = {
@@ -1113,6 +1114,9 @@ export type KeyboardButtonSuggestedMessage = ApiKeyboardButton & {
 };
 export type KeyboardButtonGiftOffer = ApiKeyboardButton & {
   action: Extract<ApiLocalButtonAction, { type: 'giftOffer' }>;
+};
+export type KeyboardButtonGiftOnchainOffer = ApiKeyboardButton & {
+  action: Extract<ApiLocalButtonAction, { type: 'giftOnchainOffer' }>;
 };
 export type KeyboardButtonNoForwardsRequest = ApiKeyboardButton & {
   action: Extract<ApiLocalButtonAction, { type: 'noForwardsRequest' }>;

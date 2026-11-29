@@ -1986,6 +1986,43 @@ export interface LangPair {
   'GiftOnchainBuyConfirmTitle': undefined;
   'GiftOnchainBuyConfirmButton': undefined;
   'GiftOnchainRowYouReceive': undefined;
+  'GiftOnchainOfferMenu': undefined;
+  'GiftOnchainOfferTitle': undefined;
+  'GiftOnchainOfferAmountLabel': undefined;
+  'GiftOnchainOfferNoFunds': undefined;
+  'GiftOnchainOfferDeposit': undefined;
+  'GiftOnchainOfferDuration': undefined;
+  'GiftOnchainOfferDurationHint': undefined;
+  'GiftOnchainOfferButtonEmpty': undefined;
+  'GiftOnchainOfferConfirmTitle': undefined;
+  'GiftOnchainOfferRowYourOffer': undefined;
+  'GiftOnchainOfferRowFee': undefined;
+  'GiftOnchainOfferRowYouPay': undefined;
+  'GiftOnchainOfferRowExpires': undefined;
+  'GiftOnchainOfferRefundHint': undefined;
+  'GiftOnchainOfferSentTitle': undefined;
+  'GiftOnchainOfferSellTitle': undefined;
+  'GiftOnchainOfferSellButton': undefined;
+  'GiftOnchainOfferAcceptPending': undefined;
+  'GiftOnchainOfferWithdrawTitle': undefined;
+  'GiftOnchainOfferWithdraw': undefined;
+  'GiftOnchainOfferWithdrawing': undefined;
+  'GiftOnchainOfferReview': undefined;
+  'GiftOnchainOfferDecline': undefined;
+  'GiftOnchainOfferDeclineTitle': undefined;
+  'GiftOnchainOfferDeclined': undefined;
+  'GiftOnchainOfferStatusExpiring': undefined;
+  'GiftOnchainOfferStatusCancelling': undefined;
+  'GiftOnchainOfferStatusSettled': undefined;
+  'GiftOnchainOfferStatusWithdrawn': undefined;
+  'GiftOnchainOfferStatusExpired': undefined;
+  'GiftOnchainOfferAcceptedOwner': undefined;
+  'GiftOnchainOfferDeclinedOwner': undefined;
+  'GiftOnchainOfferErrorOnSale': undefined;
+  'GiftOnchainOfferErrorActive': undefined;
+  'GiftOnchainOfferErrorIntent': undefined;
+  'GiftOnchainOfferErrorInactive': undefined;
+  'GiftRibbonSold': undefined;
   'GiftOnchainErrorPriceChanged': undefined;
   'GiftOnchainErrorNotGiftable': undefined;
   'ErrorStarGiftOnchainSelfBuy': undefined;
@@ -5171,6 +5208,110 @@ export interface LangPairWithVariables<V = LangVariable> {
   'GiftOnchainBuySent': {
     'gift': V;
   };
+  'GiftOnchainOfferBalance': {
+    'amount': V;
+  };
+  'GiftOnchainOfferAmountHint': {
+    'gift': V;
+  };
+  'GiftOnchainOfferTooLow': {
+    'gift': V;
+    'amount': V;
+  };
+  'GiftOnchainOfferTooHigh': {
+    'gift': V;
+    'amount': V;
+  };
+  'GiftOnchainOfferButton': {
+    'amount': V;
+  };
+  'GiftOnchainOfferConfirmText': {
+    'gift': V;
+  };
+  'GiftOnchainOfferSentText': {
+    'amount': V;
+    'date': V;
+  };
+  'GiftOnchainOfferFailed': {
+    'gift': V;
+  };
+  'GiftOnchainOfferSellText': {
+    'gift': V;
+    'amount': V;
+  };
+  'GiftOnchainOfferAccepting': {
+    'gift': V;
+  };
+  'GiftOnchainOfferSellFailed': {
+    'gift': V;
+  };
+  'GiftOnchainOfferWithdrawRefund': {
+    'amount': V;
+  };
+  'GiftOnchainOfferWithdrawFine': {
+    'fine': V;
+    'amount': V;
+  };
+  'GiftOnchainOfferWithdrawFor': {
+    'amount': V;
+  };
+  'GiftOnchainOfferWithdrawFailed': {
+    'gift': V;
+  };
+  'GiftOnchainOfferDeclineText': {
+    'amount': V;
+    'gift': V;
+  };
+  'GiftOnchainOfferOutgoing': {
+    'amount': V;
+    'gift': V;
+  };
+  'GiftOnchainOfferIncoming': {
+    'amount': V;
+    'gift': V;
+  };
+  'GiftOnchainOfferIncomingFiat': {
+    'amount': V;
+    'fiat': V;
+    'gift': V;
+  };
+  'GiftOnchainOfferExpiresIn': {
+    'time': V;
+  };
+  'GiftOnchainOfferAcceptedBuyer': {
+    'amount': V;
+    'gift': V;
+  };
+  'GiftOnchainOfferDeclinedBuyer': {
+    'amount': V;
+    'gift': V;
+  };
+  'GiftOnchainOfferWithdrawnBuyer': {
+    'amount': V;
+    'gift': V;
+  };
+  'GiftOnchainOfferExpiredBuyer': {
+    'amount': V;
+    'gift': V;
+  };
+  'GiftOnchainOfferRefunded': {
+    'amount': V;
+  };
+  'GiftOnchainOfferFined': {
+    'amount': V;
+  };
+  'GiftOnchainOfferSoldOwner': {
+    'gift': V;
+    'amount': V;
+  };
+  'GiftOnchainOfferWithdrawnOwner': {
+    'amount': V;
+    'gift': V;
+  };
+  'GiftOnchainOfferExpiredOwner': {
+    'amount': V;
+    'gift': V;
+  };
   'GiftOnchainBought': {
     'gift': V;
   };
@@ -6529,6 +6670,9 @@ export interface LangPairPluralWithVariables<V = LangVariable> {
   'PaidMessageTransaction': {
     'count': V;
   };
+  'GiftOnchainOfferHours': {
+    'count': V;
+  };
   'HeaderDescriptionResaleGifts': {
     'count': V;
   };
@@ -7219,6 +7363,7 @@ export interface LangKeyGroups {
       | 'LastSeenYesterdayAt'
       | 'LiveLocationUpdatedTodayAt'
       | 'ActionStarGiftOfferExpires'
+      | 'GiftOnchainOfferExpiresIn'
       | 'ButtonPublishAtTime'
       | 'UnlockTimerPublicPostsSearch'
       | 'StealthModeOnHint'
@@ -7499,6 +7644,12 @@ export interface LangKeyGroups {
       | 'ActionPaidOneMessageOutgoing'
       | 'ConfirmDialogRemoveFeeRefundStars'
       | 'ActionPaidMessagePriceYou'
+      | 'GiftOnchainOfferBalance'
+      | 'GiftOnchainOfferButton'
+      | 'GiftOnchainOfferWithdrawRefund'
+      | 'GiftOnchainOfferWithdrawFor'
+      | 'GiftOnchainOfferRefunded'
+      | 'GiftOnchainOfferFined'
       | 'GiftWalletFeeHint'
       | 'GiftWalletTransferHint'
       | 'GiftWalletListFor'
@@ -7775,6 +7926,12 @@ export interface LangKeyGroups {
       | 'GiftWalletUnlisting'
       | 'GiftWalletUnlistTitle'
       | 'GiftOnchainBuySent'
+      | 'GiftOnchainOfferAmountHint'
+      | 'GiftOnchainOfferConfirmText'
+      | 'GiftOnchainOfferFailed'
+      | 'GiftOnchainOfferAccepting'
+      | 'GiftOnchainOfferSellFailed'
+      | 'GiftOnchainOfferWithdrawFailed'
       | 'GiftOnchainBought'
       | 'GiftAuctionWonNotification';
     variables: 'gift';
@@ -8105,8 +8262,36 @@ export interface LangKeyGroups {
       | 'GiftWalletListFragmentText'
       | 'GiftWalletChangePriceText'
       | 'GiftOnchainBuyConfirmText'
-      | 'GiftOnchainBuyConfirmTextFixed';
+      | 'GiftOnchainBuyConfirmTextFixed'
+      | 'GiftOnchainOfferTooLow'
+      | 'GiftOnchainOfferTooHigh'
+      | 'GiftOnchainOfferSellText'
+      | 'GiftOnchainOfferDeclineText'
+      | 'GiftOnchainOfferOutgoing'
+      | 'GiftOnchainOfferIncoming'
+      | 'GiftOnchainOfferAcceptedBuyer'
+      | 'GiftOnchainOfferDeclinedBuyer'
+      | 'GiftOnchainOfferWithdrawnBuyer'
+      | 'GiftOnchainOfferExpiredBuyer'
+      | 'GiftOnchainOfferSoldOwner'
+      | 'GiftOnchainOfferWithdrawnOwner'
+      | 'GiftOnchainOfferExpiredOwner';
     variables: 'amount' | 'gift';
+  };
+  'amount,date': {
+    keys:
+      | 'GiftOnchainOfferSentText';
+    variables: 'amount' | 'date';
+  };
+  'amount,fine': {
+    keys:
+      | 'GiftOnchainOfferWithdrawFine';
+    variables: 'amount' | 'fine';
+  };
+  'amount,fiat,gift': {
+    keys:
+      | 'GiftOnchainOfferIncomingFiat';
+    variables: 'amount' | 'fiat' | 'gift';
   };
   'gift,stars': {
     keys:
@@ -8625,6 +8810,7 @@ export interface LangPluralKeyGroups {
       | 'PayForMessage'
       | 'MessageSentPaidToastTitle'
       | 'PaidMessageTransaction'
+      | 'GiftOnchainOfferHours'
       | 'HeaderDescriptionResaleGifts'
       | 'GiftAttributeModelPlural'
       | 'GiftAttributeBackdropPlural'

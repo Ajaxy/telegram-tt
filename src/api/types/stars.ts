@@ -67,6 +67,10 @@ export interface ApiStarGiftUnique {
   valueAmount?: number;
   valueUsdAmount?: number;
   offerMinStars?: number;
+  // Nanotons, the lowest on-chain offer the owner gets
+  offerMinAmount?: bigint;
+  // The platform fee of an on-chain offer, in basis points
+  feeBps?: number;
   // The profile that shows the gift while its NFT is held in a wallet
   hostPeerId?: string;
   isBurned?: true;

@@ -1,16 +1,19 @@
 import type {
   ApiPeer, ApiStarGift, ApiWalletCollectible, ApiWalletTransactionPeer,
 } from '../../api/types';
-import type { GlobalState } from '../types';
+import type { GlobalState, TabState } from '../types';
 
 import {
   DEFAULT_OLD_WALLET_BOT_USERNAME, DEFAULT_TON_EXPLORER_URL, SERVICE_NOTIFICATIONS_USER_ID, USD_CURRENCY_CODE,
 } from '../../config';
 import { toNonBounceableAddress, toRawAddress } from '../../lib/ton/address';
 import memoized from '../../util/memoized';
+import { getServerTime } from '../../util/serverTime';
+import { getStarGiftOnchainOfferStatus } from '../../components/common/helpers/gifts';
 import {
   getIsOnchainGiftLot, getWalletPeerId, isDeletedUser, isUserBot,
 } from '../helpers';
+import { selectChatMessage } from './messages';
 import { selectPeer } from './peers';
 import { selectTabState } from './tabs';
 import { selectUser, selectUserFullInfo } from './users';
@@ -63,6 +66,32 @@ export function selectGiftOnchainSaleStatus<T extends GlobalState>(
   const { isStarGiftFixedSaleEnabled, isStarGiftFragmentResaleEnabled } = global.appConfig;
 
   return isStarGiftFixedSaleEnabled || isStarGiftFragmentResaleEnabled || gift.isMySale ? 'available' : 'disabled';
+}
+
+// As in the Android app, a gift takes offers when the server sets their minimum and its NFT is in a wallet
+export function selectCanOfferOnchainGift<T extends GlobalState>(global: T, gift?: ApiStarGift) {
+  if (global.appConfig.isStarGiftOnchainOfferEnabled === false) return false;
+  if (gift?.type !== 'starGiftUnique' || !gift.giftAddress || !gift.ownerAddress || !gift.offerMinAmount
+    || gift.resellPrice?.length) {
+    return false;
+  }
+  if (!selectIsWalletAvailable(global)) return false;
+
+  const { currentUserId } = global;
+  return gift.ownerId !== currentUserId && gift.hostPeerId !== currentUserId && !selectIsWalletGift(global, gift);
+}
+
+// The other side may withdraw, decline or settle the offer while it is reviewed, and its terms must not be signed then
+export function selectIsGiftOfferInactive<T extends GlobalState>(
+  global: T, modal: TabState['giftWalletOperationModal'],
+) {
+  const action = modal?.offerChatId && modal.offerMessageId
+    ? selectChatMessage(global, modal.offerChatId, modal.offerMessageId)?.content.action : undefined;
+  if (action?.type !== 'starGiftOnchainOffer') return false;
+
+  const status = getStarGiftOnchainOfferStatus(action, getServerTime());
+  // An expired offer can still be withdrawn until its refund arrives
+  return status !== 'active' && !(modal!.operation === 'cancelOffer' && status === 'awaitingRefund');
 }
 
 // As in the Android app, a lot on Fragment is not shown while the config turns Fragment sales off

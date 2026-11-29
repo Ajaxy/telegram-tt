@@ -359,12 +359,22 @@ addActionHandler('unlistGift', (global, actions, payload): ActionReturnType => {
 
 addActionHandler('openGiftWalletOperationModal', (global, actions, payload): ActionReturnType => {
   const {
-    gift, operation, recipientId, price, message, shouldShowName, tabId = getCurrentTabId(),
+    gift, operation, recipientId, price, message, shouldShowName, offerDuration, offerChatId, offerMessageId,
+    tabId = getCurrentTabId(),
   } = payload;
 
   global = updateTabState(global, {
     giftWalletOperationModal: {
-      gift, operation, recipientId, price, message, shouldShowName,
+      gift,
+      operation,
+      recipientId,
+      price,
+      message,
+      shouldShowName,
+      offerDuration,
+      offerChatId,
+      offerMessageId,
+      offerRandomId: operation === 'offer' ? crypto.getRandomValues(new BigInt64Array(1))[0] : undefined,
     },
   }, tabId);
 
@@ -440,6 +450,24 @@ addTabStateResetterAction('closeGiftInfoModal', 'giftInfoModal');
 addTabStateResetterAction('closeGiftInfoValueModal', 'giftInfoValueModal');
 
 addTabStateResetterAction('closeGiftResalePriceComposerModal', 'giftResalePriceComposerModal');
+
+addActionHandler('openGiftOnchainOfferModal', (global, actions, payload): ActionReturnType => {
+  const { gift, tabId = getCurrentTabId() } = payload;
+
+  return updateTabState(global, { giftOnchainOfferModal: { gift } }, tabId);
+});
+
+addTabStateResetterAction('closeGiftOnchainOfferModal', 'giftOnchainOfferModal');
+
+addActionHandler('openGiftOnchainOfferDeclineModal', (global, actions, payload): ActionReturnType => {
+  const {
+    messageId, gift, amount, tabId = getCurrentTabId(),
+  } = payload;
+
+  return updateTabState(global, { giftOnchainOfferDeclineModal: { messageId, gift, amount } }, tabId);
+});
+
+addTabStateResetterAction('closeGiftOnchainOfferDeclineModal', 'giftOnchainOfferDeclineModal');
 
 addTabStateResetterAction('closeGiftUpgradeModal', 'giftUpgradeModal');
 

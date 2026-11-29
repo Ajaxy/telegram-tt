@@ -12,6 +12,8 @@ export { default as GiftRecipientPicker } from '../components/modals/gift/recipi
 export { default as GiftInfoModal } from '../components/modals/gift/info/GiftInfoModal';
 export { default as GiftInfoValueModal } from '../components/modals/gift/value/GiftInfoValueModal';
 export { default as GiftLockedModal } from '../components/modals/gift/locked/GiftLockedModal';
+export { default as GiftOnchainOfferDeclineModal } from '../components/modals/gift/offer/GiftOnchainOfferDeclineModal';
+export { default as GiftOnchainOfferModal } from '../components/modals/gift/offer/GiftOnchainOfferModal';
 export { default as GiftResalePriceComposerModal } from '../components/modals/gift/resale/GiftResalePriceComposerModal';
 export { default as GiftUpgradeModal } from '../components/modals/gift/upgrade/GiftUpgradeModal';
 export { default as GiftCraftModal } from '../components/modals/gift/craft/GiftCraftModal';

@@ -215,6 +215,20 @@ export function buildApiWalletGiftSale(
   return { messages, gaslessMessages: gaslessMessages?.length ? gaslessMessages : undefined, isFixedSale: true };
 }
 
+export function buildApiWalletGiftOfferTx(tx: GramJs.payments.StarGiftOnchainOfferTx): ApiWalletGiftSale | undefined {
+  const messages = buildApiWalletPreparedMessages([tx.message]);
+  if (!messages) return undefined;
+
+  const gaslessMessages = tx.gaslessMessage && buildApiWalletPreparedMessages([tx.gaslessMessage]);
+
+  return {
+    messages,
+    gaslessMessages,
+    offerExpiresAt: tx.expiresAt,
+    offerFine: tx.fine,
+  };
+}
+
 function buildApiWalletPreparedMessages(
   messages: GramJs.payments.TypeStarGiftOnchainOfferTxMessage[],
 ): ApiWalletPreparedMessage[] | undefined {

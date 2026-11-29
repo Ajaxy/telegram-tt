@@ -695,6 +695,30 @@ export function buildApiMessageAction(action: GramJs.TypeMessageAction): ApiMess
       price: buildApiCurrencyAmount(price),
     };
   }
+  if (action instanceof GramJs.MessageActionStarGiftOnchainOffer) {
+    const starGift = buildApiStarGift(action.gift);
+    if (starGift.type !== 'starGiftUnique') return UNSUPPORTED_ACTION;
+
+    return {
+      mediaType: 'action',
+      type: 'starGiftOnchainOffer',
+      offerId: action.offerId.toString(),
+      gift: starGift,
+      amount: action.amount,
+      feeBps: action.feeBps,
+      expiresAt: action.expiresAt,
+      offerAddress: action.offerAddress,
+      isBuyer: action.buyer,
+      isAccepted: action.accepted,
+      isSettled: action.settled,
+      isDeclined: action.declined,
+      isCancelled: action.cancelled,
+      isExpired: action.expired,
+      isCancelling: action.cancelling,
+      buyerRefund: action.buyerRefund,
+      fine: action.fine,
+    };
+  }
   if (action instanceof GramJs.MessageActionNewCreatorPending) {
     const { newCreatorId } = action;
     return {

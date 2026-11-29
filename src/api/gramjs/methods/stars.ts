@@ -776,6 +776,12 @@ export function resolveStarGiftOffer({
   });
 }
 
+export function declineStarGiftOnchainOffer({ offerMsgId }: { offerMsgId: number }) {
+  return invokeRequest(new GramJs.payments.DeclineStarGiftOnchainOffer({ offerMsgId }), {
+    shouldReturnTrue: true,
+  });
+}
+
 export async function fetchCraftStarGifts({
   giftId,
   peerId,

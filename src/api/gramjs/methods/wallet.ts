@@ -16,6 +16,7 @@ import type {
   ApiUser,
   ApiWalletCardSticker,
   ApiWalletGiftDeposit,
+  ApiWalletGiftOfferRequest,
   ApiWalletGiftSale,
   ApiWalletPreparedMessage,
   ApiWalletStateResult,
@@ -89,6 +90,7 @@ import {
   buildApiOnrampSession,
   buildApiWalletCard,
   buildApiWalletCollectible,
+  buildApiWalletGiftOfferTx,
   buildApiWalletGiftSale,
   buildApiWalletSentTransfer,
   buildApiWalletStateResult,
@@ -1809,6 +1811,55 @@ export async function prepareWalletGiftPurchase({
       return { error: 'GIFT_PRICE_CHANGED' };
     }
     return buildGiftWalletPreparationError(err);
+  }
+}
+
+export async function prepareWalletGiftOffer({ request, ownAddress, ownPublicKey }: {
+  request: ApiWalletGiftOfferRequest;
+  ownAddress: string;
+  ownPublicKey: string;
+}): Promise<ApiWalletGiftSale | { error: SendTonTransferError } | { errorKey: RegularLangFnParameters } | undefined> {
+  try {
+    const answer = await invokeRequest(buildGiftOfferRequest(request), { shouldThrow: true });
+    if (!answer) return undefined;
+
+    const sale = buildApiWalletGiftOfferTx(answer);
+    if (!sale) return { error: 'SEND_FAILED' };
+
+    return await prepareWalletGiftMessages(sale, ownAddress, ownPublicKey);
+  } catch (err: unknown) {
+    const offerErrorKey = err instanceof RPCError ? getGiftOfferErrorKey(err.errorMessage, request.type) : undefined;
+    if (offerErrorKey) return { errorKey: { key: offerErrorKey } };
+
+    return buildGiftWalletPreparationError(err);
+  }
+}
+
+function getGiftOfferErrorKey(errorMessage: string, type: ApiWalletGiftOfferRequest['type']) {
+  switch (errorMessage) {
+    case 'STARGIFT_ONCHAIN_OFFER_ALREADY_ACTIVE':
+      return 'GiftOnchainOfferErrorActive';
+    case 'STARGIFT_ONCHAIN_OFFER_INTENT_CONFLICT':
+      return 'GiftOnchainOfferErrorIntent';
+    case 'STARGIFT_ONCHAIN_OFFER_NOT_ACTIVE':
+      return 'GiftOnchainOfferErrorInactive';
+    case 'STARGIFT_ONCHAIN_SALE_ACTIVE':
+      return type === 'accept' ? 'GiftOnchainOfferErrorOnSale' : undefined;
+    default:
+      return undefined;
+  }
+}
+
+function buildGiftOfferRequest(request: ApiWalletGiftOfferRequest) {
+  switch (request.type) {
+    case 'create':
+      return new GramJs.payments.SendStarGiftOnchainOffer({
+        slug: request.slug, amount: request.amount, duration: request.duration, randomId: request.randomId,
+      });
+    case 'accept':
+      return new GramJs.payments.AcceptStarGiftOnchainOffer({ offerMsgId: request.messageId });
+    default:
+      return new GramJs.payments.CancelStarGiftOnchainOffer({ offerMsgId: request.messageId });
   }
 }
 

@@ -47,6 +47,8 @@ import GiftInfoModal from './gift/info/GiftInfoModal.async';
 import GiftLockedModal from './gift/locked/GiftLockedModal.async';
 import GiftDescriptionRemoveModal from './gift/message/GiftDescriptionRemoveModal.async';
 import GiftOfferAcceptModal from './gift/offer/GiftOfferAcceptModal.async';
+import GiftOnchainOfferDeclineModal from './gift/offer/GiftOnchainOfferDeclineModal.async';
+import GiftOnchainOfferModal from './gift/offer/GiftOnchainOfferModal.async';
 import GiftPreviewModal from './gift/preview/GiftPreviewModal.async';
 import GiftRecipientPicker from './gift/recipient/GiftRecipientPicker.async';
 import GiftResalePriceComposerModal from './gift/resale/GiftResalePriceComposerModal.async';
@@ -139,6 +141,8 @@ type ModalKey = keyof Pick<TabState,
   'giftInfoValueModal' |
   'lockedGiftModal' |
   'giftResalePriceComposerModal' |
+  'giftOnchainOfferModal' |
+  'giftOnchainOfferDeclineModal' |
   'suggestedStatusModal' |
   'emojiStatusAccessModal' |
   'locationAccessModal' |
@@ -287,6 +291,8 @@ const LEGACY_MODALS: LegacyModalRegistry = {
   giftInfoValueModal: GiftInfoValueModal,
   lockedGiftModal: GiftLockedModal,
   giftResalePriceComposerModal: GiftResalePriceComposerModal,
+  giftOnchainOfferModal: GiftOnchainOfferModal,
+  giftOnchainOfferDeclineModal: GiftOnchainOfferDeclineModal,
   suggestedStatusModal: SuggestedStatusModal,
   emojiStatusAccessModal: EmojiStatusAccessModal,
   locationAccessModal: LocationAccessModal,
