@@ -69,9 +69,11 @@ export default function useChatBackground({
   const isFallback = (source === 'lockScreen' || serverWallpaper?.document)
     && selectedModel.customBackground && !customBackgroundValue && !(selectedPattern && isSelectedPatternSettled);
   const fallbackModel = isFallback ? buildWallpaperRenderModel(theme, fallbackWallpaper || {}) : undefined;
-  // Only the selected wallpaper's media is resolved here, so a fallback that needs media of its own falls back further
+  // Only the selected wallpaper's media is resolved here, so a fallback whose media isn't loaded yet falls back further
+  const fallbackBackground = fallbackModel?.customBackground
+    && getResolvedWallpaperUrl(fallbackModel.customBackground, source);
   const targetModel = !fallbackModel ? selectedModel
-    : fallbackModel.customBackground ? buildWallpaperRenderModel(theme, {})
+    : fallbackModel.customBackground && !fallbackBackground ? buildWallpaperRenderModel(theme, {})
       : fallbackModel;
   const targetPattern = getPatternKey(targetModel);
   usePatternLoader(targetPattern, targetPattern === patternUrl
@@ -82,7 +84,10 @@ export default function useChatBackground({
   const displayedRef = useRef<{ model: WallpaperRenderModel; customBackground?: string }>();
   const previousModel = displayedRef.current?.model;
   if (!displayedRef.current || !targetPattern || getIsPatternSettled(targetPattern)) {
-    displayedRef.current = { model: targetModel, customBackground: customBackgroundValue };
+    displayedRef.current = {
+      model: targetModel,
+      customBackground: targetModel === fallbackModel ? fallbackBackground : customBackgroundValue,
+    };
   }
   const { model, customBackground: displayedBackground } = displayedRef.current;
 

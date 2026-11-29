@@ -7,7 +7,7 @@ import type { IThemeSettings, ThemeKey } from '../../types';
 
 import {
   selectCanAnimateInterface, selectChatWallpaper, selectChatWallpaperSettings,
-  selectPeerWallpaper, selectPerformanceSettingsValue, selectTheme, selectThemeValues,
+  selectPeerWallpaper, selectPerformanceSettingsValue, selectTheme,
 } from '../../global/selectors';
 import { selectSharedSettings } from '../../global/selectors/sharedState';
 import buildClassName from '../../util/buildClassName';
@@ -163,7 +163,8 @@ export default withGlobal<OwnProps>(
       canAnimateInterface: selectCanAnimateInterface(global),
       themeSettings,
       serverWallpaper: backgroundMode ? undefined : selectChatWallpaper(global, chatId),
-      fallbackThemeSettings: selectThemeValues(global, theme),
+      // Resolved like a chat without its own wallpaper, so a color theme's wallpaper is kept
+      fallbackThemeSettings: globalSettings,
       hasChatWallpaper: Boolean(selectPeerWallpaper(global, chatId)),
       // Chat wallpapers and chat themes resolve to other settings objects
       isGlobalWallpaper: themeSettings === globalSettings,

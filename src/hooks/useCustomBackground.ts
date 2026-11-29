@@ -1,9 +1,9 @@
-import { useEffect, useState } from '../lib/teact/teact';
+import { useEffect, useRef, useState, useUnmountCleanup } from '../lib/teact/teact';
 import { getActions } from '../global';
 
 import type { ApiWallpaper } from '../api/types';
 import type { ThemeKey } from '../types';
-import type { WallpaperStorageSource } from '../util/wallpaper/storage';
+import type { WallpaperStorageSource, WallpaperUrlHandle } from '../util/wallpaper/storage';
 
 import { buildDefaultWallpaperSettings } from '../util/wallpaper';
 import { acquireWallpaperUrl, cacheThemeWallpaper, getResolvedWallpaperUrl } from '../util/wallpaper/storage';
@@ -15,6 +15,9 @@ type ResolvedBackground = {
   canKeepAsFallback: boolean;
 };
 
+// Wallpapers of recently left chats stay loaded, so returning to one shows it on the first frame
+const RETAINED_URLS_LIMIT = 5;
+
 export default function useCustomBackground(
   theme: ThemeKey,
   settingValue?: string,
@@ -24,6 +27,7 @@ export default function useCustomBackground(
 ) {
   const { setThemeSettings, syncGlobalWallpaperCache } = getActions();
   const [resolved, setResolved] = useState<ResolvedBackground>();
+  const retainedHandlesRef = useRef(new Map<string, WallpaperUrlHandle>());
 
   useEffect(() => {
     // Colors are usable synchronously (handled below); only slugs need their cached blob loaded.
@@ -33,6 +37,7 @@ export default function useCustomBackground(
     }
 
     let isCancelled = false;
+    const retainedHandles = retainedHandlesRef.current;
 
     let urlHandle: ReturnType<typeof acquireWallpaperUrl> | undefined;
     async function resolveBackground() {
@@ -68,13 +73,19 @@ export default function useCustomBackground(
 
     return () => {
       isCancelled = true;
-      urlHandle?.release();
+      if (urlHandle) retainUrlHandle(retainedHandles, `${source}:${settingValue}`, urlHandle);
       // Pattern masks remain visible while the next mask resolves
       if (!shouldKeepPrevious) {
         setResolved((prev) => (prev?.slug === settingValue ? undefined : prev));
       }
     };
   }, [settingValue, shouldKeepPrevious, source, theme, wallpaper]);
+
+  // Declared after the effect, so it runs after the effect's cleanup on unmount
+  useUnmountCleanup(() => {
+    retainedHandlesRef.current.forEach((handle) => handle.release());
+    retainedHandlesRef.current.clear();
+  });
 
   if (!settingValue) return undefined;
   if (settingValue.startsWith('#')) return settingValue;
@@ -84,4 +95,17 @@ export default function useCustomBackground(
   return shouldKeepPrevious && resolved && resolved.source === source && resolved.canKeepAsFallback
     ? resolved.value
     : undefined;
+}
+
+function retainUrlHandle(retained: Map<string, WallpaperUrlHandle>, key: string, handle: WallpaperUrlHandle) {
+  const existing = retained.get(key);
+  retained.delete(key);
+  retained.set(key, existing || handle);
+  if (existing) handle.release();
+
+  if (retained.size > RETAINED_URLS_LIMIT) {
+    const [oldestKey, oldestHandle] = retained.entries().next().value!;
+    retained.delete(oldestKey);
+    oldestHandle.release();
+  }
 }
