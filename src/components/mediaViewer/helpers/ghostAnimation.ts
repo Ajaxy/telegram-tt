@@ -78,8 +78,9 @@ export function animateOpening(
   const {
     width: availableWidth, height: availableHeight,
   } = getMediaViewerAvailableDimensions(hasFooter, isVideo);
+  const mediaDimensions = (fromImage instanceof HTMLVideoElement && getNaturalSize(fromImage)) || dimensions;
   const { width: toWidth, height: toHeight } = calculateDimensions(
-    availableWidth, availableHeight, dimensions.width, dimensions.height,
+    availableWidth, availableHeight, mediaDimensions.width, mediaDimensions.height,
   );
   const toLeft = (windowWidth - toWidth) / 2;
   const toTop = getTopOffset(hasFooter) + (availableHeight - toHeight) / 2;
@@ -195,7 +196,7 @@ export function animateClosing(
   }
 
   const existingGhost = document.getElementsByClassName('ghost')[0] as HTMLDivElement;
-  const ghost = existingGhost || createGhost(bestImageData || toImage, origin);
+  const ghost = existingGhost || createGhost(bestImageData || fromImage, origin, toImage);
 
   let styles: Record<string, string>;
   if (existingGhost) {
@@ -405,7 +406,7 @@ function removeEditorGhost({
 }
 
 function createEditorGhostMedia(
-  fromEl: HTMLImageElement | HTMLVideoElement | HTMLCanvasElement, { width, height }: ApiDimensions,
+  fromEl: HTMLImageElement | HTMLVideoElement | HTMLCanvasElement, mediaSize: ApiDimensions,
 ) {
   if (fromEl instanceof HTMLImageElement) {
     const img = new Image();
@@ -416,14 +417,19 @@ function createEditorGhostMedia(
     return img;
   }
 
+  const canvas = createFrameCanvas(fromEl, mediaSize);
+  canvas.className = 'ghost-media';
+  return canvas;
+}
+
+function createFrameCanvas(source: HTMLVideoElement | HTMLCanvasElement, { width, height }: ApiDimensions) {
   const { width: windowWidth, height: windowHeight } = windowSize.get();
   const { devicePixelRatio } = window;
   const scale = Math.min(1, (windowWidth * devicePixelRatio) / width, (windowHeight * devicePixelRatio) / height);
   const canvas = document.createElement('canvas');
-  canvas.className = 'ghost-media';
   canvas.width = Math.round(width * scale);
   canvas.height = Math.round(height * scale);
-  canvas.getContext('2d')!.drawImage(fromEl, 0, 0, canvas.width, canvas.height);
+  canvas.getContext('2d')!.drawImage(source, 0, 0, canvas.width, canvas.height);
   return canvas;
 }
 
@@ -574,25 +580,16 @@ function applyRect(element: HTMLElement, {
 function createGhost(
   source: string | HTMLImageElement | HTMLVideoElement | HTMLCanvasElement,
   origin?: MediaViewerOrigin,
+  fallbackSource?: HTMLImageElement | HTMLVideoElement | HTMLCanvasElement,
 ) {
   const ghost = document.createElement('div');
   ghost.classList.add('ghost');
 
-  const img = new Image();
-  img.draggable = false;
-  img.oncontextmenu = stopEvent;
-
-  if (typeof source === 'string') {
-    img.src = source;
-  } else if (source instanceof HTMLCanvasElement) {
-    img.src = source.toDataURL();
-  } else if (source instanceof HTMLVideoElement) {
-    img.src = source.poster;
-  } else {
-    img.src = source.src;
+  const media = createGhostMedia(source) || (fallbackSource && createGhostMedia(fallbackSource));
+  if (media) {
+    media.oncontextmenu = stopEvent;
+    ghost.appendChild(media);
   }
-
-  ghost.appendChild(img);
 
   if (origin === MediaViewerOrigin.ProfileAvatar || origin === MediaViewerOrigin.SettingsAvatar) {
     ghost.classList.add('ProfileInfo');
@@ -610,6 +607,28 @@ function createGhost(
   }
 
   return ghost;
+}
+
+function createGhostMedia(source: string | HTMLImageElement | HTMLVideoElement | HTMLCanvasElement) {
+  if (source instanceof HTMLVideoElement && !source.poster) {
+    const frameSize = getNaturalSize(source);
+    return frameSize && createFrameCanvas(source, frameSize);
+  }
+
+  const img = new Image();
+  img.draggable = false;
+
+  if (typeof source === 'string') {
+    img.src = source;
+  } else if (source instanceof HTMLCanvasElement) {
+    img.src = source.toDataURL();
+  } else if (source instanceof HTMLVideoElement) {
+    img.src = source.poster;
+  } else {
+    img.src = source.src;
+  }
+
+  return img;
 }
 
 function getGhostHost() {
@@ -642,9 +661,13 @@ function uncover(realWidth: number, realHeight: number, top: number, left: numbe
   };
 }
 
-function getRenderedMediaRect(mediaEl: HTMLElement, dimensions: ApiDimensions) {
+function getRenderedMediaRect(
+  mediaEl: HTMLImageElement | HTMLVideoElement | HTMLCanvasElement, dimensions: ApiDimensions,
+) {
   const rect = mediaEl.getBoundingClientRect();
-  return getComputedStyle(mediaEl).objectFit === 'contain' ? getFittedRect(dimensions, rect, 'contain') : rect;
+  return getComputedStyle(mediaEl).objectFit === 'contain'
+    ? getFittedRect(getNaturalSize(mediaEl) || dimensions, rect, 'contain')
+    : rect;
 }
 
 function isMessageImageFullyVisible(imageEl: HTMLElement) {

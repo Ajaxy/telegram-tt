@@ -53,6 +53,7 @@ type OwnProps = {
   timestamp?: number;
   handleSponsoredClick?: (isFromMedia?: boolean) => void;
   onClose: (e: React.MouseEvent<HTMLElement, MouseEvent>) => void;
+  onVideoSizeLoad?: (size: ApiDimensions) => void;
 };
 
 const MAX_LOOP_DURATION = 30; // Seconds
@@ -80,6 +81,7 @@ const VideoPlayer = ({
   timestamp,
   handleSponsoredClick,
   onClose,
+  onVideoSizeLoad,
 }: OwnProps) => {
   const {
     setMediaViewerVolume,
@@ -337,6 +339,11 @@ const VideoPlayer = ({
     };
   }, [togglePlayState, isMediaViewerOpen, isFullscreen, isInPictureInPicture]);
 
+  const handleLoadedMetadata = useLastCallback(() => {
+    const { videoWidth: width, videoHeight: height } = videoRef.current!;
+    if (width && height) onVideoSizeLoad?.({ width, height });
+  });
+
   const wrapperStyle = posterSize && `width: ${posterSize.width}px; height: ${posterSize.height}px`;
   const videoStyle = `background-image: url(${posterData})`;
 
@@ -368,6 +375,7 @@ const VideoPlayer = ({
           muted={isGif || isMuted}
           id="media-viewer-video"
           style={videoStyle}
+          onLoadedMetadata={handleLoadedMetadata}
           onWaiting={() => setIsVideoWaiting(true)}
           onPlay={() => setIsPlaying(true)}
           onEnded={handleEnded}

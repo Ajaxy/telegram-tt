@@ -109,16 +109,19 @@ export const useMediaProps = ({
       return isVideoAvatar ? VIDEO_AVATAR_FULL_DIMENSIONS : AVATAR_FULL_DIMENSIONS;
     }
 
+    if (isVideo) {
+      const videoDimensions = isDocument ? media.mediaSize : getVideoDimensions(media);
+      return videoDimensions && videoDimensions.width > 1 && videoDimensions.height > 1
+        ? videoDimensions
+        : FALLBACK_DIMENSIONS;
+    }
+
     if (isDocument) {
       return media.mediaSize || FALLBACK_DIMENSIONS;
     }
 
     if (isPhoto) {
       return getPhotoFullDimensions(media);
-    }
-
-    if (isVideo) {
-      return getVideoDimensions(media);
     }
 
     return FALLBACK_DIMENSIONS;

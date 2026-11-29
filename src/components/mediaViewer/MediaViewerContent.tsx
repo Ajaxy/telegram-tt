@@ -1,4 +1,4 @@
-import { memo } from '../../lib/teact/teact';
+import { memo, useState } from '../../lib/teact/teact';
 import { getActions, withGlobal } from '../../global';
 
 import type {
@@ -112,12 +112,17 @@ const MediaViewerContent = ({
 
   const [, toggleControls] = useControlsSignal();
   const [getCurrentTime] = useCurrentTimeSignal();
+  const [loadedVideoSize, setLoadedVideoSize] = useState<{ mediaId?: string; size: ApiDimensions }>();
 
   const isOpen = Boolean(media);
   const { isMobile } = useAppLayout();
 
   const toggleControlsOnMove = useLastCallback(() => {
     toggleControls(true);
+  });
+
+  const handleVideoSizeLoad = useLastCallback((size: ApiDimensions) => {
+    if (media) setLoadedVideoSize({ mediaId: media.id, size });
   });
 
   const updatePlaybackTimestamp = useThrottledCallback(() => {
@@ -195,7 +200,8 @@ const MediaViewerContent = ({
   );
   const buttonText = textMessage && 'buttonText' in textMessage ? textMessage.buttonText : undefined;
   const hasFooter = Boolean(textParts || captionParts);
-  const posterSize = calculateMediaViewerDimensions(dimensions!, hasFooter, isVideo);
+  const mediaDimensions = loadedVideoSize && loadedVideoSize.mediaId === media.id ? loadedVideoSize.size : dimensions;
+  const posterSize = calculateMediaViewerDimensions(mediaDimensions!, hasFooter, isVideo);
   const isForceMobileVersion = isMobile || shouldForceMobileVersion(posterSize);
 
   return (
@@ -237,6 +243,7 @@ const MediaViewerContent = ({
           isSponsoredMessage={isSponsoredMessage}
           handleSponsoredClick={handleSponsoredClick}
           timestamp={timestamp}
+          onVideoSizeLoad={handleVideoSizeLoad}
         />
       ))}
       {(textParts || captionParts) && (

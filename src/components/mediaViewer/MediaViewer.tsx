@@ -251,7 +251,8 @@ const MediaViewer = ({
   const prevMessage = usePrevious<ApiMessage | undefined>(message);
   const prevOrigin = usePrevious(origin);
   const prevItem = usePrevious(currentItem);
-  const prevBestImageData = usePrevious(bestImageData);
+  const itemImage = useMemo(() => currentItem && { bestImageData }, [currentItem, bestImageData]);
+  const prevBestImageData = usePrevious(itemImage)?.bestImageData;
   // A rich message tile uses its block caption instead of the message text
   const textMessage = currentItem?.type === 'message' && !isRichMediaMessage(currentItem.message)
     ? currentItem.message : undefined;
