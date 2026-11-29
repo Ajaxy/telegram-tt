@@ -20,6 +20,90 @@
     --border-width: 0;
   }
 
+  &.is-ai-rewriting {
+    .composer-wrapper,
+    .effect-icon {
+      pointer-events: none;
+    }
+  }
+
+  .ai-rewrite-light {
+    pointer-events: none;
+
+    position: absolute;
+    inset: 0;
+
+    overflow: hidden;
+
+    border-radius: inherit;
+
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--color-primary) 45%, transparent),
+      0 0 1.25rem 0.25rem color-mix(in srgb, var(--color-primary) 35%, transparent);
+  }
+
+  .ai-rewrite-sheen {
+    --sheen-width: 16.875rem;
+
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(
+        100deg,
+        transparent,
+        color-mix(in srgb, var(--color-primary) 30%, transparent) 81%,
+        transparent
+      ) right / var(--sheen-width) 100% no-repeat;
+    animation: ai-rewrite-sheen 1.9s linear infinite both;
+
+    &:last-child {
+      opacity: 0.6;
+      animation-delay: 0.95s;
+    }
+
+    body.no-message-composer-animations & {
+      display: none;
+    }
+  }
+
+  .ai-rewrite-layer {
+    pointer-events: none;
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+  }
+
+  .ai-rewrite-piece {
+    position: absolute;
+    margin: 0;
+    white-space: pre;
+  }
+
+  .ai-rewrite-glow {
+    color: var(--color-primary);
+  }
+
+  .ai-rewrite-hidden-text {
+    -webkit-text-fill-color: transparent;
+  }
+
+  @keyframes ai-rewrite-sheen {
+    from {
+      transform: translateX(-100%);
+    }
+
+    68%,
+    to {
+      transform: translateX(var(--sheen-width));
+    }
+  }
+
+  @keyframes ai-rewrite-comet {
+    to {
+      transform: rotate(1turn);
+    }
+  }
+
   .effect-icon {
     cursor: var(--custom-cursor, pointer);
 
@@ -489,6 +573,32 @@
 
     &.has-paid-stars .icon-new-send {
       display: none;
+    }
+
+    .ai-rewrite-comet {
+      pointer-events: none;
+
+      position: absolute;
+      inset: 0.0625rem;
+
+      border-radius: 50%;
+
+      background:
+        conic-gradient(
+          transparent 0deg 238deg,
+          color-mix(in srgb, var(--color-primary-foreground) 20%, transparent) 280deg,
+          color-mix(in srgb, var(--color-primary-foreground) 50%, transparent) 320deg,
+          color-mix(in srgb, var(--color-primary-foreground) 85%, transparent) 350deg,
+          var(--color-primary-foreground) 360deg
+        );
+
+      mask: radial-gradient(farthest-side, transparent calc(100% - 0.125rem), #000 calc(100% - 0.125rem));
+
+      animation: ai-rewrite-comet 1.25s linear infinite;
+
+      body.no-message-composer-animations & {
+        animation: none;
+      }
     }
 
     // Same approach as `.bot-menu`: explicit width from a measured CSS variable, animated by CSS

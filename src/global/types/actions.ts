@@ -1,4 +1,5 @@
 import type {
+  ApiAiComposeStyle,
   ApiAiComposeTone,
   ApiAttachBot,
   ApiAttachment,
@@ -21,6 +22,7 @@ import type {
   ApiGeoPoint,
   ApiGlobalMessageSearchType,
   ApiInputAiComposeTone,
+  ApiInputDraftReplyInfo,
   ApiInputEphemeralReplyInfo,
   ApiInputInvoice,
   ApiInputInvoiceStarGift,
@@ -3325,6 +3327,30 @@ export interface ActionPayloads {
   saveAiTone: {
     tone: ApiInputAiComposeTone;
     unsave?: boolean;
+  } & WithTabId;
+  setAiChatStyle: {
+    chatId: string;
+    style?: ApiAiComposeStyle;
+  };
+  toggleAiMessageEditorAlwaysUse: WithTabId | undefined;
+  rewriteMessageOnSend: {
+    chatId: string;
+    threadId: ThreadId;
+    messageListType: MessageListType;
+    route: {
+      replyInfo?: ApiInputDraftReplyInfo;
+      forwardFromChatId?: string;
+      forwardMessageIds?: number[];
+    };
+    text: ApiFormattedText;
+    isSilent?: boolean;
+    scheduledAt?: number;
+    scheduleRepeatPeriod?: number;
+    confirmedStars?: number;
+  } & WithTabId;
+  cancelAiRewriteOnSend: {
+    chatId: string;
+    threadId: ThreadId;
   } & WithTabId;
   loadAiTonePreviewExample: {
     tone: ApiInputAiComposeTone;

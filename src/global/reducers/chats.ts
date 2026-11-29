@@ -1,14 +1,15 @@
 import type { ChatListType } from '../../types';
 import type { GlobalState } from '../types';
 import {
-  type ApiChat, type ApiChatFullInfo, type ApiChatMember,
+  type ApiAiComposeStyle, type ApiChat, type ApiChatFullInfo, type ApiChatMember,
   MAIN_THREAD_ID,
 } from '../../api/types';
 
 import { ARCHIVED_FOLDER_ID } from '../../config';
+import { areAiChatStylesEqual } from '../../util/aiComposeTones';
 import { areDeepEqual } from '../../util/areDeepEqual';
 import {
-  areSortedArraysEqual, buildCollectionByKey, omitUndefined, pick,
+  areSortedArraysEqual, buildCollectionByKey, omit, omitUndefined, pick,
 } from '../../util/iteratees';
 import { selectChatFullInfo } from '../selectors';
 import { clearEphemeralMessages } from './messages';
@@ -24,6 +25,27 @@ export function replacePersonalChannelIds<T extends GlobalState>(global: T, pers
     chats: {
       ...global.chats,
       personalChannelIds,
+    },
+  };
+}
+
+export function updateAiChatStyle<T extends GlobalState>(
+  global: T, chatId: string, style?: ApiAiComposeStyle,
+): T {
+  if (areAiChatStylesEqual(global.aiChatStyleByChatId[chatId], style)) return global;
+
+  if (!style) {
+    return {
+      ...global,
+      aiChatStyleByChatId: omit(global.aiChatStyleByChatId, [chatId]),
+    };
+  }
+
+  return {
+    ...global,
+    aiChatStyleByChatId: {
+      ...global.aiChatStyleByChatId,
+      [chatId]: style,
     },
   };
 }

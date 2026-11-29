@@ -9,6 +9,7 @@ import type {
   TranslationTone,
 } from '../../../types';
 import type {
+  ApiAiComposeStyle,
   ApiAttachment,
   ApiAudio,
   ApiChat,
@@ -100,6 +101,7 @@ import {
 import { getApiChatIdFromMtpPeer } from '../apiBuilders/peers';
 import { buildApiUser, buildApiUserStatuses } from '../apiBuilders/users';
 import {
+  buildInputAiComposeStyle,
   buildInputAiComposeTone,
   buildInputChannel,
   buildInputDocument,
@@ -3222,7 +3224,7 @@ export async function composeMessageWithAI({
   isEmojify?: boolean;
   translateToLang?: string;
   tone?: ApiInputAiComposeTone;
-}): Promise<{ result?: ApiComposedMessageWithAI; error?: 'floodPremium' | 'aiError' | 'generic' }> {
+}): Promise<{ result?: ApiComposedMessageWithAI; error?: 'floodPremium' | 'aiError' | 'toneInvalid' | 'generic' }> {
   try {
     const result = await invokeRequest(new GramJs.messages.ComposeMessageWithAI({
       text: buildInputTextWithEntities(text),
@@ -3242,6 +3244,9 @@ export async function composeMessageWithAI({
       }
       if (err.errorMessage === 'AICOMPOSE_ERROR_OCCURED') {
         return { error: 'aiError' };
+      }
+      if (err.errorMessage === 'AICOMPOSE_TONE_INVALID' || err.errorMessage === 'AICOMPOSE_TONE_SLUG_INVALID') {
+        return { error: 'toneInvalid' };
       }
     }
     return { error: 'generic' };
@@ -3411,6 +3416,22 @@ export async function saveAiTone({
     tone: buildInputAiComposeTone(tone),
     unsave: Boolean(unsave),
   }));
+}
+
+export async function setAiChatStyle({
+  peer,
+  style,
+}: {
+  peer: ApiPeer;
+  style?: ApiAiComposeStyle;
+}) {
+  return invokeRequest(new GramJs.aicompose.SetChatStyle({
+    peer: buildInputPeer(peer.id, peer.accessHash),
+    style: style ? buildInputAiComposeStyle(style) : undefined,
+  }), {
+    shouldReturnTrue: true,
+    shouldIgnoreErrors: true,
+  });
 }
 
 export function reportMusicListen({ audio, listenedDuration, isPageUnload }: {

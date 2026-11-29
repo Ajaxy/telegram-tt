@@ -21,6 +21,7 @@ import type {
   ApiTypingStatus,
 } from './chats';
 import type {
+  ApiAiComposeStyle,
   ApiChatTopicsState,
   ApiFormattedText,
   ApiMediaExtendedPreview,
@@ -497,6 +498,12 @@ export type ApiUpdateDraftMessage = {
   chatId: string;
   threadId?: ThreadId;
   draft?: ApiDraft;
+};
+
+export type ApiUpdateAiChatStyle = {
+  '@type': 'updateAiChatStyle';
+  chatId: string;
+  style?: ApiAiComposeStyle;
 };
 
 export type ApiUpdateMessageReactions = {
@@ -1084,7 +1091,8 @@ export type ApiUpdate = (
   ApiUpdateUserFullInfo | ApiUpdateVideoProcessingPending | ApiUpdatePeerSettings | ApiUpdatePeerHistoryTtl
   | ApiUpdatePeerTheme | ApiUpdatePeerWallpaper
   | ApiUpdateUserAlreadyAuthorized |
-  ApiUpdateAvatar | ApiUpdateMessageImage | ApiUpdateDraftMessage | ApiUpdateScheduledMessageSendFailed |
+  ApiUpdateAvatar | ApiUpdateMessageImage | ApiUpdateDraftMessage | ApiUpdateAiChatStyle |
+  ApiUpdateScheduledMessageSendFailed |
   ApiUpdateError | ApiUpdateResetContacts | ApiUpdateStartEmojiInteraction | ApiUpdateThreadReadState |
   ApiUpdateFavoriteStickers | ApiUpdateStickerSet | ApiUpdateStickerSets | ApiUpdateStickerSetsOrder |
   ApiUpdateRecentStickers | ApiUpdateSavedGifs | ApiUpdateNewScheduledMessage | ApiUpdateMoveStickerSetToTop |

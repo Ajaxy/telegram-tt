@@ -1,7 +1,8 @@
 import type {
-  ApiChat, ApiChatFolder, ApiChatFullInfo, ApiChatlistExportedInvite,
+  ApiAiComposeStyle, ApiChat, ApiChatFolder, ApiChatFullInfo, ApiChatlistExportedInvite,
   ApiChatMember, ApiDraft, ApiError, ApiMissingInvitedUser,
   ApiTopic,
+  ApiUser,
   LinkContext,
 } from '../../../api/types';
 import type { RequiredGlobalActions } from '../../index';
@@ -87,6 +88,7 @@ import {
   replaceSimilarChannels,
   replaceUserStatuses,
   toggleSimilarChannels,
+  updateAiChatStyle,
   updateChat,
   updateChatFullInfo,
   updateChatLastMessageId,
@@ -116,6 +118,7 @@ import {
   updateThreadReadState,
 } from '../../reducers/threads';
 import {
+  selectAiChatStyle,
   selectBot,
   selectCanOpenMessageList,
   selectChat,
@@ -155,6 +158,7 @@ import {
   selectThreadLocalState,
   selectThreadReadState,
 } from '../../selectors/threads';
+import { getAiChatStyleChangeCount, getIsAiChatStyleChangedSince } from './ai';
 
 const TOP_CHAT_MESSAGES_PRELOAD_INTERVAL = 100;
 const INFINITE_LOOP_MARKER = 100;
@@ -277,11 +281,11 @@ addActionHandler('openChat', (global, actions, payload): ActionReturnType => {
 
   if (!chat) {
     if (selectIsChatWithSelf(global, id)) {
-      void callApi('fetchChat', { type: 'self', shouldRequestUpdate: true });
+      void fetchChatWithDialog(global, { type: 'self' });
     } else {
       const user = selectUser(global, id);
       if (user) {
-        void callApi('fetchChat', { type: 'user', user, shouldRequestUpdate: true });
+        void fetchChatWithDialog(global, { type: 'user', user });
       }
     }
   } else if (isChatOnlySummary && !chat.isMin) {
@@ -714,19 +718,26 @@ addActionHandler('loadTopChats', (global, actions, payload): ActionReturnType =>
   });
 });
 
-addActionHandler('requestChatUpdate', (global, actions, payload): ActionReturnType => {
+addActionHandler('requestChatUpdate', async (global, actions, payload): Promise<void> => {
   const { chatId } = payload;
   const chat = selectChat(global, chatId);
   if (!chat) {
     return;
   }
 
-  void callApi('requestChatUpdate', {
+  const aiChatStyleChangeCount = getAiChatStyleChangeCount();
+  const result = await callApi('requestChatUpdate', {
     chat,
     ...(chatId === SERVICE_NOTIFICATIONS_USER_ID && {
       lastLocalMessage: selectLastServiceNotification(global)?.message,
     }),
   });
+  if (!result) return;
+
+  const globalBeforeRequest = global;
+  global = getGlobal();
+  global = updateAiChatStyleFromServer(global, globalBeforeRequest, aiChatStyleChangeCount, chatId, result.aiStyle);
+  setGlobal(global);
 });
 
 addActionHandler('requestSavedDialogUpdate', async (global, actions, payload): Promise<void> => {
@@ -3784,6 +3795,29 @@ addActionHandler('loadDiscussion', async (global, actions, payload): Promise<voi
   setGlobal(global);
 });
 
+function updateAiChatStyleFromServer<T extends GlobalState>(
+  global: T, globalBeforeRequest: GlobalState, changeCount: number, chatId: string, style?: ApiAiComposeStyle,
+) {
+  if (getIsAiChatStyleChangedSince(chatId, changeCount)
+    || selectAiChatStyle(global, chatId) !== selectAiChatStyle(globalBeforeRequest, chatId)) return global;
+
+  return updateAiChatStyle(global, chatId, style);
+}
+
+async function fetchChatWithDialog(
+  globalBeforeRequest: GlobalState, params: { type: 'self' } | { type: 'user'; user: ApiUser },
+) {
+  const aiChatStyleChangeCount = getAiChatStyleChangeCount();
+  const result = await callApi('fetchChat', { ...params, shouldRequestUpdate: true });
+  if (!result?.peerDialog) return;
+
+  let global = getGlobal();
+  global = updateAiChatStyleFromServer(
+    global, globalBeforeRequest, aiChatStyleChangeCount, result.chatId, result.peerDialog.aiStyle,
+  );
+  setGlobal(global);
+}
+
 async function loadChats(
   listType: ChatListType,
   isFullDraftSync?: boolean,
@@ -3791,6 +3825,7 @@ async function loadChats(
 ) {
   let global = getGlobal();
   const globalBeforeLoad = global;
+  const aiChatStyleChangeCount = getAiChatStyleChangeCount();
   const lastLocalServiceMessageId = selectLastServiceNotification(global)?.id;
 
   const params = !shouldIgnorePagination ? selectChatListLoadingParameters(global, listType) : {};
@@ -3880,6 +3915,12 @@ async function loadChats(
     }
 
     if (listType === 'active' || listType === 'archived') {
+      result.chatIds.forEach((chatId) => {
+        chunkGlobal = updateAiChatStyleFromServer(
+          chunkGlobal, globalBeforeLoad, aiChatStyleChangeCount, chatId, result.aiStylesById[chatId],
+        );
+      });
+
       const idsToUpdateDraft = isFullDraftSync ? result.chatIds : Object.keys(result.draftsById);
 
       idsToUpdateDraft.forEach((chatId) => {

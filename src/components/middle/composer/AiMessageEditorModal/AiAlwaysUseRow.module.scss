@@ -1,0 +1,29 @@
+.root {
+  flex-shrink: 0;
+  margin-top: 0.75rem;
+}
+
+.rejected {
+  animation: shake 0.4s ease-in-out;
+
+  :global(body.no-page-transitions) & {
+    animation: none;
+  }
+}
+
+@keyframes shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+
+  20%,
+  60% {
+    transform: translateX(-0.25rem);
+  }
+
+  40%,
+  80% {
+    transform: translateX(0.25rem);
+  }
+}

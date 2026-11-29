@@ -1,6 +1,7 @@
 import { Api as GramJs } from '../../../lib/gramjs';
 
 import type {
+  ApiAiComposeStyle,
   ApiAttachment,
   ApiAudio,
   ApiBaseThreadInfo,
@@ -29,6 +30,7 @@ import type {
   ApiPreparedInlineMessage,
   ApiQuickReply,
   ApiReplyInfo,
+  ApiSavedAiComposeTone,
   ApiSearchPostsFlood,
   ApiSponsoredMessage,
   ApiSticker,
@@ -336,6 +338,43 @@ export function buildApiMessageWithChatId(
     summaryLanguageCode: mtpMessage.summaryFromLanguage,
     fromRank: mtpMessage.fromRank,
     guestChatViaId: mtpMessage.guestchatViaFrom && getApiChatIdFromMtpPeer(mtpMessage.guestchatViaFrom),
+  };
+}
+
+function buildApiSavedAiComposeTone(tone?: GramJs.TypeInputAiComposeTone): ApiSavedAiComposeTone | undefined {
+  if (tone instanceof GramJs.InputAiComposeToneDefault) {
+    return tone.tone ? { type: 'default', tone: tone.tone } : undefined;
+  }
+
+  if (tone instanceof GramJs.InputAiComposeToneID) {
+    return { type: 'id', id: tone.id.toString(), accessHash: tone.accessHash.toString() };
+  }
+
+  if (tone instanceof GramJs.InputAiComposeToneSlug) {
+    return { type: 'slug', slug: tone.slug };
+  }
+
+  return undefined;
+}
+
+export function buildApiAiComposeStyle(draft?: GramJs.TypeDraftMessage): ApiAiComposeStyle | undefined {
+  const aiStyle = draft?.aiStyle;
+  if (!aiStyle) return undefined;
+
+  if (aiStyle.tone instanceof GramJs.InputAiComposeToneSingleUse) return undefined;
+
+  const tone = buildApiSavedAiComposeTone(aiStyle.tone);
+  const translateToLang = aiStyle.toLang || undefined;
+  const isEmojify = aiStyle.emojify || undefined;
+  const shouldProofread = aiStyle.proofread || undefined;
+
+  if (!tone && !translateToLang && !isEmojify && !shouldProofread) return undefined;
+
+  return {
+    tone,
+    translateToLang,
+    isEmojify,
+    shouldProofread,
   };
 }
 

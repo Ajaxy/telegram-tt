@@ -421,6 +421,7 @@ function unsafeMigrateCache(cached: GlobalState, initialState: GlobalState) {
   delete untypedCached.push;
 
   cached.messageWidgetStorage ||= {};
+  cached.aiChatStyleByChatId ||= {};
   Object.values(cached.chats.fullInfoById).forEach((fullInfo) => {
     fullInfo.isCache = true;
   });
@@ -673,6 +674,7 @@ function reduceGlobal<T extends GlobalState>(global: T) {
       'timezones',
       'shareThemeBackdrops',
       'availableEffectById',
+      'aiChatStyleByChatId',
       'walletCurrency',
       'currencyRates',
     ]),

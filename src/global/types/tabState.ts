@@ -1,4 +1,5 @@
 import type {
+  ApiAiComposeStyle,
   ApiAiComposeTone,
   ApiAiComposeToneExample,
   ApiAttachBot,
@@ -20,6 +21,7 @@ import type {
   ApiGlobalMessageSearchType,
   ApiGroupStatistics,
   ApiInputAiComposeTone,
+  ApiInputDraftReplyInfo,
   ApiInputInvoice,
   ApiInputRichMessage,
   ApiLanguage,
@@ -874,6 +876,26 @@ export type TabState = {
     isSilent?: boolean;
     scheduledAt?: number;
     scheduleRepeatPeriod?: number;
+  };
+
+  aiRewriteOnSend?: {
+    chatId: string;
+    threadId: ThreadId;
+    messageListType: MessageListType;
+    route: {
+      replyInfo?: ApiInputDraftReplyInfo;
+      forwardFromChatId?: string;
+      forwardMessageIds?: number[];
+    };
+    requestId: number;
+    status: 'loading' | 'applying' | 'failed';
+    source: ApiFormattedText;
+    result?: ApiFormattedText;
+    style: ApiAiComposeStyle;
+    isSilent?: boolean;
+    scheduledAt?: number;
+    scheduleRepeatPeriod?: number;
+    confirmedStars?: number;
   };
 
   giveawayModal?: {

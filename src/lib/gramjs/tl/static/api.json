@@ -505,6 +505,7 @@
     "aicompose.getTone",
     "aicompose.getTones",
     "aicompose.getToneExample",
+    "aicompose.setChatStyle",
     "communities.getJoinedCommunities",
     "communities.toggleCommunityCollapsedInDialogs",
     "messages.requestChatJoinWebView",

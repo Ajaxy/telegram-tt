@@ -1,4 +1,5 @@
 import type {
+  ApiAiComposeStyle,
   ApiAiComposeToneType,
   ApiAppConfig,
   ApiAttachBot,
@@ -119,6 +120,7 @@ export type GlobalState = {
     tones: ApiAiComposeToneType[];
     hash: string;
   };
+  aiChatStyleByChatId: Record<string, ApiAiComposeStyle>;
   isCacheApiSupported?: boolean;
   connectionState?: ApiUpdateConnectionStateType;
   currentUserId?: string;

@@ -34,6 +34,9 @@ export type OwnProps = {
   onSendSchedule?: NoneToVoidFunction;
   onSendWhenOnline?: NoneToVoidFunction;
   onRemoveEffect?: NoneToVoidFunction;
+  onSendAsWritten?: NoneToVoidFunction;
+  onTurnOffAiStyle?: NoneToVoidFunction;
+  aiStyleTitle?: string;
   onClose: NoneToVoidFunction;
   onCloseAnimationEnd?: NoneToVoidFunction;
   chatId?: string;
@@ -61,6 +64,9 @@ const CustomSendMenu = ({
   onSendSchedule,
   onSendWhenOnline,
   onRemoveEffect,
+  onSendAsWritten,
+  onTurnOffAiStyle,
+  aiStyleTitle,
   onClose,
   onCloseAnimationEnd,
   chatId,
@@ -171,6 +177,16 @@ const CustomSendMenu = ({
         {withEffects && hasCurrentEffect && (
           <MenuItem icon="delete" onClick={onRemoveEffect}>
             {lang('RemoveEffect')}
+          </MenuItem>
+        )}
+        {onSendAsWritten && (
+          <MenuItem icon="send-outline" onClick={onSendAsWritten}>
+            {lang('AiAlwaysUseSendAsWritten')}
+          </MenuItem>
+        )}
+        {onTurnOffAiStyle && aiStyleTitle && (
+          <MenuItem icon="ai-edit-crossed" onClick={onTurnOffAiStyle}>
+            {lang('AiAlwaysUseTurnOff', { style: aiStyleTitle })}
           </MenuItem>
         )}
       </div>

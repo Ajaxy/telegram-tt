@@ -57,6 +57,7 @@ export type OwnProps = {
   withPremiumGradient?: boolean;
   withSparkleEffect?: boolean;
   noSparkleAnimation?: boolean;
+  isSparkleEffectHidden?: boolean;
   noPreventDefault?: boolean;
   noClickTransitionReset?: boolean;
   noForcedUpperCase?: boolean;
@@ -101,6 +102,7 @@ const Button = ({
   withPremiumGradient,
   withSparkleEffect,
   noSparkleAnimation,
+  isSparkleEffectHidden,
   ariaLabel,
   ariaControls,
   ariaSelected,
@@ -236,7 +238,9 @@ const Button = ({
 
   const content = (
     <>
-      {withSparkleEffect && <Sparkles preset="button" noAnimation={noSparkleAnimation} />}
+      {withSparkleEffect && (
+        <Sparkles preset="button" noAnimation={noSparkleAnimation} isHidden={isSparkleEffectHidden} />
+      )}
       {renderContent()}
       {!isNotInteractive && ripple && (
         <RippleEffect />

@@ -6,18 +6,29 @@
 
 .modalDialog {
   --modal-surface-color: var(--color-background-secondary);
-  // Fades take the color of the dialog glass
-  --_fade-color: color-mix(in srgb, var(--color-background-secondary) var(--modal-glass-tint), transparent);
+  --_scroll-padding-top: 3.125rem;
+  --_scroll-padding-bottom: 1rem;
+  --_scroll-fade-size: 2rem;
 
   overflow: hidden;
-  height: min(38rem, 80vh);
+  height: min(40rem, 92vh);
 }
 
 .transitionWrapper {
   overflow: hidden;
   flex-grow: 1;
+
   min-height: 0;
   margin-top: 2.5rem;
+
+  mask-image:
+    linear-gradient(
+      to bottom,
+      transparent calc(var(--_scroll-padding-top) - var(--_scroll-fade-size)),
+      #000 var(--_scroll-padding-top),
+      #000 calc(100% - var(--_scroll-padding-bottom)),
+      transparent 100%
+    );
 }
 
 .transition {
@@ -28,13 +39,13 @@
 .modalContent {
   display: flex;
   flex-direction: column;
-  max-height: 70vh;
+
+  min-height: 0;
+  max-height: none;
   padding: 0;
 }
 
-.fadeMask {
-  --fade-mask-color: var(--_fade-color);
-
+.tabsHolder {
   position: absolute;
   z-index: 2;
   width: 100%;
@@ -58,11 +69,14 @@
   scrollbar-gutter: stable;
 
   overflow: auto;
+  display: flex;
+  flex-direction: column;
   flex-grow: 1;
 
   min-height: 0;
   padding: 1rem;
-  padding-top: 3.125rem;
+  padding-top: var(--_scroll-padding-top);
+  padding-bottom: var(--_scroll-padding-bottom);
 
   @include mixins.adapt-padding-to-scrollbar(1rem);
 }
@@ -72,9 +86,9 @@
 
   overflow: hidden;
   display: flex;
+  flex: 1 0 auto;
   flex-direction: column;
 
-  min-height: 100%;
   padding: 0.75rem;
   padding-bottom: 1.75rem;
   border-radius: 1.5rem;
@@ -84,12 +98,12 @@
 }
 
 .promptOnly {
-  .transitionWrapper {
-    margin-top: 0;
+  .modalDialog {
+    --_scroll-padding-top: 0rem;
   }
 
-  .tabContent {
-    padding-top: 0;
+  .transitionWrapper {
+    margin-top: 0;
   }
 }
 
@@ -97,21 +111,6 @@
   position: relative;
   display: flex;
   padding: 0 1rem 1rem;
-
-  &::before {
-    pointer-events: none;
-    content: "";
-
-    position: absolute;
-    bottom: 100%;
-    left: 0;
-
-    width: calc(100% - 2rem);
-    height: 1.5rem;
-    margin-inline: 1rem;
-
-    background: linear-gradient(to top, var(--_fade-color) 0%, transparent 100%);
-  }
 }
 
 .applyButton {

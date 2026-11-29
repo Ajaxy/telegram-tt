@@ -1,13 +1,41 @@
-import type { ActionReturnType } from '../../types';
+import type { RequiredGlobalActions } from '../../index';
+import type { ActionReturnType, GlobalState, TabState } from '../../types';
 
 import { getCurrentTabId } from '../../../util/establishMultitabRole';
-import { hasAiEditorContent } from '../../helpers/aiMessageEditor';
-import { addActionHandler } from '../../index';
+import {
+  buildAiChatStyleFromEditor,
+  canAiMessageEditorUseChatStyle,
+  getAiChatStyleMode,
+  getIsAiChatStyleActive,
+  hasAiEditorContent,
+} from '../../helpers/aiMessageEditor';
+import { addActionHandler, setGlobal } from '../../index';
 import { updateTabState } from '../../reducers/tabs';
-import { selectTabState } from '../../selectors';
+import { selectAiChatStyle, selectTabState } from '../../selectors';
 import { selectCurrentMessageList } from '../../selectors/messages';
 import { selectTranslationLanguage } from '../../selectors/settings';
 import { showToneLimitNotification } from '../api/ai';
+
+type AiMessageEditorModalState = NonNullable<TabState['aiMessageEditorModal']>;
+
+function updateAiMessageEditorModal<T extends GlobalState>(
+  global: T,
+  actions: RequiredGlobalActions,
+  prevModal: AiMessageEditorModalState,
+  modal: AiMessageEditorModalState,
+  tabId: number,
+) {
+  const wasChatStyleActive = getIsAiChatStyleActive(selectAiChatStyle(global, prevModal.chatId), prevModal);
+  const style = buildAiChatStyleFromEditor(modal);
+
+  global = updateTabState(global, { aiMessageEditorModal: modal }, tabId);
+  if (!wasChatStyleActive || !style || modal.activeTab !== prevModal.activeTab) return global;
+
+  setGlobal(global);
+  actions.setAiChatStyle({ chatId: modal.chatId, style });
+
+  return undefined;
+}
 
 addActionHandler('openAiMessageEditorModal', (global, actions, payload): ActionReturnType => {
   const {
@@ -18,22 +46,44 @@ addActionHandler('openAiMessageEditorModal', (global, actions, payload): ActionR
   const defaultTranslationLanguage = selectTranslationLanguage(global);
   const hasSource = hasAiEditorContent(content);
 
-  return updateTabState(global, {
+  const modal: AiMessageEditorModalState = {
+    chatId,
+    threadId,
+    content,
+    activeTab: hasSource ? initialTab : 'style',
+    isFromAttachment,
+    isEditing,
+    styleTab: {
+      selectedTone: !hasSource ? { type: 'singleUse', customPrompt: '' } : undefined,
+    },
+    translateTab: {
+      selectedLanguage: defaultTranslationLanguage,
+    },
+  };
+
+  const chatStyle = canAiMessageEditorUseChatStyle(modal) ? selectAiChatStyle(global, chatId) : undefined;
+  if (!chatStyle) {
+    return updateTabState(global, { aiMessageEditorModal: modal }, tabId);
+  }
+
+  const { tone, translateToLang, isEmojify } = chatStyle;
+  const activeTab = getAiChatStyleMode(chatStyle);
+
+  global = updateTabState(global, {
     aiMessageEditorModal: {
-      chatId,
-      threadId,
-      content,
-      activeTab: hasSource ? initialTab : 'style',
-      isFromAttachment,
-      isEditing,
-      styleTab: {
-        selectedTone: !hasSource ? { type: 'singleUse', customPrompt: '' } : undefined,
-      },
-      translateTab: {
-        selectedLanguage: defaultTranslationLanguage,
-      },
+      ...modal,
+      activeTab,
+      styleTab: activeTab === 'style' ? { selectedTone: tone, shouldEmojify: isEmojify } : modal.styleTab,
+      translateTab: activeTab === 'translate'
+        ? { selectedLanguage: translateToLang, selectedTone: tone, shouldEmojify: isEmojify }
+        : modal.translateTab,
     },
   }, tabId);
+  setGlobal(global);
+
+  actions.composeWithAiMessageEditor({ ...chatStyle, tabId });
+
+  return undefined;
 });
 
 addActionHandler('closeAiMessageEditorModal', (global, actions, payload): ActionReturnType => {
@@ -50,11 +100,9 @@ addActionHandler('setAiMessageEditorTab', (global, actions, payload): ActionRetu
   const aiMessageEditorModal = selectTabState(global, tabId).aiMessageEditorModal;
   if (!aiMessageEditorModal) return undefined;
 
-  return updateTabState(global, {
-    aiMessageEditorModal: {
-      ...aiMessageEditorModal,
-      activeTab: tab,
-    },
+  return updateAiMessageEditorModal(global, actions, aiMessageEditorModal, {
+    ...aiMessageEditorModal,
+    activeTab: tab,
   }, tabId);
 });
 
@@ -70,19 +118,17 @@ addActionHandler('setAiMessageEditorTranslateOptions', (global, actions, payload
 
   const translateTab = aiMessageEditorModal.translateTab || {};
 
-  return updateTabState(global, {
-    aiMessageEditorModal: {
-      ...aiMessageEditorModal,
-      translateTab: {
-        ...translateTab,
-        selectedLanguage: selectedLanguage !== undefined ? selectedLanguage : translateTab.selectedLanguage,
-        selectedTone: hasSelectedTone ? payload.selectedTone : translateTab.selectedTone,
-        shouldEmojify: shouldEmojify !== undefined ? shouldEmojify : translateTab.shouldEmojify,
-        requestId: undefined,
-        isLoading: false,
-        result: clearResult ? undefined : translateTab.result,
-        error: clearResult ? undefined : translateTab.error,
-      },
+  return updateAiMessageEditorModal(global, actions, aiMessageEditorModal, {
+    ...aiMessageEditorModal,
+    translateTab: {
+      ...translateTab,
+      selectedLanguage: selectedLanguage !== undefined ? selectedLanguage : translateTab.selectedLanguage,
+      selectedTone: hasSelectedTone ? payload.selectedTone : translateTab.selectedTone,
+      shouldEmojify: shouldEmojify !== undefined ? shouldEmojify : translateTab.shouldEmojify,
+      requestId: undefined,
+      isLoading: false,
+      result: clearResult ? undefined : translateTab.result,
+      error: clearResult ? undefined : translateTab.error,
     },
   }, tabId);
 });
@@ -99,21 +145,33 @@ addActionHandler('setAiMessageEditorStyleOptions', (global, actions, payload): A
 
   const styleTab = aiMessageEditorModal.styleTab || {};
 
-  return updateTabState(global, {
-    aiMessageEditorModal: {
-      ...aiMessageEditorModal,
-      styleTab: {
-        ...styleTab,
-        selectedTone: hasSelectedTone ? payload.selectedTone : styleTab.selectedTone,
-        customPrompt: customPrompt !== undefined ? customPrompt : styleTab.customPrompt,
-        shouldEmojify: shouldEmojify !== undefined ? shouldEmojify : styleTab.shouldEmojify,
-        requestId: undefined,
-        isLoading: false,
-        result: clearResult ? undefined : styleTab.result,
-        error: clearResult && styleTab.error !== 'floodPremium' ? undefined : styleTab.error,
-      },
+  return updateAiMessageEditorModal(global, actions, aiMessageEditorModal, {
+    ...aiMessageEditorModal,
+    styleTab: {
+      ...styleTab,
+      selectedTone: hasSelectedTone ? payload.selectedTone : styleTab.selectedTone,
+      customPrompt: customPrompt !== undefined ? customPrompt : styleTab.customPrompt,
+      shouldEmojify: shouldEmojify !== undefined ? shouldEmojify : styleTab.shouldEmojify,
+      requestId: undefined,
+      isLoading: false,
+      result: clearResult ? undefined : styleTab.result,
+      error: clearResult && styleTab.error !== 'floodPremium' ? undefined : styleTab.error,
     },
   }, tabId);
+});
+
+addActionHandler('toggleAiMessageEditorAlwaysUse', (global, actions, payload): ActionReturnType => {
+  const { tabId = getCurrentTabId() } = payload || {};
+
+  const aiMessageEditorModal = selectTabState(global, tabId).aiMessageEditorModal;
+  if (!aiMessageEditorModal || !canAiMessageEditorUseChatStyle(aiMessageEditorModal)) return;
+
+  const { chatId } = aiMessageEditorModal;
+  const editorStyle = buildAiChatStyleFromEditor(aiMessageEditorModal);
+  const isActive = getIsAiChatStyleActive(selectAiChatStyle(global, aiMessageEditorModal.chatId), aiMessageEditorModal);
+  if (!isActive && !editorStyle) return;
+
+  actions.setAiChatStyle({ chatId, style: isActive ? undefined : editorStyle });
 });
 
 addActionHandler('applyAiMessageEditorResult', (global, actions, payload): ActionReturnType => {
@@ -186,6 +244,15 @@ addActionHandler('clearAiMessageEditorPendingResult', (global, actions, payload)
   return updateTabState(global, {
     aiMessageEditorPendingResult: undefined,
   }, tabId);
+});
+
+addActionHandler('cancelAiRewriteOnSend', (global, actions, payload): ActionReturnType => {
+  const { chatId, threadId, tabId = getCurrentTabId() } = payload;
+
+  const { aiRewriteOnSend } = selectTabState(global, tabId);
+  if (aiRewriteOnSend?.chatId !== chatId || aiRewriteOnSend.threadId !== threadId) return undefined;
+
+  return updateTabState(global, { aiRewriteOnSend: undefined }, tabId);
 });
 
 addActionHandler('openAiToneEditorModal', (global, actions, payload): ActionReturnType => {

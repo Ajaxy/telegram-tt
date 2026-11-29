@@ -11,6 +11,7 @@ export type FontIconName =
   | 'admin'
   | 'ai'
   | 'ai-edit'
+  | 'ai-edit-crossed'
   | 'ai-fix'
   | 'allow-share'
   | 'allow-speak'

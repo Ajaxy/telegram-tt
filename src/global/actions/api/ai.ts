@@ -1,15 +1,29 @@
-import type { ApiInputAiComposeTone } from '../../../api/types';
+import type { ApiAiComposeStyle, ApiInputAiComposeTone } from '../../../api/types';
 import type { ActionReturnType, AiEditorResult, GlobalState } from '../../types';
 
-import { compareAiTones, getToneCacheKey } from '../../../util/aiComposeTones';
+import { areAiChatStylesEqual, compareAiTones, getToneCacheKey } from '../../../util/aiComposeTones';
 import { getCurrentTabId } from '../../../util/establishMultitabRole';
 import { callApi } from '../../../api/gramjs';
 import { hasAiEditorContent } from '../../helpers/aiMessageEditor';
 import { addActionHandler, getGlobal, setGlobal } from '../../index';
+import { updateAiChatStyle } from '../../reducers';
 import { updateTabState } from '../../reducers/tabs';
-import { selectTabState } from '../../selectors';
+import { selectAiChatStyle, selectChat, selectTabState } from '../../selectors';
 import { selectCurrentLimit } from '../../selectors/limits';
 import { selectIsCurrentUserPremium } from '../../selectors/users';
+
+const aiChatStyleSaveQueue = new Map<string, { style?: ApiAiComposeStyle } | undefined>();
+
+let aiChatStyleChangeCount = 0;
+const aiChatStyleChangeCountByChatId = new Map<string, number>();
+
+export function getAiChatStyleChangeCount() {
+  return aiChatStyleChangeCount;
+}
+
+export function getIsAiChatStyleChangedSince(chatId: string, changeCount: number) {
+  return aiChatStyleSaveQueue.has(chatId) || (aiChatStyleChangeCountByChatId.get(chatId) || 0) > changeCount;
+}
 
 export function showToneLimitNotification<T extends GlobalState>(
   global: T,
@@ -105,7 +119,7 @@ addActionHandler('composeWithAiMessageEditor', async (global, actions, payload):
       result: textResponse?.result ? {
         type: 'text', text: textResponse.result.resultText, diffText: textResponse.result.diffText,
       } : undefined,
-      error: textResponse?.error,
+      error: textResponse?.error === 'toneInvalid' ? 'generic' : textResponse?.error,
     };
   }
 
@@ -307,4 +321,126 @@ addActionHandler('loadAiComposeTones', async (global): Promise<void> => {
     },
   };
   setGlobal(global);
+});
+
+addActionHandler('setAiChatStyle', async (global, actions, payload): Promise<void> => {
+  const { chatId, style } = payload;
+
+  const chat = selectChat(global, chatId);
+  if (!chat) return;
+
+  const prevStyle = selectAiChatStyle(global, chatId);
+  if (areAiChatStylesEqual(prevStyle, style)) return;
+
+  global = updateAiChatStyle(global, chatId, style);
+  setGlobal(global);
+  aiChatStyleChangeCountByChatId.set(chatId, ++aiChatStyleChangeCount);
+
+  if (aiChatStyleSaveQueue.has(chatId)) {
+    aiChatStyleSaveQueue.set(chatId, { style });
+    return;
+  }
+
+  let confirmedStyle = prevStyle;
+  let styleToSave = style;
+  let isSaved = false;
+  let queued: { style?: ApiAiComposeStyle } | undefined = { style };
+
+  while (queued) {
+    styleToSave = queued.style;
+    aiChatStyleSaveQueue.set(chatId, undefined);
+
+    isSaved = Boolean(await callApi('setAiChatStyle', { peer: chat, style: styleToSave }));
+    if (isSaved) confirmedStyle = styleToSave;
+
+    queued = aiChatStyleSaveQueue.get(chatId);
+  }
+
+  aiChatStyleSaveQueue.delete(chatId);
+  aiChatStyleChangeCountByChatId.set(chatId, ++aiChatStyleChangeCount);
+
+  if (isSaved) return;
+
+  global = getGlobal();
+  if (!areAiChatStylesEqual(selectAiChatStyle(global, chatId), styleToSave)) return;
+
+  global = updateAiChatStyle(global, chatId, confirmedStyle);
+  setGlobal(global);
+});
+
+addActionHandler('rewriteMessageOnSend', async (global, actions, payload): Promise<void> => {
+  const {
+    chatId, threadId, messageListType, route, text, isSilent, scheduledAt, scheduleRepeatPeriod, confirmedStars,
+    tabId = getCurrentTabId(),
+  } = payload;
+
+  const style = selectAiChatStyle(global, chatId);
+  if (!style) return;
+
+  const requestId = ++nextComposeRequestId;
+  global = updateTabState(global, {
+    aiRewriteOnSend: {
+      chatId,
+      threadId,
+      messageListType,
+      route,
+      requestId,
+      status: 'loading',
+      source: text,
+      style,
+      isSilent,
+      scheduledAt,
+      scheduleRepeatPeriod,
+      confirmedStars,
+    },
+  }, tabId);
+  setGlobal(global);
+
+  const response = await callApi('composeMessageWithAI', {
+    text,
+    tone: style.tone,
+    translateToLang: style.translateToLang,
+    isEmojify: style.isEmojify,
+    shouldProofread: style.shouldProofread,
+  });
+
+  global = getGlobal();
+  const aiRewriteOnSend = selectTabState(global, tabId).aiRewriteOnSend;
+  if (aiRewriteOnSend?.requestId !== requestId) return;
+
+  const resultText = response?.result?.resultText;
+  if (resultText?.text.trim()) {
+    global = updateTabState(global, {
+      aiRewriteOnSend: { ...aiRewriteOnSend, status: 'applying', result: resultText },
+    }, tabId);
+    setGlobal(global);
+    return;
+  }
+
+  global = updateTabState(global, {
+    aiRewriteOnSend: { ...aiRewriteOnSend, status: 'failed' },
+  }, tabId);
+  setGlobal(global);
+
+  const error = response?.error;
+  if (error === 'toneInvalid' && areAiChatStylesEqual(selectAiChatStyle(global, chatId), style)) {
+    actions.setAiChatStyle({ chatId, style: undefined });
+    actions.showNotification({ message: { key: 'AiAlwaysUseErrorNoStyle' }, tabId });
+    return;
+  }
+
+  if (error === 'floodPremium' && !selectIsCurrentUserPremium(global)) {
+    actions.showNotification({
+      message: { key: 'AiAlwaysUseErrorLimit' },
+      action: { action: 'openPremiumModal', payload: { initialSection: 'ai_compose', tabId } },
+      actionText: { key: 'PremiumMore' },
+      tabId,
+    });
+    return;
+  }
+
+  actions.showNotification({
+    message: { key: error === 'floodPremium' ? 'AiAlwaysUseErrorLimit' : 'AiAlwaysUseErrorGeneric' },
+    tabId,
+  });
 });

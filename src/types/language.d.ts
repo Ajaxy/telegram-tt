@@ -2564,6 +2564,15 @@ export interface LangPair {
   'AiToneLimitReached': undefined;
   'AiMessageEditorFrom': undefined;
   'AiMessageEditorTo': undefined;
+  'AiAlwaysUseTitle': undefined;
+  'AiAlwaysUseFooter': undefined;
+  'AiAlwaysUseSummaryEmoji': undefined;
+  'AiAlwaysUseLeftChatNotSent': undefined;
+  'AiAlwaysUseErrorGeneric': undefined;
+  'AiAlwaysUseErrorLimit': undefined;
+  'AiAlwaysUseErrorNoStyle': undefined;
+  'AiAlwaysUseSendAsWritten': undefined;
+  'AiAlwaysUseStopRewriting': undefined;
   'ButtonHelp': undefined;
   'PollModalQuestionTitle': undefined;
   'PollModalOptionsTitle': undefined;
@@ -5796,6 +5805,23 @@ export interface LangPairWithVariables<V = LangVariable> {
     'usedBy': V;
     'createdBy': V;
   };
+  'AiAlwaysUseSummary': {
+    'value': V;
+  };
+  'AiAlwaysUseStyledLanguage': {
+    'style': V;
+    'language': V;
+  };
+  'AiAlwaysUseSummaryWithEmoji': {
+    'value': V;
+  };
+  'AiAlwaysUseTurnOff': {
+    'style': V;
+  };
+  'AiAlwaysUseSendLabel': {
+    'label': V;
+    'style': V;
+  };
   'UnofficialSecurityRisk': {
     'peer': V;
   };
@@ -7730,7 +7756,9 @@ export interface LangKeyGroups {
   };
   'value': {
     keys:
-      | 'ScheduleRepeat';
+      | 'ScheduleRepeat'
+      | 'AiAlwaysUseSummary'
+      | 'AiAlwaysUseSummaryWithEmoji';
     variables: 'value';
   };
   'logOut': {
@@ -8553,6 +8581,21 @@ export interface LangKeyGroups {
     keys:
       | 'AiTonePreviewUsedByCreatedBy';
     variables: 'createdBy' | 'usedBy';
+  };
+  'language,style': {
+    keys:
+      | 'AiAlwaysUseStyledLanguage';
+    variables: 'language' | 'style';
+  };
+  'style': {
+    keys:
+      | 'AiAlwaysUseTurnOff';
+    variables: 'style';
+  };
+  'label,style': {
+    keys:
+      | 'AiAlwaysUseSendLabel';
+    variables: 'label' | 'style';
   };
   'language': {
     keys:

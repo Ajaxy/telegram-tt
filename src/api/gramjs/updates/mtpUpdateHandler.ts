@@ -52,6 +52,7 @@ import {
   buildWebPagesFromPoll,
 } from '../apiBuilders/messageContent';
 import {
+  buildApiAiComposeStyle,
   buildApiEphemeralMessage,
   buildApiMessage,
   buildApiMessageFromNotification,
@@ -1031,12 +1032,23 @@ export function updater(update: Update) {
 
     // Misc
   } else if (update instanceof GramJs.UpdateDraftMessage) {
+    const chatId = getApiChatIdFromMtpPeer(update.peer);
+
     sendApiUpdate({
       '@type': 'draftMessage',
-      chatId: getApiChatIdFromMtpPeer(update.peer),
+      chatId,
       threadId: update.topMsgId,
       draft: buildMessageDraft(update.draft),
     });
+
+    const aiStyle = buildApiAiComposeStyle(update.draft);
+    if (aiStyle || (!update.topMsgId && !update.savedPeerId)) {
+      sendApiUpdate({
+        '@type': 'updateAiChatStyle',
+        chatId,
+        style: aiStyle,
+      });
+    }
   } else if (update instanceof GramJs.UpdateContactsReset) {
     sendApiUpdate({ '@type': 'updateResetContactList' });
   } else if (update instanceof GramJs.UpdateFavedStickers) {

@@ -2,6 +2,7 @@ import { Api as GramJs } from '../../../lib/gramjs';
 import { generateRandomBigInt, generateRandomBytes, readBigIntFromBuffer } from '../../../lib/gramjs/Helpers';
 
 import type {
+  ApiAiComposeStyle,
   ApiAudio,
   ApiBirthday,
   ApiBotApp,
@@ -1055,6 +1056,15 @@ export function buildInputAiComposeTone(tone: ApiInputAiComposeTone): GramJs.Typ
     case 'singleUse':
       return new GramJs.InputAiComposeToneSingleUse({ customPrompt: tone.customPrompt });
   }
+}
+
+export function buildInputAiComposeStyle(style: ApiAiComposeStyle) {
+  return new GramJs.InputAiComposeStyle({
+    tone: style.tone ? buildInputAiComposeTone(style.tone) : undefined,
+    toLang: style.translateToLang,
+    emojify: style.isEmojify,
+    proofread: style.shouldProofread,
+  });
 }
 
 export function buildInputTextWithEntities(formatted: ApiFormattedText) {

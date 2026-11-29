@@ -1,5 +1,5 @@
 import type {
-  ApiChat, ApiChatFullInfo, ApiChatType,
+  ApiAiComposeStyle, ApiChat, ApiChatFullInfo, ApiChatType,
 } from '../../api/types';
 import type { ChatListType } from '../../types';
 import type { GlobalState, TabArgs } from '../types';
@@ -34,6 +34,12 @@ import { selectTopicFromMessage } from './topics';
 import {
   selectBot, selectIsCurrentUserPremium, selectUser, selectUserFullInfo,
 } from './users';
+
+export function selectAiChatStyle<T extends GlobalState>(
+  global: T, chatId: string,
+): ApiAiComposeStyle | undefined {
+  return global.aiChatStyleByChatId[chatId];
+}
 
 export function selectChat<T extends GlobalState>(global: T, chatId: string): ApiChat | undefined {
   return global.chats.byId[chatId];

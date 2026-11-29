@@ -31,6 +31,7 @@ type OwnProps = {
   className?: string;
   style?: string;
   noAnimation?: boolean;
+  isHidden?: boolean;
 } & PresetParameters;
 
 const SYMBOL = '✦';
@@ -99,12 +100,13 @@ const Sparkles = ({
   className,
   style,
   noAnimation,
+  isHidden,
   ...presetSettings
 }: OwnProps) => {
   const isHeavyModalOpen = useSelector(selectIsHeavyModalOpen);
 
   const { ref, shouldRender } = useShowTransition<HTMLDivElement>({
-    isOpen: !isHeavyModalOpen,
+    isOpen: !isHeavyModalOpen && !isHidden,
     withShouldRender: true,
     noMountTransition: true,
   });

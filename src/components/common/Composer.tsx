@@ -3,6 +3,8 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from '../
 import { getActions, getGlobal, withGlobal } from '../../global';
 
 import type {
+  ApiAiComposeStyle,
+  ApiAiComposeToneType,
   ApiAttachment,
   ApiAttachMenuPeerType,
   ApiAvailableEffect,
@@ -81,11 +83,13 @@ import {
   isSystemBot,
   isUserRightBanned,
 } from '../../global/helpers';
+import { canRewriteTextWithAi, getAiChatStyleTitle } from '../../global/helpers/aiMessageEditor';
 import { getChatNotifySettings } from '../../global/helpers/notifications';
 import { getPeerTitle } from '../../global/helpers/peers';
 import { getRichMessageUsage } from '../../global/helpers/richMessage';
 import { containsCustomEmoji, stripCustomEmoji } from '../../global/helpers/symbols';
 import {
+  selectAiChatStyle,
   selectBot,
   selectCanManageAutoDelete,
   selectCanPlayAnimatedEmojis,
@@ -111,6 +115,7 @@ import {
   selectIsReactionPickerOpen,
   selectIsRightColumnShown,
   selectLanguageCode,
+  selectMessageReplyInfo,
   selectNewestMessageWithBotKeyboardButtons,
   selectNotifyDefaults,
   selectNotifyException,
@@ -137,6 +142,7 @@ import {
   selectNoWebPage,
   selectTabThreadParam,
 } from '../../global/selectors/threads';
+import { areAiChatStylesEqual } from '../../util/aiComposeTones';
 import { areDeepEqual } from '../../util/areDeepEqual';
 import { revokeAttachmentUrls } from '../../util/attachments';
 import {
@@ -175,6 +181,7 @@ import {
   isValidInputRichMessage,
   removeUnsupportedRichBlocks,
 } from '../ui/textInput/richText';
+import { type AiRewriteReveal, createAiRewriteReveal } from './helpers/aiRewriteReveal';
 import renderText from './helpers/renderText';
 import { hasActiveRichEditorTooltip } from './tooltips/helpers';
 
@@ -203,7 +210,7 @@ import useAttachmentModal from '../middle/composer/hooks/useAttachmentModal';
 import useClipboardPaste from '../middle/composer/hooks/useClipboardPaste';
 import useDraft from '../middle/composer/hooks/useDraft';
 import useEditing from '../middle/composer/hooks/useEditing';
-import useLoadLinkPreview from '../middle/composer/hooks/useLoadLinkPreview';
+import useLoadLinkPreview, { getLinkPreviewUrl } from '../middle/composer/hooks/useLoadLinkPreview';
 import usePaidMessageConfirmation from '../middle/composer/hooks/usePaidMessageConfirmation';
 import useRichEditor from '../middle/composer/hooks/useRichEditor';
 import useRichMedia from '../middle/composer/hooks/useRichMedia';
@@ -293,6 +300,9 @@ type StateProps = {
   forwardedMessagesCount?: number;
   todoListModal: TabState['todoListModal'];
   aiMessageEditorPendingResult: TabState['aiMessageEditorPendingResult'];
+  aiRewriteOnSend: TabState['aiRewriteOnSend'];
+  aiChatStyle?: ApiAiComposeStyle;
+  aiTones?: ApiAiComposeToneType[];
   botKeyboardMessageId?: number;
   botKeyboardPlaceholder?: string;
   hiddenBotKeyboardId?: number;
@@ -403,6 +413,16 @@ const PAID_STARS_CLOSE_DURATION = 300;
 const APPROXIMATE_RICH_INPUT_FORMAT_OPTIONS = { isApproximate: true };
 const MIN_COMPOSER_LINES = 3;
 
+function selectIsForCurrentMessageList(
+  global: GlobalState, chatId: string, threadId: ThreadId, messageListType: MessageListType,
+) {
+  const currentMessageList = selectCurrentMessageList(global);
+  return chatId === currentMessageList?.chatId
+    && threadId === currentMessageList.threadId
+    && messageListType === currentMessageList.type
+    && !selectTabState(global).storyViewer.storyId;
+}
+
 const Composer = ({
   type,
   isOnActiveTab,
@@ -442,6 +462,9 @@ const Composer = ({
   forwardedMessagesCount,
   todoListModal,
   aiMessageEditorPendingResult,
+  aiRewriteOnSend,
+  aiChatStyle,
+  aiTones,
   botKeyboardMessageId,
   botKeyboardPlaceholder,
   hiddenBotKeyboardId,
@@ -530,6 +553,9 @@ const Composer = ({
     openTodoListModal,
     closeTodoListModal,
     clearAiMessageEditorPendingResult,
+    rewriteMessageOnSend,
+    cancelAiRewriteOnSend,
+    setAiChatStyle,
     loadScheduledHistory,
     openThread,
     addRecentEmoji,
@@ -567,6 +593,8 @@ const Composer = ({
   const isEditingMedia = Boolean(editingMessage && hasMessageMedia(editingMessage));
 
   const inputRef = useRef<HTMLDivElement>();
+  const aiRewriteRevealRef = useRef<AiRewriteReveal>();
+  const aiRewriteAppliedValueRef = useRef<ApiInputRichMessage>();
   const composerRef = useRef<HTMLDivElement>();
   const symbolMenuSlotRef = useRef<HTMLDivElement>();
   const counterRef = useRef<HTMLSpanElement>();
@@ -580,6 +608,10 @@ const Composer = ({
   const forceUpdate = useForceUpdate();
 
   const isInMessageList = type === 'messageList';
+  const ownAiRewrite = aiRewriteOnSend?.chatId === chatId && aiRewriteOnSend.threadId === threadId
+    && aiRewriteOnSend.messageListType === messageListType ? aiRewriteOnSend : undefined;
+  const aiRewrite = isForCurrentMessageList ? ownAiRewrite : undefined;
+  const isAiRewriteActive = aiRewrite?.status === 'loading' || aiRewrite?.status === 'applying';
   const isRichInputExpansionActive = Boolean(isInMessageList && isRichInputExpanded);
   const isInStoryViewer = type === 'story';
   const sendAsPeerIds = isInMessageList ? chat?.sendAsPeerIds : undefined;
@@ -950,7 +982,7 @@ const Composer = ({
   }, [hasWebPagePreview]);
 
   const insertTextAndUpdateCursor = useLastCallback((text: string) => {
-    if (isComposerBlocked) return;
+    if (isComposerBlocked || isAiRewriteActive) return;
 
     richEditor.insertContent({ type: 'text', text });
   });
@@ -973,7 +1005,7 @@ const Composer = ({
   });
 
   const insertCustomEmojiAndUpdateCursor = useLastCallback((emoji: ApiSticker) => {
-    if (isComposerBlocked) return;
+    if (isComposerBlocked || isAiRewriteActive) return;
 
     richEditor.insertContent({ type: 'customEmoji', emoji });
   });
@@ -1147,6 +1179,8 @@ const Composer = ({
   const isAdmin = chat && isChatAdmin(chat);
 
   const insertMention = useLastCallback((peer: ApiPeer, forceFocus = false) => {
+    if (isAiRewriteActive) return;
+
     const username = getMainUsername(peer);
     const text = username ? `@${username}` : getPeerTitle(lang, peer);
     if (!text) {
@@ -1194,6 +1228,36 @@ const Composer = ({
     clearAiMessageEditorPendingResult, threadId, updateRichMessage]);
 
   const hasQuickReplies = Boolean(quickReplies && Object.keys(quickReplies).length);
+
+  const cancelAiRewrite = useLastCallback((rewrite: NonNullable<TabState['aiRewriteOnSend']>) => {
+    if (rewrite.status === 'applying' && richEditor.getCurrentValue() === aiRewriteAppliedValueRef.current) {
+      updateRichMessage(buildRichMessageFromFormatted(rewrite.source), true);
+      setAiMessageToSend(undefined);
+    }
+
+    cancelAiRewriteOnSend({ chatId: rewrite.chatId, threadId: rewrite.threadId });
+  });
+
+  const leaveAiRewrite = useLastCallback((rewrite: NonNullable<TabState['aiRewriteOnSend']>) => {
+    if (rewrite.status !== 'failed') {
+      showNotification({ message: { key: 'AiAlwaysUseLeftChatNotSent' } });
+    }
+    cancelAiRewrite(rewrite);
+  });
+
+  const cancelOwnAiRewrite = useLastCallback(() => {
+    if (ownAiRewrite) cancelAiRewrite(ownAiRewrite);
+  });
+
+  // Should be placed before `useDraft` to save the restored source text into the draft
+  useLayoutEffect(() => () => {
+    if (!isInMessageList) return;
+
+    const rewrite = selectTabState(getGlobal()).aiRewriteOnSend;
+    if (rewrite?.chatId === chatId && rewrite.threadId === threadId && rewrite.messageListType === messageListType) {
+      leaveAiRewrite(rewrite);
+    }
+  }, [isInMessageList, chatId, threadId, messageListType, leaveAiRewrite]);
 
   useDraft({
     draft,
@@ -1422,7 +1486,9 @@ const Composer = ({
     handleContextMenu,
     handleContextMenuClose,
     handleContextMenuHide,
-  } = useContextMenuHandlers(mainButtonRef, !(mainButtonState === MainButtonState.Send && canShowCustomSendMenu));
+  } = useContextMenuHandlers(
+    mainButtonRef, !(mainButtonState === MainButtonState.Send && canShowCustomSendMenu) || isAiRewriteActive,
+  );
 
   const canSwitchRecordMode = CAN_SWITCH_RECORD_MODE
     && canSendVoiceByPrivacy && canSendVoices && canSendRoundVideos;
@@ -1483,7 +1549,7 @@ const Composer = ({
   const getRichMediaPastePosition = useLastCallback(() => richEditor.editor?.state.selection.from);
 
   useClipboardPaste(
-    isForCurrentMessageList || isInStoryViewer,
+    (isForCurrentMessageList || isInStoryViewer) && !isAiRewriteActive,
     insertFormattedTextAndUpdateCursor,
     handleSetAttachments,
     editingMessage,
@@ -1715,6 +1781,22 @@ const Composer = ({
     }
   });
 
+  const canRewriteOnSend = Boolean(isInMessageList && aiChatStyle && !editingMessage && !hasAttachments
+    && !hasRichOnlyContent && !activeRecording && !hasSuggestedPost);
+  const aiRewriteFailedSource = aiRewrite?.status === 'failed' ? aiRewrite.source : undefined;
+  const getIsRewritableContent = useDerivedSignal(() => {
+    if (!aiChatStyle || !getHasInputContent() || getRichMessage() === aiMessageToSend) return false;
+
+    const formatted = getRichInputAsFormatted(getRichMessage());
+    return Boolean(formatted && canRewriteTextWithAi(formatted.text)
+      && !areDeepEqual(aiRewriteFailedSource, { text: formatted.text, entities: formatted.entities }));
+  }, [aiChatStyle, aiMessageToSend, aiRewriteFailedSource, getHasInputContent, getRichMessage]);
+  const isRewritableContent = useDerivedState(getIsRewritableContent);
+  const willRewriteOnSend = canRewriteOnSend && isRewritableContent;
+  const aiStyleTitle = useMemo(() => (
+    willRewriteOnSend ? getAiChatStyleTitle(lang, aiChatStyle!, aiTones) : undefined
+  ), [willRewriteOnSend, aiChatStyle, aiTones, lang]);
+
   const handleSendCore = useLastCallback(
     (
       currentAttachments: ApiAttachment[],
@@ -1723,6 +1805,7 @@ const Composer = ({
       scheduledAt?: number,
       scheduleRepeatPeriod?: number,
       shouldSkipWebPagePreview?: boolean,
+      shouldSkipAiRewrite?: boolean,
     ) => {
       const richEditorValue = richEditor.getValue();
       const currentRichMessage = richEditorValue.blocks.length ? richEditorValue : undefined;
@@ -1803,6 +1886,41 @@ const Composer = ({
       if (text || isForwarding) {
         if (!checkSlowMode()) return;
 
+        const isAiRewriteFailed = aiRewrite?.status === 'failed';
+        const shouldSendAsWritten = isAiRewriteFailed && areDeepEqual(aiRewrite.source, { text, entities });
+        if (isAiRewriteFailed) cancelAiRewriteOnSend({ chatId, threadId });
+
+        if (shouldSendAsWritten && ((aiRewrite.isSilent && !isSilent) || (aiRewrite.scheduledAt && !scheduledAt))
+          && areDeepEqual(aiRewrite.route, getSendRoute())) {
+          handleSendCore(
+            currentAttachments,
+            confirmedStars,
+            isSilent || aiRewrite.isSilent,
+            scheduledAt || aiRewrite.scheduledAt,
+            scheduledAt ? scheduleRepeatPeriod : aiRewrite.scheduleRepeatPeriod,
+            shouldSkipWebPagePreview,
+            true,
+          );
+          return;
+        }
+
+        if (canRewriteOnSend && !shouldSkipAiRewrite && !shouldSendAsWritten && canRewriteTextWithAi(text)
+          && richEditor.getCurrentValue() !== aiMessageToSend) {
+          closeSymbolMenu();
+          rewriteMessageOnSend({
+            chatId,
+            threadId,
+            messageListType,
+            route: getSendRoute(),
+            text: { text, entities },
+            isSilent,
+            scheduledAt,
+            scheduleRepeatPeriod,
+            confirmedStars: starsForAllMessages,
+          });
+          return;
+        }
+
         const shouldUseWebPagePreview = hasWebPagePreview && !shouldSkipWebPagePreview;
         const isInvertedMedia = shouldUseWebPagePreview ? attachmentSettings.isInvertedMedia : undefined;
 
@@ -1845,6 +1963,7 @@ const Composer = ({
     scheduledAt?: number,
     scheduleRepeatPeriod?: number,
     shouldSkipWebPagePreview?: boolean,
+    shouldSkipAiRewrite?: boolean,
   ) => {
     if (!validateEphemeralReply()) return;
 
@@ -1888,7 +2007,13 @@ const Composer = ({
     }
 
     handleSendCore(
-      currentAttachments, confirmedStars, isSilent, scheduledAt, scheduleRepeatPeriod, shouldSkipWebPagePreview,
+      currentAttachments,
+      confirmedStars,
+      isSilent,
+      scheduledAt,
+      scheduleRepeatPeriod,
+      shouldSkipWebPagePreview,
+      shouldSkipAiRewrite,
     );
   });
 
@@ -1897,13 +2022,14 @@ const Composer = ({
     scheduledAt?: number,
     scheduleRepeatPeriod?: number,
     shouldSkipWebPagePreview?: boolean,
+    shouldSkipAiRewrite?: boolean,
   ) => {
     if (!checkCanSendRichContent()) {
       return;
     }
 
     handleActionWithPaymentConfirmation(
-      handleSend, isSilent, scheduledAt, scheduleRepeatPeriod, shouldSkipWebPagePreview,
+      handleSend, isSilent, scheduledAt, scheduleRepeatPeriod, shouldSkipWebPagePreview, shouldSkipAiRewrite,
     );
   });
 
@@ -1923,8 +2049,151 @@ const Composer = ({
   }, [isInMessageList, aiMessageEditorPendingResult, aiMessageToSend, richEditor, chatId, threadId, editingMessage,
     isComposerBlocked, clearAiMessageEditorPendingResult, handleSendWithConfirmation]);
 
+  useEffect(() => {
+    if (!aiRewrite?.result || aiRewrite.status !== 'applying' || richEditor.getCurrentValue() === aiMessageToSend) {
+      return undefined;
+    }
+
+    const { result } = aiRewrite;
+    const source = getRichInputAsFormatted(richEditor.getValue());
+    if (!source || !areDeepEqual(aiRewrite.source, { text: source.text, entities: source.entities })) {
+      cancelAiRewriteOnSend({ chatId, threadId });
+      return undefined;
+    }
+
+    const applyResult = () => {
+      aiRewriteAppliedValueRef.current = updateRichMessage(buildRichMessageFromFormatted(result), true);
+      setAiMessageToSend(aiRewriteAppliedValueRef.current);
+    };
+
+    const input = inputRef.current;
+    if (!input || !selectPerformanceSettingsValue(getGlobal(), 'messageComposerAnimations')) {
+      applyResult();
+      return undefined;
+    }
+
+    let isCancelled = false;
+
+    requestMeasure(() => {
+      if (isCancelled) return;
+
+      const reveal = createAiRewriteReveal(input);
+
+      requestMutation(() => {
+        if (isCancelled) return;
+
+        reveal?.hold();
+        aiRewriteRevealRef.current = reveal;
+        applyResult();
+      });
+    });
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [aiRewrite, aiMessageToSend, richEditor, chatId, threadId, cancelAiRewriteOnSend, updateRichMessage]);
+
+  const getSendRoute = useLastCallback(() => {
+    const global = getGlobal();
+    const { forwardMessages } = selectTabState(global);
+    const forwardMessageIds = forwardMessages.toChatId === chatId ? forwardMessages.messageIds : undefined;
+    const draftReplyInfo = forwardMessageIds?.length ? undefined : selectDraft(global, chatId, threadId)?.replyInfo;
+
+    return {
+      replyInfo: selectMessageReplyInfo(global, chatId, threadId, draftReplyInfo),
+      forwardFromChatId: forwardMessageIds && forwardMessages.fromChatId,
+      forwardMessageIds,
+    };
+  });
+
+  const stopAiRewriteReveal = useLastCallback(() => {
+    const reveal = aiRewriteRevealRef.current;
+    if (!reveal) return;
+
+    aiRewriteRevealRef.current = undefined;
+    requestMutation(reveal.destroy);
+  });
+
+  const sendAiRewriteResult = useLastCallback(() => {
+    stopAiRewriteReveal();
+
+    const global = getGlobal();
+    if (aiRewrite?.status !== 'applying' || selectTabState(global).aiRewriteOnSend?.requestId !== aiRewrite.requestId) {
+      return;
+    }
+
+    if (!selectIsForCurrentMessageList(global, chatId, threadId, messageListType)) {
+      leaveAiRewrite(aiRewrite);
+      return;
+    }
+
+    const {
+      isSilent, scheduledAt, scheduleRepeatPeriod, source, result, route, confirmedStars,
+    } = aiRewrite;
+    cancelAiRewriteOnSend({ chatId, threadId });
+
+    const currentStars = (selectPeerPaidMessagesStars(global, chatId) || 0) * messagesCount;
+    if (!result || richEditor.getCurrentValue() !== aiMessageToSend || hasAttachments
+      || !canRewriteTextWithAi(result.text) || (confirmedStars || 0) !== currentStars
+      || !areDeepEqual(route, getSendRoute())) return;
+
+    const shouldSkipWebPagePreview = getLinkPreviewUrl(source) !== getLinkPreviewUrl(result);
+    void handleSend(isSilent, scheduledAt, scheduleRepeatPeriod, shouldSkipWebPagePreview);
+  });
+
+  useEffect(() => {
+    if (aiRewrite?.status !== 'applying' || richEditor.getCurrentValue() !== aiMessageToSend) return undefined;
+
+    const reveal = aiRewriteRevealRef.current;
+    if (!reveal) {
+      sendAiRewriteResult();
+      return undefined;
+    }
+
+    let isCancelled = false;
+
+    requestMeasure(() => {
+      if (isCancelled) return;
+
+      reveal.measure();
+
+      requestMutation(() => {
+        if (isCancelled) return;
+
+        void reveal.play().then(() => {
+          if (aiRewriteRevealRef.current === reveal) sendAiRewriteResult();
+        });
+      });
+    });
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [aiRewrite, aiMessageToSend, richEditor, sendAiRewriteResult]);
+
+  useEffect(() => {
+    if (!isAiRewriteActive) stopAiRewriteReveal();
+    if (!aiRewrite) return;
+
+    if (!areAiChatStylesEqual(aiChatStyle, aiRewrite.style) || editingMessage || hasAttachments
+      || (aiRewrite.status === 'failed' && !hasInputContent)) {
+      cancelAiRewriteOnSend({ chatId, threadId });
+    }
+  }, [isAiRewriteActive, editingMessage, hasAttachments, hasInputContent, aiChatStyle, aiRewrite, chatId, threadId,
+    cancelAiRewriteOnSend, stopAiRewriteReveal]);
+
+  useEffect(() => stopAiRewriteReveal, [stopAiRewriteReveal]);
+
+  useEffectWithPrevDeps(([wasForCurrentMessageList]) => {
+    if (wasForCurrentMessageList && !isForCurrentMessageList && ownAiRewrite) leaveAiRewrite(ownAiRewrite);
+  }, [isForCurrentMessageList, ownAiRewrite, leaveAiRewrite]);
+
+  useEffect(() => (
+    isAiRewriteActive ? captureEscKeyListener(cancelOwnAiRewrite) : undefined
+  ), [isAiRewriteActive, cancelOwnAiRewrite]);
+
   const handleOpenAiEditor = useLastCallback(() => {
-    if (!isInMessageList || hasRichMediaBlocking) return;
+    if (!isInMessageList || hasRichMediaBlocking || isAiRewriteActive) return;
 
     const value = richEditor.isEmpty() ? { blocks: [] } : richEditor.getValue();
     const formattedText = getRichInputAsFormatted(value);
@@ -2455,6 +2724,8 @@ const Composer = ({
   });
 
   const removeSymbol = useLastCallback(() => {
+    if (isAiRewriteActive) return;
+
     richEditor.deleteCharacterBeforeSelection();
   });
 
@@ -2667,6 +2938,11 @@ const Composer = ({
       || (isRecordingVideoMode ? !canSendRoundVideos : !canSendVoices));
 
   const mainButtonHandler = useLastCallback(() => {
+    if (isAiRewriteActive) {
+      cancelOwnAiRewrite();
+      return;
+    }
+
     switch (mainButtonState) {
       case MainButtonState.Stop:
         stopTypingDraft({ chatId, threadId, randomId: stoppableTypingDraftId! });
@@ -2732,7 +3008,9 @@ const Composer = ({
   });
 
   let mainButtonContextMenuHandler: typeof handleContextMenu | undefined;
-  if (mainButtonState === MainButtonState.Send && canShowCustomSendMenu) {
+  if (isAiRewriteActive) {
+    mainButtonContextMenuHandler = stopEvent;
+  } else if (mainButtonState === MainButtonState.Send && canShowCustomSendMenu) {
     mainButtonContextMenuHandler = handleContextMenu;
   } else if (mainButtonState === MainButtonState.Record) {
     mainButtonContextMenuHandler = canSwitchRecordMode ? handleRecordModeContextMenu : stopEvent;
@@ -2758,12 +3036,17 @@ const Composer = ({
   const isSendShortcutButton = !isMobileDevice
     && (mainButtonState === MainButtonState.Send || mainButtonState === MainButtonState.Edit);
   const sendButtonLabel = useKeyboardShortcutHint(
-    lang(sendButtonAriaLabel),
+    aiStyleTitle
+      ? lang('AiAlwaysUseSendLabel', { label: lang(sendButtonAriaLabel), style: aiStyleTitle })
+      : lang(sendButtonAriaLabel),
     isSendShortcutButton ? 'sendMessage' : undefined,
     isRichInputExpansionActive ? 'ctrl-enter' : undefined,
   );
   const undoLabel = useKeyboardShortcutHint(lang('Undo'), 'undo');
   const redoLabel = useKeyboardShortcutHint(lang('Redo'), 'redo');
+
+  const mainButtonAriaLabel = isAiRewriteActive ? lang('AiAlwaysUseStopRewriting')
+    : mainButtonState === MainButtonState.Stop ? lang('BotDraftStop') : sendButtonLabel;
 
   const fullClassName = buildClassName(
     'Composer',
@@ -2774,6 +3057,7 @@ const Composer = ({
     isHoverDisabled && 'hover-disabled',
     isMounted && 'mounted',
     isEmbeddedMessageOpen && 'with-embedded',
+    isAiRewriteActive && 'is-ai-rewriting',
     className,
   );
   const handleToggleReaction = useLastCallback((reaction: ApiReaction) => {
@@ -2852,6 +3136,14 @@ const Composer = ({
     }
 
     handleActionWithPaymentConfirmation(sendSilent);
+  });
+
+  const handleSendAsWritten = useLastCallback(() => {
+    handleSendWithConfirmation(undefined, undefined, undefined, undefined, true);
+  });
+
+  const handleTurnOffAiStyle = useLastCallback(() => {
+    setAiChatStyle({ chatId, style: undefined });
   });
 
   const sendWhenOnline = useLastCallback(() => {
@@ -2957,6 +3249,17 @@ const Composer = ({
   const renderedVideoRecording = useCurrentOrPrev(activeVideoRecording);
   const renderedPreviewStream = useCurrentOrPrev(previewStream);
 
+  const { ref: aiRewriteLightRef, shouldRender: shouldRenderAiRewriteLight } = useShowTransition({
+    isOpen: isAiRewriteActive,
+    withShouldRender: true,
+    className: 'slow',
+  });
+  const { ref: aiRewriteCometRef, shouldRender: shouldRenderAiRewriteComet } = useShowTransition({
+    isOpen: isAiRewriteActive,
+    withShouldRender: true,
+    className: 'slow',
+  });
+
   const isPaidSend = Boolean(paidMessagesStars && mainButtonState === MainButtonState.Send);
   const { ref: paidStarsRef, shouldRender: shouldRenderPaidStars } = useShowTransition({
     isOpen: isPaidSend,
@@ -2980,6 +3283,12 @@ const Composer = ({
 
   const composer = (
     <div ref={composerRef} className={fullClassName}>
+      {shouldRenderAiRewriteLight && (
+        <div ref={aiRewriteLightRef} className="ai-rewrite-light" aria-hidden>
+          <div className="ai-rewrite-sheen" />
+          <div className="ai-rewrite-sheen" />
+        </div>
+      )}
       {isInMessageList && canAttachMedia && !hasRichOnlyContent && isReady && !isRichInputExpansionActive && (
         <DropArea
           isOpen={dropAreaState !== DropAreaState.None}
@@ -3256,6 +3565,7 @@ const Composer = ({
             isNeedPremium={isNeedPremium}
             messageListType={messageListType}
             isRichOnlyContent={hasRichOnlyContent}
+            isReadOnly={isAiRewriteActive}
             maxLength={isCurrentUserPremium || hasRichOnlyContent ? richMessageLengthLimit : maxMessageLength}
           />
           {isInMessageList && !isRichInputExpansionActive && (
@@ -3455,11 +3765,15 @@ const Composer = ({
         disabled={areRecordingsNotAllowed || hasRichMediaBlocking}
         allowDisabledClick
         noFastClick
-        ariaLabel={mainButtonState === MainButtonState.Stop ? lang('BotDraftStop') : sendButtonLabel}
+        withSparkleEffect={willRewriteOnSend
+          && (mainButtonState === MainButtonState.Send || mainButtonState === MainButtonState.Schedule)}
+        isSparkleEffectHidden={isAiRewriteActive}
+        ariaLabel={mainButtonAriaLabel}
         onClick={mainButtonHandler}
         onContextMenu={mainButtonContextMenuHandler}
       >
         <Icon name="new-send" className="main-button-state-icon" />
+        {shouldRenderAiRewriteComet && <div ref={aiRewriteCometRef} className="ai-rewrite-comet" />}
         {isInMessageList && <Icon name="stop-square" className="main-button-state-icon" />}
         <Icon
           name={isInStoryViewer ? 'microphone-outline' : 'microphone'}
@@ -3500,6 +3814,9 @@ const Composer = ({
           onSendSchedule={!isInScheduledList ? handleSendScheduled : undefined}
           onSendWhenOnline={handleSendWhenOnline}
           onRemoveEffect={handleRemoveEffect}
+          onSendAsWritten={willRewriteOnSend ? handleSendAsWritten : undefined}
+          onTurnOffAiStyle={willRewriteOnSend ? handleTurnOffAiStyle : undefined}
+          aiStyleTitle={aiStyleTitle}
           onClose={handleContextMenuClose}
           onCloseAnimationEnd={handleContextMenuHide}
           isSavedMessages={isChatWithSelf}
@@ -3631,13 +3948,8 @@ export default memo(withGlobal<OwnProps>(
     const requestedDraftFiles = selectRequestedDraftFiles(global, chatId);
 
     const tabState = selectTabState(global);
-    const isStoryViewerOpen = Boolean(tabState.storyViewer.storyId);
-
     const currentMessageList = selectCurrentMessageList(global);
-    const isForCurrentMessageList = chatId === currentMessageList?.chatId
-      && threadId === currentMessageList?.threadId
-      && messageListType === currentMessageList?.type
-      && !isStoryViewerOpen;
+    const isForCurrentMessageList = selectIsForCurrentMessageList(global, chatId, threadId, messageListType);
     const user = selectUser(global, chatId);
     const canSendVoiceByPrivacy = (user && !userFullInfo?.noVoiceMessages) ?? true;
     const slowMode = chatFullInfo?.slowMode;
@@ -3724,6 +4036,9 @@ export default memo(withGlobal<OwnProps>(
       forwardedMessagesCount: isForwarding ? forwardMessageIds!.length : undefined,
       todoListModal: tabState.todoListModal,
       aiMessageEditorPendingResult: tabState.aiMessageEditorPendingResult,
+      aiRewriteOnSend: tabState.aiRewriteOnSend,
+      aiChatStyle: selectAiChatStyle(global, chatId),
+      aiTones: global.aiComposeTones?.tones,
       chatFullInfo,
       topInlineBotIds: global.topPeerCategories.botsInline?.peerIds,
       topGuestBotIds: global.topPeerCategories.botsGuestChat?.peerIds,

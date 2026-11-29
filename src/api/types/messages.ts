@@ -725,6 +725,15 @@ export type ApiInputAiComposeTone = {
   customPrompt: string;
 };
 
+export type ApiSavedAiComposeTone = Exclude<ApiInputAiComposeTone, { type: 'singleUse' }>;
+
+export type ApiAiComposeStyle = {
+  tone?: ApiSavedAiComposeTone;
+  translateToLang?: string;
+  isEmojify?: true;
+  shouldProofread?: true;
+};
+
 export interface ApiAiComposeToneExample {
   from: ApiFormattedText;
   to: ApiFormattedText;

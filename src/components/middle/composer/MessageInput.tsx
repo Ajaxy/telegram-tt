@@ -87,6 +87,7 @@ export type OwnProps = {
   isRichInputExpanded?: boolean;
   isNeedPremium?: boolean;
   isRichOnlyContent?: boolean;
+  isReadOnly?: boolean;
   messageListType?: MessageListType;
   maxLength?: number;
   onRichInputCollapse?: NoneToVoidFunction;
@@ -139,6 +140,7 @@ const MessageInput = ({
   messageSendKeyCombo,
   isNeedPremium,
   isRichOnlyContent,
+  isReadOnly,
   messageListType,
   onRichInputCollapse,
   onRichInputExpand,
@@ -203,7 +205,8 @@ const MessageInput = ({
     isMainInput && !isRichInputExpanded && isRichOnlyContent
     && !(canRenderRichEditor && hasUnsupportedRichBlocks(getRichValue())),
   ), [canRenderRichEditor, getRichValue, isMainInput, isRichInputExpanded, isRichOnlyContent]);
-  const isRichEditorEditable = isRichEditorReady && !isCollapsedRichOnlyPreview;
+  const isEditorEditable = !isCollapsedRichOnlyPreview && !isReadOnly;
+  const isRichEditorEditable = isRichEditorReady && isEditorEditable;
   useScrollableHint(scrollerRef, { isDisabled: !isRichInputExpanded });
   const registerRichEditorRoot = richEditor.registerRoot;
   const isMainInputLocked = !isAttachmentModalInput && !canSendPlainText;
@@ -368,10 +371,15 @@ const MessageInput = ({
     input.setAttribute('tabindex', isCollapsedRichOnlyPreview ? '-1' : '0');
     input.setAttribute('contenteditable', isRichEditorEditable ? 'true' : 'false');
     input.toggleAttribute('data-dropzone', Boolean(isMainInput && isRichInputExpanded));
-    if (isCollapsedRichOnlyPreview) {
+    if (isCollapsedRichOnlyPreview || isReadOnly) {
       input.setAttribute('aria-readonly', 'true');
     } else {
       input.removeAttribute('aria-readonly');
+    }
+    if (isReadOnly) {
+      input.setAttribute('aria-busy', 'true');
+    } else {
+      input.removeAttribute('aria-busy');
     }
     if (IS_TAURI) {
       input.setAttribute('spellcheck', 'false');
@@ -439,10 +447,9 @@ const MessageInput = ({
     editor.view.dispatch(editor.state.tr
       .setMeta(RICH_INPUT_MODE_CHANGED_META, true)
       .setMeta('addToHistory', false));
-    editor.setEditable(!isCollapsedRichOnlyPreview, false);
+    editor.setEditable(isEditorEditable, false);
     syncEditorElementAttributes(editor.view.dom);
-  }, [editor, isActive, isCollapsedRichOnlyPreview, isMainInput, isRichInputExpanded,
-    syncEditorElementAttributes]);
+  }, [editor, isActive, isEditorEditable, isMainInput, isRichInputExpanded, syncEditorElementAttributes]);
 
   const refreshCodeBlockHighlighting = useLastCallback(() => {
     if (!editor || editor.isDestroyed) {
@@ -579,7 +586,7 @@ const MessageInput = ({
       return;
     }
 
-    if (e.isComposing) return;
+    if (isReadOnly || e.isComposing) return;
 
     // Capture send shortcuts before ProseMirror handles them as editor commands
     if (isSendShortcut(e)) {
@@ -660,6 +667,7 @@ const MessageInput = ({
       const shouldHandleDocumentKeyDown =
         canRenderRichEditor
         && !isCollapsedRichOnlyPreview
+        && !isReadOnly
         && isActive && input && target
         && target !== input
         && target.tagName !== 'INPUT'
@@ -700,7 +708,7 @@ const MessageInput = ({
       document.removeEventListener('keydown', handleDocumentKeyDown, true);
     };
   }, [canRenderRichEditor, chatId, editableInputId, isCollapsedRichOnlyPreview, isMobileDevice,
-    isActive, isSelectModeActive, noFocusInterception]);
+    isActive, isSelectModeActive, noFocusInterception, isReadOnly]);
 
   useEffect(() => {
     const captureFirstTab = debounce((e: KeyboardEvent) => {

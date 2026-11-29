@@ -20,6 +20,7 @@ import {
   replaceChatMessages,
   replacePeerPhotos,
   replacePinnedTopicIds,
+  updateAiChatStyle,
   updateChat,
   updateChatFullInfo,
   updateChatListType,
@@ -510,6 +511,10 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
 
       global = replaceThreadLocalStateParam(global, chatId, threadId || MAIN_THREAD_ID, 'draft', draft);
       return global;
+    }
+
+    case 'updateAiChatStyle': {
+      return updateAiChatStyle(global, update.chatId, update.style);
     }
 
     case 'updatePendingJoinRequests': {

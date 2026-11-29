@@ -3,6 +3,7 @@ import { PasswordFreshError, RPCError, SessionFreshError } from '../../../lib/gr
 
 import type { ChatListType, ThreadReadState } from '../../../types';
 import {
+  type ApiAiComposeStyle,
   type ApiAvatarUpload,
   type ApiChat,
   type ApiChatAdminRights,
@@ -57,7 +58,7 @@ import {
 } from '../apiBuilders/chats';
 import { buildApiPhoto } from '../apiBuilders/common';
 import { buildApiShareTheme } from '../apiBuilders/gifts';
-import { buildApiMessage, buildMessageDraft } from '../apiBuilders/messages';
+import { buildApiAiComposeStyle, buildApiMessage, buildMessageDraft } from '../apiBuilders/messages';
 import { buildApiWallpaper } from '../apiBuilders/misc';
 import {
   buildApiBotVerification,
@@ -118,6 +119,7 @@ type ChatListData = {
   users: ApiUser[];
   userStatusesById: Record<string, ApiUserStatus>;
   draftsById: Record<string, ApiDraft>;
+  aiStylesById: Record<string, ApiAiComposeStyle>;
   threadReadStatesById?: Record<string, ThreadReadState>;
   threadInfos: ApiThreadInfo[];
   orderedPinnedIds: string[] | undefined;
@@ -180,6 +182,7 @@ export async function fetchChats({
 
   const chats: ApiChat[] = [];
   const draftsById: Record<string, ApiDraft> = {};
+  const aiStylesById: Record<string, ApiAiComposeStyle> = {};
   const notifyExceptionById: Record<string, ApiPeerNotifySettings> = {};
   const threadReadStatesById: Record<string, ThreadReadState> = {};
   const threadInfos: ApiThreadInfo[] = [];
@@ -269,6 +272,11 @@ export async function fetchChats({
       if (draft) {
         draftsById[chat.id] = draft;
       }
+
+      const aiStyle = buildApiAiComposeStyle(dialog.draft);
+      if (aiStyle) {
+        aiStylesById[chat.id] = aiStyle;
+      }
     }
 
     const readState = buildThreadReadState(dialog);
@@ -305,6 +313,7 @@ export async function fetchChats({
     users,
     userStatusesById,
     draftsById,
+    aiStylesById,
     orderedPinnedIds: withPinned ? orderedPinnedIds : undefined,
     totalChatCount,
     lastMessageByChatId,
@@ -425,6 +434,7 @@ export async function fetchSavedChats({
     lastMessageByChatId,
     messages,
     draftsById: {},
+    aiStylesById: {},
     notifyExceptionById: {},
     nextOffsetId,
     nextOffsetPeerId,
@@ -538,9 +548,7 @@ export async function fetchChat({
     return undefined;
   }
 
-  if (shouldRequestUpdate) {
-    await requestChatUpdate({ chat });
-  }
+  const peerDialog = shouldRequestUpdate ? await requestChatUpdate({ chat }) : undefined;
 
   sendApiUpdate({
     '@type': 'updateChat',
@@ -548,7 +556,7 @@ export async function fetchChat({
     chat,
   });
 
-  return { chatId: chat.id };
+  return { chatId: chat.id, peerDialog };
 }
 
 export async function requestChatUpdate({
@@ -629,6 +637,8 @@ export async function requestChatUpdate({
   if (notifySettings.mutedUntil) {
     scheduleMutedChatUpdate(chatUpdate.id, notifySettings.mutedUntil, sendApiUpdate);
   }
+
+  return { aiStyle: buildApiAiComposeStyle(dialog.draft) };
 }
 
 export function saveDraft({

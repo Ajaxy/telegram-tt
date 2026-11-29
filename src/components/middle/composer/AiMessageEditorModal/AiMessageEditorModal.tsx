@@ -1,13 +1,21 @@
 import { memo, useEffect, useMemo, useRef } from '../../../../lib/teact/teact';
 import { getActions, withGlobal } from '../../../../global';
 
+import type { ApiAiComposeStyle, ApiAiComposeToneType } from '../../../../api/types';
 import type { TabState } from '../../../../global/types';
 import type { AnimationLevel } from '../../../../types';
 import type { IconName } from '../../../../types/icons';
 
 import { SCHEDULED_WHEN_ONLINE } from '../../../../config';
-import { hasAiEditorContent } from '../../../../global/helpers/aiMessageEditor';
 import {
+  buildAiChatStyleFromEditor,
+  canAiMessageEditorUseChatStyle,
+  getAiChatStyleTitle,
+  getIsAiChatStyleActive,
+  hasAiEditorContent,
+} from '../../../../global/helpers/aiMessageEditor';
+import {
+  selectAiChatStyle,
   selectCanScheduleUntilOnline,
   selectIsChatWithSelf,
   selectIsStoryViewerOpen,
@@ -32,6 +40,7 @@ import Modal from '../../../ui/Modal';
 import TabList from '../../../ui/TabList';
 import Transition from '../../../ui/Transition';
 import CustomSendMenu from '../CustomSendMenu.async';
+import AiAlwaysUseRow from './AiAlwaysUseRow';
 import AiTextFixEditor from './AiTextFixEditor';
 import AiTextStyleEditor from './AiTextStyleEditor';
 import AiTextTranslateEditor from './AiTextTranslateEditor';
@@ -50,6 +59,8 @@ type StateProps = {
   isInScheduledList?: boolean;
   paidMessagesStars?: number;
   isStoryViewerOpen?: boolean;
+  chatStyle?: ApiAiComposeStyle;
+  tones?: ApiAiComposeToneType[];
 };
 
 const INDEX_TO_TAB_ID = ['translate', 'style', 'fix'] as const;
@@ -71,6 +82,8 @@ const AiMessageEditorModal = ({
   isInScheduledList,
   paidMessagesStars,
   isStoryViewerOpen,
+  chatStyle,
+  tones,
 }: OwnProps & StateProps) => {
   const {
     closeAiMessageEditorModal,
@@ -79,6 +92,7 @@ const AiMessageEditorModal = ({
     sendAiMessageEditorResult,
     composeWithAiMessageEditor,
     openCocoonModal,
+    toggleAiMessageEditorAlwaysUse,
   } = getActions();
 
   const lang = useLang();
@@ -132,6 +146,33 @@ const AiMessageEditorModal = ({
   ], [lang]);
 
   const activeTabIndex = TAB_ID_TO_INDEX[activeTab || 'style'] ?? TAB_STYLE;
+
+  const canAlwaysUse = Boolean(renderingModal && canAiMessageEditorUseChatStyle(renderingModal));
+  const editorChatStyle = useMemo(() => (
+    canAlwaysUse ? buildAiChatStyleFromEditor(renderingModal!) : undefined
+  ), [canAlwaysUse, renderingModal]);
+  const isAlwaysUseActive = Boolean(useCurrentOrPrev(
+    modal ? getIsAiChatStyleActive(chatStyle, modal) : undefined, true,
+  ));
+  const alwaysUseStyleTitle = useMemo(() => (
+    editorChatStyle ? getAiChatStyleTitle(lang, editorChatStyle, tones) : undefined
+  ), [editorChatStyle, tones, lang]);
+
+  const handleToggleAlwaysUse = useLastCallback(() => {
+    toggleAiMessageEditorAlwaysUse();
+  });
+
+  function renderAlwaysUseRow() {
+    if (!canAlwaysUse) return undefined;
+
+    return (
+      <AiAlwaysUseRow
+        isActive={isAlwaysUseActive}
+        styleTitle={alwaysUseStyleTitle}
+        onToggle={handleToggleAlwaysUse}
+      />
+    );
+  }
 
   const handleTabChange = useLastCallback((index: number) => {
     const tab = INDEX_TO_TAB_ID[index];
@@ -214,6 +255,7 @@ const AiMessageEditorModal = ({
               error={translateTab?.error}
               isPremium={isPremium}
             />
+            {renderAlwaysUseRow()}
           </div>
         );
       case TAB_STYLE:
@@ -230,6 +272,7 @@ const AiMessageEditorModal = ({
               isPremium={isPremium}
               onGenerate={handleGenerate}
             />
+            {renderAlwaysUseRow()}
           </div>
         );
       case TAB_FIX:
@@ -242,6 +285,7 @@ const AiMessageEditorModal = ({
               error={fixTab?.error}
               isPremium={isPremium}
             />
+            {renderAlwaysUseRow()}
           </div>
         );
       default:
@@ -275,17 +319,17 @@ const AiMessageEditorModal = ({
       isSlim
     >
       {hasSource && (
-        <TabList
-          tabs={tabs}
-          activeTab={activeTabIndex}
-          withFadeMask
-          fadeMaskClassName={styles.fadeMask}
-          className={styles.tabList}
-          tabClassName={styles.tab}
-          stretched
-          itemAlignment="vertical"
-          onSwitchTab={handleTabChange}
-        />
+        <div className={styles.tabsHolder}>
+          <TabList
+            tabs={tabs}
+            activeTab={activeTabIndex}
+            className={styles.tabList}
+            tabClassName={styles.tab}
+            stretched
+            itemAlignment="vertical"
+            onSwitchTab={handleTabChange}
+          />
+        </div>
       )}
 
       <div className={styles.transitionWrapper}>
@@ -373,6 +417,8 @@ export default memo(withGlobal<OwnProps>(
       isInScheduledList: currentMessageList?.type === 'scheduled',
       paidMessagesStars,
       isStoryViewerOpen: selectIsStoryViewerOpen(global),
+      chatStyle: chatId ? selectAiChatStyle(global, chatId) : undefined,
+      tones: global.aiComposeTones?.tones,
     };
   },
 )(AiMessageEditorModal));
