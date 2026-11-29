@@ -20,7 +20,7 @@ import {
   selectIsChatRestricted,
   selectNotifyDefaults,
   selectTabState,
-  selectTopics,
+  selectTopicsInfo,
 } from '../global/selectors';
 import { selectDraft, selectThreadReadState } from '../global/selectors/threads';
 import { areRecordsShallowEqual } from './areShallowEqual';
@@ -111,6 +111,8 @@ let results: {
     notificationsCount: number;
   } | undefined>;
   unreadChatIdsByFolderId: Record<string, string[] | undefined>;
+  // Also watched by `callbacks.unreadChatIdsByFolderId`
+  unreadOrderedIdsByFolderId: Record<string, string[] | undefined>;
 } = initials.results;
 
 let callbacks: {
@@ -178,6 +180,12 @@ export function getUnreadChatsByFolderId() {
   if (!inited) init();
 
   return results.unreadChatIdsByFolderId;
+}
+
+export function getUnreadOrderedIds(folderId: number) {
+  if (!inited) init();
+
+  return results.unreadOrderedIdsByFolderId[folderId];
 }
 
 export function getAllNotificationsCount() {
@@ -618,20 +626,13 @@ function buildChatSummary<T extends GlobalState>(
   );
   const draft = selectDraft(global, id, MAIN_THREAD_ID);
   const isRestricted = selectIsChatRestricted(global, id);
-  const topics = selectTopics(global, chat.id);
   const chatReadState = selectThreadReadState(global, chat.id, MAIN_THREAD_ID);
   const {
     unreadCount: chatUnreadCount, unreadMentionsCount: chatUnreadMentionsCount, hasUnreadMark,
   } = chatReadState || {};
 
   const { unreadCount, unreadMentionsCount } = isForum
-    ? Object.values(topics || {}).reduce((acc, topic) => {
-      const topicReadState = selectThreadReadState(global, chat.id, topic.id);
-      acc.unreadCount += topicReadState?.unreadCount || 0;
-      acc.unreadMentionsCount += topicReadState?.unreadMentionsCount || 0;
-
-      return acc;
-    }, { unreadCount: 0, unreadMentionsCount: 0 })
+    ? buildForumUnreadCounters(global, chat.id, chatUnreadCount, chatUnreadMentionsCount)
     : { unreadCount: chatUnreadCount, unreadMentionsCount: chatUnreadMentionsCount };
 
   const userInfo = type === 'chatTypePrivate' && user;
@@ -666,6 +667,31 @@ function buildChatSummary<T extends GlobalState>(
     isUserContact: userInfo ? userInfo.isContact : undefined,
     orderInAll,
     orderInSaved,
+  };
+}
+
+function buildForumUnreadCounters<T extends GlobalState>(
+  global: T,
+  chatId: string,
+  dialogUnreadCount = 0,
+  dialogUnreadMentionsCount = 0,
+) {
+  const topicsInfo = selectTopicsInfo(global, chatId);
+  const topicCounters = Object.values(topicsInfo?.topicsById || {}).reduce((acc, topic) => {
+    const topicReadState = selectThreadReadState(global, chatId, topic.id);
+    acc.unreadCount += topicReadState?.unreadCount || 0;
+    acc.unreadMentionsCount += topicReadState?.unreadMentionsCount || 0;
+
+    return acc;
+  }, { unreadCount: 0, unreadMentionsCount: 0 });
+
+  if (topicsInfo?.listedTopicIds && !topicsInfo.isCache) return topicCounters;
+
+  // The topic list loads or refreshes a cached one when the forum row is shown, so dialog counters also count until
+  // then. Pinned topic updates and single topic loads store topics without the list.
+  return {
+    unreadCount: Math.max(dialogUnreadCount, topicCounters.unreadCount),
+    unreadMentionsCount: Math.max(dialogUnreadMentionsCount, topicCounters.unreadMentionsCount),
   };
 }
 
@@ -838,13 +864,22 @@ function updateResults(affectedFolderIds: number[]) {
     results.unreadCountersByFolderId[folderId] = newUnreadCounters;
 
     const currentUnreadChats = results.unreadChatIdsByFolderId[folderId];
-    const newUnreadChats = buildFolderByUnreadChats(newOrderedIds, communityMemberSummariesById);
+    const currentUnreadOrderedIds = results.unreadOrderedIdsByFolderId[folderId];
+    const {
+      unreadChatIds: newUnreadChats, unreadOrderedIds: newUnreadOrderedIds,
+    } = buildFolderUnreadChats(newOrderedIds, communityMemberSummariesById);
     if (!wasUnreadChatsChanged) {
       wasUnreadChatsChanged = (
         !currentUnreadChats || !areSortedArraysEqual(newUnreadChats, currentUnreadChats)
       );
     }
     results.unreadChatIdsByFolderId[folderId] = newUnreadChats;
+
+    // Keep the same array when unchanged, as it is rendered as a chat list
+    if (!currentUnreadOrderedIds || !areSortedArraysEqual(newUnreadOrderedIds, currentUnreadOrderedIds)) {
+      wasUnreadChatsChanged = true;
+      results.unreadOrderedIdsByFolderId[folderId] = newUnreadOrderedIds;
+    }
   });
 
   if (wasChatsCountChanged) {
@@ -939,24 +974,30 @@ function addChatUnreadCounters(unreadCounters: UnreadCounters, chatSummary: Chat
   }
 }
 
-function buildFolderByUnreadChats(
+function buildFolderUnreadChats(
   orderedIds: string[],
   communityMemberSummariesById?: Record<string, ChatSummary[]>,
 ) {
   const { chatSummariesById } = prepared;
+  const unreadChatIds: string[] = [];
+  // Unlike `unreadChatIds`, keeps a collapsed community instead of its unread member chats
+  const unreadOrderedIds: string[] = [];
 
-  return orderedIds.reduce<string[]>((unreadChatIds, chatId) => {
+  orderedIds.forEach((chatId) => {
+    const prevUnreadCount = unreadChatIds.length;
     const communityMemberSummaries = communityMemberSummariesById?.[chatId];
     if (communityMemberSummaries) {
       communityMemberSummaries.forEach((chatSummary) => {
         if (chatSummary.isUnread) unreadChatIds.push(chatSummary.id);
       });
-      return unreadChatIds;
+    } else if (chatSummariesById.get(chatId)?.isUnread) {
+      unreadChatIds.push(chatId);
     }
 
-    if (chatSummariesById.get(chatId)?.isUnread) unreadChatIds.push(chatId);
-    return unreadChatIds;
-  }, []);
+    if (unreadChatIds.length > prevUnreadCount) unreadOrderedIds.push(chatId);
+  });
+
+  return { unreadChatIds, unreadOrderedIds };
 }
 
 function buildCommunityMemberSummariesById(folderId: number, orderedIds: string[]) {
@@ -1003,6 +1044,7 @@ function buildInitials() {
       chatsCountByFolderId: {},
       unreadCountersByFolderId: {},
       unreadChatIdsByFolderId: {},
+      unreadOrderedIdsByFolderId: {},
     },
 
     callbacks: {

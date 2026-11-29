@@ -19,7 +19,8 @@ export function useChatAnimationType<T extends number | string>(
       return () => ChatAnimationTypes.None;
     }
 
-    const orderDiffs = Object.values<number>(orderDiffById);
+    // New rows always fade, so only moved rows decide which direction fades instead of moving
+    const orderDiffs = Object.values<number>(orderDiffById).filter(Number.isFinite);
     const numberOfUp = orderDiffs.filter((diff) => diff < 0).length;
     const numberOfDown = orderDiffs.filter((diff) => diff > 0).length;
 

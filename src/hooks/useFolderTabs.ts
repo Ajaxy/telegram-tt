@@ -42,6 +42,8 @@ type Params = {
   maxChatLists: number;
   folderInvitesById: Record<number, ApiChatlistExportedInvite[]>;
   maxFolderInvites: number;
+  unreadOnlyFolderIds?: number[];
+  onOpenFolder: (index: number) => void;
 } | {
   isReadOnly: true;
 });
@@ -61,6 +63,8 @@ const useFolderTabs = (params: Params) => {
     maxChatLists,
     folderInvitesById,
     maxFolderInvites,
+    unreadOnlyFolderIds,
+    onOpenFolder,
   } = !isReadOnly ? params : {};
 
   const lang = useLang();
@@ -74,6 +78,7 @@ const useFolderTabs = (params: Params) => {
     markChatMessagesRead,
     openSettingsScreen,
     setSharedSettingOption,
+    toggleChatFolderUnreadOnly,
   } = getActions();
 
   const allChatsFolder: ApiChatFolder = useMemo(() => {
@@ -158,14 +163,6 @@ const useFolderTabs = (params: Params) => {
               openSettingsScreen({ screen: SettingsScreens.Folders });
             },
           });
-
-          if (folderUnreadChatsCountersById[id]?.length) {
-            contextActions.push({
-              title: lang('ChatListMarkAllAsRead'),
-              icon: 'readchats',
-              handler: () => handleReadAllChats(folder.id),
-            });
-          }
         } else {
           contextActions.push({
             title: lang('EditFolder'),
@@ -174,15 +171,29 @@ const useFolderTabs = (params: Params) => {
               openEditChatFolder({ folderId: id });
             },
           });
+        }
 
-          if (folderUnreadChatsCountersById[id]?.length) {
-            contextActions.push({
-              title: lang('ChatListMarkAllAsRead'),
-              icon: 'readchats',
-              handler: () => handleReadAllChats(folder.id),
-            });
-          }
+        if (!isBlocked) {
+          const isUnreadOnly = unreadOnlyFolderIds?.includes(id);
+          contextActions.push({
+            title: lang(isUnreadOnly ? 'FilterShowAllChats' : 'FilterShowUnread'),
+            icon: isUnreadOnly ? 'message' : 'unread',
+            handler: () => {
+              toggleChatFolderUnreadOnly({ folderId: id });
+              onOpenFolder!(i);
+            },
+          });
+        }
 
+        if (folderUnreadChatsCountersById[id]?.length) {
+          contextActions.push({
+            title: lang('ChatListMarkAllAsRead'),
+            icon: 'readchats',
+            handler: () => handleReadAllChats(folder.id),
+          });
+        }
+
+        if (id !== ALL_FOLDER_ID) {
           contextActions.push({
             title: lang('FilterMenuDelete'),
             icon: 'delete',
@@ -250,7 +261,7 @@ const useFolderTabs = (params: Params) => {
   }, [
     displayedFolders, maxFolders, folderCountersById, lang, chatFoldersById, maxChatLists, folderInvitesById,
     maxFolderInvites, folderUnreadChatsCountersById, isReadOnly, sidebarMode, isMobile, noEmoticons,
-    observeIntersectionForPlaying,
+    observeIntersectionForPlaying, unreadOnlyFolderIds, onOpenFolder,
   ]);
 
   return {

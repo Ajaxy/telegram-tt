@@ -24,12 +24,14 @@ import FrozenAccountPane from './FrozenAccountPane';
 import GiftAuctionPane from './GiftAuctionPane';
 import SuggestionPane from './SuggestionPane';
 import UnconfirmedSessionPane from './UnconfirmedSessionPane';
+import UnreadOnlyPane from './UnreadOnlyPane';
 
 import styles from './ChatListPanes.module.scss';
 
 type OwnProps = {
   className?: string;
   noBanners?: boolean;
+  unreadOnlyFolderId?: number;
   onHeightChange: (height: number) => void;
 };
 
@@ -46,12 +48,14 @@ const FALLBACK_PANE_STATE = { height: 0 };
 const ChatListPanes = ({
   className,
   noBanners,
+  unreadOnlyFolderId,
   sessions,
   promoData,
   isAccountFrozen,
   isForumPanelOpen,
   onHeightChange,
 }: OwnProps & StateProps) => {
+  const [getUnreadOnlyState, setUnreadOnlyState] = useSignal<PaneState>(FALLBACK_PANE_STATE);
   const [getPlayerState, setPlayerState] = useSignal<PaneState>(FALLBACK_PANE_STATE);
   const [getFrozenAccountState, setFrozenAccountState] = useSignal<PaneState>(FALLBACK_PANE_STATE);
   const [getUnconfirmedSessionState, setUnconfirmedSessionState] = useSignal<PaneState>(FALLBACK_PANE_STATE);
@@ -86,6 +90,7 @@ const ChatListPanes = ({
   useSignalEffect(() => {
     // Keep in sync with the order of the panes in the DOM
     const stateArray = [
+      getUnreadOnlyState(),
       getPlayerState(),
       getFrozenAccountState(),
       getUnconfirmedSessionState(),
@@ -118,7 +123,8 @@ const ChatListPanes = ({
       }
     });
   }, [
-    getPlayerState, getFrozenAccountState, getUnconfirmedSessionState, getGiftAuctionState, getSuggestionState,
+    getUnreadOnlyState, getPlayerState, getFrozenAccountState, getUnconfirmedSessionState, getGiftAuctionState,
+    getSuggestionState,
   ]);
 
   return (
@@ -132,6 +138,11 @@ const ChatListPanes = ({
         )
       }
     >
+      <UnreadOnlyPane
+        folderId={unreadOnlyFolderId}
+        canShow={!isForumPanelOpen}
+        onPaneStateChange={setUnreadOnlyState}
+      />
       {(isMobile || isTablet) && (
         <AudioPlayer
           className={styles.panePlayer}

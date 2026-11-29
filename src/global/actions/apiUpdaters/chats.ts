@@ -407,6 +407,13 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
         if (isFolderActive) {
           global = updateTabState(global, { activeChatFolder: 0 }, tabId);
         }
+
+        // A new folder can reuse the deleted folder's ID
+        if (isDeleted && tabState.unreadOnlyFolderIds?.includes(id)) {
+          global = updateTabState(global, {
+            unreadOnlyFolderIds: tabState.unreadOnlyFolderIds.filter((folderId) => folderId !== id),
+          }, tabId);
+        }
       });
 
       const newChatFoldersById = !isDeleted ? { ...chatFoldersById, [id]: folder } : omit(chatFoldersById, [id]);

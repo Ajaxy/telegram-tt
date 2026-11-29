@@ -1,0 +1,29 @@
+.root {
+  display: grid;
+  grid-template-columns: 1.5rem 1fr 1.5rem;
+  grid-template-rows: auto auto;
+  column-gap: 0.5rem;
+  align-items: center;
+
+  border: none;
+
+  font-family: inherit;
+  color: inherit;
+  text-align: center;
+}
+
+.icon {
+  grid-column: 1 / 2;
+  grid-row: 1 / 3;
+  font-size: 1.5rem;
+}
+
+.title {
+  grid-column: 2 / 3;
+  grid-row: 1 / 2;
+}
+
+.subtitle {
+  grid-column: 2 / 3;
+  grid-row: 2 / 3;
+}

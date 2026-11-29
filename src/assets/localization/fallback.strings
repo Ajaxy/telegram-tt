@@ -431,6 +431,8 @@
 "ChatListEmptyChatListFilterText" = "No chats currently belong to this folder.";
 "ChatEmptyChat" = "No messages here yet";
 "ChatListEmptyChatListEditFilter" = "Edit Folder";
+"FilterNoUnreadChats" = "No unread chats";
+"FilterNoUnreadChatsText" = "Chats with new messages will appear here.";
 "UpdateTelegram" = "Update Telegram";
 "AriaLabelOpenMenu" = "Open menu";
 "AriaLabelBackChatList" = "Return to chat list";
@@ -672,6 +674,9 @@
 "EditFolder" = "Edit Folder";
 "FilterEditFolders" = "Edit Folders";
 "FilterMenuDelete" = "Delete Folder";
+"FilterShowUnread" = "Show Unread";
+"FilterShowAllChats" = "Show All Chats";
+"FilterUnreadChatsShown" = "Only unread chats shown";
 "FilterShare" = "Share";
 "AutoDeleteMessages" = "Auto-Delete Messages";
 "AutoDeleteSettingsInfo" = "Automatically delete messages for everyone after a period of time in all new chats you start.";

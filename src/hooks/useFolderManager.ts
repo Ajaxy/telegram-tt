@@ -7,6 +7,7 @@ import {
   getChatsCount,
   getOrderedIds, getUnreadChatsByFolderId,
   getUnreadCounters,
+  getUnreadOrderedIds,
 } from '../util/folderManager';
 import useForceUpdate from './useForceUpdate';
 
@@ -40,4 +41,14 @@ export function useFolderManagerForUnreadChatsByFolder() {
   useEffect(() => addUnreadChatsByFolderIdCallback(forceUpdate), [forceUpdate]);
 
   return getUnreadChatsByFolderId();
+}
+
+export function useFolderManagerForUnreadOrderedIds(folderId: number, isDisabled?: boolean) {
+  const forceUpdate = useForceUpdate();
+
+  useEffect(() => (
+    !isDisabled ? addUnreadChatsByFolderIdCallback(forceUpdate) : undefined
+  ), [forceUpdate, isDisabled]);
+
+  return !isDisabled ? getUnreadOrderedIds(folderId) : undefined;
 }

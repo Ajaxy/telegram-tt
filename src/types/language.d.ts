@@ -323,6 +323,8 @@ export interface LangPair {
   'ChatListEmptyChatListFilterText': undefined;
   'ChatEmptyChat': undefined;
   'ChatListEmptyChatListEditFilter': undefined;
+  'FilterNoUnreadChats': undefined;
+  'FilterNoUnreadChatsText': undefined;
   'UpdateTelegram': undefined;
   'AriaLabelOpenMenu': undefined;
   'AriaLabelBackChatList': undefined;
@@ -546,6 +548,9 @@ export interface LangPair {
   'EditFolder': undefined;
   'FilterEditFolders': undefined;
   'FilterMenuDelete': undefined;
+  'FilterShowUnread': undefined;
+  'FilterShowAllChats': undefined;
+  'FilterUnreadChatsShown': undefined;
   'FilterShare': undefined;
   'AutoDeleteMessages': undefined;
   'AutoDeleteSettingsInfo': undefined;

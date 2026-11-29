@@ -478,6 +478,9 @@ export interface ActionPayloads {
   setActiveChatFolder: {
     activeChatFolder: number;
   } & WithTabId;
+  toggleChatFolderUnreadOnly: {
+    folderId: number;
+  } & WithTabId;
   openNextChat: {
     orderedIds: string[];
     targetIndexDelta: number;

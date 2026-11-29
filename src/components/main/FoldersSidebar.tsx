@@ -28,6 +28,7 @@ type StateProps = {
   folderInvitesById: Record<number, ApiChatlistExportedInvite[]>;
   orderedFolderIds?: number[];
   activeChatFolder: number;
+  unreadOnlyFolderIds?: number[];
   maxFolders: number;
   maxChatLists: number;
   maxFolderInvites: number;
@@ -43,6 +44,7 @@ const FoldersSidebar = ({
   chatFoldersById,
   orderedFolderIds,
   activeChatFolder,
+  unreadOnlyFolderIds,
   maxFolders,
   maxChatLists,
   folderInvitesById,
@@ -71,6 +73,14 @@ const FoldersSidebar = ({
     });
   });
 
+  const openFolder = useLastCallback((index: number) => {
+    openLeftColumnContent({ contentKey: LeftColumnContent.ChatList });
+    openSettingsScreen({ screen: undefined });
+    if (activeChatFolder !== index) {
+      setActiveChatFolder({ activeChatFolder: index }, { forceOnHeavyAnimation: true });
+    }
+  });
+
   const { folderTabs } = useFolderTabs({
     sidebarMode: true,
     orderedFolderIds,
@@ -79,6 +89,8 @@ const FoldersSidebar = ({
     maxChatLists,
     folderInvitesById,
     maxFolderInvites,
+    unreadOnlyFolderIds,
+    onOpenFolder: openFolder,
   });
 
   const {
@@ -113,14 +125,6 @@ const FoldersSidebar = ({
       });
     });
   }, [activeChatFolder, folderTabs]);
-
-  const openFolder = useLastCallback((index: number) => {
-    openLeftColumnContent({ contentKey: LeftColumnContent.ChatList });
-    openSettingsScreen({ screen: undefined });
-    if (activeChatFolder !== index) {
-      setActiveChatFolder({ activeChatFolder: index }, { forceOnHeavyAnimation: true });
-    }
-  });
 
   const handleSwitchTab = useLastCallback((index: number) => {
     openFolder(index);
@@ -219,13 +223,14 @@ export default memo(withGlobal(
         invites: folderInvitesById,
       },
     } = global;
-    const { activeChatFolder } = selectTabState(global);
+    const { activeChatFolder, unreadOnlyFolderIds } = selectTabState(global);
 
     return {
       chatFoldersById,
       folderInvitesById,
       orderedFolderIds,
       activeChatFolder,
+      unreadOnlyFolderIds,
       maxFolders: selectCurrentLimit(global, 'dialogFilters'),
       maxFolderInvites: selectCurrentLimit(global, 'chatlistInvites'),
       maxChatLists: selectCurrentLimit(global, 'chatlistJoined'),

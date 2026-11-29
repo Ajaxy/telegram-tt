@@ -1,4 +1,6 @@
-import { memo, useMemo, useRef, useState } from '@teact';
+import {
+  memo, useLayoutEffect, useMemo, useRef, useState,
+} from '@teact';
 import { getActions } from '../../../global';
 
 import type { GlobalState } from '../../../global/types';
@@ -15,15 +17,19 @@ import {
 } from '../../../config';
 import buildClassName from '../../../util/buildClassName';
 import { getOrderKey, getPinnedChatsCount } from '../../../util/folderManager';
+import resetScroll from '../../../util/resetScroll';
 import { ARCHIVE_ANIMATION_ID } from './hooks';
 
 import usePeerStoriesPolling from '../../../hooks/polling/usePeerStoriesPolling';
 import useTopOverscroll from '../../../hooks/scroll/useTopOverscroll';
-import { useFolderManagerForOrderedIds } from '../../../hooks/useFolderManager';
+import {
+  useFolderManagerForOrderedIds, useFolderManagerForUnreadOrderedIds,
+} from '../../../hooks/useFolderManager';
 import useInfiniteScroll from '../../../hooks/useInfiniteScroll';
 import { useIntersectionObserver } from '../../../hooks/useIntersectionObserver';
 import useKeyboardShortcuts from '../../../hooks/useKeyboardShortcuts';
 import useLastCallback from '../../../hooks/useLastCallback';
+import usePreviousDeprecated from '../../../hooks/usePreviousDeprecated';
 import useOrderDiff from './hooks/useOrderDiff';
 
 import InfiniteScroll from '../../ui/InfiniteScroll';
@@ -37,6 +43,7 @@ type OwnProps = {
   className?: string;
   folderType: 'all' | 'archived' | 'saved' | 'folder';
   folderId?: number;
+  isUnreadOnly?: boolean;
   isActive: boolean;
   canDisplayArchive?: boolean;
   archiveSettings?: GlobalState['archiveSettings'];
@@ -60,6 +67,7 @@ const ChatList = ({
   className,
   folderType,
   folderId,
+  isUnreadOnly,
   isActive,
   isForumPanelOpen,
   canDisplayArchive,
@@ -96,7 +104,9 @@ const ChatList = ({
 
   const shouldDisplayArchive = isAllFolder && canDisplayArchive && archiveSettings;
 
-  const orderedIds = useFolderManagerForOrderedIds(resolvedFolderId);
+  const folderOrderedIds = useFolderManagerForOrderedIds(resolvedFolderId);
+  const unreadOrderedIds = useFolderManagerForUnreadOrderedIds(resolvedFolderId, !isUnreadOnly);
+  const orderedIds = isUnreadOnly ? unreadOrderedIds : folderOrderedIds;
   usePeerStoriesPolling(orderedIds);
 
   const chatsHeight = (orderedIds?.length || 0) * CHAT_HEIGHT_PX;
@@ -110,7 +120,16 @@ const ChatList = ({
   const chatListSlice = noVirtualization
     ? Math.max(CHAT_LIST_SLICE, orderedIds?.length || 0)
     : CHAT_LIST_SLICE;
-  const [viewportIds, getMore] = useInfiniteScroll(undefined, orderedIds, undefined, chatListSlice);
+  // Rows of the switched list do not match the scrolled ones, so it starts from the top
+  const prevIsUnreadOnly = usePreviousDeprecated(isUnreadOnly);
+  const isUnreadOnlySwitched = Boolean(prevIsUnreadOnly) !== Boolean(isUnreadOnly);
+  const [viewportIds, getMore] = useInfiniteScroll(
+    undefined, orderedIds, undefined, chatListSlice, isUnreadOnlySwitched ? orderedIds?.[0] : undefined,
+  );
+
+  useLayoutEffect(() => {
+    if (isUnreadOnlySwitched) resetScroll(containerRef.current!, 0);
+  }, [isUnreadOnly, isUnreadOnlySwitched]);
 
   useKeyboardShortcuts(useMemo(() => (isActive && orderedIds?.length ? {
     previousChat: () => openNextChat({ targetIndexDelta: -1, orderedIds }),
@@ -170,9 +189,11 @@ const ChatList = ({
     const viewportOffset = orderedIds!.indexOf(viewportIds![0]);
 
     const pinnedCount = getPinnedChatsCount(resolvedFolderId) || 0;
+    // The unread list skips read pinned chats, so its positions do not match the folder's
+    const pinnedIds = isUnreadOnly ? new Set(folderOrderedIds?.slice(0, pinnedCount)) : undefined;
 
     return viewportIds!.map((id, i) => {
-      const isPinned = viewportOffset + i < pinnedCount;
+      const isPinned = pinnedIds ? pinnedIds.has(id) : viewportOffset + i < pinnedCount;
       const offsetTop = noAbsolutePositioning
         ? undefined
         : panesHeight + archiveHeight + (viewportOffset + i) * CHAT_HEIGHT_PX;
@@ -215,7 +236,14 @@ const ChatList = ({
       onLoadMore={getMore}
       onScroll={onScroll}
     >
-      {!isSaved && <ChatListPanes key="panes" noBanners={!isAllFolder} onHeightChange={setPanesHeight} />}
+      {!isSaved && (
+        <ChatListPanes
+          key="panes"
+          noBanners={!isAllFolder}
+          unreadOnlyFolderId={isUnreadOnly ? resolvedFolderId : undefined}
+          onHeightChange={setPanesHeight}
+        />
+      )}
       {shouldDisplayArchive && (
         <Archive
           key="archive"
@@ -233,6 +261,7 @@ const ChatList = ({
           <EmptyFolder
             folderId={folderId}
             folderType={folderType}
+            isUnreadOnly={isUnreadOnly}
             foldersDispatch={foldersDispatch!}
           />
         )

@@ -253,6 +253,17 @@ addActionHandler('openNextChat', (global, actions, payload): ActionReturnType =>
   actions.openChat({ id: nextId, shouldReplaceHistory: true, tabId });
 });
 
+addActionHandler('toggleChatFolderUnreadOnly', (global, actions, payload): ActionReturnType => {
+  const { folderId, tabId = getCurrentTabId() } = payload;
+  const { unreadOnlyFolderIds = [] } = selectTabState(global, tabId);
+
+  return updateTabState(global, {
+    unreadOnlyFolderIds: unreadOnlyFolderIds.includes(folderId)
+      ? unreadOnlyFolderIds.filter((id) => id !== folderId)
+      : [...unreadOnlyFolderIds, folderId],
+  }, tabId);
+});
+
 addActionHandler('closeDeleteChatFolderModal', (global, actions, payload): ActionReturnType => {
   const { tabId = getCurrentTabId() } = payload || {};
   return updateTabState(global, {
