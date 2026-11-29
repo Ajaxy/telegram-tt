@@ -2759,6 +2759,13 @@
 "GiftWalletTransferHint" = "You need at least {amount} to transfer the gift.";
 "GiftWalletNotEnoughTitle" = "Not enough Gram";
 "GiftWalletTopUp" = "Top up";
+"GiftWalletEarningsTitle" = "Use Gram Earnings?";
+"GiftWalletEarningsText" = "**{amount}** will be moved from Gram Earnings to your balance and used to buy this gift.";
+"GiftWalletEarningsProceed" = "Proceed";
+"GiftWalletEarningsMoving" = "Moving Grams from Gram Earnings to your wallet…";
+"GiftWalletEarningsArrived" = "The Grams from Gram Earnings are in your wallet. You can buy the gift now.";
+"GiftWalletEarningsPending" = "The Grams from Gram Earnings are on their way to your wallet. Buy the gift once they arrive.";
+"GiftWalletBuyHint" = "You need at least {amount} in your wallet to buy this gift.";
 "GiftWalletFixedPrice" = "Sell at Fixed Price";
 "GiftWalletFragment" = "Sell on Fragment";
 "GiftWalletFixedHint" = "The buyer pays this price plus a 2% fee, the full price goes straight to your wallet. The gift goes on sale once the sale contract receives it.";

@@ -4,6 +4,7 @@ import { getActions, withGlobal } from '../../../../global';
 import type { ApiPeer, ApiWalletGaslessInfo } from '../../../../api/types';
 import type { TabState } from '../../../../global/types';
 import type { TableData } from '../../common/TableInfo';
+import { SettingsScreens } from '../../../../types';
 import { WalletScreen } from '../../wallet/types';
 
 import { GIFT_ONCHAIN_OFFER_DISPLAY_STEP_NANOS } from '../../../../config';
@@ -42,6 +43,7 @@ import useLastCallback from '../../../../hooks/useLastCallback';
 import BadgeButton from '../../../common/BadgeButton';
 import GiftTransferPreview from '../../../common/gift/GiftTransferPreview';
 import GiftRarityBadge from '../../../common/GiftRarityBadge';
+import PasswordStep from '../../../common/PasswordStep';
 import ConfirmDialog from '../../../ui/ConfirmDialog';
 import Modal, { ANIMATION_DURATION } from '../../../ui/Modal';
 import Skeleton from '../../../ui/placeholder/Skeleton';
@@ -65,6 +67,9 @@ const BPS_IN_PERCENT = 100;
 // Seconds
 const OFFER_REVIEW_EXPIRY_MARGIN = 10;
 const MS_IN_SECOND = 1000;
+// Nanotons. As in the Android app, Gram Earnings are offered only if 0.1 Gram stays for fees: the withdrawal itself
+// arrives without its network fee, and a purchase not prepared yet has no fee estimate.
+const EARNINGS_FEE_RESERVE = 100_000_000n;
 
 type StateProps = {
   recipient?: ApiPeer;
@@ -89,6 +94,8 @@ const GiftWalletOperationModal = ({
     closeGiftWalletOperationModal, sendGiftWalletOperation, clearWalletTransfer, clearGiftWalletSaleTransfer,
     closeGiftInfoModal, closeGiftModal, loadGiftWalletOperation,
     closeGiftTransferModal, openWalletModal, openGiftOnchainOfferDeclineModal, showNotification,
+    loadGiftWalletEarnings, openGiftWalletEarningsPasswordStep, clearGiftWalletEarningsError,
+    clearGiftWalletEarningsWithdrawal, withdrawGiftWalletEarnings, openSettingsScreen,
   } = getActions();
 
   const lang = useLang();
@@ -98,9 +105,11 @@ const GiftWalletOperationModal = ({
   const renderingModal = useCurrentOrPrev(modal);
   const renderingRecipient = useCurrentOrPrev(recipient);
   const [isNotEnoughOpen, openNotEnough, closeNotEnough] = useFlag();
+  const [isEarningsOpen, openEarnings, closeEarnings] = useFlag();
 
   const {
     gift, operation, price, message, deposit, sale, isLoading, error, errorKey, saleTransfer, isGaslessRefused,
+    earningsAmount, earningsWithdrawal,
   } = renderingModal || {};
 
   // A transfer uses the send status of the wallet. A sale uses its own send status.
@@ -113,6 +122,9 @@ const GiftWalletOperationModal = ({
   });
   const isPasscodeStep = navigation.screen === WalletScreen.Passcode;
   const isCredentialsStep = isPasscodeStep || navigation.screen === WalletScreen.Password;
+  const earningsStatus = earningsWithdrawal?.status;
+  const isEarningsPasswordStep = earningsStatus === 'password' || earningsStatus === 'pending';
+  const isEarningsWaiting = earningsStatus === 'waiting';
 
   const handleHeightChange = useLastCallback((prevHeight: number, nextHeight: number) => {
     const dialog = dialogRef.current!;
@@ -124,7 +136,9 @@ const GiftWalletOperationModal = ({
   const hasPreview = operation === 'buy' || operation === 'offer' || operation === 'acceptOffer';
   // The withdrawal text arrives with the prepared transaction, so that dialog grows as well
   const isHeightAnimated = hasPreview || operation === 'cancelOffer';
-  useHeightChange(dialogRef, handleHeightChange, !isOpen || isCredentialsStep || !isHeightAnimated);
+  useHeightChange(
+    dialogRef, handleHeightChange, !isOpen || isCredentialsStep || isEarningsPasswordStep || !isHeightAnimated,
+  );
 
   const isSending = sendFlow?.status === 'pending';
   const isGasless = sale ? getIsWalletGiftSaleGasless(gaslessInfo, sale, isGaslessRefused) : false;
@@ -132,10 +146,20 @@ const GiftWalletOperationModal = ({
   // The wallet keeps the same reserve before it sends, see `sendTonTransfer` and `sendWalletGiftSale`
   const cost = deposit ? getBatchTransferCost([deposit], fee)
     : sale ? getWalletGiftSaleCost(sale, fee, isGasless) : undefined;
-  const isInsufficient = cost !== undefined && balance !== undefined && cost > balance;
+  const canUseEarnings = operation === 'buy' || operation === 'offer';
+  const isPreparationShort = canUseEarnings && error === 'INSUFFICIENT_FUNDS';
+  const preparationBalance = renderingModal?.preparationBalance;
+  // The server does not prepare a purchase the wallet cannot pay for, so its price is the least the wallet needs
+  const neededAmount = cost ?? price;
+  // A wallet refused although it holds the price lacks the fees, counted as 0.1 Gram as in the Android app
+  const shortAmount = isPreparationShort && preparationBalance !== undefined && price !== undefined
+    && preparationBalance >= price ? price + EARNINGS_FEE_RESERVE : neededAmount;
+  const hasBalanceChanged = isPreparationShort && balance !== preparationBalance;
+  const isInsufficient = isPreparationShort || (cost !== undefined && balance !== undefined && cost > balance);
   const isPrepared = Boolean(deposit || sale);
   // Without a wallet on this device there is nothing to sign with
   const isWalletMissing = balance === undefined;
+  const isEarningsLoading = canUseEarnings && isInsufficient && earningsAmount === undefined && !earningsWithdrawal;
   // As in the Android app, a purchase follows the lot, since the server may prepare it as a Fragment sale. Other
   // operations follow the prepared sale and, until it loads, the gift or the config.
   const isFixedSale = operation === 'buy' ? gift?.isFixedSale
@@ -303,6 +327,7 @@ const GiftWalletOperationModal = ({
     credentials.drop();
     navigation.reset();
     closeNotEnough();
+    closeEarnings();
   });
 
   // The operation went to the chain, so the windows that led to it close too, as after an off-chain sale
@@ -327,6 +352,18 @@ const GiftWalletOperationModal = ({
   useEffect(() => {
     if (shouldPrepare) loadGiftWalletOperation();
   }, [shouldPrepare]);
+
+  useEffect(() => {
+    if (isOpen && isEarningsLoading) loadGiftWalletEarnings();
+  }, [isOpen, isEarningsLoading]);
+
+  // Gram from Gram Earnings, a top-up or a corrected stale balance make a purchase the wallet was short for worth
+  // preparing again. An open earnings alert keeps the state it offers until it closes.
+  useEffect(() => {
+    if (isOpen && hasBalanceChanged && !earningsWithdrawal && !isEarningsOpen) {
+      loadGiftWalletOperation({ shouldRefresh: true });
+    }
+  }, [isOpen, hasBalanceChanged, earningsWithdrawal, isEarningsOpen]);
 
   // After the relayer refused, the next try is paid. The password screen closes, so the user sees the fee and
   // confirms it again.
@@ -391,13 +428,18 @@ const GiftWalletOperationModal = ({
       return;
     }
 
-    if (error || errorKey) {
-      loadGiftWalletOperation({ shouldRefresh: true });
+    if (isInsufficient) {
+      // The server withdraws all of Gram Earnings at once
+      if (earningsAmount && balance + earningsAmount >= neededAmount! + EARNINGS_FEE_RESERVE) {
+        openEarnings();
+      } else {
+        openNotEnough();
+      }
       return;
     }
 
-    if (isInsufficient) {
-      openNotEnough();
+    if (error || errorKey) {
+      loadGiftWalletOperation({ shouldRefresh: true });
       return;
     }
 
@@ -408,13 +450,41 @@ const GiftWalletOperationModal = ({
     });
   });
 
+  const handleEarningsProceed = useLastCallback(() => {
+    closeEarnings();
+    // A balance that changed while the alert was open is enough to confirm, or the purchase is prepared again for it
+    if (hasBalanceChanged || !isInsufficient) return;
+
+    openGiftWalletEarningsPasswordStep();
+  });
+
+  const handleEarningsPasswordSubmit = useLastCallback((password: string) => {
+    withdrawGiftWalletEarnings({ password });
+  });
+
+  // A withdrawal already out keeps the step until the answer lands
+  const handleEarningsPasswordClose = useLastCallback(() => {
+    if (earningsStatus === 'pending') return;
+
+    clearGiftWalletEarningsWithdrawal();
+  });
+
+  const handleSetUpPassword = useLastCallback(() => {
+    handleClose();
+    closeGiftInfoModal();
+    closeGiftModal();
+    openSettingsScreen({ screen: SettingsScreens.TwoFaDisabled });
+  });
+
   if (!gift || !operation) return undefined;
 
   const giftTitle = lang('GiftUnique', { title: gift.title, number: gift.number });
-  const isBusy = isLoading || isSending;
+  const isBusy = isLoading || isSending || isEarningsLoading || isEarningsWaiting;
 
   function renderStatus() {
     if (unavailableLangKey) return lang(unavailableLangKey);
+
+    if (isEarningsWaiting) return lang('GiftWalletEarningsMoving');
 
     if (errorKey) return lang.withRegular(errorKey);
 
@@ -506,7 +576,7 @@ const GiftWalletOperationModal = ({
   function renderConfirmLabel() {
     if (unavailableLangKey) return lang('Close');
     if (isWalletMissing) return lang('WalletTransactionOpenWallet');
-    if (error || errorKey) return lang('Retry');
+    if ((error && !isPreparationShort) || errorKey) return lang('Retry');
 
     switch (operation) {
       case 'buy':
@@ -539,7 +609,7 @@ const GiftWalletOperationModal = ({
       <ConfirmDialog
         className={isHeightAnimated ? styles.animatedHeight : undefined}
         dialogRef={dialogRef}
-        isOpen={isOpen && !isCredentialsStep}
+        isOpen={isOpen && !isCredentialsStep && !isEarningsPasswordStep}
         title={renderTitle()}
         noDefaultTitle={operation === 'transfer'}
         confirmLabel={(
@@ -588,16 +658,50 @@ const GiftWalletOperationModal = ({
       <ConfirmDialog
         isOpen={isNotEnoughOpen}
         title={lang('GiftWalletNotEnoughTitle')}
-        text={cost !== undefined
-          ? lang(operation === 'transfer' || operation === 'buy' || operation === 'offer'
-            ? 'GiftWalletTransferHint' : 'GiftWalletFeeHint', {
-            amount: formatTonTextFromNanos(lang, cost),
+        text={shortAmount !== undefined
+          ? lang(operation === 'buy' || operation === 'offer' ? 'GiftWalletBuyHint'
+            : operation === 'transfer' ? 'GiftWalletTransferHint' : 'GiftWalletFeeHint', {
+            amount: formatTonTextFromNanos(lang, shortAmount),
           })
           : undefined}
         confirmLabel={lang('GiftWalletTopUp')}
         confirmHandler={handleTopUp}
         onClose={closeNotEnough}
       />
+      <ConfirmDialog
+        isOpen={isEarningsOpen}
+        title={lang('GiftWalletEarningsTitle')}
+        confirmLabel={lang('GiftWalletEarningsProceed')}
+        confirmHandler={handleEarningsProceed}
+        onClose={closeEarnings}
+      >
+        {Boolean(earningsAmount) && (
+          <p>
+            {lang('GiftWalletEarningsText', {
+              amount: formatTonTextFromNanos(lang, earningsAmount, true),
+            }, { withNodes: true, withMarkdown: true })}
+          </p>
+        )}
+      </ConfirmDialog>
+      <Modal
+        isOpen={isOpen && isEarningsPasswordStep}
+        title={lang('TwoStepVerification')}
+        hasCloseButton
+        isSlim
+        isNativeDialog
+        onClose={handleEarningsPasswordClose}
+      >
+        <PasswordStep
+          submitLabel={lang('GiftWalletEarningsProceed')}
+          passwordError={earningsWithdrawal?.passwordErrorKey && lang.withRegular(earningsWithdrawal.passwordErrorKey)}
+          isLoading={earningsStatus === 'pending'}
+          shouldResetValue={isEarningsPasswordStep}
+          noPasswordText={lang('GramWithdrawNoPassword')}
+          onClearError={clearGiftWalletEarningsError}
+          onSetUpPassword={handleSetUpPassword}
+          onSubmit={handleEarningsPasswordSubmit}
+        />
+      </Modal>
     </>
   );
 };

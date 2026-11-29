@@ -71,7 +71,8 @@ const GiftOnchainOfferModal = ({
   const hasAmount = amount > 0n;
   const isTooLow = hasAmount && amount < minAmount;
   const isTooHigh = amount > GIFT_ONCHAIN_OFFER_MAX_NANOS;
-  // The exact cost, with the escrow rent and the network fee, is checked on the confirmation
+  // The exact cost, with the escrow rent and the network fee, is checked on the confirmation. It can also take the
+  // missing Gram from Gram Earnings, so a short balance only gets a hint here.
   const isInsufficient = hasAmount && balance !== undefined && amount > balance;
   const fiatAmount = hasAmount ? formatTonInFiat(amount, tonUsdRate, currency, currencyRate, lang.code) : undefined;
 
@@ -89,7 +90,7 @@ const GiftOnchainOfferModal = ({
   });
 
   const handleSubmit = useLastCallback(() => {
-    if (!hasAmount || isTooLow || isTooHigh || isInsufficient) return;
+    if (!hasAmount || isTooLow || isTooHigh) return;
 
     closeGiftOnchainOfferModal();
     openGiftWalletOperationModal({
@@ -170,7 +171,7 @@ const GiftOnchainOfferModal = ({
 
       <Button
         noForcedUpperCase
-        disabled={!hasAmount || isTooLow || isTooHigh || isInsufficient}
+        disabled={!hasAmount || isTooLow || isTooHigh}
         onClick={handleSubmit}
       >
         {hasAmount

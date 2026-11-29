@@ -1266,6 +1266,8 @@ export type TabState = {
     offerMessageId?: number;
     // The wallet the operation is prepared for; a wallet swapped in since must not sign it
     walletAddress?: string;
+    // Nanotons, the wallet balance the operation was prepared with. A short wallet whose balance changed since is asked again.
+    preparationBalance?: bigint;
     // `deposit` transfers the gift, `sale` prepares a market operation
     deposit?: ApiWalletGiftDeposit;
     sale?: ApiWalletGiftSale;
@@ -1279,6 +1281,13 @@ export type TabState = {
     };
     // The relayer refused to pay for the sale. The next try pays the network fee, and the user confirms it again.
     isGaslessRefused?: boolean;
+    // Nanotons, Gram Earnings that can be withdrawn to the wallet. Loaded when the wallet lacks Gram for a purchase.
+    earningsAmount?: bigint;
+    // Gram Earnings moving to the wallet to pay for the purchase
+    earningsWithdrawal?: {
+      status: 'password' | 'pending' | 'waiting';
+      passwordErrorKey?: RegularLangFnParameters;
+    };
   };
 
   giftTransferModal?: {

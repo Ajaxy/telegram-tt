@@ -400,6 +400,39 @@ addActionHandler('clearGiftWalletSaleTransfer', (global, actions, payload): Acti
   return updateTabState(global, { giftWalletOperationModal: { ...modal, saleTransfer: undefined } }, tabId);
 });
 
+addActionHandler('openGiftWalletEarningsPasswordStep', (global, actions, payload): ActionReturnType => {
+  const { tabId = getCurrentTabId() } = payload || {};
+
+  const modal = selectTabState(global, tabId).giftWalletOperationModal;
+  if (!modal) return undefined;
+
+  actions.loadPasswordInfo();
+
+  return updateTabState(global, {
+    giftWalletOperationModal: { ...modal, earningsWithdrawal: { status: 'password' } },
+  }, tabId);
+});
+
+addActionHandler('clearGiftWalletEarningsError', (global, actions, payload): ActionReturnType => {
+  const { tabId = getCurrentTabId() } = payload || {};
+
+  const modal = selectTabState(global, tabId).giftWalletOperationModal;
+  if (modal?.earningsWithdrawal?.status !== 'password') return undefined;
+
+  return updateTabState(global, {
+    giftWalletOperationModal: { ...modal, earningsWithdrawal: { status: 'password' } },
+  }, tabId);
+});
+
+addActionHandler('clearGiftWalletEarningsWithdrawal', (global, actions, payload): ActionReturnType => {
+  const { tabId = getCurrentTabId() } = payload || {};
+
+  const modal = selectTabState(global, tabId).giftWalletOperationModal;
+  if (!modal?.earningsWithdrawal) return undefined;
+
+  return updateTabState(global, { giftWalletOperationModal: { ...modal, earningsWithdrawal: undefined } }, tabId);
+});
+
 addActionHandler('openGiftInMarket', (global, actions, payload): ActionReturnType => {
   const { gift, tabId = getCurrentTabId() } = payload;
 

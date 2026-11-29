@@ -14,6 +14,7 @@ import type { ActionReturnType } from '../../types';
 import {
   DEFAULT_RESALE_GIFTS_FILTER_OPTIONS,
   GIFT_PASSWORD_ERRORS,
+  GRAM_TRANSFER_FEE_RESERVE,
   STARS_CURRENCY_CODE,
   TON_CURRENCY_CODE,
 } from '../../../config';
@@ -79,6 +80,10 @@ const GRAM_WITHDRAWAL_CHECK_INTERVAL = 4000;
 const GRAM_WITHDRAWAL_TRACKING_DURATION = 600;
 const GRAM_WITHDRAWAL_DATE_MARGIN = 120;
 const GRAM_WITHDRAWAL_HISTORY_LIMIT = 10;
+const WALLET_TOP_UP_CHECK_INTERVAL = 2000;
+const WALLET_TOP_UP_RELOAD_STEP = 5;
+const WALLET_TOP_UP_WAIT_DURATION = 180000;
+const GIFT_EARNINGS_NOTIFICATION_DURATION = 5000;
 
 let lastGramWithdrawalTrackingId = 0;
 
@@ -200,20 +205,7 @@ addActionHandler('withdrawGramEarnings', async (global, actions, payload): Promi
   }, tabId);
   setGlobal(global);
 
-  const baseline = await callApi('fetchStarsTransactions', {
-    isTon: true,
-    isOutbound: true,
-    limit: GRAM_WITHDRAWAL_HISTORY_LIMIT,
-    shouldIgnoreErrors: true,
-  });
-
-  global = getGlobal();
-  const knownTransactionIds = new Set([
-    ...(global.ton?.history.all?.transactions || []),
-    ...(baseline?.history || []),
-  ].map(({ id }) => id));
-  const sentAt = getServerTime();
-  const result = await callApi('withdrawTonRevenueToWallet', { password });
+  const { result, sentAt, knownTransactionIds } = await sendGramWithdrawal(password);
 
   global = getGlobal();
 
@@ -229,20 +221,172 @@ addActionHandler('withdrawGramEarnings', async (global, actions, payload): Promi
 
   if (!modal || !isOwnModal) return;
 
-  const error = result || undefined;
-  const errorKey = getGramWithdrawErrorKey(error);
-  const isPasswordError = Boolean(error?.errorMessage && GIFT_PASSWORD_ERRORS.has(error.errorMessage));
-
   global = updateTabState(global, {
     gramWithdrawModal: {
       ...modal,
       isLoading: false,
-      errorKey: isPasswordError ? undefined : errorKey,
-      passwordErrorKey: isPasswordError ? errorKey : undefined,
+      ...getGramWithdrawErrorKeys(result || undefined),
     },
   }, tabId);
   setGlobal(global);
 });
+
+addActionHandler('loadGiftWalletEarnings', async (global, actions, payload): Promise<void> => {
+  const { tabId = getCurrentTabId() } = payload || {};
+
+  if (!selectTabState(global, tabId).giftWalletOperationModal) return;
+
+  // The earnings are offered against a fresh wallet balance, which may already cover the purchase. A failed balance
+  // reload leaves the stored one.
+  const [availableBalance] = await Promise.all([
+    callApi('fetchTonAvailableBalance'),
+    getPromiseActions().loadWalletState().catch(() => undefined),
+  ]);
+
+  global = getGlobal();
+
+  // A preparation in flight drops its answer once the window state is replaced, so the earnings wait for it
+  const modal = selectTabState(global, tabId).giftWalletOperationModal;
+  if (!modal || modal.isLoading) return;
+
+  // Earnings that failed to load are not offered, so the window falls back to the top-up
+  global = updateTabState(global, {
+    giftWalletOperationModal: { ...modal, earningsAmount: availableBalance?.amount ?? 0n },
+  }, tabId);
+  setGlobal(global);
+});
+
+addActionHandler('withdrawGiftWalletEarnings', async (global, actions, payload): Promise<void> => {
+  const { password, tabId = getCurrentTabId() } = payload;
+
+  let modal = selectTabState(global, tabId).giftWalletOperationModal;
+  const amount = modal?.earningsAmount;
+  if (modal?.earningsWithdrawal?.status !== 'password' || !amount) return;
+
+  const previousBalance = global.wallet?.state?.balance ?? 0n;
+
+  // The answers belong to this withdrawal only while the window still waits for them
+  const pending = { status: 'pending' } as const;
+  global = updateTabState(global, { giftWalletOperationModal: { ...modal, earningsWithdrawal: pending } }, tabId);
+  setGlobal(global);
+
+  const { result, sentAt, knownTransactionIds } = await sendGramWithdrawal(password);
+
+  global = getGlobal();
+  modal = selectTabState(global, tabId).giftWalletOperationModal;
+  const isOwnWithdrawal = modal?.earningsWithdrawal === pending;
+
+  if (result !== true) {
+    if (!isOwnWithdrawal) return;
+
+    // A wrong password is typed again. Other errors leave the earnings out of this window, so the next confirmation
+    // offers a top-up.
+    const { errorKey, passwordErrorKey } = getGramWithdrawErrorKeys(result || undefined);
+    global = updateTabState(global, {
+      giftWalletOperationModal: {
+        ...modal!,
+        earningsAmount: passwordErrorKey ? amount : 0n,
+        earningsWithdrawal: passwordErrorKey ? { status: 'password', passwordErrorKey } : undefined,
+      },
+    }, tabId);
+    setGlobal(global);
+
+    if (errorKey) actions.showNotification({ message: errorKey, tabId });
+    return;
+  }
+
+  const waiting = { status: 'waiting' } as const;
+  if (isOwnWithdrawal) {
+    global = updateTabState(global, { giftWalletOperationModal: { ...modal!, earningsWithdrawal: waiting } }, tabId);
+    setGlobal(global);
+  }
+
+  // The history shows the withdrawal on its way and reports a failure. The Gram are awaited in the wallet itself, and
+  // the window reports their arrival instead of the history.
+  let hasFailed = false;
+  void trackGramWithdrawal(
+    actions, { currency: TON_CURRENCY_CODE, amount }, sentAt, knownTransactionIds, tabId, true,
+  ).then((withdrawal) => {
+    hasFailed = Boolean(withdrawal?.hasFailed);
+  });
+
+  // As in the Android app, the wallet balance is checked every 2 s and reloaded every 10 s, for up to 3 min. The wait
+  // ends when the withdrawn Gram arrive; whether they cover the purchase is up to its preparation.
+  const hasArrived = await waitForWalletTopUp(actions, previousBalance, amount, () => hasFailed);
+
+  global = getGlobal();
+  modal = selectTabState(global, tabId).giftWalletOperationModal;
+  const isStillWaiting = modal?.earningsWithdrawal === waiting;
+
+  if (!hasFailed && !hasArrived) {
+    actions.showNotification({
+      message: { key: 'GiftWalletEarningsPending' }, duration: GIFT_EARNINGS_NOTIFICATION_DURATION, tabId,
+    });
+  } else if (hasArrived && !isStillWaiting) {
+    actions.showNotification({
+      message: { key: 'GiftWalletEarningsArrived' }, duration: GIFT_EARNINGS_NOTIFICATION_DURATION, tabId,
+    });
+  }
+
+  if (!isStillWaiting) return;
+
+  // The user confirms the purchase again; a window the wallet was short for prepares it once the balance changes. The
+  // earnings are loaded again if the wallet still lacks Gram.
+  global = updateTabState(global, {
+    giftWalletOperationModal: { ...modal!, earningsAmount: undefined, earningsWithdrawal: undefined },
+  }, tabId);
+  setGlobal(global);
+});
+
+async function waitForWalletTopUp(
+  actions: RequiredGlobalActions, previousBalance: bigint, amount: bigint, getHasFailed: () => boolean,
+) {
+  const startedAt = Date.now();
+  // The withdrawal reaches the wallet without its network fee
+  const expectedBalance = previousBalance + amount - GRAM_TRANSFER_FEE_RESERVE;
+
+  for (let checkCount = 0; Date.now() - startedAt < WALLET_TOP_UP_WAIT_DURATION; checkCount++) {
+    if (getHasFailed()) return false;
+
+    const global = getGlobal();
+    const balance = global.wallet?.state?.balance;
+    if (balance !== undefined && balance > previousBalance && balance >= expectedBalance) return true;
+
+    if (checkCount % WALLET_TOP_UP_RELOAD_STEP === 0) actions.loadWalletState();
+    await pause(WALLET_TOP_UP_CHECK_INTERVAL);
+  }
+
+  return false;
+}
+
+async function sendGramWithdrawal(password: string) {
+  const baseline = await callApi('fetchStarsTransactions', {
+    isTon: true,
+    isOutbound: true,
+    limit: GRAM_WITHDRAWAL_HISTORY_LIMIT,
+    shouldIgnoreErrors: true,
+  });
+
+  const global = getGlobal();
+  const knownTransactionIds = new Set([
+    ...(global.ton?.history.all?.transactions || []),
+    ...(baseline?.history || []),
+  ].map(({ id }) => id));
+  const sentAt = getServerTime();
+  const result = await callApi('withdrawTonRevenueToWallet', { password });
+
+  return { result, sentAt, knownTransactionIds };
+}
+
+function getGramWithdrawErrorKeys(error?: { errorMessage?: string; messageKey: RegularLangFnParameters }) {
+  const errorKey = getGramWithdrawErrorKey(error);
+  const isPasswordError = Boolean(error?.errorMessage && GIFT_PASSWORD_ERRORS.has(error.errorMessage));
+
+  return {
+    errorKey: isPasswordError ? undefined : errorKey,
+    passwordErrorKey: isPasswordError ? errorKey : undefined,
+  };
+}
 
 function getGramWithdrawErrorKey(
   error?: { errorMessage?: string; messageKey: RegularLangFnParameters },
@@ -259,6 +403,7 @@ async function trackGramWithdrawal(
   sentAt: number,
   knownTransactionIds: Set<string | undefined>,
   tabId: number,
+  noSentNotification?: boolean,
 ) {
   const trackingId = ++lastGramWithdrawalTrackingId;
   const localId = buildLocalTonWithdrawalId(trackingId);
@@ -313,8 +458,10 @@ async function trackGramWithdrawal(
         message: { key: 'GramWithdrawError' },
         tabId,
       });
-      return;
+      return withdrawal;
     }
+
+    if (noSentNotification) return withdrawal;
 
     const nanos = -withdrawal.amount.amount;
     actions.showNotification({
@@ -329,12 +476,14 @@ async function trackGramWithdrawal(
       tabId,
     });
 
-    return;
+    return withdrawal;
   }
 
   global = getGlobal();
   global = replaceTonWithdrawal(global, localId);
   setGlobal(global);
+
+  return undefined;
 }
 
 addActionHandler('loadStarsTransactions', async (global, actions, payload): Promise<void> => {

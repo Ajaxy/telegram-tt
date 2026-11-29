@@ -1961,12 +1961,32 @@ addActionHandler('loadGiftWalletOperation', async (global, actions, payload): Pr
     offerChatId,
     offerMessageId,
     walletAddress: ownAddress,
+    preparationBalance: global.wallet?.state?.balance,
     isLoading: true,
   };
   global = updateTabState(global, { giftWalletOperationModal: request }, tabId);
   setGlobal(global);
 
+  // The stored balance may miss a top-up or a spend made elsewhere. A prepared operation is compared with the reloaded
+  // balance, and one the wallet was short for is prepared again once the balance changes.
+  actions.loadWalletState();
+
+  // As in the Android app, a purchase or an offer the wallet cannot pay even the price of is not prepared: the server
+  // would only refuse it
+  const balance = request.preparationBalance;
+  if ((operation === 'buy' || operation === 'offer') && balance !== undefined && balance < price!) {
+    finishGiftWalletOperationLoad(request, tabId, { error: 'INSUFFICIENT_FUNDS' });
+    return;
+  }
+
   actions.loadWalletGaslessInfo();
+
+  // A refusal for lack of Gram may come before a top-up reaches the stored balance, so the balance is reloaded again
+  function finishWithError(result: Parameters<typeof buildGiftWalletOperationError>[0]) {
+    const update = buildGiftWalletOperationError(result);
+    finishGiftWalletOperationLoad(request, tabId, update);
+    if ('error' in update && update.error === 'INSUFFICIENT_FUNDS') actions.loadWalletState();
+  }
 
   if (operation === 'buy') {
     const result = await callApi('prepareWalletGiftPurchase', {
@@ -1991,7 +2011,7 @@ addActionHandler('loadGiftWalletOperation', async (global, actions, payload): Pr
       return;
     }
     if (!result || 'error' in result || 'errorKey' in result) {
-      finishGiftWalletOperationLoad(request, tabId, buildGiftWalletOperationError(result));
+      finishWithError(result);
       return;
     }
     finishGiftWalletOperationLoad(request, tabId, { sale: result });
@@ -2001,7 +2021,7 @@ addActionHandler('loadGiftWalletOperation', async (global, actions, payload): Pr
   if (offerRequest) {
     const result = await callApi('prepareWalletGiftOffer', { request: offerRequest, ownAddress, ownPublicKey });
     if (!result || 'error' in result || 'errorKey' in result) {
-      finishGiftWalletOperationLoad(request, tabId, buildGiftWalletOperationError(result));
+      finishWithError(result);
       return;
     }
     finishGiftWalletOperationLoad(request, tabId, { sale: result });
@@ -2014,7 +2034,7 @@ addActionHandler('loadGiftWalletOperation', async (global, actions, payload): Pr
     });
 
     if (!result || 'error' in result || 'errorKey' in result) {
-      finishGiftWalletOperationLoad(request, tabId, buildGiftWalletOperationError(result));
+      finishWithError(result);
       return;
     }
 
@@ -2031,7 +2051,7 @@ addActionHandler('loadGiftWalletOperation', async (global, actions, payload): Pr
   });
 
   if (!result || 'error' in result || 'errorKey' in result) {
-    finishGiftWalletOperationLoad(request, tabId, buildGiftWalletOperationError(result));
+    finishWithError(result);
     return;
   }
 
@@ -2163,8 +2183,9 @@ addActionHandler('sendGiftWalletOperation', async (global, actions, payload): Pr
       actions.showNotification({ message: { key: WALLET_ERROR_LANG_KEYS[error] }, tabId });
     }
 
-    // The key was rotated on another device; the fresh state re-checks the stored phrase
-    if (error === 'KEY_MISMATCH') {
+    // The key was rotated on another device, or the chain holds less than the stored balance. The fresh state
+    // re-checks the stored phrase, and the window then offers Gram Earnings or a top-up.
+    if (error === 'KEY_MISMATCH' || error === 'INSUFFICIENT_FUNDS') {
       actions.loadWalletState();
     }
     return;

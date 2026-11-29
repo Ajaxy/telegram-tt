@@ -1863,11 +1863,19 @@ function buildGiftOfferRequest(request: ApiWalletGiftOfferRequest) {
   }
 }
 
-function buildGiftWalletPreparationError(err: unknown): { errorKey: RegularLangFnParameters } {
+function buildGiftWalletPreparationError(
+  err: unknown,
+): { error: SendTonTransferError } | { errorKey: RegularLangFnParameters } {
   if (!(err instanceof RPCError)) return { errorKey: { key: 'ErrorTransactionCreation' } };
+  // The server prepares an operation only for a wallet that can pay for it
+  if (err.errorMessage === 'WALLET_INSUFFICIENT_BALANCE') return { error: 'INSUFFICIENT_FUNDS' };
 
   const key = getReadableErrorKey(err.errorMessage);
-  return { errorKey: key ? { key } : wrapError(err).messageKey };
+  if (key) return { errorKey: { key } };
+
+  // An unknown server error code means nothing to the user, so the window does not show it
+  const { messageKey } = wrapError(err);
+  return { errorKey: messageKey.key === 'ErrorUnexpectedMessage' ? { key: 'ErrorTransactionCreation' } : messageKey };
 }
 
 async function prepareWalletGiftMessages(sale: ApiWalletGiftSale, ownAddress: string, ownPublicKey: string) {

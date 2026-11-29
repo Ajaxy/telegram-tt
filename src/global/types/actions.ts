@@ -3546,6 +3546,13 @@ export interface ActionPayloads {
   } & WithTabId;
   closeGiftWalletOperationModal: WithTabId | undefined;
   clearGiftWalletSaleTransfer: WithTabId | undefined;
+  loadGiftWalletEarnings: WithTabId | undefined;
+  openGiftWalletEarningsPasswordStep: WithTabId | undefined;
+  clearGiftWalletEarningsError: WithTabId | undefined;
+  clearGiftWalletEarningsWithdrawal: WithTabId | undefined;
+  withdrawGiftWalletEarnings: {
+    password: string;
+  } & WithTabId;
   loadGiftWalletOperation: ({ shouldRefresh?: boolean } & WithTabId) | undefined;
   sendGiftWalletOperation: {
     password?: string;

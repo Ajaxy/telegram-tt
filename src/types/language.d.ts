@@ -2037,6 +2037,11 @@ export interface LangPair {
   'GiftResaleFilterFromFragment': undefined;
   'GiftWalletNotEnoughTitle': undefined;
   'GiftWalletTopUp': undefined;
+  'GiftWalletEarningsTitle': undefined;
+  'GiftWalletEarningsProceed': undefined;
+  'GiftWalletEarningsMoving': undefined;
+  'GiftWalletEarningsArrived': undefined;
+  'GiftWalletEarningsPending': undefined;
   'GiftWalletFixedPrice': undefined;
   'GiftWalletFragment': undefined;
   'GiftWalletFixedHint': undefined;
@@ -5321,6 +5326,12 @@ export interface LangPairWithVariables<V = LangVariable> {
   'GiftWalletTransferHint': {
     'amount': V;
   };
+  'GiftWalletEarningsText': {
+    'amount': V;
+  };
+  'GiftWalletBuyHint': {
+    'amount': V;
+  };
   'GiftWalletListFor': {
     'amount': V;
   };
@@ -7652,6 +7663,8 @@ export interface LangKeyGroups {
       | 'GiftOnchainOfferFined'
       | 'GiftWalletFeeHint'
       | 'GiftWalletTransferHint'
+      | 'GiftWalletEarningsText'
+      | 'GiftWalletBuyHint'
       | 'GiftWalletListFor'
       | 'GiftWalletChangeTo'
       | 'TitleSuggestedPostAmountForAnyTime'
