@@ -806,6 +806,31 @@ export async function createBot({
   }
 }
 
+export async function inviteUsersToBot({
+  bot, users,
+}: {
+  bot: ApiUser;
+  users: ApiUser[];
+}) {
+  try {
+    const result = await invokeRequest(new GramJs.messages.InviteUsersToBot({
+      bot: buildInputUser(bot.id, bot.accessHash),
+      users: users.map((user) => buildInputUser(user.id, user.accessHash)),
+    }), {
+      shouldThrow: true,
+    });
+    if (result === undefined) return undefined;
+
+    return { isInvited: result };
+  } catch (err) {
+    if (err instanceof RPCError && !(err instanceof FloodWaitError)) {
+      return { isInvited: false, errorMessage: err.errorMessage };
+    }
+    if (!checkErrorType(err)) return undefined;
+    return wrapError(err);
+  }
+}
+
 async function invokeUrlAuthRequest(
   request: GramJs.messages.RequestUrlAuth | GramJs.messages.AcceptUrlAuth,
 ): Promise<ApiUrlAuthResult | undefined> {

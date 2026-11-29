@@ -224,6 +224,7 @@ export type ApiNotification = {
   icon?: IconName;
   customEmojiIconId?: string;
   shouldUseCustomIcon?: boolean;
+  avatarPeerId?: string;
   dismissAction?: CallbackAction;
 } & ({
   message: string;

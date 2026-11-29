@@ -1,13 +1,15 @@
 import { memo, useEffect, useState } from '../../../lib/teact/teact';
 import { getActions, withGlobal } from '../../../global';
 
-import type { ApiPeer } from '../../../api/types';
+import type { ApiPeer, ApiUser } from '../../../api/types';
 
 import {
-  getChatTitle, getUserFirstOrLastName, getUserFullName, isChatBasicGroup,
+  getChatTitle, getUserFirstOrLastName, getUserFullName, isChatBasicGroup, isUserBot,
 } from '../../../global/helpers';
 import { isApiPeerChat, isApiPeerUser } from '../../../global/helpers/peers';
-import { selectPeer } from '../../../global/selectors';
+import {
+  selectBotInviteOwner, selectIsUserBlocked, selectPeer, selectUser,
+} from '../../../global/selectors';
 import buildClassName from '../../../util/buildClassName';
 
 import useFlag from '../../../hooks/useFlag';
@@ -29,12 +31,16 @@ type OwnProps = {
   canReportSpam?: boolean;
   canAddContact?: boolean;
   canBlockContact?: boolean;
+  botInviterId?: string;
   onPaneStateChange?: (state: PaneState) => void;
 };
 
 type StateProps = {
   currentUserId?: string;
   peer?: ApiPeer;
+  botInviter?: ApiUser;
+  botInviteOwner?: ApiUser;
+  isBlocked?: boolean;
 };
 
 const ChatReportPane = ({
@@ -44,8 +50,12 @@ const ChatReportPane = ({
   canReportSpam,
   canAddContact,
   canBlockContact,
+  botInviterId,
   peer,
   currentUserId,
+  botInviter,
+  botInviteOwner,
+  isBlocked,
   onPaneStateChange,
 }: OwnProps & StateProps) => {
   const {
@@ -61,11 +71,14 @@ const ChatReportPane = ({
 
   const lang = useLang();
   const [isBlockUserModalOpen, openBlockUserModal, closeBlockUserModal] = useFlag();
+  const [isReportModalOpen, openReportModal, closeReportModal] = useFlag();
   const [shouldReportSpam, setShouldReportSpam] = useState<boolean>(true);
   const [shouldDeleteChat, setShouldDeleteChat] = useState<boolean>(true);
 
   const hasAnyButton = canAddContact || canBlockContact || canReportSpam;
-  const isRendering = Boolean(hasAnyButton && peer);
+  const hasBotInviteData = Boolean(botInviterId && peer && isApiPeerUser(peer) && isUserBot(peer));
+  const isBotInvite = hasBotInviteData && Boolean(canReportSpam && botInviter);
+  const isRendering = Boolean(hasAnyButton && peer && !(hasBotInviteData && isBlocked));
 
   const {
     chatId: renderingChatId,
@@ -74,8 +87,19 @@ const ChatReportPane = ({
     canBlockContact: renderingCanBlockContact,
     canReportSpam: renderingCanReportSpam,
     isAutoArchived: renderingIsAutoArchived,
+    isBotInvite: renderingIsBotInvite,
+    botInviter: renderingBotInviter,
+    botInviteOwner: renderingBotInviteOwner,
   } = useFrozenProps({
-    chatId, peer, canAddContact, canBlockContact, canReportSpam, isAutoArchived,
+    chatId,
+    peer,
+    canAddContact,
+    canBlockContact,
+    canReportSpam,
+    isAutoArchived,
+    isBotInvite,
+    botInviter,
+    botInviteOwner,
   }, !isRendering);
   const chat = renderingPeer && isApiPeerChat(renderingPeer) ? renderingPeer : undefined;
   const user = renderingPeer && isApiPeerUser(renderingPeer) ? renderingPeer : undefined;
@@ -91,12 +115,17 @@ const ChatReportPane = ({
   const handleConfirmBlock = useLastCallback(() => {
     closeBlockUserModal();
     blockUser({ userId: renderingChatId });
-    if (renderingCanReportSpam && shouldReportSpam) {
+    if (renderingCanReportSpam && shouldReportSpam && !renderingIsBotInvite) {
       reportSpam({ chatId: renderingChatId });
     }
     if (shouldDeleteChat) {
       deleteHistory({ chatId: renderingChatId, shouldDeleteForAll: false });
     }
+  });
+
+  const handleConfirmReport = useLastCallback(() => {
+    closeReportModal();
+    reportSpam({ chatId: renderingChatId });
   });
 
   const handleCloseReportPane = useLastCallback(() => {
@@ -116,12 +145,14 @@ const ChatReportPane = ({
 
   useEffect(() => {
     closeBlockUserModal();
+    closeReportModal();
     setShouldReportSpam(true);
     setShouldDeleteChat(true);
-  }, [chatId, isRendering, closeBlockUserModal]);
+  }, [chatId, isRendering, closeBlockUserModal, closeReportModal]);
 
   const { ref, shouldRender } = useHeaderPane({
     isOpen: isRendering,
+    withResizeObserver: true,
     measureKey: chatId,
     onStateChange: onPaneStateChange,
   });
@@ -131,10 +162,42 @@ const ChatReportPane = ({
   return (
     <div
       ref={ref}
-      className={buildClassName('ChatReportPane', className)}
+      className={buildClassName('ChatReportPane', renderingIsBotInvite && 'ChatReportPane--botInvite', className)}
       dir={lang.isRtl ? 'rtl' : undefined}
     >
-      {renderingCanAddContact && (
+      {renderingIsBotInvite && renderingBotInviter && (
+        <>
+          <div className="ChatReportPane--Text">
+            {renderingBotInviteOwner ? lang('BotInvitePaneTextOwner', {
+              user: getUserFullName(lang, renderingBotInviter),
+              owner: getUserFullName(lang, renderingBotInviteOwner),
+            }, { withNodes: true, withMarkdown: true }) : lang('BotInvitePaneText', {
+              user: getUserFullName(lang, renderingBotInviter),
+            }, { withNodes: true, withMarkdown: true })}
+          </div>
+          <Button
+            color="danger"
+            isText
+            fluid
+            size="tiny"
+            className="ChatReportPane--Button"
+            onClick={openBlockUserModal}
+          >
+            {lang('BotStop')}
+          </Button>
+          <Button
+            color="danger"
+            isText
+            fluid
+            size="tiny"
+            className="ChatReportPane--Button"
+            onClick={openReportModal}
+          >
+            {lang('BotInviteReportSpam')}
+          </Button>
+        </>
+      )}
+      {!renderingIsBotInvite && renderingCanAddContact && (
         <Button
           isText
           fluid
@@ -145,7 +208,7 @@ const ChatReportPane = ({
           {lang('NewContactAdd')}
         </Button>
       )}
-      {renderingCanBlockContact && (
+      {!renderingIsBotInvite && renderingCanBlockContact && (
         <Button
           color="danger"
           isText
@@ -157,7 +220,7 @@ const ChatReportPane = ({
           {lang('NewContactBlock')}
         </Button>
       )}
-      {renderingCanReportSpam && !renderingCanBlockContact && (
+      {!renderingIsBotInvite && renderingCanReportSpam && !renderingCanBlockContact && (
         <Button
           color="danger"
           isText
@@ -197,7 +260,7 @@ const ChatReportPane = ({
             onCheck={setShouldDeleteChat}
           />
         )}
-        {user && renderingCanReportSpam && (
+        {user && renderingCanReportSpam && !renderingIsBotInvite && (
           <Checkbox
             className="ChatReportPane--Checkbox dialog-checkbox"
             label={lang('ReportPeerReport')}
@@ -206,13 +269,26 @@ const ChatReportPane = ({
           />
         )}
       </ConfirmDialog>
+      <ConfirmDialog
+        isOpen={isReportModalOpen}
+        onClose={closeReportModal}
+        textParts={renderingBotInviter && lang('BotInviteReportConfirm', {
+          user: getUserFullName(lang, renderingBotInviter),
+        }, { withNodes: true, withMarkdown: true })}
+        confirmIsDestructive
+        confirmLabel={lang('ReportPeerReport')}
+        confirmHandler={handleConfirmReport}
+      />
     </div>
   );
 };
 
 export default memo(withGlobal<OwnProps>(
-  (global, { chatId }): Complete<StateProps> => ({
+  (global, { chatId, botInviterId }): Complete<StateProps> => ({
     currentUserId: global.currentUserId,
     peer: selectPeer(global, chatId),
+    botInviter: botInviterId ? selectUser(global, botInviterId) : undefined,
+    botInviteOwner: selectBotInviteOwner(global, chatId),
+    isBlocked: selectIsUserBlocked(global, chatId),
   }),
 )(ChatReportPane));

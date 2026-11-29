@@ -13,6 +13,25 @@
     }
   }
 
+  &--botInvite {
+    flex-wrap: wrap;
+
+    .ChatReportPane--Button {
+      flex-basis: 0;
+    }
+  }
+
+  &--Text {
+    flex: 0 0 100%;
+
+    padding: 0.25rem 0.75rem 0.5rem;
+
+    font-size: 0.875rem;
+    color: var(--color-text-secondary);
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+
   &--Button {
     flex: 1 1 50%;
     height: auto;

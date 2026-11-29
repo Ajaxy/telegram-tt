@@ -359,3 +359,5 @@ addActionHandler('closeRequestPeerModal', (global, actions, payload): ActionRetu
 });
 
 addTabStateResetterAction('closeBotCreationModal', 'botCreationModal');
+
+addTabStateResetterAction('closeBotInviteModal', 'botInviteModal');

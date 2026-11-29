@@ -29,3 +29,20 @@
   height: 3rem;
   border-radius: var(--border-radius-island);
 }
+
+.confirmBadgeSlot {
+  display: flex;
+  width: 0;
+
+  /* stylelint-disable-next-line plugin/no-low-performance-animation-properties */
+  transition: width var(--slide-transition);
+
+  &.withBadge {
+    width: var(--_badge-width, 0);
+  }
+}
+
+.confirmBadge {
+  flex-shrink: 0;
+  padding-inline-start: 0.5rem;
+}

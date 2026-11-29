@@ -57,6 +57,8 @@ export function getWebpageButtonLangKey(type: string | undefined, {
     }
     case 'telegram_aicomposetone':
       return 'ViewButtonAiStyle';
+    case 'telegram_botinvite':
+      return 'ViewButtonBotInvite';
     default:
       return undefined;
   }

@@ -36,7 +36,7 @@
 }
 
 .phone, .description, .link, .miniapp, .notifications, .location, .note, .savedMessages, .botEmojiStatus,
-.botLocation, .botCamera, .botMicrophone, .subscribers {
+.botLocation, .botCamera, .botMicrophone, .subscribers, .botInvite {
   @include mixins.with-vt-type('chatExtra');
 }
 
@@ -57,7 +57,7 @@
   @include mixins.with-vt-type('chatExtra');
 }
 
-.botManager {
+.botManager, .botInviteInfo {
   @include mixins.with-vt-type('chatExtra');
 }
 

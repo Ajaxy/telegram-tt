@@ -129,4 +129,5 @@ export { default as TwoFaCheckModal } from '../components/modals/twoFaCheck/TwoF
 export { default as QuickChatPickerModal } from '../components/modals/quickChatPicker/QuickChatPickerModal';
 export { default as RequestPeerModal } from '../components/modals/requestPeer/RequestPeerModal';
 export { default as BotCreationModal } from '../components/modals/botCreation/BotCreationModal';
+export { default as BotInviteModal } from '../components/modals/botInvite/BotInviteModal';
 export { default as CocoonModal } from '../components/modals/cocoon/CocoonModal';

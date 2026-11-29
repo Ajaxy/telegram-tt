@@ -510,6 +510,7 @@
     "communities.toggleCommunityCollapsedInDialogs",
     "messages.requestChatJoinWebView",
     "messages.sendBotRequestedPeer",
+    "messages.inviteUsersToBot",
     "messages.setShareTheme",
     "messages.getShareThemeBackdrops",
     "ephemeral.sendMessage",

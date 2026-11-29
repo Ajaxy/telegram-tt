@@ -729,6 +729,10 @@ export type TabState = {
     occupiedUsername?: string;
   };
 
+  botInviteModal?: {
+    botId: string;
+  };
+
   sharePreparedMessageModal?: {
     webAppKey: string;
     message: ApiPreparedInlineMessage;

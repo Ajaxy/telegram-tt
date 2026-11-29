@@ -242,6 +242,13 @@ export function buildApiMessageAction(action: GramJs.TypeMessageAction): ApiMess
       botId: buildApiPeerId(action.botId, 'user'),
     };
   }
+  if (action instanceof GramJs.MessageActionBotInvite) {
+    return {
+      mediaType: 'action',
+      type: 'botInvite',
+      inviterId: buildApiPeerId(action.inviterId, 'user'),
+    };
+  }
   if (action instanceof GramJs.MessageActionBoostApply) {
     const { boosts } = action;
     return {

@@ -2990,6 +2990,11 @@ export interface ActionPayloads {
     name: string;
     username: string;
   } & WithTabId;
+  openBotInviteModal: ({ botId: string } | { username: string }) & WithTabId;
+  closeBotInviteModal: WithTabId | undefined;
+  inviteUsersToBot: {
+    userIds: string[];
+  } & WithTabId;
   sendBotRequestedPeer: {
     chatId: string;
     messageId: number;

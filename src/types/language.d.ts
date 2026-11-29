@@ -228,6 +228,11 @@ export interface LangPair {
   'CallRateLabel': undefined;
   'CallRateComment': undefined;
   'Send': undefined;
+  'ActionBotInviteUnknown': undefined;
+  'BotInviteToBot': undefined;
+  'BotInviteButton': undefined;
+  'BotInviteSentMany': undefined;
+  'BotInviteReportSpam': undefined;
   'RequestPeerRequirements': undefined;
   'RequestPeerReqPremium': undefined;
   'RequestPeerReqNoPremium': undefined;
@@ -1773,6 +1778,7 @@ export interface LangPair {
   'ViewButtonGiftUnique': undefined;
   'ViewButtonInstantView': undefined;
   'ViewButtonAiStyle': undefined;
+  'ViewButtonBotInvite': undefined;
   'AuthContinueOnThisLanguage': undefined;
   'Share': undefined;
   'GiftSortByDate': undefined;
@@ -3887,6 +3893,45 @@ export interface LangPairWithVariables<V = LangVariable> {
   };
   'ActionManagedBotCreatedYou': {
     'bot': V;
+  };
+  'ActionBotInvite': {
+    'user': V;
+  };
+  'ProfileBotInvitedBy': {
+    'user': V;
+  };
+  'ProfileBotCurrentOwner': {
+    'owner': V;
+  };
+  'BotInviteTitle': {
+    'bot': V;
+  };
+  'BotInviteDone': {
+    'user': V;
+    'bot': V;
+  };
+  'BotInviteAlreadyStarted': {
+    'user': V;
+    'bot': V;
+  };
+  'BotInviteAlreadyStartedMany': {
+    'bot': V;
+  };
+  'BotInviteFailed': {
+    'bot': V;
+  };
+  'BotInviteNotOwner': {
+    'bot': V;
+  };
+  'BotInvitePaneText': {
+    'user': V;
+  };
+  'BotInvitePaneTextOwner': {
+    'user': V;
+    'owner': V;
+  };
+  'BotInviteReportConfirm': {
+    'user': V;
   };
   'RequestPeerConfirm': {
     'peer': V;
@@ -6352,6 +6397,9 @@ export interface LangPairPluralWithVariables<V = LangVariable> {
   'Participants': {
     'count': V;
   };
+  'BotInviteLimit': {
+    'count': V;
+  };
   'RequestPeerSelectLimit': {
     'count': V;
   };
@@ -7128,6 +7176,10 @@ export interface LangKeyGroups {
       | 'UserActionRecordRound'
       | 'UserActionUploadRound'
       | 'CallEmojiKeyTooltip'
+      | 'ActionBotInvite'
+      | 'ProfileBotInvitedBy'
+      | 'BotInvitePaneText'
+      | 'BotInviteReportConfirm'
       | 'ChatListDeleteForEveryone'
       | 'ConversationPinMessagesFor'
       | 'WebAppShareMessageInfo'
@@ -7304,6 +7356,10 @@ export interface LangKeyGroups {
     keys:
       | 'ProfileBotManagedBy'
       | 'ActionManagedBotCreatedYou'
+      | 'BotInviteTitle'
+      | 'BotInviteAlreadyStartedMany'
+      | 'BotInviteFailed'
+      | 'BotInviteNotOwner'
       | 'CreateBotText'
       | 'CreateBotCreatedText'
       | 'CreateBotUnsupported'
@@ -7328,6 +7384,22 @@ export interface LangKeyGroups {
     keys:
       | 'ActionManagedBotCreated';
     variables: 'bot' | 'from';
+  };
+  'owner': {
+    keys:
+      | 'ProfileBotCurrentOwner';
+    variables: 'owner';
+  };
+  'bot,user': {
+    keys:
+      | 'BotInviteDone'
+      | 'BotInviteAlreadyStarted';
+    variables: 'bot' | 'user';
+  };
+  'owner,user': {
+    keys:
+      | 'BotInvitePaneTextOwner';
+    variables: 'owner' | 'user';
   };
   'bot,peer,rights': {
     keys:
@@ -8779,6 +8851,7 @@ export interface LangPluralKeyGroups {
       | 'LimitReachedStoriesMonthly'
       | 'LimitReachedStoriesMonthlyFinal'
       | 'Participants'
+      | 'BotInviteLimit'
       | 'RequestPeerSelectLimit'
       | 'CreateBotLimitText'
       | 'OnlineCount'

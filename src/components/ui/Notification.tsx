@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -7,18 +8,22 @@ import {
 import { getActions } from '../../global';
 
 import type { ApiNotification } from '../../api/types';
+import type { GlobalState } from '../../global/types';
 
 import { ANIMATION_END_DELAY } from '../../config';
+import { selectPeer } from '../../global/selectors';
 import buildClassName from '../../util/buildClassName';
 import captureEscKeyListener from '../../util/captureEscKeyListener';
 import { REM } from '../common/helpers/mediaDimensions';
 import renderText from '../common/helpers/renderText';
 import { renderTextWithEntities } from '../common/helpers/renderTextWithEntities';
 
+import useSelector from '../../hooks/data/useSelector';
 import useLang from '../../hooks/useLang';
 import useLastCallback from '../../hooks/useLastCallback';
 import useShowTransitionDeprecated from '../../hooks/useShowTransitionDeprecated';
 
+import Avatar from '../common/Avatar';
 import CustomEmoji from '../common/CustomEmoji';
 import Icon from '../common/icons/Icon';
 import StarIcon from '../common/icons/StarIcon';
@@ -36,7 +41,7 @@ type OwnProps = {
 
 const DEFAULT_DURATION = 3000;
 const ANIMATION_DURATION = 150;
-const CUSTOM_EMOJI_SIZE = 1.75 * REM;
+const ICON_SIZE = 1.75 * REM;
 
 const Notification = ({
   notification,
@@ -58,6 +63,7 @@ const Notification = ({
     icon,
     shouldUseCustomIcon,
     customEmojiIconId,
+    avatarPeerId,
     shouldShowTimer,
     title,
     containerSelector,
@@ -202,13 +208,22 @@ const Notification = ({
     return actionText;
   }, [lang, actionText]);
 
+  const selectAvatarPeer = useCallback((global: GlobalState) => (
+    avatarPeerId ? selectPeer(global, avatarPeerId) : undefined
+  ), [avatarPeerId]);
+  const avatarPeer = useSelector(selectAvatarPeer);
+
   const renderedIcon = useMemo(() => {
+    if (avatarPeer) {
+      return <Avatar className="notification-avatar" peer={avatarPeer} size={ICON_SIZE} />;
+    }
+
     if (customEmojiIconId) {
       return (
         <CustomEmoji
           className="notification-emoji-icon"
           forceAlways
-          size={CUSTOM_EMOJI_SIZE}
+          size={ICON_SIZE}
           documentId={customEmojiIconId}
         />
       );
@@ -222,7 +237,7 @@ const Notification = ({
       }
     }
     return <Icon name={icon || 'info-filled'} className="notification-icon" />;
-  }, [customEmojiIconId, icon, shouldUseCustomIcon]);
+  }, [avatarPeer, customEmojiIconId, icon, shouldUseCustomIcon]);
 
   return (
     <Portal

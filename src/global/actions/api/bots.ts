@@ -1960,3 +1960,102 @@ addActionHandler('createBot', async (global, actions, payload): Promise<void> =>
     tabId,
   });
 });
+
+addActionHandler('openBotInviteModal', async (global, actions, payload): Promise<void> => {
+  const { tabId = getCurrentTabId() } = payload;
+
+  if (selectIsCurrentUserFrozen(global)) {
+    actions.openFrozenAccountModal({ tabId });
+    return;
+  }
+
+  const bot = 'botId' in payload
+    ? selectUser(global, payload.botId)
+    : (await callApi('getChatByUsername', payload.username))?.user;
+
+  if (!bot || !isUserBot(bot)) {
+    actions.showNotification({ message: { key: 'NoUsernameFound' }, tabId });
+    return;
+  }
+
+  if (!bot.canEditBot) {
+    actions.showNotification({
+      message: {
+        key: 'BotInviteNotOwner',
+        variables: { bot: getUserFullName(getTranslationFn(), bot) },
+        options: { withNodes: true, withMarkdown: true },
+      },
+      tabId,
+    });
+    return;
+  }
+
+  global = getGlobal();
+  if (selectTabState(global, tabId).botInviteModal) return;
+
+  global = updateUser(global, bot.id, bot);
+  global = updateTabState(global, { botInviteModal: { botId: bot.id } }, tabId);
+  setGlobal(global);
+});
+
+addActionHandler('inviteUsersToBot', async (global, actions, payload): Promise<void> => {
+  const { userIds, tabId = getCurrentTabId() } = payload;
+
+  const modal = selectTabState(global, tabId).botInviteModal;
+  const bot = modal && selectUser(global, modal.botId);
+  const users = userIds.map((id) => selectUser(global, id)).filter(Boolean);
+  if (!bot || !users.length || users.length !== userIds.length) return;
+
+  actions.closeBotInviteModal({ tabId });
+
+  const result = await callApi('inviteUsersToBot', { bot, users });
+  if (!result) return;
+
+  if (!('isInvited' in result)) {
+    actions.showNotification({ message: result.messageKey, tabId });
+    return;
+  }
+
+  const lang = getTranslationFn();
+  const botName = getUserFullName(lang, bot);
+  const userName = getUserFullName(lang, users[0]);
+  const isSingleUser = users.length === 1;
+
+  if (result.isInvited) {
+    actions.showNotification({
+      message: isSingleUser ? {
+        key: 'BotInviteDone',
+        variables: { user: userName, bot: botName },
+        options: { withNodes: true, withMarkdown: true },
+      } : { key: 'BotInviteSentMany' },
+      avatarPeerId: isSingleUser ? users[0].id : undefined,
+      tabId,
+    });
+    return;
+  }
+
+  if (result.errorMessage === 'BOT_INVITE_ALREADY_STARTED') {
+    actions.showNotification({
+      message: isSingleUser ? {
+        key: 'BotInviteAlreadyStarted',
+        variables: { user: userName, bot: botName },
+        options: { withNodes: true, withMarkdown: true },
+      } : {
+        key: 'BotInviteAlreadyStartedMany',
+        variables: { bot: botName },
+        options: { withNodes: true, withMarkdown: true },
+      },
+      tabId,
+    });
+    return;
+  }
+
+  actions.showNotification({
+    message: {
+      key: 'BotInviteFailed',
+      variables: { bot: botName },
+      options: { withNodes: true, withMarkdown: true },
+    },
+    tabId,
+  });
+});

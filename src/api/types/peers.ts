@@ -50,6 +50,8 @@ export interface ApiPeerSettings {
   phoneCountry?: string;
   nameChangeDate?: number;
   photoChangeDate?: number;
+  botInviterId?: string;
+  botOwnerId?: string;
 }
 
 export interface ApiSendAsPeerId {

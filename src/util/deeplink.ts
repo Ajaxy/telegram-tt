@@ -217,6 +217,9 @@ export const processDeepLink = (url: string, linkContext?: LinkContext): boolean
           suggestedUsername: parsedLink.username,
         });
         return true;
+      case 'botInviteLink':
+        if (parsedLink.username) actions.openBotInviteModal({ username: parsedLink.username });
+        return true;
       default:
         break;
     }

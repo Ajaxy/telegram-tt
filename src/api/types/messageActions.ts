@@ -147,6 +147,11 @@ export interface ApiMessageActionManagedBotCreated extends ActionMediaType {
   botId: string;
 }
 
+export interface ApiMessageActionBotInvite extends ActionMediaType {
+  type: 'botInvite';
+  inviterId: string;
+}
+
 export interface ApiMessageActionContactSignUp extends ActionMediaType {
   type: 'contactSignUp';
 }
@@ -494,7 +499,7 @@ export type ApiMessageAction = ApiMessageActionUnsupported | ApiMessageActionCha
   | ApiMessageActionGameScore | ApiMessageActionPaymentSent | ApiMessageActionPhoneCall
   | ApiMessageActionScreenshotTaken | ApiMessageActionCustomAction | ApiMessageActionBotAllowed
   | ApiMessageActionBoostApply | ApiMessageActionContactSignUp | ApiMessageActionExpiredContent
-  | ApiMessageActionRequestedPeer | ApiMessageActionManagedBotCreated
+  | ApiMessageActionRequestedPeer | ApiMessageActionManagedBotCreated | ApiMessageActionBotInvite
   | ApiMessageActionGroupCall | ApiMessageActionInviteToGroupCall | ApiMessageActionGroupCallScheduled
   | ApiMessageActionChatJoinedByRequest | ApiMessageActionChatJoinedViaCommunity
   | ApiMessageActionWebViewDataSent | ApiMessageActionGiftPremium

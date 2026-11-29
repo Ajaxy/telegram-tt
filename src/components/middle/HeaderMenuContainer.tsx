@@ -137,6 +137,7 @@ type StateProps = {
   canTranslate?: boolean;
   isBlocked?: boolean;
   isBot?: boolean;
+  canInviteToBot?: boolean;
   isChatWithSelf?: boolean;
   savedDialog?: ApiChat;
   disallowedGifts?: ApiDisallowedGifts;
@@ -192,6 +193,7 @@ const HeaderMenuContainer = ({
   canTranslate,
   isBlocked,
   isBot,
+  canInviteToBot,
   isChatWithSelf,
   savedDialog,
   canShowBoostModal,
@@ -233,6 +235,7 @@ const HeaderMenuContainer = ({
     togglePeerTranslations,
     blockUser,
     unblockUser,
+    openBotInviteModal,
     setViewForumAsMessages,
     openBoostModal,
     reportMessages,
@@ -504,6 +507,11 @@ const HeaderMenuContainer = ({
     } else {
       blockUser({ userId: chatId });
     }
+    closeMenu();
+  });
+
+  const handleInviteToBot = useLastCallback(() => {
+    openBotInviteModal({ botId: chatId });
     closeMenu();
   });
 
@@ -923,6 +931,14 @@ const HeaderMenuContainer = ({
               {lang('WalletSendMoney')}
             </MenuItem>
           )}
+          {canInviteToBot && (
+            <MenuItem
+              icon="add-user"
+              onClick={handleInviteToBot}
+            >
+              {lang('BotInviteToBot')}
+            </MenuItem>
+          )}
           {isBot && (
             <MenuItem
               icon={isBlocked ? 'bots' : 'hand-stop'}
@@ -1056,6 +1072,7 @@ export default memo(withGlobal<OwnProps>(
       canTranslate,
       isBlocked: userFullInfo?.isBlocked,
       isBot: Boolean(chatBot),
+      canInviteToBot: Boolean(chatBot?.canEditBot),
       isChatWithSelf,
       savedDialog,
       disallowedGifts: userFullInfo?.disallowedGifts,

@@ -18,6 +18,7 @@ import {
   isChatBasicGroup,
   isChatChannel,
   isChatSuperGroup,
+  isDeletedUser,
 } from '../../../global/helpers';
 import { getPeerTitle } from '../../../global/helpers/peers';
 import { getPinnedMediaLabel } from '../../../global/helpers/preview/messagePreview';
@@ -29,6 +30,7 @@ import {
   selectPeer,
   selectSender,
   selectTopic,
+  selectUser,
   selectWalletCurrency,
   selectWalletCurrencyRate,
 } from '../../../global/selectors';
@@ -464,6 +466,14 @@ const ActionMessageText = ({
         const bot = selectPeer(global, action.botId);
         const botLink = renderPeerLink(action.botId, (bot && getPeerTitle(lang, bot)) || userFallbackText, asPreview);
         return translateWithYou(lang, 'ActionManagedBotCreated', isOutgoing, { from: senderLink, bot: botLink });
+      }
+
+      case 'botInvite': {
+        const inviter = selectUser(global, action.inviterId);
+        if (!inviter || isDeletedUser(inviter)) return lang('ActionBotInviteUnknown');
+
+        const inviterLink = renderPeerLink(inviter.id, getPeerTitle(lang, inviter) || userFallbackText, asPreview);
+        return lang('ActionBotInvite', { user: inviterLink }, { withNodes: true });
       }
 
       case 'botAllowed': {

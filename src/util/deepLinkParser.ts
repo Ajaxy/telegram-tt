@@ -17,7 +17,7 @@ export type DeepLinkMethod = 'resolve' | 'login' | 'passport' | 'settings' | 'jo
   'setlanguage' | 'addtheme' | 'addstyle' | 'confirmphone' | 'socks' | 'proxy' | 'privatepost' | 'bg' | 'share' |
   'msg' | 'msg_url' | 'invoice' | 'addlist' | 'boost' | 'giftcode' | 'message' | 'premium_offer' |
   'premium_multigift' | 'stars_topup' | 'nft' | 'stars' | 'ton' | 'stargift_auction' | 'premium' | 'oauth' |
-  'newbot' | 'contact' | typeof WALLET_SEND_LINK_DOMAIN;
+  'newbot' | 'botinvite' | 'contact' | typeof WALLET_SEND_LINK_DOMAIN;
 
 interface PublicMessageLink {
   type: 'publicMessageLink';
@@ -171,6 +171,11 @@ interface NewBotLink {
   name?: string;
 }
 
+interface BotInviteLink {
+  type: 'botInviteLink';
+  username?: string;
+}
+
 type DeepLink =
   LanguageLink |
   TelegramPassportLink |
@@ -194,7 +199,8 @@ type DeepLink =
   SendGramsLink |
   SettingsScreenLink |
   OAuthLink |
-  NewBotLink;
+  NewBotLink |
+  BotInviteLink;
 
 type BuilderParams<T extends DeepLink> = Record<keyof Omit<T, 'type'>, string | undefined>;
 type BuilderReturnType<T extends DeepLink> = T | undefined;
@@ -388,6 +394,8 @@ function parseTgLink(url: URL) {
         username: queryParams.username,
         name: queryParams.name,
       });
+    case 'botInviteLink':
+      return buildBotInviteLink({ username: queryParams.username });
     default:
       break;
   }
@@ -533,6 +541,8 @@ function parseHttpLink(url: URL): DeepLink | undefined {
         username: pathParams[2],
         name: queryParams.name,
       });
+    case 'botInviteLink':
+      return buildBotInviteLink({ username: pathParams[1] });
     default:
       break;
   }
@@ -565,6 +575,7 @@ function getHttpDeepLinkType(
     if (method === 'boost') return 'chatBoostLink';
     if (method === 'nft') return 'giftUniqueLink';
     if (method === 'auction') return 'giftAuctionLink';
+    if (method === 'botinvite' && isUsernameValid(pathParams[1])) return 'botInviteLink';
     if (method === 'c') {
       if (queryParams.boost !== undefined) return 'chatBoostLink';
       return 'privateChannelLink';
@@ -665,6 +676,8 @@ function getTgDeepLinkType(
       return 'oauth';
     case 'newbot':
       return 'newBotLink';
+    case 'botinvite':
+      return 'botInviteLink';
     default:
       break;
   }
@@ -999,6 +1012,15 @@ function buildNewBotLink(params: BuilderParams<NewBotLink>): BuilderReturnType<N
     managerUsername,
     username,
     name,
+  };
+}
+
+function buildBotInviteLink(params: BuilderParams<BotInviteLink>): BuilderReturnType<BotInviteLink> {
+  const { username } = params;
+
+  return {
+    type: 'botInviteLink',
+    username: username && isUsernameValid(username) ? username : undefined,
   };
 }
 
