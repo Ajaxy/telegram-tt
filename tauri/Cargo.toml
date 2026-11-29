@@ -39,6 +39,9 @@ tauri-plugin-single-instance = { version = "2.5.2", features = ["deep-link"] }
 [target.'cfg(target_os = "macos")'.dependencies]
 cocoa = "0.27.0"
 objc = "0.2.7"
+objc2 = "0.6.5"
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSArray", "NSEnumerator", "NSString"] }
+objc2-web-kit = { version = "0.3.2", default-features = false, features = ["std", "WKPreferences", "WKWebViewConfiguration"] }
 rand = "0.10.3"
 
 [lib]

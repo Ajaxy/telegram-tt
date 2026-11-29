@@ -12,6 +12,7 @@ Since it's based on native OS WebView, you must compile application separately f
 - [Implementation specifics](#implementation-specifics)
   - [Accessing the Tauri API](#accessing-the-tauri-api)
   - [Custom header on MacOS](#custom-header-on-macos)
+  - [Frame rate on MacOS](#frame-rate-on-macos)
   - [Multiple windows support](#multiple-windows-support)
   - [Notifications](#notifications)
   - [Browser devtool](#browser-devtools)
@@ -72,6 +73,12 @@ If you have implemented [custom commands](https://tauri.app/develop/calling-rust
 ### Custom header on MacOS
 
 Tauri currently has [some problems](https://github.com/tauri-apps/tauri/issues/13044) with custom titlebar style. Current implementation that uses native window handle would be removed when those problems are fixed.
+
+### Frame rate on MacOS
+
+On displays faster than 60 Hz, such as ProMotion, WKWebView keeps page rendering updates (`requestAnimationFrame`, style, layout and main-thread animations) near 60 fps. `tauri/src/webkit.rs` turns off WebKit's internal `PreferPageRenderingUpdatesNear60FPSEnabled` feature in the `WKWebViewConfiguration` of each window, so the app renders at the display rate.
+
+This uses private WebKit API (`+[WKPreferences _features]` and `-[WKPreferences _setEnabled:forFeature:]`), which is fine for direct distribution but not for the Mac App Store. If the API is missing, the app logs a warning and keeps the 60 fps cap. The configuration can only be created on the main thread, so `open_new_window` moves window creation there on MacOS.
 
 ### Multiple windows support
 

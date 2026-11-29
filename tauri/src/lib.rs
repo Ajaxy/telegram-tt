@@ -15,6 +15,8 @@ use crate::window::{WINDOW_STATES, WindowState};
 
 #[cfg(target_os = "macos")]
 mod mac;
+#[cfg(target_os = "macos")]
+mod webkit;
 
 #[derive(Debug)]
 pub struct AppStateStruct {
@@ -322,6 +324,12 @@ pub(crate) fn open_new_window(
   app: tauri::AppHandle,
   url: String,
 ) -> Result<tauri::WebviewWindow, String> {
+  // The WebKit configuration can only be created on the main thread
+  #[cfg(target_os = "macos")]
+  let Some(mtm) = objc2::MainThreadMarker::new() else {
+    return open_new_window_on_main_thread(app, url);
+  };
+
   let base_url = Url::parse(BASE_URL).map_err(|err| format!("Invalid base URL: {err}"))?;
   let url = resolve_app_url(&url, &base_url).ok_or_else(|| format!("Disallowed app URL: {url}"))?;
   let window_label = Uuid::new_v4().to_string();
@@ -385,6 +393,9 @@ pub(crate) fn open_new_window(
   let new_window_builder = new_window_builder.title_bar_style(tauri::TitleBarStyle::Overlay);
   #[cfg(target_os = "macos")]
   let new_window_builder = new_window_builder.title("");
+  #[cfg(target_os = "macos")]
+  let new_window_builder =
+    new_window_builder.with_webview_configuration(webkit::create_webview_configuration(mtm));
 
   let window = new_window_builder.build().map_err(|err| err.to_string())?;
 
@@ -405,6 +416,24 @@ pub(crate) fn open_new_window(
   }
 
   Ok(window)
+}
+
+#[cfg(target_os = "macos")]
+fn open_new_window_on_main_thread(
+  app: tauri::AppHandle,
+  url: String,
+) -> Result<tauri::WebviewWindow, String> {
+  let (sender, receiver) = std::sync::mpsc::channel();
+  let app_handle = app.clone();
+  app
+    .run_on_main_thread(move || {
+      sender
+        .send(open_new_window(app_handle, url))
+        .unwrap_or_default();
+    })
+    .map_err(|err| err.to_string())?;
+
+  receiver.recv().map_err(|err| err.to_string())?
 }
 
 fn resolve_app_url(url: &str, base_url: &Url) -> Option<Url> {
