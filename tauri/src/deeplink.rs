@@ -1,5 +1,5 @@
 use log::info;
-use tauri::{Emitter, Manager, UserAttentionType};
+use tauri::{Emitter, Manager, UserAttentionType, WebviewWindow};
 use tauri_plugin_deep_link::DeepLinkExt;
 
 pub struct Deeplink;
@@ -19,32 +19,51 @@ impl Deeplink {
       let urls = event.urls();
       info!("Deep link received: {:?}", urls);
 
-      // Get the main window
-      if let Some(window) = app_handle.get_webview_window("main") {
-        // Emit the deep link event to the frontend
-        if let Err(err) = window.emit("deeplink", &urls) {
-          info!("Error emitting deeplink event: {:?}", err);
-        }
+      // The last window is hidden on close, not destroyed, so one always exists
+      let Some(window) = find_target_window(&app_handle) else {
+        info!("No window to handle deep link");
+        return;
+      };
 
-        // Request user attention and focus the window
-        if let Err(err) = window.request_user_attention(Some(UserAttentionType::Informational)) {
-          info!("Error requesting user attention: {:?}", err);
-        }
+      // Emit to this window only; the frontend listens on its own window
+      if let Err(err) = window.emit_to(window.label(), "deeplink", &urls) {
+        info!("Error emitting deeplink event: {:?}", err);
+      }
 
-        if let Err(err) = window.show() {
-          info!("Error showing window: {:?}", err);
-        }
+      // Request user attention and focus the window
+      if let Err(err) = window.request_user_attention(Some(UserAttentionType::Informational)) {
+        info!("Error requesting user attention: {:?}", err);
+      }
 
-        if let Err(err) = window.unminimize() {
-          info!("Error unminimizing window: {:?}", err);
-        }
+      if let Err(err) = window.show() {
+        info!("Error showing window: {:?}", err);
+      }
 
-        if let Err(err) = window.set_focus() {
-          info!("Error setting focus: {:?}", err);
-        }
+      if let Err(err) = window.unminimize() {
+        info!("Error unminimizing window: {:?}", err);
+      }
+
+      if let Err(err) = window.set_focus() {
+        info!("Error setting focus: {:?}", err);
       }
     });
 
     Ok(())
   }
+}
+
+// Windows have UUID labels, so pick the focused one, then a shown one, then any (e.g. the hidden last one)
+fn find_target_window(app: &tauri::AppHandle) -> Option<WebviewWindow> {
+  let windows = app.webview_windows();
+
+  windows
+    .values()
+    .find(|window| window.is_focused().unwrap_or(false))
+    .or_else(|| {
+      windows.values().find(|window| {
+        window.is_visible().unwrap_or(false) && !window.is_minimized().unwrap_or(false)
+      })
+    })
+    .or_else(|| windows.values().next())
+    .cloned()
 }
