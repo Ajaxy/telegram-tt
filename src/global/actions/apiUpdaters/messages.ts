@@ -454,8 +454,10 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
       }
 
       const chatListType = chat?.folderId === ARCHIVED_FOLDER_ID ? 'archived' : 'active';
+      // A basic group created on another device has only its creation service message
+      const isChatCreation = newMessage.content.action?.type === 'chatCreate';
       const shouldRestoreChatInList = (
-        !isLocal && !isActionMessage(newMessage) && !chat?.isNotJoined
+        !isLocal && (!isActionMessage(newMessage) || isChatCreation) && !chat?.isNotJoined
         && !selectIsChatListed(global, chatId, chatListType)
       );
       if (shouldRestoreChatInList && chat) {
