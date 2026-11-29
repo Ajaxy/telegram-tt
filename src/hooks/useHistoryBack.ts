@@ -269,6 +269,7 @@ export default function useHistoryBack({
       previousRecord.markReplaced?.();
     }
 
+    wasReplacedRef.current = false;
     historyState[indexRef.current] = {
       index: indexRef.current,
       onBack: lastOnBack,
