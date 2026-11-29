@@ -14,7 +14,12 @@ export function areRecordsShallowEqual(currentProps: AnyLiteral, newProps: AnyLi
   }
 
   let newKeysLength = 0;
-  for (const _key in newProps) {
+  for (const key in newProps) {
+    // A key added in place of a removed one keeps the count equal, so its value is compared too
+    if (newProps[key] !== currentProps[key]) {
+      return false;
+    }
+
     newKeysLength++;
   }
 

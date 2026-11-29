@@ -16,6 +16,7 @@ import { addEventListener, removeAllDelegatedListeners, removeEventListener } fr
 import {
   captureImmediateEffects,
   cloneElement,
+  getIsMemoHit,
   hasElementChanged,
   isElementUsed,
   isParentElement,
@@ -293,9 +294,17 @@ function initComponent(
 }
 
 function updateComponent($current: VirtualElementComponent, $new: VirtualElementComponent) {
-  $current.componentInstance.props = $new.componentInstance.props;
+  const { componentInstance } = $current;
+  const newProps = $new.componentInstance.props;
 
-  return renderComponent($current.componentInstance);
+  // Check before `renderComponent` marks the instance, so its own update queued for this pass still renders
+  if (getIsMemoHit(componentInstance, newProps)) {
+    return componentInstance.$element;
+  }
+
+  componentInstance.props = newProps;
+
+  return renderComponent(componentInstance);
 }
 
 function setupComponentUpdateListener(
