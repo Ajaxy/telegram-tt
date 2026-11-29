@@ -36,7 +36,8 @@ $content-padding-bottom: 1rem;
   transform: scale(calc(1 - #{1 - $header-title-scale} * var(--hero-title-progress, 0)));
 }
 
-.heroTitleHidden {
+.heroTitleHidden,
+.withdrawHidden {
   opacity: 0;
 }
 
@@ -176,6 +177,23 @@ $content-padding-bottom: 1rem;
 
 .withdrawButton {
   margin-top: 1rem;
+}
+
+.withdrawLabel {
+  transition: opacity 0.15s ease;
+}
+
+.withdrawSpinner {
+  --spinner-size: 1.5rem;
+
+  position: absolute;
+  inset: 0;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  transition: opacity 0.15s ease;
 }
 
 .tonIconLogo {

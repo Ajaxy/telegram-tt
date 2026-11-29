@@ -31,6 +31,7 @@ import Icon from '../../common/icons/Icon';
 import SafeLink from '../../common/SafeLink';
 import Button from '../../ui/Button';
 import InfiniteScroll from '../../ui/InfiniteScroll';
+import Spinner from '../../ui/Spinner';
 import TabList, { type TabWithProperties } from '../../ui/TabList';
 import Transition from '../../ui/Transition';
 import ParticlesHeader from '../common/ParticlesHeader.tsx';
@@ -90,6 +91,7 @@ const StarsBalanceModal = ({
   const historyRef = useRef<HTMLDivElement>();
 
   const isOpen = Boolean(modal && (starsBalanceState || tonBalanceState));
+  const isWithdrawalChecking = Boolean(modal?.isWithdrawalChecking);
 
   const {
     originStarsPayment, originReaction, originGift, topup,
@@ -254,10 +256,14 @@ const StarsBalanceModal = ({
             <Button
               pill
               className={styles.withdrawButton}
-              isLoading={modal?.isWithdrawalChecking}
               onClick={handleWithdraw}
             >
-              {lang('GramEarningsWithdraw')}
+              <span className={buildClassName(styles.withdrawLabel, isWithdrawalChecking && styles.withdrawHidden)}>
+                {lang('GramEarningsWithdraw')}
+              </span>
+              <div className={buildClassName(styles.withdrawSpinner, !isWithdrawalChecking && styles.withdrawHidden)}>
+                <Spinner color="white" />
+              </div>
             </Button>
           )}
         </Island>
