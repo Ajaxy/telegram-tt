@@ -65,6 +65,7 @@ export function useThrottleForHeavyAnimation<T extends AnyToVoidFunction>(afterH
     }
 
     const wrappedCallback = () => {
+      endCallbacks.removeCallback(wrappedCallback);
       pendingCallRef.current = undefined;
       fnMemo(...args);
     };

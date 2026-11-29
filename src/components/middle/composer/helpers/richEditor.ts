@@ -32,6 +32,7 @@ import {
 } from '@tiptap/pm/state';
 import type { DecorationSet, EditorView } from '@tiptap/pm/view';
 import StarterKitExtension from '@tiptap/starter-kit';
+import { Marked, type marked } from 'marked';
 import type { ElementRef } from '../../../../lib/teact/teact';
 
 import type { CustomEmojiNodeOptions } from '../../../../util/tiptap/extensions/customEmoji';
@@ -296,7 +297,9 @@ function buildRichEditorExtensions(
     ...buildRichEditorSchemaExtensions(
       getIsRichInputExpanded, customEmojiOptions, onMediaEdit, onMediaFiles, onDateClick,
     ),
-    RichEditorMarkdown,
+    // `marked.use` on the shared instance keeps every editor's tokenizers, so each editor gets its own instance.
+    // Tiptap types the option as the `marked` function, but only uses members that a `Marked` instance has.
+    RichEditorMarkdown.configure({ marked: new Marked() as unknown as typeof marked }),
     RichEditorReverseMarkdown,
     RichEditorHistory,
     RichEditorTextReplacements,
