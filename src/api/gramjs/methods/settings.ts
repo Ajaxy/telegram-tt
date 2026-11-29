@@ -283,12 +283,14 @@ export async function uploadWallpaper(file: File) {
 
 export async function fetchBlockedUsers({
   isOnlyStories,
+  offset = DEFAULT_PRIMITIVES.INT,
 }: {
   isOnlyStories?: true;
+  offset?: number;
 }) {
   const result = await invokeRequest(new GramJs.contacts.GetBlocked({
     myStoriesFrom: isOnlyStories,
-    offset: DEFAULT_PRIMITIVES.INT,
+    offset,
     limit: BLOCKED_LIST_LIMIT,
   }));
   if (!result) {

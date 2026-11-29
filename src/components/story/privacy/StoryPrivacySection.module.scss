@@ -1,0 +1,139 @@
+.list {
+  display: flex;
+  flex-direction: column;
+}
+
+.option {
+  position: relative;
+
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+
+  margin-bottom: 0;
+  padding: 0.4375rem 0 0.4375rem 3.5rem;
+  border-radius: var(--border-radius-default);
+
+  &::before,
+  &::after {
+    content: "";
+
+    position: absolute;
+    top: 50%;
+    left: 1rem;
+    transform: translateY(-50%);
+
+    display: block;
+
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  &::before {
+    border: 2px solid var(--color-borders-input);
+    border-radius: 50%;
+
+    opacity: 1;
+    background-color: var(--color-background);
+
+    transition: border-color 0.1s ease, opacity 0.1s ease;
+  }
+
+  &::after {
+    left: 1.3125rem;
+
+    width: 0.625rem;
+    height: 0.625rem;
+    border-radius: 50%;
+
+    opacity: 0;
+    background: var(--color-primary);
+
+    transition: opacity 0.1s ease;
+  }
+
+  &.checked {
+    &::before {
+      border-color: var(--color-primary);
+    }
+
+    &::after {
+      opacity: 1;
+    }
+  }
+
+  @media (hover: hover) {
+    &:hover,
+    &:focus {
+      background-color: var(--color-chat-hover);
+    }
+  }
+}
+
+.input {
+  position: absolute;
+  z-index: -1;
+  top: -1rem;
+
+  width: 1px;
+  height: 1px;
+
+  opacity: 0;
+}
+
+.icon {
+  display: flex;
+  flex: 0 0 2.625rem;
+  align-items: center;
+  justify-content: center;
+
+  width: 2.625rem;
+  height: 2.625rem;
+  margin-inline-end: 1rem;
+  border-radius: 50%;
+
+  font-size: 1.5rem;
+  color: #fff;
+
+  background: linear-gradient(180deg, var(--color-from) 0%, var(--color-to) 100%);
+
+  > :global(.icon-group-filled) {
+    font-size: 1.25rem;
+  }
+}
+
+.action {
+  cursor: var(--custom-cursor, pointer);
+
+  overflow: hidden;
+
+  width: 100%;
+
+  color: #8774E1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  opacity: 0.8;
+
+  transition: opacity 200ms;
+
+  > :global(.icon) {
+    font-size: 0.875rem;
+    line-height: 1;
+    vertical-align: -0.0625rem;
+  }
+
+  @media (hover: hover) {
+    &:hover,
+    &:active {
+      opacity: 1;
+    }
+  }
+}
+
+.optionContent {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}

@@ -1,3 +1,4 @@
+import type { ApiChat } from './chats';
 import type {
   ApiAudio,
   ApiDocument,
@@ -192,6 +193,31 @@ export type ApiMediaAreaUniqueGift = {
 
 export type ApiMediaArea = ApiMediaAreaVenue | ApiMediaAreaGeoPoint | ApiMediaAreaSuggestedReaction
   | ApiMediaAreaChannelPost | ApiMediaAreaUrl | ApiMediaAreaWeather | ApiMediaAreaUniqueGift;
+
+// Moves area coordinates, in percent of the frame, along with the media
+export type ApiMediaAreaTransform = {
+  matrix: [number, number, number, number, number, number];
+  scale: number;
+  rotation: number;
+  isMirrored?: boolean;
+};
+
+export type ApiInputStoryMediaArea = ApiMediaAreaSuggestedReaction | ApiMediaAreaUrl | ApiMediaAreaWeather
+  | (Omit<ApiMediaAreaChannelPost, 'channelId'> & { channel: Pick<ApiChat, 'id' | 'accessHash'> });
+
+export type ApiStoryPostingCheck = {
+  type: 'allowed';
+} | {
+  type: 'premiumRequired' | 'boostsRequired' | 'countLimit' | 'liveAlready';
+} | {
+  type: 'weeklyLimit' | 'monthlyLimit';
+  until?: number;
+} | {
+  type: 'error';
+  error?: string;
+};
+
+export type ApiStoryPostingRefusal = Exclude<ApiStoryPostingCheck, { type: 'allowed' }>;
 
 export type ApiStoryAlbum = {
   albumId: number;

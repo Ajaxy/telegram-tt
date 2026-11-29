@@ -1,0 +1,34 @@
+.trigger {
+  position: relative;
+  flex-shrink: 0;
+  color: var(--color-white);
+}
+
+.ring {
+  position: absolute;
+  inset: 0;
+
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: auto;
+
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 2;
+}
+
+.hours {
+  font-size: 0.6875rem;
+  font-weight: var(--font-weight-semibold);
+
+  /* stylelint-disable-next-line plugin/use-baseline */
+  text-box: trim-both cap alphabetic;
+}
+
+.hint {
+  max-width: 13rem;
+  padding: 0.5rem 1rem;
+  font-size: 0.875rem;
+  color: var(--color-text-secondary);
+}

@@ -89,6 +89,8 @@ type OwnProps = {
   storyGapPercent?: number;
   withStorySolid?: boolean;
   storyColors?: string[];
+  storyUploadProgress?: number;
+  isStoryUploadFailed?: boolean;
   forceFriendStorySolid?: boolean;
   forceUnreadStorySolid?: boolean;
   storyViewerOrigin?: StoryViewerOrigin;
@@ -124,6 +126,8 @@ const Avatar = ({
   storyGapPercent,
   withStorySolid,
   storyColors,
+  storyUploadProgress,
+  isStoryUploadFailed,
   forceFriendStorySolid,
   forceUnreadStorySolid,
   storyViewerOrigin,
@@ -157,6 +161,9 @@ const Avatar = ({
   const peerColorClass = peerColorKey !== undefined ? getPeerColorClass(peerColorKey) : undefined;
 
   const isStoryClickable = withStory && storyViewerMode !== 'disabled' && realPeer?.hasStories;
+  const isStoryUploading = storyUploadProgress !== undefined;
+  const hasStoryRing = realPeer?.hasStories || isStoryUploading;
+  const hasStoryCircle = withStory && realPeer && hasStoryRing;
 
   let imageHash: string | undefined;
   let videoHash: string | undefined;
@@ -318,7 +325,7 @@ const Avatar = ({
 
   const isRoundedRect = (isCustomPeer && peer.isAvatarSquare)
     || isCommunity
-    || (isForum && !forceRound && !((withStory || withStorySolid) && realPeer?.hasStories));
+    || (isForum && !forceRound && !((withStory || withStorySolid) && hasStoryRing));
   const isPremiumGradient = isCustomPeer && peer.withPremiumGradient;
   const customColor = isCustomPeer && peer.customPeerAvatarColor;
 
@@ -337,10 +344,12 @@ const Avatar = ({
     isCommunity && 'community',
     asMessageBubble && 'message-bubble',
     (photo || webPhoto) && styles.forceFit,
-    ((withStory && realPeer?.hasStories) || forPremiumPromo) && 'with-story-circle',
-    withStorySolid && realPeer?.hasStories && 'with-story-solid',
+    (hasStoryCircle || forPremiumPromo) && 'with-story-circle',
+    withStorySolid && hasStoryRing && 'with-story-solid',
     withStorySolid && forceFriendStorySolid && 'close-friend',
-    withStorySolid && (realPeer?.hasUnreadStories || forceUnreadStorySolid) && 'has-unread-story',
+    withStorySolid && (realPeer?.hasUnreadStories || forceUnreadStorySolid || isStoryUploading) && 'has-unread-story',
+    isStoryUploading && 'story-uploading',
+    isStoryUploadFailed && 'story-upload-failed',
     (onClick || isStoryClickable) && 'interactive',
     (!isSavedMessages && !imgUrl) && 'no-photo',
   );
@@ -348,6 +357,7 @@ const Avatar = ({
   const fullStyle = buildStyle(
     `--_size: ${pxSize}px;`,
     customColor && `--color-user: ${customColor}`,
+    isStoryUploading && `--_upload-progress: ${isStoryUploadFailed ? 1 : storyUploadProgress}`,
     style,
   );
 
@@ -389,13 +399,15 @@ const Avatar = ({
           ? <span className="letters">{renderText(content, [isBig ? 'hq_emoji' : 'emoji'])}</span>
           : content}
       </div>
-      {withStory && realPeer?.hasStories && (
+      {hasStoryCircle && (
         <AvatarStoryCircle
           peerId={realPeer.id}
           size={pxSize}
           withExtraGap={withStoryGap}
           extraGapPercent={storyGapPercent}
           colors={storyColors}
+          isUploading={isStoryUploading}
+          isUploadFailed={isStoryUploadFailed}
           style={storyCircleStyle}
         />
       )}

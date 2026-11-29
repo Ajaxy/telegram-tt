@@ -1,8 +1,10 @@
 import { memo, useMemo, useState } from '../../../lib/teact/teact';
 
+import type { ApiUser } from '../../../api/types';
+
 import { filterPeersByQuery } from '../../../global/helpers/peers';
-import { unique } from '../../../util/iteratees';
 import { MEMO_EMPTY_ARRAY } from '../../../util/memo';
+import { buildPrivacyListIds } from '../helpers/privacyListIds';
 
 import useLang from '../../../hooks/useLang';
 
@@ -11,7 +13,7 @@ import PeerPicker from '../../common/pickers/PeerPicker';
 interface OwnProps {
   id: string;
   contactListIds?: string[];
-  currentUserId: string;
+  usersById: Record<string, ApiUser>;
   selectedIds?: string[];
   lockedIds?: string[];
   onSelect: (selectedIds: string[]) => void;
@@ -20,7 +22,7 @@ interface OwnProps {
 function AllowDenyList({
   id,
   contactListIds,
-  currentUserId,
+  usersById,
   selectedIds,
   lockedIds,
   onSelect,
@@ -28,10 +30,11 @@ function AllowDenyList({
   const lang = useLang();
 
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [initialSelectedIds] = useState(selectedIds);
   const displayedIds = useMemo(() => {
-    const contactIds = (contactListIds || []).filter((userId) => userId !== currentUserId);
-    return unique(filterPeersByQuery({ ids: [...selectedIds || [], ...contactIds], query: searchQuery, type: 'user' }));
-  }, [contactListIds, currentUserId, searchQuery, selectedIds]);
+    const ids = buildPrivacyListIds(lang, usersById, contactListIds, initialSelectedIds);
+    return filterPeersByQuery({ ids, query: searchQuery, type: 'user' });
+  }, [lang, usersById, contactListIds, initialSelectedIds, searchQuery]);
 
   return (
     <PeerPicker
@@ -43,6 +46,7 @@ function AllowDenyList({
       filterPlaceholder={lang('Search')}
       searchInputId={`${id}-picker-search`}
       isSearchable
+      withIslands
       withDefaultPadding
       forceShowSelf
       onSelectedIdsChange={onSelect}

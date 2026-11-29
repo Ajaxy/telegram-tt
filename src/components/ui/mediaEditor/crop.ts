@@ -7,10 +7,17 @@ export function getTotalRotation(state: CropState): number {
   return state.rotation - state.quarterTurns * 90;
 }
 
-// Maps source pixels to the output frame, whose origin is the top left corner of the crop
-export function getFrameMatrix(crop: CropState, sourceSize: Size) {
+export function getRotationZoom(crop: CropState, sourceSize: Size, hasBackground?: boolean) {
+  if (hasBackground) return 1;
+
   const { width: effW, height: effH } = getEffectiveDimensions(sourceSize.width, sourceSize.height, crop.quarterTurns);
-  const zoom = computeRotationZoom(effW, effH, crop.rotation);
+  return computeRotationZoom(effW, effH, crop.rotation);
+}
+
+// Maps source pixels to the output frame, whose origin is the top left corner of the crop
+export function getFrameMatrix(crop: CropState, sourceSize: Size, hasBackground?: boolean) {
+  const { width: effW, height: effH } = getEffectiveDimensions(sourceSize.width, sourceSize.height, crop.quarterTurns);
+  const zoom = getRotationZoom(crop, sourceSize, hasBackground);
 
   return new DOMMatrix()
     .translate(effW / 2 - crop.cropperX, effH / 2 - crop.cropperY)

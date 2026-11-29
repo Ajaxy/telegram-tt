@@ -1,0 +1,29 @@
+@use "../../../../styles/mixins";
+
+.root {
+  --base-height: var(--composer-main-button-height);
+  --color-placeholders: #707478;
+
+  @include mixins.composer-pill;
+
+  position: relative;
+
+  display: flex;
+  flex-shrink: 0;
+  gap: var(--composer-row-gap);
+  align-items: flex-end;
+
+  width: 25rem;
+  max-width: 100%;
+}
+
+.emojiMenu :global(.bubble) {
+  width: calc(var(--symbol-menu-width) + var(--scrollbar-width));
+  max-width: 100%;
+  height: var(--symbol-menu-height);
+  padding: 0;
+
+  :global(.StickerButton.custom-emoji), :global(.sticker-set-cover) {
+    color: var(--color-text);
+  }
+}

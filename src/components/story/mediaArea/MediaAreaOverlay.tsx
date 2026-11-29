@@ -158,8 +158,7 @@ function prepareStyle(mediaArea: ApiMediaArea, mediaWidth?: number) {
 
   if (mediaWidth && radius && mediaWidth > 0) {
     const pixelWidth = (mediaWidth * (width / PERCENTAGE_BASE));
-    const pixelHeight = (mediaWidth * (height / PERCENTAGE_BASE));
-    pixelRadius = `${Math.min(pixelWidth, pixelHeight) * (radius / PERCENTAGE_BASE)}px`;
+    pixelRadius = `${pixelWidth * (radius / PERCENTAGE_BASE)}px`;
   }
 
   return buildStyle(

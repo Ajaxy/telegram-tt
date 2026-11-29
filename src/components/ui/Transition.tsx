@@ -275,8 +275,9 @@ function Transition({
     toggleExtraClass(container, `Transition-${name}Backwards`, isBackwards);
 
     function onAnimationEnd() {
-      const activeElement = container.querySelector<HTMLDivElement>(`.${CLASSES.active}`);
-      const { clientHeight } = activeElement || {};
+      const activeNode = childNodes[activeIndex];
+      const activeElement = activeNode instanceof HTMLElement ? activeNode : undefined;
+      const clientHeight = activeElement?.clientHeight;
 
       requestMutation(() => {
         if (activeKey !== currentKeyRef.current) {
@@ -296,11 +297,9 @@ function Transition({
           }
         });
 
-        if (shouldRestoreHeight) {
-          if (activeElement) {
-            setExtraStyles(activeElement, { height: 'auto' });
-            setExtraStyles(container, { height: `${clientHeight}px` });
-          }
+        if (shouldRestoreHeight && activeElement && clientHeight) {
+          setExtraStyles(activeElement, { height: 'auto' });
+          setExtraStyles(container, { height: `${clientHeight}px` });
         }
 
         onStop?.();

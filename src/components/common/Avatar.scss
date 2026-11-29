@@ -1,3 +1,15 @@
+@property --_upload-sweep {
+  inherits: false;
+  initial-value: 0deg;
+  syntax: "<angle>";
+}
+
+@property --_upload-rotation {
+  inherits: false;
+  initial-value: 0deg;
+  syntax: "<angle>";
+}
+
 .Avatar {
   --premium-gradient: linear-gradient(88.39deg, #6C93FF -2.56%, #976FFF 51.27%, #DF69D1 107.39%);
   --radius: 50%;
@@ -81,6 +93,8 @@
     margin: 0.1875rem;
 
     &::before {
+      --_upload-sweep: 1turn;
+
       content: "";
 
       position: absolute;
@@ -131,6 +145,31 @@
         var(--color-avatar-story-friend-unread-from) -1.61%,
         var(--color-avatar-story-friend-unread-to) 97.44%,
       );
+  }
+
+  > .story-circle {
+    --_upload-sweep: 1turn;
+  }
+
+  &.story-uploading > .story-circle,
+  &.story-uploading.with-story-solid::before {
+    --_upload-sweep: max(calc(var(--_upload-progress) * 1turn), 4deg);
+
+    mask-image:
+      var(--_story-ring-mask, linear-gradient(#000, #000)),
+      conic-gradient(from var(--_upload-rotation), #000 var(--_upload-sweep), transparent 0);
+    mask-composite: intersect;
+    transition: --_upload-sweep 300ms ease-out;
+    animation: story-upload-rotation 3s linear infinite;
+  }
+
+  &.story-upload-failed > .story-circle,
+  &.story-upload-failed.with-story-solid::before {
+    animation-play-state: paused;
+  }
+
+  &.story-upload-failed.with-story-solid::before {
+    background: var(--color-error);
   }
 
   .poster {
@@ -207,5 +246,11 @@
     mask-repeat: no-repeat;
     mask-position: center;
     mask-size: 100%;
+  }
+}
+
+@keyframes story-upload-rotation {
+  to {
+    --_upload-rotation: 1turn;
   }
 }

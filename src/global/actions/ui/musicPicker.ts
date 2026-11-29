@@ -9,7 +9,7 @@ import { selectDraft } from '../../selectors/threads';
 
 addActionHandler('openMusicPicker', (global, actions, payload): ActionReturnType => {
   const {
-    chatId, threadId = MAIN_THREAD_ID, messageListType, shouldInsertToRichInput, tabId = getCurrentTabId(),
+    chatId, threadId = MAIN_THREAD_ID, messageListType, shouldInsertToRichInput, isForStory, tabId = getCurrentTabId(),
   } = payload;
   const replyInfo = selectDraft(global, chatId, threadId)?.replyInfo;
   if (replyInfo?.type === 'ephemeral') return undefined;
@@ -20,6 +20,7 @@ addActionHandler('openMusicPicker', (global, actions, payload): ActionReturnType
       threadId,
       messageListType,
       shouldInsertToRichInput,
+      isForStory,
     },
   }, tabId);
 });

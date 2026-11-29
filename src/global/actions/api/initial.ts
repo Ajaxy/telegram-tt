@@ -36,6 +36,8 @@ import {
   loadStoredSession,
   storeSession,
 } from '../../../util/sessions';
+import { clearPlaintextStoryRecords, clearStoryRecords } from '../../../util/storyDrafts';
+import { cancelAllStoryUploads } from '../../../util/storyUploadQueue';
 import { clearWallpaperBlobs } from '../../../util/wallpaper/storage';
 import { interruptWebLogin, rejectWebLogin, resolveWebLogin } from '../../../util/webLogin';
 import { webLoginHandoffPromise } from '../../../util/webLoginHandoff';
@@ -267,6 +269,7 @@ addActionHandler('requestChannelDifference', (global, actions, payload): ActionR
 });
 
 addActionHandler('reset', async (global, actions): Promise<void> => {
+  cancelAllStoryUploads();
   global = { ...global, messageWidgetStorage: {} };
   setGlobal(global);
   void cacheApi.clear(MEDIA_CACHE_NAME);
@@ -285,6 +288,7 @@ addActionHandler('reset', async (global, actions): Promise<void> => {
     await clearPasscodeStore();
     localStorage.removeItem(IS_SCREEN_LOCKED_CACHE_KEY);
     await clearWallpaperBlobs();
+    await clearPlaintextStoryRecords().catch(() => undefined);
   }
 
   updateAppBadge(0);
@@ -310,6 +314,7 @@ function resetStorage() {
     clearGlobalsVaultPromise,
     removeWalletVaultSecrets(ACCOUNT_SLOT),
     removeGlobalFromCache(),
+    clearStoryRecords(),
   ]).then(async () => {
     const hasAccounts = Boolean(Object.values(getAccountsInfo()).length);
     if (!hasAccounts) await removeSharedStateFromCache();
@@ -362,6 +367,7 @@ addActionHandler('signOutAllAccounts', async (): Promise<void> => {
   try {
     localStorage.clear();
     await MAIN_IDB_STORE.clear();
+    await clearPlaintextStoryRecords();
     if ('caches' in window) {
       const cacheKeys = await caches.keys();
       await Promise.all(cacheKeys.map((key) => caches.delete(key)));

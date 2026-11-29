@@ -130,6 +130,12 @@ import type {
   Size,
   StarGiftInfo,
   StarsTransactionType,
+  StoryPublisherDraft,
+  StoryPublisherEdit,
+  StoryPublisherRepost,
+  StoryPublisherSource,
+  StoryPublisherStep,
+  StoryPublishSettings,
   StoryViewerOrigin,
   ThemeKey,
   ThreadId,
@@ -137,7 +143,7 @@ import type {
   WebPageMediaSize,
 } from '../../types';
 import type { BrowserModalStateType, BrowserTab } from '../../types/browser';
-import type { MediaEditorSettings } from '../../types/mediaEditor';
+import type { MediaEditorSettings, MediaEditorStoryResult, StoryWidget } from '../../types/mediaEditor';
 import type { ClipboardTextFormat, MessageCopyRequest } from '../../types/messageCopy';
 import type { WebApp, WebAppMediaKind, WebAppOutboundEvent } from '../../types/webapp';
 import type { KeyboardShortcutId } from '../../util/keyboardShortcuts/registry';
@@ -368,6 +374,8 @@ export interface ActionPayloads {
   };
   saveCloseFriends: {
     userIds: string[];
+    onSuccess?: NoneToVoidFunction;
+    onError?: NoneToVoidFunction;
   };
   markBotVerificationInfoShown: {
     peerId: string;
@@ -2099,6 +2107,10 @@ export interface ActionPayloads {
   } & WithTabId;
   openPreviousStory: WithTabId | undefined;
   openNextStory: WithTabId | undefined;
+  removeStoryFromViewer: {
+    peerId: string;
+    storyId: number;
+  } & WithTabId;
   setStoryViewerMuted: {
     isMuted: boolean;
   } & WithTabId;
@@ -2180,6 +2192,79 @@ export interface ActionPayloads {
     offsetId?: number;
   };
   resetSelectedStoryAlbum: WithTabId | undefined;
+  checkCanPostStory: {
+    peerId: string;
+    force?: true;
+  } & WithTabId;
+  openStoryPublisher: {
+    peerId: string;
+    source?: StoryPublisherSource;
+    edit?: StoryPublisherEdit;
+    draft?: StoryPublisherDraft;
+    repost?: StoryPublisherRepost;
+    caption?: ApiFormattedText;
+    widget?: StoryWidget;
+    music?: ApiAudio;
+    loadingId?: string;
+  } & WithTabId;
+  openMessageStoryPublisher: {
+    chatId: string;
+    messageId: number;
+  } & WithTabId;
+  shareStoryFromWebApp: {
+    mediaUrl: string;
+    text?: string;
+    widgetLink?: { url: string; name?: string };
+  } & WithTabId;
+  repostStory: {
+    settings: StoryPublishSettings;
+  } & WithTabId;
+  openStoryDrafts: WithTabId | undefined;
+  closeStoryDrafts: WithTabId | undefined;
+  openStoryDraft: {
+    id: string;
+  } & WithTabId;
+  openStoryEditor: {
+    peerId: string;
+    storyId: number;
+  } & WithTabId;
+  editStory: {
+    result: MediaEditorStoryResult;
+  } & WithTabId;
+  setStoryPublisherStep: {
+    step: StoryPublisherStep;
+  } & WithTabId;
+  setStoryPublisherMusic: {
+    music?: ApiAudio;
+  } & WithTabId;
+  setStoryPublisherSource: {
+    source: StoryPublisherSource;
+    loadingId: string;
+  } & WithTabId;
+  closeStoryPublisher: {
+    shouldKeepSource?: true;
+  } & WithTabId | undefined;
+  postStory: {
+    result: MediaEditorStoryResult;
+    settings: StoryPublishSettings;
+  } & WithTabId;
+  retryStoryUpload: {
+    id: string;
+  } & WithTabId;
+  removeStoryUpload: {
+    id: string;
+  } & WithTabId;
+  loadStoriesBlocklist: undefined;
+  loadChatsToPostStories: undefined;
+  createStoryAlbum: {
+    peerId: string;
+    title: string;
+    onSuccess?: (albumId: number) => void;
+    onError?: NoneToVoidFunction;
+  };
+  saveStoriesBlocklist: {
+    userIds: string[];
+  };
 
   openBoostModal: {
     chatId: string;
@@ -2905,6 +2990,7 @@ export interface ActionPayloads {
     threadId?: ThreadId;
     messageListType: MessageListType;
     shouldInsertToRichInput?: boolean;
+    isForStory?: true;
   } & WithTabId;
   closeMusicPicker: WithTabId | undefined;
   loadMusicPickerShared: WithTabId | undefined;

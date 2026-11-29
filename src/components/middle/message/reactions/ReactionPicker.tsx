@@ -1,5 +1,5 @@
 import { memo, useMemo, useRef } from '../../../../lib/teact/teact';
-import { getActions, getGlobal, withGlobal } from '../../../../global';
+import { getActions, withGlobal } from '../../../../global';
 
 import type {
   ApiAvailableEffect,
@@ -29,6 +29,7 @@ import buildClassName from '../../../../util/buildClassName';
 import { isUserId } from '../../../../util/entities/ids';
 import parseHtmlAsFormattedText from '../../../../util/text/parseHtmlAsFormattedText';
 import { REM } from '../../../common/helpers/mediaDimensions';
+import { resolvePickedStoryReaction } from '../../../story/helpers/storyReactions';
 import { buildCustomEmojiHtml } from '../../composer/helpers/customEmoji';
 
 import { getIsMobile } from '../../../../hooks/useAppLayout';
@@ -79,7 +80,7 @@ const ReactionPicker = ({
   availableEffectById,
 }: OwnProps & StateProps) => {
   const {
-    toggleReaction, closeReactionPicker, sendMessage, showNotification, sendStoryReaction, saveEffectInDraft,
+    toggleReaction, closeReactionPicker, sendMessage, sendStoryReaction, saveEffectInDraft,
     requestEffectInComposer, addLocalPaidReaction, openPaidReactionModal,
   } = getActions();
 
@@ -158,28 +159,13 @@ const ReactionPicker = ({
   const handleStoryReactionSelect = useLastCallback((item: ApiReactionWithPaid | ApiSticker) => {
     if ('type' in item && item.type === 'paid') return; // Not supported for stories
 
-    const reaction = 'id' in item ? { type: 'custom', documentId: item.id } as const : item;
-
-    const sticker = 'type' in item && item.type === 'custom' ? getGlobal().customEmojis.byId[item.documentId]
-      : 'id' in item ? item : undefined;
-
-    if (sticker && !sticker.isFree && !isCurrentUserPremium) {
-      showNotification({
-        message: {
-          key: 'UnlockPremiumEmojiHint',
-          options: { withNodes: true, withMarkdown: true, renderTextFilters: ['br', 'links'] },
-        },
-        action: {
-          action: 'openPremiumModal',
-          payload: { initialSection: 'animated_emoji' },
-        },
-        actionText: { key: 'PremiumMore' },
-      });
-
+    const pickedReaction = resolvePickedStoryReaction(item, isCurrentUserPremium);
+    if (!pickedReaction) {
       closeReactionPicker();
-
       return;
     }
+
+    const { reaction, sticker } = pickedReaction;
 
     if (!sendAsMessage) {
       sendStoryReaction({
@@ -199,7 +185,12 @@ const ReactionPicker = ({
     if ('type' in item && item.type === 'emoji') {
       text = item.emoticon;
     } else {
-      const customEmojiMessage = parseHtmlAsFormattedText(buildCustomEmojiHtml(sticker!));
+      if (!sticker) {
+        closeReactionPicker();
+        return;
+      }
+
+      const customEmojiMessage = parseHtmlAsFormattedText(buildCustomEmojiHtml(sticker));
       text = customEmojiMessage.text;
       entities = customEmojiMessage.entities;
     }

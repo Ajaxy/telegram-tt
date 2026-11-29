@@ -132,18 +132,30 @@ export async function exportEditedMedia(
   }
 
   const params = { ...processing, doc, layerFrames };
-  const animationDuration = isAnimation ? getLayerFramesDuration(layerFrames) : undefined;
+  const { audio } = processing;
+  const animationDuration = !isAnimation ? undefined
+    : audio ? audio.end - audio.start : getLayerFramesDuration(layerFrames);
   const result = await (requestVideoProcessing(isAnimation ? {
     name: 'exportAnimation',
     args: [blob, { ...params, duration: animationDuration! }, progressCallback],
   } : {
     name: 'exportVideo',
-    args: [blob, { ...params, trim: doc.trim, isMuted: doc.isMuted }, progressCallback],
+    args: [blob, {
+      ...params, trim: doc.trim, isMuted: doc.isMuted, volume: doc.volume,
+    }, progressCallback],
   }) as Promise<Omit<ExportedMedia, 'duration'> | undefined>).finally(() => {
     closeLayerFrames(layerFrames);
   });
 
-  return result && { ...result, duration: animationDuration };
+  if (!result || !audio) return result && { ...result, duration: animationDuration };
+
+  const { blob: musicFile, ...fragment } = audio;
+  const withMusic = await requestVideoProcessing({
+    name: 'addMusic',
+    args: [result.blob, { musicFile, ...fragment, volume: doc.musicVolume }, progressCallback],
+  }) as { blob: Blob } | undefined;
+
+  return withMusic && { ...result, ...withMusic, duration: animationDuration };
 }
 
 function handleBeforeUnload(e: BeforeUnloadEvent) {

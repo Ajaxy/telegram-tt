@@ -1,91 +1,104 @@
-import {
-  memo, useCallback, useMemo, useState,
-} from '../../../lib/teact/teact';
+import { memo, useMemo, useState } from '../../../lib/teact/teact';
 import { getActions } from '../../../global';
 
 import type { ApiUser } from '../../../api/types';
 
 import { filterPeersByQuery } from '../../../global/helpers/peers';
-import buildClassName from '../../../util/buildClassName';
-import { unique } from '../../../util/iteratees';
+import { buildPrivacyListIds } from '../helpers/privacyListIds';
 
 import useEffectWithPrevDeps from '../../../hooks/useEffectWithPrevDeps';
+import useFlag from '../../../hooks/useFlag';
 import useLang from '../../../hooks/useLang';
 import useLastCallback from '../../../hooks/useLastCallback';
 
 import PeerPicker from '../../common/pickers/PeerPicker';
-import FloatingActionButton from '../../ui/FloatingActionButton';
+import Button from '../../ui/Button';
 
-import styles from './CloseFriends.module.scss';
+import settingsStyles from '../StorySettings.module.scss';
 
 export type OwnProps = {
   isActive?: boolean;
-  currentUserId: string;
   usersById: Record<string, ApiUser>;
   contactListIds?: string[];
   onClose: NoneToVoidFunction;
 };
 
 function CloseFriends({
-  isActive, contactListIds, usersById, currentUserId, onClose,
+  isActive, contactListIds, usersById, onClose,
 }: OwnProps) {
   const { saveCloseFriends } = getActions();
 
   const lang = useLang();
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [isSubmitShown, setIsSubmitShown] = useState<boolean>(false);
+  const [hasChanges, setHasChanges] = useState(false);
   const [newSelectedContactIds, setNewSelectedContactIds] = useState<string[]>([]);
+  const [isSaving, markSaving, unmarkSaving] = useFlag();
 
   const closeFriendIds = useMemo(() => {
     return (contactListIds || []).filter((userId) => usersById[userId]?.isCloseFriend);
   }, [contactListIds, usersById]);
 
+  const [initialCloseFriendIds, setInitialCloseFriendIds] = useState(closeFriendIds);
   const displayedIds = useMemo(() => {
-    const contactIds = (contactListIds || []).filter((id) => id !== currentUserId);
-    return unique(filterPeersByQuery({ ids: [...closeFriendIds, ...contactIds], query: searchQuery, type: 'user' }));
-  }, [closeFriendIds, contactListIds, currentUserId, searchQuery]);
+    const ids = buildPrivacyListIds(lang, usersById, contactListIds, initialCloseFriendIds);
+    return filterPeersByQuery({ ids, query: searchQuery, type: 'user' });
+  }, [lang, usersById, contactListIds, initialCloseFriendIds, searchQuery]);
 
   useEffectWithPrevDeps(([prevIsActive]) => {
     if (!prevIsActive && isActive) {
-      setIsSubmitShown(false);
+      setHasChanges(false);
       setNewSelectedContactIds(closeFriendIds);
+      setInitialCloseFriendIds(closeFriendIds);
     }
   }, [isActive, closeFriendIds]);
 
-  const handleSelectedContactIdsChange = useCallback((value: string[]) => {
+  const handleSelectedContactIdsChange = useLastCallback((value: string[]) => {
+    if (isSaving) return;
+
     setNewSelectedContactIds(value);
-    setIsSubmitShown(true);
-  }, []);
+    setHasChanges(true);
+  });
+
+  const handleSaved = useLastCallback(() => {
+    unmarkSaving();
+    if (isActive) onClose();
+  });
 
   const handleSubmit = useLastCallback(() => {
-    saveCloseFriends({ userIds: newSelectedContactIds });
-    onClose();
+    if (isSaving) return;
+
+    if (!hasChanges) {
+      onClose();
+      return;
+    }
+
+    markSaving();
+    saveCloseFriends({ userIds: newSelectedContactIds, onSuccess: handleSaved, onError: unmarkSaving });
   });
 
   return (
     <>
-      <PeerPicker
-        itemIds={displayedIds || []}
-        selectedIds={newSelectedContactIds}
-        filterValue={searchQuery}
-        filterPlaceholder={lang('Search')}
-        searchInputId="close-friends-picker-search"
-        isSearchable
-        withDefaultPadding
-        onSelectedIdsChange={handleSelectedContactIdsChange}
-        onFilterChange={setSearchQuery}
-        allowMultiple
-        withStatus
-        itemInputType="checkbox"
-      />
-
-      <div className={buildClassName(styles.buttonHolder, isSubmitShown && styles.active)}>
-        <FloatingActionButton
-          isShown={isSubmitShown}
-          onClick={handleSubmit}
-          ariaLabel={lang('Save')}
-          iconName="check"
+      <div className={settingsStyles.listScreenList}>
+        <PeerPicker
+          itemIds={displayedIds}
+          selectedIds={newSelectedContactIds}
+          filterValue={searchQuery}
+          filterPlaceholder={lang('Search')}
+          searchInputId="close-friends-picker-search"
+          isSearchable
+          withIslands
+          withDefaultPadding
+          onSelectedIdsChange={handleSelectedContactIdsChange}
+          onFilterChange={setSearchQuery}
+          allowMultiple
+          withStatus
+          itemInputType="checkbox"
         />
+      </div>
+      <div className={settingsStyles.submit}>
+        <Button className={settingsStyles.submitButton} isLoading={isSaving} onClick={handleSubmit}>
+          {lang('Save')}
+        </Button>
       </div>
     </>
   );

@@ -121,6 +121,8 @@ import type {
   ShippingOption,
   ShuffleState,
   StarGiftInfo,
+  StoryPublisherState,
+  StoryUpload,
   StoryViewerOrigin,
   TabThread,
   ThreadId,
@@ -456,6 +458,10 @@ export type TabState = {
       storyIdsByPeerId: Record<string, number[]>;
     };
   };
+  storyPublisher?: StoryPublisherState;
+  storyUploads?: StoryUpload[];
+  isStoryDraftsOpen?: true;
+
   storyStealthModal?: {
     targetPeerId: string;
   } | Record<string, never>;
@@ -681,6 +687,7 @@ export type TabState = {
     threadId: ThreadId;
     messageListType: MessageListType;
     shouldInsertToRichInput?: boolean;
+    isForStory?: true;
     shared?: MusicPickerSharedResults;
     global?: MusicPickerGlobalResults;
   };

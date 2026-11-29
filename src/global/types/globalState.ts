@@ -48,6 +48,7 @@ import type {
   ApiSticker,
   ApiStickerSet,
   ApiStoryAlbum,
+  ApiStoryPostingCheck,
   ApiTimezone,
   ApiTonAmount,
   ApiTonConnectSession,
@@ -87,6 +88,7 @@ import type {
   StarGiftCategory,
   StarsSubscriptions,
   StarsTransactionHistory,
+  StoryPostSettings,
   TextSummary,
   Thread,
   ThreadId,
@@ -325,6 +327,9 @@ export type GlobalState = {
     };
     stealthMode: ApiStealthMode;
     albumsByPeerId: Record<string, ApiStoryAlbum[]>;
+    postingCheckByPeerId?: Record<string, { check: ApiStoryPostingCheck; date: number }>;
+    blockedIds?: string[];
+    chatsToPostIds?: string[];
   };
 
   groupCalls: {
@@ -511,6 +516,7 @@ export type GlobalState = {
     botVerificationShownPeerIds: string[];
     accountDaysTtl: number;
     passkeys?: ApiPasskey[];
+    storyPostSettings?: StoryPostSettings;
   };
 
   transcriptions: Record<string, ApiTranscription>;

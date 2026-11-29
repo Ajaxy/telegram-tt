@@ -3376,6 +3376,71 @@ export interface LangPair {
   'StoryRepliesLockedButton': undefined;
   'StorySave': undefined;
   'StoryStatistics': undefined;
+  'StoryBoostsRequired': undefined;
+  'StoryLiveAlready': undefined;
+  'StoryUploadFailed': undefined;
+  'StoryNewTitle': undefined;
+  'StoryPosted': undefined;
+  'StoryPost': undefined;
+  'StoryAdd': undefined;
+  'StoryUploadRetry': undefined;
+  'StoryCanceledMaybePosted': undefined;
+  'StoryMaybePosted': undefined;
+  'StoryInvalidFile': undefined;
+  'StoryVideoUnsupported': undefined;
+  'StoryBlocklistEmptyLink': undefined;
+  'StoryBlocklistTitle': undefined;
+  'StoryMentionHiddenTitle': undefined;
+  'StoryMentionHiddenProceed': undefined;
+  'StoryPostAs': undefined;
+  'StoryPeriodHint': undefined;
+  'StoryEntitiesPremium': undefined;
+  'StoryEdit': undefined;
+  'StoryEdited': undefined;
+  'StoryEditPrivacy': undefined;
+  'StorySaveDraft': undefined;
+  'StoryKeepDraft': undefined;
+  'StoryDeleteDraft': undefined;
+  'StoryDraftSaved': undefined;
+  'StoryDraftFailed': undefined;
+  'StoryDraftLost': undefined;
+  'StoryDrafts': undefined;
+  'StoryDraftsEmpty': undefined;
+  'StoryDraftsMenu': undefined;
+  'StorySaveFile': undefined;
+  'StorySaveFileDone': undefined;
+  'StorySaveFileFailed': undefined;
+  'StoryPreparingVideo': undefined;
+  'StoryRepost': undefined;
+  'StoryRepostToStory': undefined;
+  'StoryAlbumsAll': undefined;
+  'StoryNewAlbum': undefined;
+  'StoryNewAlbumTitle': undefined;
+  'StoryNewAlbumText': undefined;
+  'StoryNewAlbumPlaceholder': undefined;
+  'StoryNewAlbumCreate': undefined;
+  'StoryShareFailed': undefined;
+  'StoryEditLoadFailed': undefined;
+  'StoryWidgetLink': undefined;
+  'StoryWidgetLinkPlaceholder': undefined;
+  'StoryWidgetReaction': undefined;
+  'StoryWidgetWeather': undefined;
+  'StoryWidgetChangeReaction': undefined;
+  'StoryWidgetFlip': undefined;
+  'StoryWidgetOpaque': undefined;
+  'StoryWidgetSemiTransparent': undefined;
+  'StoryLinkPremium': undefined;
+  'StoryReactionsLimitPremium': undefined;
+  'StoryWeatherFailed': undefined;
+  'ShareYouLocationUnable': undefined;
+  'StoryMusicLoadFailed': undefined;
+  'StoryMusicUnsupported': undefined;
+  'StoryVolumeUnsupported': undefined;
+  'StoryKeepChannel': undefined;
+  'StoryKeepGroup': undefined;
+  'StoryPrivacyHeader': undefined;
+  'StoryAllowScreenshots': undefined;
+  'StoryFrameHint': undefined;
   'SuggestAnimatedEmoji': undefined;
   'SupportStatus': undefined;
   'TelegramPremiumUserGiftedPremiumDialogSubtitle': undefined;
@@ -5946,6 +6011,18 @@ export interface LangPairWithVariables<V = LangVariable> {
   'StoryYouMentionedTitle': {
     'user': V;
   };
+  'StoryUploadFailedWithReason': {
+    'error': V;
+  };
+  'StoryBlocklistEmpty': {
+    'link': V;
+  };
+  'StoryBlocklistCount': {
+    'link': V;
+  };
+  'StoryMentionHiddenText': {
+    'users': V;
+  };
   'TelegramPremiumUserGiftedPremiumOutboundDialogSubtitle': {
     'user': V;
   };
@@ -6029,6 +6106,24 @@ export interface LangPairPlural {
 export interface LangPairPluralWithVariables<V = LangVariable> {
   'UserTypingMany': {
     'user': V;
+    'count': V;
+  };
+  'LimitReachedStoriesExpiring': {
+    'count': V;
+  };
+  'LimitReachedStoriesExpiringFinal': {
+    'count': V;
+  };
+  'LimitReachedStoriesWeekly': {
+    'count': V;
+  };
+  'LimitReachedStoriesWeeklyFinal': {
+    'count': V;
+  };
+  'LimitReachedStoriesMonthly': {
+    'count': V;
+  };
+  'LimitReachedStoriesMonthlyFinal': {
     'count': V;
   };
   'Participants': {
@@ -6737,6 +6832,24 @@ export interface LangPairPluralWithVariables<V = LangVariable> {
   'StoryPrivacyOptionPeople': {
     'count': V;
   };
+  'StoryAlbumsCount': {
+    'count': V;
+  };
+  'StoryLinkLimit': {
+    'count': V;
+  };
+  'StoryReactionsLimit': {
+    'count': V;
+  };
+  'StoryPeriodPremium': {
+    'count': V;
+  };
+  'StoryKeepChannelInfo': {
+    'count': V;
+  };
+  'StoryKeepGroupInfo': {
+    'count': V;
+  };
   'UnlockPaidContent': {
     'count': V;
   };
@@ -6851,7 +6964,8 @@ export interface LangKeyGroups {
       | 'UserTypingSeveral'
       | 'ActionAddUsersManyYou'
       | 'ActionVideoInvitedManyYou'
-      | 'ComposerTitleForwardFrom';
+      | 'ComposerTitleForwardFrom'
+      | 'StoryMentionHiddenText';
     variables: 'users';
   };
   'eyes': {
@@ -7218,7 +7332,8 @@ export interface LangKeyGroups {
   };
   'error': {
     keys:
-      | 'ErrorUnexpectedMessage';
+      | 'ErrorUnexpectedMessage'
+      | 'StoryUploadFailedWithReason';
     variables: 'error';
   };
   'count': {
@@ -7443,6 +7558,8 @@ export interface LangKeyGroups {
       | 'AiMessageEditorDailyLimitReached'
       | 'WalletTermsNotice'
       | 'GiftPremiumFeaturesTerms'
+      | 'StoryBlocklistEmpty'
+      | 'StoryBlocklistCount'
       | 'CreditsSummaryOptionsAbout'
       | 'MiniAppsDisclaimerButton'
       | 'ReportSponsoredReportedLearn'
@@ -8342,6 +8459,12 @@ export interface LangPluralKeyGroups {
   };
   'count': {
     keys:
+      | 'LimitReachedStoriesExpiring'
+      | 'LimitReachedStoriesExpiringFinal'
+      | 'LimitReachedStoriesWeekly'
+      | 'LimitReachedStoriesWeeklyFinal'
+      | 'LimitReachedStoriesMonthly'
+      | 'LimitReachedStoriesMonthlyFinal'
       | 'Participants'
       | 'RequestPeerSelectLimit'
       | 'CreateBotLimitText'
@@ -8511,6 +8634,12 @@ export interface LangPluralKeyGroups {
       | 'StoryKeepInfo'
       | 'StoryPrivacyOptionExcludePeople'
       | 'StoryPrivacyOptionPeople'
+      | 'StoryAlbumsCount'
+      | 'StoryLinkLimit'
+      | 'StoryReactionsLimit'
+      | 'StoryPeriodPremium'
+      | 'StoryKeepChannelInfo'
+      | 'StoryKeepGroupInfo'
       | 'UnlockPaidContent'
       | 'UserRestrictionsCanDoUsers'
       | 'Views'

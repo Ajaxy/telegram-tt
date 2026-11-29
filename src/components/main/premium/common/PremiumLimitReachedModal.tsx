@@ -3,13 +3,15 @@ import { getActions, withGlobal } from '../../../../global';
 
 import type { ApiLimitTypeWithModal } from '../../../../api/types';
 import type { IconName } from '../../../../types/icons';
-import type { LangKey } from '../../../../types/language';
+import type { LangKey, PluralLangKeyWithVariables } from '../../../../types/language';
 import type { LangFn } from '../../../../util/localization';
 
 import { MAX_UPLOAD_FILEPART_SIZE } from '../../../../config';
 import { selectIsCurrentUserPremium, selectIsPremiumPurchaseBlocked } from '../../../../global/selectors';
+import { selectPremiumLimit } from '../../../../global/selectors/limits';
 import buildClassName from '../../../../util/buildClassName';
 import { formatFileSize } from '../../../../util/text/textFormat';
+import { DEFAULT_LIMITS } from '../../../../limits';
 import renderText from '../../../common/helpers/renderText';
 
 import useFlag from '../../../../hooks/useFlag';
@@ -21,6 +23,9 @@ import PremiumLimitsCompare from './PremiumLimitsCompare';
 
 import styles from './PremiumLimitReachedModal.module.scss';
 
+type StoryLimitType = 'storiesExpiring' | 'storiesWeekly' | 'storiesMonthly';
+type RegularLimitType = Exclude<ApiLimitTypeWithModal, StoryLimitType>;
+
 const LIMIT_DESCRIPTION = {
   dialogFiltersChats: 'LimitReachedChatInFolders',
   uploadMaxFileparts: 'LimitReachedFileSize',
@@ -31,7 +36,7 @@ const LIMIT_DESCRIPTION = {
   chatlistInvites: 'LimitReachedFolderLinks',
   chatlistJoined: 'LimitReachedSharedFolders',
   savedDialogsPinned: 'LimitReachedPinSavedDialogs',
-} as const satisfies Record<ApiLimitTypeWithModal, LangKey>;
+} as const satisfies Record<RegularLimitType, LangKey>;
 
 const LIMIT_DESCRIPTION_BLOCKED = {
   dialogFiltersChats: 'LimitReachedChatInFoldersLocked',
@@ -43,7 +48,7 @@ const LIMIT_DESCRIPTION_BLOCKED = {
   chatlistInvites: 'LimitReachedFolderLinksLocked',
   chatlistJoined: 'LimitReachedSharedFoldersLocked',
   savedDialogsPinned: 'LimitReachedPinDialogsLocked',
-} as const satisfies Record<ApiLimitTypeWithModal, LangKey>;
+} as const satisfies Record<RegularLimitType, LangKey>;
 
 const LIMIT_DESCRIPTION_PREMIUM = {
   dialogFiltersChats: 'LimitReachedChatInFoldersPremium',
@@ -55,7 +60,19 @@ const LIMIT_DESCRIPTION_PREMIUM = {
   chatlistInvites: 'LimitReachedFolderLinksPremium',
   chatlistJoined: 'LimitReachedSharedFoldersPremium',
   savedDialogsPinned: 'LimitReachedPinDialogsPremium',
-} as const satisfies Record<ApiLimitTypeWithModal, LangKey>;
+} as const satisfies Record<RegularLimitType, LangKey>;
+
+const STORY_LIMIT_DESCRIPTION = {
+  storiesExpiring: 'LimitReachedStoriesExpiring',
+  storiesWeekly: 'LimitReachedStoriesWeekly',
+  storiesMonthly: 'LimitReachedStoriesMonthly',
+} as const satisfies Record<StoryLimitType, PluralLangKeyWithVariables>;
+
+const STORY_LIMIT_DESCRIPTION_FINAL = {
+  storiesExpiring: 'LimitReachedStoriesExpiringFinal',
+  storiesWeekly: 'LimitReachedStoriesWeeklyFinal',
+  storiesMonthly: 'LimitReachedStoriesMonthlyFinal',
+} as const satisfies Record<StoryLimitType, PluralLangKeyWithVariables>;
 
 const LIMIT_ICON: Record<ApiLimitTypeWithModal, IconName> = {
   dialogFiltersChats: 'chat-badge',
@@ -67,6 +84,9 @@ const LIMIT_ICON: Record<ApiLimitTypeWithModal, IconName> = {
   chatlistInvites: 'link-badge',
   chatlistJoined: 'folder-filled',
   savedDialogsPinned: 'pin-filled',
+  storiesExpiring: 'play-story',
+  storiesWeekly: 'play-story',
+  storiesMonthly: 'play-story',
 };
 
 const LIMIT_VALUE_FORMATTER: Partial<Record<ApiLimitTypeWithModal, (...args: any[]) => string>> = {
@@ -99,6 +119,15 @@ function getLimiterDescription({
     return undefined;
   }
 
+  if (isStoryLimitType(limitType)) {
+    const count = (isPremium ? premiumValue : defaultValue)!;
+    const key = isPremium || !canBuyPremium
+      ? STORY_LIMIT_DESCRIPTION_FINAL[limitType]
+      : STORY_LIMIT_DESCRIPTION[limitType];
+
+    return lang(key, { count }, { pluralValue: count });
+  }
+
   const defaultValueFormatted = valueFormatter ? valueFormatter(lang, defaultValue) : defaultValue;
   const premiumValueFormatted = valueFormatter ? valueFormatter(lang, premiumValue) : premiumValue;
 
@@ -117,6 +146,10 @@ function getLimiterDescription({
   return limitType === 'channelsPublic'
     ? lang(LIMIT_DESCRIPTION_BLOCKED[limitType])
     : lang(LIMIT_DESCRIPTION_BLOCKED[limitType], { limit: defaultValueFormatted });
+}
+
+function isStoryLimitType(limitType: ApiLimitTypeWithModal): limitType is StoryLimitType {
+  return limitType in STORY_LIMIT_DESCRIPTION;
 }
 
 export type OwnProps = {
@@ -231,8 +264,8 @@ export default memo(withGlobal<OwnProps>(
     const isPremium = selectIsCurrentUserPremium(global);
 
     return {
-      defaultValue: limit ? limits?.[limit][0] : undefined,
-      premiumValue: limit ? limits?.[limit][1] : undefined,
+      defaultValue: limit ? limits?.[limit]?.[0] ?? DEFAULT_LIMITS[limit][0] : undefined,
+      premiumValue: limit ? selectPremiumLimit(global, limit) : undefined,
       canBuyPremium: !selectIsPremiumPurchaseBlocked(global),
       isPremium,
     };

@@ -1,4 +1,3 @@
-import type { FC } from '../../lib/teact/teact';
 import { memo } from '../../lib/teact/teact';
 
 import { Bundles } from '../../util/moduleLoader';
@@ -9,8 +8,8 @@ interface OwnProps {
   isOpen: boolean;
 }
 
-const StoryViewerAsync: FC<OwnProps> = ({ isOpen }) => {
-  const StoryViewer = useModuleLoader(Bundles.Extra, 'StoryViewer', !isOpen);
+const StoryViewerAsync = ({ isOpen }: OwnProps) => {
+  const StoryViewer = useModuleLoader(Bundles.Stories, 'StoryViewer', !isOpen);
 
   return StoryViewer ? <StoryViewer /> : undefined;
 };

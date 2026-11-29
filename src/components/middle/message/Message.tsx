@@ -562,6 +562,10 @@ const Message = ({
     }
   }, [isContextMenuOpen, disableContextMenuHint]);
 
+  const contextMenuAlbumMessage = album && contextMenuTarget
+    ? album.messages.find(({ id }) => contextMenuTarget.closest(`#album-media-${getMessageHtmlId(id)}`))
+    : undefined;
+
   const noAppearanceAnimation = appearanceOrder <= 0 || message.shouldSkipTypingAnimation;
   const [isShown, markShown] = useFlag(noAppearanceAnimation);
   useEffect(() => {
@@ -2140,6 +2144,7 @@ const Message = ({
           targetHref={contextMenuTarget?.matches('a[href]') ? (contextMenuTarget as HTMLAnchorElement).href : undefined}
           message={message}
           album={album}
+          albumTargetMessage={contextMenuAlbumMessage}
           messageListType={messageListType}
           threadId={threadId}
           onClose={handleContextMenuClose}

@@ -1,0 +1,12 @@
+@use "../../../middle/message/reactions/reactionPicker";
+
+.pickerMenu {
+  max-width: calc(100vw - 2rem);
+
+  @include reactionPicker.panel;
+  @include reactionPicker.story-panel;
+}
+
+.extendedPicker {
+  @include reactionPicker.extended-picker;
+}

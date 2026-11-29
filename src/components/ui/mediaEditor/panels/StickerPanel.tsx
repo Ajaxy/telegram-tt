@@ -8,6 +8,7 @@ import generateUniqueId from '../../../../util/generateUniqueId';
 import useLastCallback from '../../../../hooks/useLastCallback';
 
 import StickerPicker from '../../../middle/composer/StickerPicker';
+import StoryWidgetsRow from '../story/StoryWidgetsRow';
 import Island from '@gili/layout/Island';
 
 import styles from '../MediaEditor.module.scss';
@@ -16,27 +17,28 @@ const NEW_LAYER_POSITION = 0.5;
 
 function StickerPanel({
   doc,
+  sourceSize,
   isActive,
+  isStory,
   chatId,
-  onCommit,
+  sessionKey,
+  onLayerAdd,
 }: EditorPanelProps) {
   const handleStickerSelect = useLastCallback((sticker: ApiSticker) => {
-    onCommit({
-      ...doc,
-      layers: [...doc.layers ?? [], {
-        id: generateUniqueId(),
-        type: 'sticker',
-        x: NEW_LAYER_POSITION,
-        y: NEW_LAYER_POSITION,
-        scale: 1,
-        rotation: 0,
-        sticker,
-      }],
+    onLayerAdd({
+      id: generateUniqueId(),
+      type: 'sticker',
+      x: NEW_LAYER_POSITION,
+      y: NEW_LAYER_POSITION,
+      scale: 1,
+      rotation: 0,
+      sticker,
     });
   });
 
   return (
     <div className={styles.stickerPanel}>
+      {isStory && <StoryWidgetsRow key={sessionKey} doc={doc} sourceSize={sourceSize} onLayerAdd={onLayerAdd} />}
       <Island className={styles.stickerIsland}>
         <StickerPicker
           className={styles.stickerPicker}

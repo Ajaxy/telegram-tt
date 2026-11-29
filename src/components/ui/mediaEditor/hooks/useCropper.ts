@@ -21,6 +21,7 @@ interface UseCropperOptions {
   displayScale: number;
   getDisplayCoordinates: (e: React.MouseEvent | React.TouchEvent | MouseEvent | TouchEvent) => { x: number; y: number };
   lockedAspectRatio?: number;
+  getStoryFrame?: (crop: CropState, sourceSize: Size, quarterTurns: number) => ReturnType<typeof computeCenteredCrop>;
   getCrop: () => CropState;
   onPreview: (crop: CropState) => void;
   onCommit: (crop: CropState) => void;
@@ -31,6 +32,7 @@ export default function useCropper({
   displayScale,
   getDisplayCoordinates,
   lockedAspectRatio,
+  getStoryFrame,
   getCrop,
   onPreview,
   onCommit,
@@ -39,6 +41,12 @@ export default function useCropper({
   const getRatio = (crop: CropState, quarterTurns = crop.quarterTurns) => (
     lockedAspectRatio ?? getAspectRatioValue(crop.aspectRatio, sourceSize!, quarterTurns)
   );
+  const getFrame = (crop: CropState, quarterTurns: number) => {
+    if (getStoryFrame) return getStoryFrame(crop, sourceSize!, quarterTurns);
+
+    const { width: effW, height: effH } = getEffectiveDimensions(sourceSize!.width, sourceSize!.height, quarterTurns);
+    return computeCenteredCrop(effW, effH, getRatio(crop, quarterTurns));
+  };
 
   const cropperDragStartRef = useRef<{
     startX: number;
@@ -218,14 +226,11 @@ export default function useCropper({
     isRotatingRef.current = true;
 
     const crop = getCrop();
-    const { width: effW, height: effH } = getEffectiveDimensions(
-      sourceSize.width, sourceSize.height, crop.quarterTurns,
-    );
 
     onPreview({
       ...crop,
       rotation: clamp(value, MIN_ROTATION, MAX_ROTATION),
-      ...computeCenteredCrop(effW, effH, getRatio(crop)),
+      ...getFrame(crop, crop.quarterTurns),
     });
   });
 
@@ -241,15 +246,12 @@ export default function useCropper({
 
     const crop = getCrop();
     const newQuarterTurns = (crop.quarterTurns + 1) % QUARTER_TURNS_IN_TURN;
-    const { width: newEffW, height: newEffH } = getEffectiveDimensions(
-      sourceSize.width, sourceSize.height, newQuarterTurns,
-    );
 
     onCommit({
       ...crop,
       quarterTurns: newQuarterTurns,
       rotation: 0,
-      ...computeCenteredCrop(newEffW, newEffH, getRatio(crop, newQuarterTurns)),
+      ...getFrame(crop, newQuarterTurns),
     });
   });
 

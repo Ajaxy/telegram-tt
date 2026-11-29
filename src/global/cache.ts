@@ -463,6 +463,13 @@ function unsafeMigrateCache(cached: GlobalState, initialState: GlobalState) {
     cached.appConfig.isMessagePrimaryEditedDateEnabled = initialState.appConfig.isMessagePrimaryEditedDateEnabled;
   }
 
+  if (cached.appConfig.storiesPosting === undefined) {
+    cached.appConfig.storiesPosting = initialState.appConfig.storiesPosting;
+    cached.appConfig.storiesEntities = initialState.appConfig.storiesEntities;
+    cached.appConfig.storyLinksLimit = initialState.appConfig.storyLinksLimit;
+    cached.appConfig.weatherSearchUsername = initialState.appConfig.weatherSearchUsername;
+  }
+
   if (cached.appConfig.richMessageLengthLimit === undefined) {
     cached.appConfig.richMessageLengthLimit = initialState.appConfig.richMessageLengthLimit;
     cached.appConfig.richMessageMaxBlocks = initialState.appConfig.richMessageMaxBlocks;
@@ -769,10 +776,17 @@ function reduceUsers<T extends GlobalState>(global: T): GlobalState['users'] {
 
   const attachBotIds = Object.keys(global.attachMenu?.bots || {});
   const topPeerIds = getTopPeerIds(global);
+  // A remembered exclusion that loses its user would silently show the next story to that person
+  const { excludedEveryoneIds = [], excludedContactIds = [], selectedIds = [] } = (
+    global.settings.storyPostSettings?.privacy || {}
+  );
 
   const idsToSave = unique([
     ...currentUserId ? [currentUserId] : [],
     ...currentChatIds,
+    ...excludedEveryoneIds,
+    ...excludedContactIds,
+    ...selectedIds,
     ...chatStoriesUserIds,
     ...visibleUserIds || [],
     ...attachBotIds,
@@ -1090,6 +1104,7 @@ function omitLocalDocument(document: ApiDocument): ApiDocument {
 function reduceSettings<T extends GlobalState>(global: T): GlobalState['settings'] {
   const {
     byKey, botVerificationShownPeerIds, notifyDefaults, lastPremiumBandwithNotificationDate, accountDaysTtl, chatThemes,
+    storyPostSettings,
   } = global.settings;
 
   // Cached palettes remain usable offline; the catalog refresh restores wallpaper documents in the worker
@@ -1101,6 +1116,7 @@ function reduceSettings<T extends GlobalState>(global: T): GlobalState['settings
     notifyDefaults,
     accountDaysTtl,
     chatThemes,
+    storyPostSettings,
   };
 }
 

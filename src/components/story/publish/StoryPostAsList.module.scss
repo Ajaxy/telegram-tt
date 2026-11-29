@@ -1,0 +1,25 @@
+.item {
+  margin-bottom: 0;
+}
+
+.avatar {
+  flex-shrink: 0;
+  margin-inline-end: 1rem;
+}
+
+.info {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+}
+
+.subtitle {
+  font-size: 0.875rem;
+  color: var(--color-text-secondary);
+}
+
+.check {
+  font-size: 1.5rem;
+  color: var(--color-primary);
+}

@@ -89,6 +89,7 @@ type OwnProps = {
   canEdit?: boolean;
   canAppendTodoList?: boolean;
   canForward?: boolean;
+  canRepostToStory?: boolean;
   canFaveSticker?: boolean;
   canUnfaveSticker?: boolean;
   canCopy?: boolean;
@@ -125,6 +126,7 @@ type OwnProps = {
   onPin?: NoneToVoidFunction;
   onUnpin?: NoneToVoidFunction;
   onForward?: NoneToVoidFunction;
+  onRepostToStory?: NoneToVoidFunction;
   onDelete?: NoneToVoidFunction;
   onFaveSticker?: NoneToVoidFunction;
   onReport?: NoneToVoidFunction;
@@ -194,6 +196,7 @@ const MessageContextMenu = ({
   canUnpin,
   canDelete,
   canForward,
+  canRepostToStory,
   canReport,
   canFaveSticker,
   canUnfaveSticker,
@@ -231,6 +234,7 @@ const MessageContextMenu = ({
   onPin,
   onUnpin,
   onForward,
+  onRepostToStory,
   onDelete,
   onFaveSticker,
   onReport,
@@ -597,6 +601,9 @@ const MessageContextMenu = ({
           </MenuItem>
         )}
         {canForward && <MenuItem icon="forward" onClick={onForward}>{lang('Forward')}</MenuItem>}
+        {canRepostToStory && (
+          <MenuItem icon="play-story" onClick={onRepostToStory}>{lang('StoryRepostToStory')}</MenuItem>
+        )}
         {canSelect && <MenuItem icon="select" onClick={onSelect}>{lang('CommonSelect')}</MenuItem>}
         {canReport && <MenuItem icon="flag" onClick={onReport}>{lang('ReportPeerReport')}</MenuItem>}
         {canDelete && (message.anchorMsgId ? (

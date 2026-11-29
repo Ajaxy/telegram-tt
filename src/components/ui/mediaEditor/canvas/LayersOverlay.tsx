@@ -2,6 +2,8 @@ import {
   memo, useEffect, useLayoutEffect, useRef, useState,
 } from '@teact';
 
+import type { ApiMediaArea, ApiMediaAreaTransform } from '../../../../api/types';
+import type { IAnchorPosition } from '../../../../types';
 import type { EditorLayer } from '../../../../types/mediaEditor';
 import type { TextLayout } from '../render/layers';
 import type { Size } from '../render/transform';
@@ -9,11 +11,12 @@ import type { SnapAnchor } from './snapLayer';
 
 import { requestMeasure } from '../../../../lib/fasterdom/fasterdom';
 import buildClassName from '../../../../util/buildClassName';
+import buildStyle from '../../../../util/buildStyle';
 import captureEscKeyListener from '../../../../util/captureEscKeyListener';
 import getPointerPosition from '../../../../util/events/getPointerPosition';
 import { clamp } from '../../../../util/math';
 import {
-  getTextFill, getTextWidthLimits, layoutText, loadTextLayerFonts, measureLayer, TEXT_FONTS,
+  getIsLayerBaked, getTextFill, getTextWidthLimits, layoutText, loadTextLayerFonts, measureLayer, TEXT_FONTS,
 } from '../render/layers';
 import { createAxisSnap, getLayerHalfExtents, getSnapInset } from './snapLayer';
 
@@ -23,13 +26,18 @@ import useLastCallback from '../../../../hooks/useLastCallback';
 import useWindow from '../../../../hooks/useWindow';
 
 import Icon from '../../../common/icons/Icon';
+import ReactionWidgetLayer from './ReactionWidgetLayer';
+import RetainedAreaLayer from './RetainedAreaLayer';
 import StickerLayer from './StickerLayer';
+import WidgetLayer from './WidgetLayer';
 
 import '../../../../assets/fonts/mediaEditor.css';
 import styles from '../MediaEditor.module.scss';
 
 type OwnProps = {
   layers: EditorLayer[];
+  retainedAreas?: ApiMediaArea[];
+  retainedAreasTransform?: ApiMediaAreaTransform;
   frameSize: Size;
   displaySize: Size;
   selectedId?: string;
@@ -43,6 +51,8 @@ type OwnProps = {
   onLayersCommit: (layers: EditorLayer[]) => void;
   onEditStart: (id: string) => void;
   onEditEnd: (id: string, value: string) => void;
+  onReactionWidgetPick?: (id: string, anchor: IAnchorPosition) => void;
+  onReactionWidgetMenu?: (id: string, anchor: IAnchorPosition) => void;
 };
 
 const MIN_SCALE = 0.2;
@@ -52,6 +62,8 @@ const BLOCK_TAGS = new Set(['DIV', 'P']);
 
 function LayersOverlay({
   layers,
+  retainedAreas,
+  retainedAreasTransform,
   frameSize,
   displaySize,
   selectedId,
@@ -65,6 +77,8 @@ function LayersOverlay({
   onLayersCommit,
   onEditStart,
   onEditEnd,
+  onReactionWidgetPick,
+  onReactionWidgetMenu,
 }: OwnProps) {
   const lang = useLang();
   const renderingWindow = useWindow();
@@ -202,6 +216,22 @@ function LayersOverlay({
     });
   });
 
+  const handleBoxDoubleClick = useLastCallback((e: React.MouseEvent, layer: EditorLayer) => {
+    if (layer.type === 'text') {
+      onEditStart(layer.id);
+    } else if (layer.widget?.type === 'reaction') {
+      onReactionWidgetPick?.(layer.id, { x: e.clientX, y: e.clientY });
+    }
+  });
+
+  const handleBoxContextMenu = useLastCallback((e: React.MouseEvent, layer: EditorLayer) => {
+    if (layer.widget?.type !== 'reaction' || !onReactionWidgetMenu) return;
+
+    e.preventDefault();
+    onSelect(layer.id);
+    onReactionWidgetMenu(layer.id, { x: e.clientX, y: e.clientY });
+  });
+
   const handleDelete = useLastCallback((id: string) => {
     onLayersCommit(layers.filter((layer) => layer.id !== id));
     onSelect(undefined);
@@ -225,6 +255,7 @@ function LayersOverlay({
   const layouts = layers.map((layer) => (
     layer.type === 'text' ? layoutText(layer, frameSize, layer.id === editingId ? liveText : undefined) : undefined
   ));
+  const { bakedIndexes, overlaidIndexes } = splitLayersByBaking(layers);
 
   function renderSnapGuides(axis: 'x' | 'y', activeAnchor?: SnapAnchor) {
     const isVertical = axis === 'x';
@@ -245,6 +276,46 @@ function LayersOverlay({
         />
       );
     });
+  }
+
+  function renderLayer(layer: EditorLayer, layout?: TextLayout) {
+    if (layer.type === 'text') return renderText(layer, layout!);
+    if (layer.type === 'photo') return renderPhoto(layer);
+    if (layer.widget?.type === 'reaction') {
+      return <ReactionWidgetLayer key={layer.id} layer={layer} displaySize={displaySize} />;
+    }
+    if (layer.type === 'widget') return <WidgetLayer key={layer.id} layer={layer} displaySize={displaySize} />;
+
+    return (
+      <StickerLayer
+        key={layer.id}
+        layer={layer}
+        displaySize={displaySize}
+        shouldAnimate={shouldAnimateStickers}
+        noAppearAnimation={initialLayerIds.has(layer.id)}
+      />
+    );
+  }
+
+  function renderPhoto(layer: EditorLayer) {
+    const { width, height } = measureLayer(layer, displaySize);
+
+    return (
+      <img
+        key={layer.id}
+        className={styles.photoLayer}
+        src={layer.photo!.dataUrl}
+        alt=""
+        draggable={false}
+        style={buildStyle(
+          `left: ${layer.x * displaySize.width}px`,
+          `top: ${layer.y * displaySize.height}px`,
+          `width: ${width}px`,
+          `height: ${height}px`,
+          `transform: translate(-50%, -50%) rotate(${layer.rotation}deg)`,
+        )}
+      />
+    );
   }
 
   function renderText(layer: EditorLayer, layout: TextLayout) {
@@ -315,7 +386,8 @@ function LayersOverlay({
         style={[...buildPositionStyle(layer), ...buildSizeStyle(size)].join('; ')}
         onMouseDown={(e) => handleLayerPointerDown(e, layer)}
         onTouchStart={(e) => handleLayerPointerDown(e, layer)}
-        onDoubleClick={layer.type === 'text' ? () => onEditStart(layer.id) : undefined}
+        onDoubleClick={(e) => handleBoxDoubleClick(e, layer)}
+        onContextMenu={(e) => handleBoxContextMenu(e, layer)}
       >
         {isSelected && (
           <>
@@ -367,21 +439,32 @@ function LayersOverlay({
       <div className={styles.layersContent} teactFastList>
         {renderSnapGuides('x', guideX)}
         {renderSnapGuides('y', guideY)}
-        {layers.map((layer, i) => (layer.type === 'text' ? renderText(layer, layouts[i]!) : (
-          <StickerLayer
-            key={layer.id}
-            layer={layer}
+        {bakedIndexes.map((i) => renderLayer(layers[i], layouts[i]))}
+        {retainedAreasTransform && retainedAreas?.map((area, i) => (
+          <RetainedAreaLayer
+            key={`retained-${i}`}
+            id={String(i)}
+            area={area}
+            transform={retainedAreasTransform}
             displaySize={displaySize}
-            shouldAnimate={shouldAnimateStickers}
-            noAppearAnimation={initialLayerIds.has(layer.id)}
           />
-        )))}
+        ))}
+        {overlaidIndexes.map((i) => renderLayer(layers[i], layouts[i]))}
       </div>
-      {layers.map((layer, i) => (
-        layer.id !== editingId && renderBox(layer, layouts[i] ?? measureLayer(layer, frameSize))
+      {[...bakedIndexes, ...overlaidIndexes].map((i) => (
+        layers[i].id !== editingId && renderBox(layers[i], layouts[i] ?? measureLayer(layers[i], frameSize))
       ))}
     </div>
   );
+}
+
+// The viewer draws reactions and weather over the media, and the rest of the layers is baked into it
+function splitLayersByBaking(layers: EditorLayer[]) {
+  const bakedIndexes: number[] = [];
+  const overlaidIndexes: number[] = [];
+  layers.forEach((layer, i) => (getIsLayerBaked(layer) ? bakedIndexes : overlaidIndexes).push(i));
+
+  return { bakedIndexes, overlaidIndexes };
 }
 
 function readEditorText(editor: HTMLElement) {

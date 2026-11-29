@@ -18,8 +18,10 @@ import type {
   ApiInputPrivacyRules,
   ApiInputReplyInfo,
   ApiInputStorePaymentPurpose,
+  ApiInputStoryMediaArea,
   ApiInputSuggestedPostInfo,
   ApiLocation,
+  ApiMediaAreaCoordinates,
   ApiMessageEntity,
   ApiMessagePoll,
   ApiNewMediaTodo,
@@ -966,6 +968,48 @@ export function buildInputReaction(reaction?: ApiReactionWithPaid) {
   }
 }
 
+export function buildInputMediaArea(area: ApiInputStoryMediaArea): GramJs.TypeMediaArea {
+  const coordinates = buildMediaAreaCoordinates(area.coordinates);
+
+  switch (area.type) {
+    case 'url':
+      return new GramJs.MediaAreaUrl({ coordinates, url: area.url });
+    case 'suggestedReaction':
+      return new GramJs.MediaAreaSuggestedReaction({
+        coordinates,
+        reaction: buildInputReaction(area.reaction),
+        dark: area.isDark || undefined,
+        flipped: area.isFlipped || undefined,
+      });
+    case 'weather':
+      return new GramJs.MediaAreaWeather({
+        coordinates,
+        emoji: area.emoji,
+        temperatureC: area.temperatureC,
+        color: area.color,
+      });
+    case 'channelPost':
+      return new GramJs.InputMediaAreaChannelPost({
+        coordinates,
+        channel: buildInputChannel(area.channel.id, area.channel.accessHash),
+        msgId: area.messageId,
+      });
+  }
+}
+
+export function buildMediaAreaCoordinates({
+  x, y, width, height, rotation, radius,
+}: ApiMediaAreaCoordinates) {
+  return new GramJs.MediaAreaCoordinates({
+    x,
+    y,
+    w: width,
+    h: height,
+    rotation,
+    radius,
+  });
+}
+
 export function buildInputChatReactions(chatReactions?: ApiChatReactions) {
   if (chatReactions?.type === 'all') {
     return new GramJs.ChatReactionsAll({
@@ -1135,6 +1179,10 @@ export function buildInputPrivacyRules(
 
       case 'contacts':
         privacyRules.push(new GramJs.InputPrivacyValueAllowContacts());
+        break;
+
+      case 'closeFriends':
+        privacyRules.push(new GramJs.InputPrivacyValueAllowCloseFriends());
         break;
 
       case 'nonContacts':

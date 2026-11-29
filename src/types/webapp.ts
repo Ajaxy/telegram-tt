@@ -80,6 +80,7 @@ interface WebAppInboundEventMap {
   web_app_setup_settings_button: { is_visible: boolean };
   web_app_open_link: { url: string; try_instant_view?: boolean };
   web_app_open_tg_link: { path_full: string; force_request?: boolean };
+  web_app_share_to_story: { media_url: string; text?: string; widget_link?: { url: string; name?: string } };
   web_app_open_invoice: { slug: string };
   web_app_trigger_haptic_feedback: {
     type: 'impact' | 'notification' | 'selection_change';

@@ -27,7 +27,7 @@ type EntryStats = SizeStats & {
   key: string;
 };
 
-type BundleKey = 'auth' | 'main' | 'extra' | 'calls' | 'stars' | 'editor' | 'wallet';
+type BundleKey = 'auth' | 'main' | 'extra' | 'calls' | 'stars' | 'editor' | 'wallet' | 'stories';
 
 type BundleDefinition = {
   key: BundleKey;
@@ -113,6 +113,7 @@ const MANUAL_BUNDLES: BundleDefinition[] = [
   { key: 'stars', label: '⭐ Stars' },
   { key: 'editor', label: '📝 Editor' },
   { key: 'wallet', label: '💎 Wallet' },
+  { key: 'stories', label: '📸 Stories' },
 ];
 const MANUAL_BUNDLE_ASSET_EXTENSIONS = ['.js', '.css'];
 const KNOWN_WORKERS = [

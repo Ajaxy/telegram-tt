@@ -326,6 +326,8 @@ export interface ApiCountryCode extends ApiCountry {
   patterns?: string[];
 }
 
+export type ApiStoryFeatureAvailability = 'enabled' | 'premium' | 'disabled';
+
 export interface ApiAppConfig {
   hash: number;
   emojiSounds: Record<string, string>;
@@ -359,6 +361,10 @@ export interface ApiAppConfig {
   canDisplayAutoarchiveSetting?: boolean;
   storyViewersExpirePeriod: number;
   storyChangelogUserId: string;
+  storiesPosting: ApiStoryFeatureAvailability;
+  storiesEntities: ApiStoryFeatureAvailability;
+  storyLinksLimit: number;
+  weatherSearchUsername: string;
   maxPinnedStoriesCount: number;
   groupTranscribeLevelMin: number;
   canLimitNewMessagesWithoutPremium: boolean;
@@ -576,17 +582,23 @@ export type ApiLimitType =
   | 'maxReactions'
   | 'moreAccounts'
   | 'aiComposeToneSaved'
-  | 'botsCreate';
+  | 'botsCreate'
+  | 'storyCaptionLength'
+  | 'storiesExpiring'
+  | 'storiesWeekly'
+  | 'storiesMonthly'
+  | 'storySuggestedReactions';
 
 export type ApiLimitTypeWithModal = Exclude<ApiLimitType, (
   'messageLength' | 'captionLength' | 'aboutLength' | 'stickersFaved' | 'savedGifs' | 'recommendedChannels'
   | 'moreAccounts'
-  | 'maxReactions' | 'aiComposeToneSaved' | 'botsCreate'
+  | 'maxReactions' | 'aiComposeToneSaved' | 'botsCreate' | 'storyCaptionLength' | 'storySuggestedReactions'
 )>;
 
 export type ApiLimitTypeForPromo = Exclude<ApiLimitType,
   'uploadMaxFileparts' | 'messageLength' | 'chatlistInvites' | 'chatlistJoined' | 'savedDialogsPinned'
-  | 'maxReactions' | 'aiComposeToneSaved' | 'botsCreate'
+  | 'maxReactions' | 'aiComposeToneSaved' | 'botsCreate' | 'storyCaptionLength' | 'storiesExpiring' | 'storiesWeekly'
+  | 'storiesMonthly' | 'storySuggestedReactions'
 >;
 
 export type ApiPeerNotifySettings = {

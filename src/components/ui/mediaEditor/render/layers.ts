@@ -1,8 +1,9 @@
 import type {
-  EditorLayer, TextLayerAlign, TextLayerContent, TextLayerFont,
+  EditorLayer, StoryWidget, TextLayerAlign, TextLayerContent, TextLayerFont,
 } from '../../../../types/mediaEditor';
 import type { Context2D, Size } from './transform';
 
+import { formatTemperature } from '../../../../util/formatTemperature';
 import { clamp } from '../../../../util/math';
 import { hexToRgb } from './adjustments/values';
 
@@ -62,6 +63,7 @@ export const TEXT_FONTS: Record<TextLayerFont, TextFont> = {
 };
 
 const STICKER_SIZE = 0.3;
+const PHOTO_SIZE = 0.5;
 const TEXT_MIN_WIDTH = 0.16;
 const TEXT_MAX_WIDTH = 0.9;
 const LINE_HEIGHT = 1.2;
@@ -76,18 +78,35 @@ const SHADOW_BLUR = 0.1;
 const SHADOW_COLOR = 'rgba(0, 0, 0, 0.4)';
 const SEMI_BACKGROUND = 'rgba(0, 0, 0, 0.5)';
 const CONTRAST_LUMA_THRESHOLD = 0.6;
+const WIDGET_FONT = '600 {size}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+const WIDGET_FONT_SIZE = 0.05;
+const WIDGET_HEIGHT = 2;
+const WIDGET_PADDING_X = 0.6;
+const WIDGET_LIGHT_COLOR = '#FFFFFF';
+const WIDGET_TEXT_COLOR = '#000000';
+const REACTION_SIZE = 0.22;
+const LINK_EMOJI = '\u{1F517}';
+const CHANNEL_POST_EMOJI = '\u{1F4E2}';
 const GRAPHEME_SEGMENTER = typeof Intl.Segmenter === 'function'
   ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
   : undefined;
 
 let measureContext: Context2D | undefined;
 
+// Viewers draw reactions and weather from their story areas, like in Telegram Desktop, so the media never has them
+export function getIsLayerBaked(layer: EditorLayer) {
+  const widgetType = layer.widget?.type;
+  return widgetType !== 'reaction' && widgetType !== 'weather';
+}
+
 export function drawLayers(
   ctx: Context2D, layers: EditorLayer[], frameSize: Size, { frames, time = 0 }: DrawLayersOptions,
 ) {
   layers.forEach((layer) => {
+    if (!getIsLayerBaked(layer)) return;
+
     const frame = getLayerFrame(layer, frames, time);
-    if (layer.type === 'sticker' && !frame) return;
+    if ((layer.type === 'sticker' || layer.type === 'photo') && !frame) return;
 
     ctx.save();
     ctx.translate(layer.x * frameSize.width, layer.y * frameSize.height);
@@ -95,6 +114,10 @@ export function drawLayers(
     if (frame) {
       const { width, height } = measureLayerImage(layer, frame.image, frameSize, frame.frameWidth);
       ctx.drawImage(frame.image, -width / 2, -height / 2, width, height);
+    } else if (layer.type === 'widget') {
+      const layout = layoutWidget(layer, frameSize);
+      ctx.translate(-layout.width / 2, -layout.height / 2);
+      drawWidget(ctx, layout);
     } else {
       const layout = layoutText(layer, frameSize);
       ctx.translate(-layout.width / 2, -layout.height / 2);
@@ -114,8 +137,87 @@ export function measureLayer(layer: EditorLayer, frameSize: Size): Size {
     return { width: side, height: side };
   }
 
-  const { width, height } = layoutText(layer, frameSize);
+  if (layer.type === 'photo') {
+    const width = frameSize.width * PHOTO_SIZE * layer.scale;
+    return { width, height: width / layer.photo!.aspectRatio };
+  }
+
+  if (layer.widget?.type === 'reaction') {
+    const side = getReactionWidgetSide(layer, frameSize);
+    return { width: side, height: side };
+  }
+
+  const { width, height } = layer.type === 'widget' ? layoutWidget(layer, frameSize) : layoutText(layer, frameSize);
   return { width, height };
+}
+
+export function getReactionWidgetSide(layer: EditorLayer, frameSize: Size) {
+  return frameSize.width * REACTION_SIZE * layer.scale;
+}
+
+type PillWidget = Exclude<StoryWidget, { type: 'reaction' }>;
+
+type WidgetLayout = {
+  width: number;
+  height: number;
+  fontSize: number;
+  label: string;
+};
+
+export function layoutWidget(layer: EditorLayer, frameSize: Size): WidgetLayout {
+  const fontSize = frameSize.width * WIDGET_FONT_SIZE * layer.scale;
+  const label = getPillLabel(layer.widget as PillWidget);
+  measureContext ??= new OffscreenCanvas(1, 1).getContext('2d')!;
+  measureContext.font = buildWidgetFont(fontSize);
+
+  return {
+    width: measureContext.measureText(label).width + fontSize * WIDGET_PADDING_X * 2,
+    height: fontSize * WIDGET_HEIGHT,
+    fontSize,
+    label,
+  };
+}
+
+export function drawWidget(ctx: Context2D, { width, height, fontSize, label }: WidgetLayout) {
+  ctx.textBaseline = 'middle';
+  ctx.font = buildWidgetFont(fontSize);
+  ctx.fillStyle = WIDGET_LIGHT_COLOR;
+  ctx.beginPath();
+  ctx.roundRect(0, 0, width, height, height / 2);
+  ctx.fill();
+  ctx.fillStyle = WIDGET_TEXT_COLOR;
+  ctx.textAlign = 'left';
+  ctx.fillText(label, fontSize * WIDGET_PADDING_X, height / 2);
+}
+
+export function renderWidgetLayerImage(layer: EditorLayer, frameSize: Size) {
+  const layout = layoutWidget(layer, frameSize);
+  const canvas = new OffscreenCanvas(Math.max(1, Math.ceil(layout.width)), Math.max(1, Math.ceil(layout.height)));
+  drawWidget(canvas.getContext('2d')!, layout);
+  return canvas.transferToImageBitmap();
+}
+
+function getPillLabel(widget: PillWidget) {
+  switch (widget.type) {
+    case 'link':
+      return `${LINK_EMOJI} ${widget.name || getLinkLabel(widget.url)}`;
+    case 'weather':
+      return `${widget.emoji} ${formatTemperature(widget.temperatureC)}`;
+    case 'channelPost':
+      return `${CHANNEL_POST_EMOJI} ${widget.title}`;
+  }
+}
+
+function getLinkLabel(url: string) {
+  try {
+    return new URL(url).host.toUpperCase();
+  } catch {
+    return url.toUpperCase();
+  }
+}
+
+function buildWidgetFont(fontSize: number) {
+  return WIDGET_FONT.replace('{size}', String(fontSize));
 }
 
 export function getIsLayerVisible(layer: EditorLayer, frameSize: Size) {
@@ -211,6 +313,8 @@ function measureLayerImage(layer: EditorLayer, image: ImageBitmap, frameSize: Si
     const ratio = image.width / image.height;
     return ratio > 1 ? { width: side, height: side / ratio } : { width: side * ratio, height: side };
   }
+
+  if (layer.type === 'photo') return measureLayer(layer, frameSize);
 
   const scale = frameSize.width / frameWidth;
   return { width: image.width * scale, height: image.height * scale };

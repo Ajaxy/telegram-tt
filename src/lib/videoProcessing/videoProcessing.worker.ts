@@ -2,6 +2,7 @@ import type { LayerFrames } from '../../components/ui/mediaEditor/render/layers'
 
 import { createWorkerInterface } from '../../util/createPostMessageInterface';
 import { closeLayerFrames } from '../../components/ui/mediaEditor/render/layers';
+import { addMusic } from './addMusic';
 import { exportAnimation } from './exportAnimation';
 import { exportVideo } from './exportVideo';
 import { probe } from './probe';
@@ -14,6 +15,7 @@ const api = {
   renderFrame: closeLayerFramesAfter(renderFrame),
   exportVideo: closeLayerFramesAfter(exportVideo),
   exportAnimation: closeLayerFramesAfter(exportAnimation),
+  addMusic,
 };
 
 export type VideoProcessingApi = typeof api;

@@ -24,6 +24,7 @@ import useContext from '../../../hooks/data/useContext';
 import useDocumentPictureInPicture from '../../../hooks/useDocumentPictureInPicture';
 import useFrozenProps from '../../../hooks/useFrozenProps';
 import useHistoryBack from '../../../hooks/useHistoryBack';
+import useIsDarkModal from '../../../hooks/useIsDarkModal';
 import useLang from '../../../hooks/useLang';
 import useLastCallback from '../../../hooks/useLastCallback';
 import useUniqueId from '../../../hooks/useUniqueId';
@@ -200,6 +201,8 @@ const Modal = ({
   const isInMainDocument = targetDocument === document;
   const titleId = `modal-title-${uniqueId}`;
   const subtitleId = `modal-subtitle-${uniqueId}`;
+
+  const isDark = useIsDarkModal(isOpen);
 
   const frozenProps = useFrozenProps({
     header,
@@ -532,6 +535,7 @@ const Modal = ({
             (frozenProps.width === 'fullscreen' || frozenProps.height === 'fullscreen') && styles.fullscreen,
             isClosing ? styles.closing : styles.open,
             frozenProps.dialogClassName,
+            isDark && 'component-theme-dark',
             !frozenProps.noContainment && styles.contained,
             isPictureInPicture && styles.pictureInPicture,
           )}

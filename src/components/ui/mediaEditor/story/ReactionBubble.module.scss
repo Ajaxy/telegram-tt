@@ -1,0 +1,57 @@
+.root {
+  position: relative;
+}
+
+.emoji {
+  position: absolute;
+  inset: 0;
+}
+
+.emojiSlide {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.reactionEmoji {
+  transform: scale(var(--emoji-scale));
+  flex-shrink: 0;
+}
+
+// The old reaction shrinks to the top edge while the new one grows from the bottom edge, as in Telegram for Android
+.emoji:global(.Transition-slideVerticalFade) {
+  > :global(.Transition_slide-to) {
+    transform-origin: center bottom;
+    transform: scale(0);
+    animation: reaction-swap-in var(--slide-transition);
+  }
+
+  > :global(.Transition_slide-from) {
+    transform-origin: center top;
+    animation: reaction-swap-out var(--slide-transition);
+  }
+}
+
+@keyframes reaction-swap-in {
+  from {
+    transform: scale(0);
+    opacity: 0;
+  }
+
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes reaction-swap-out {
+  from {
+    transform: scale(1);
+    opacity: 1;
+  }
+
+  to {
+    transform: scale(0);
+    opacity: 0;
+  }
+}

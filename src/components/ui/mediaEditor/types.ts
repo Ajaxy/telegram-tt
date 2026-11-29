@@ -2,7 +2,7 @@ import type { TeactNode } from '@teact';
 
 import type { IconName } from '../../../types/icons';
 import type {
-  DrawSettings, MediaEditDocument, TextSettings, VideoQualityLevel,
+  DrawSettings, EditorLayer, MediaEditDocument, TextSettings, VideoQualityLevel,
 } from '../../../types/mediaEditor';
 import type { Size } from './render/transform';
 
@@ -18,6 +18,8 @@ export type VideoProbe = {
   videoBitrate: number;
   audioBitrate?: number;
   canDecodeVideo: boolean;
+  videoCodec?: string;
+  rotation: number;
   audioHandling: VideoAudioHandling;
 };
 
@@ -41,13 +43,17 @@ export type EditorPanelProps = {
   canAdjustColors?: boolean;
   isAspectRatioLocked?: boolean;
   isAvatar?: boolean;
+  isStory?: boolean;
   chatId?: string;
+  // Changes with each editing session, so async work started in one doesn't reach the next
+  sessionKey?: string;
   textSettings: TextSettings;
   getDoc: () => MediaEditDocument;
   onTextSettingsChange: (settings: TextSettings, isPreview?: boolean) => void;
   onPreview: (doc: MediaEditDocument) => void;
   onCommit: (doc: MediaEditDocument) => void;
   onDrawSettingsChange: (settings: DrawSettings, isPreview?: boolean) => void;
+  onLayerAdd: (layer: EditorLayer) => void;
 };
 
 export type EditorTabId = 'adjust' | 'crop' | 'text' | 'draw' | 'stickers';

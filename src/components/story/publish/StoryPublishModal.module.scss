@@ -1,0 +1,52 @@
+.modal {
+  --story-settings-height: 42rem;
+}
+
+.screenIsland {
+  margin-bottom: 1rem;
+}
+
+.hiddenFromLink {
+  cursor: var(--custom-cursor, pointer);
+  color: var(--color-links);
+  outline: none;
+}
+
+.postAs {
+  margin-bottom: 0;
+}
+
+.postAsAvatar {
+  flex-shrink: 0;
+  margin-inline-end: 1rem;
+}
+
+.postAsInfo {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+}
+
+.postAsSubtitle {
+  font-size: 0.875rem;
+  color: var(--color-text-secondary);
+}
+
+.postAsChevron {
+  font-size: 1.25rem;
+  color: var(--color-text-secondary);
+}
+
+.albumCheck {
+  font-size: 1.5rem;
+  color: var(--color-primary);
+}
+
+.albumLabel {
+  flex-grow: 1;
+}
+
+.albumValue {
+  color: var(--color-text-secondary);
+}

@@ -1,11 +1,13 @@
+import type { TeactNode } from '@teact';
 import { memo, useMemo, useRef, useState } from '@teact';
 
-import type { VideoCoverSource, VideoTrim } from '../../../../types/mediaEditor';
+import type { MediaTrim, VideoCoverSource } from '../../../../types/mediaEditor';
 import type { Signal } from '../../../../util/signals';
 
 import buildClassName from '../../../../util/buildClassName';
 import { REM } from '../../../common/helpers/mediaDimensions';
 
+import useDebouncedMemo from '../../../../hooks/useDebouncedMemo';
 import useLang from '../../../../hooks/useLang';
 import useResizeObserver from '../../../../hooks/useResizeObserver';
 import useTimelineFrames from '../hooks/useTimelineFrames';
@@ -13,7 +15,7 @@ import useTimelineFrames from '../hooks/useTimelineFrames';
 import Button from '../../Button';
 import ShowTransition from '../../ShowTransition';
 import CoverMenuButton from './CoverMenuButton';
-import TrimTimeline from './TrimTimeline';
+import TrimTimeline, { createTimelineView, fitTimelineView } from './TrimTimeline';
 
 import styles from '../MediaEditor.module.scss';
 
@@ -26,7 +28,7 @@ type OwnProps = {
   canDecodeVideo: boolean;
   isHidden?: boolean;
   isDisabled?: boolean;
-  trim?: VideoTrim;
+  trim?: MediaTrim;
   isPlaying: boolean;
   canTrim: boolean;
   maxTrimDuration?: number;
@@ -39,13 +41,15 @@ type OwnProps = {
   coverThumbUrl?: string;
   avatarCoverTime?: number;
   hint?: string;
+  children?: TeactNode;
   getCurrentTime: Signal<number>;
   onTogglePlay: NoneToVoidFunction;
   onSeek: (time: number) => void;
   onScrubStart: NoneToVoidFunction;
   onScrubEnd: NoneToVoidFunction;
-  onTrimPreview: (trim: VideoTrim) => void;
-  onTrimCommit: (trim: VideoTrim) => void;
+  onTrimPreview: (trim: MediaTrim) => void;
+  onTimelineContextMenu?: (e: React.MouseEvent) => void;
+  onTrimCommit: (trim: MediaTrim) => void;
   onToggleMute: NoneToVoidFunction;
   onCoverFileChoose: (file: File) => void;
   onCoverUseCurrentFrame: NoneToVoidFunction;
@@ -56,6 +60,7 @@ type OwnProps = {
 const STRIP_HEIGHT = 3 * REM;
 const MIN_FRAME_ASPECT = 9 / 16;
 const MAX_FRAME_ASPECT = 4 / 3;
+const FRAMES_RELOAD_DELAY = 150; // ms
 
 function VideoControls({
   blob,
@@ -79,12 +84,14 @@ function VideoControls({
   coverThumbUrl,
   avatarCoverTime,
   hint,
+  children,
   getCurrentTime,
   onTogglePlay,
   onSeek,
   onScrubStart,
   onScrubEnd,
   onTrimPreview,
+  onTimelineContextMenu,
   onTrimCommit,
   onToggleMute,
   onCoverFileChoose,
@@ -95,6 +102,7 @@ function VideoControls({
   const lang = useLang();
   const stripRef = useRef<HTMLDivElement>();
   const [stripWidth, setStripWidth] = useState(0);
+  const [view, setView] = useState(() => createTimelineView(trim?.start, maxTrimDuration));
 
   useResizeObserver(stripRef, (entry) => {
     setStripWidth(entry.contentRect.width);
@@ -107,9 +115,35 @@ function VideoControls({
     height: Math.round(STRIP_HEIGHT * window.devicePixelRatio),
   }), [frameWidth]);
 
-  const frames = useTimelineFrames({
-    blob, blobUrl, count, frameSize, canDecodeVideo,
+  const shownView = fitTimelineView(view, trim, duration);
+  const framesView = useDebouncedMemo(
+    () => shownView, FRAMES_RELOAD_DELAY, [shownView.start, shownView.duration],
+  ) ?? shownView;
+
+  const viewFrameSets = useTimelineFrames({
+    blob,
+    blobUrl,
+    count,
+    frameSize,
+    canDecodeVideo,
+    start: framesView.start,
+    duration: framesView.duration,
   });
+
+  const hasOverviewRef = useRef(false);
+  if (shownView.duration < duration) hasOverviewRef.current = true;
+  const overviewFrameSets = useTimelineFrames({
+    blob,
+    blobUrl,
+    count: hasOverviewRef.current ? count : 0,
+    frameSize,
+    canDecodeVideo,
+    start: 0,
+    duration,
+  });
+  const frameSets = useMemo(
+    () => [...overviewFrameSets, ...viewFrameSets], [overviewFrameSets, viewFrameSets],
+  );
 
   const muteLabelKey = !isMuted ? 'AccActionMute' : canSendAsGif && !isGif ? 'EditorSendAsGif' : 'AccActionUnmute';
 
@@ -129,6 +163,7 @@ function VideoControls({
         onClick={onTogglePlay}
       />
       <div className={styles.timelineColumn}>
+        {children}
         {canSetCover && (
           <CoverMenuButton
             isHidden={isGif}
@@ -139,12 +174,12 @@ function VideoControls({
             onClear={onCoverClear}
           />
         )}
-        <div ref={stripRef} className={styles.timelineWrapper} style={`--frame-width: ${frameWidth}px`}>
+        <div ref={stripRef} className={styles.timelineWrapper} onContextMenu={onTimelineContextMenu}>
           <TrimTimeline
             duration={duration}
             trim={trim}
-            frames={frames}
-            frameSize={frameSize}
+            view={view}
+            frameSets={frameSets}
             getCurrentTime={getCurrentTime}
             canTrim={canTrim}
             maxTrimDuration={maxTrimDuration}
@@ -157,6 +192,7 @@ function VideoControls({
             onTrimPreview={onTrimPreview}
             onTrimCommit={onTrimCommit}
             onCoverChange={onAvatarCoverChange}
+            onViewChange={setView}
           />
           {hint && <div className={styles.timelineHint}>{hint}</div>}
         </div>

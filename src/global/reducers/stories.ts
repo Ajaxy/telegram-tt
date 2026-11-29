@@ -3,17 +3,20 @@ import type {
   ApiReaction,
   ApiStealthMode,
   ApiStory,
+  ApiStoryAlbum,
   ApiStoryDeleted,
+  ApiStoryPostingCheck,
   ApiStorySkipped,
   ApiStoryViews,
   ApiTypeStory,
   ApiTypeStoryView,
 } from '../../api/types';
+import type { StoryPostSettings } from '../../types';
 import type { GlobalState, TabArgs } from '../types';
 
 import { isUserId } from '../../util/entities/ids';
 import { getCurrentTabId } from '../../util/establishMultitabRole';
-import { compareFields, unique } from '../../util/iteratees';
+import { compareFields, omit, unique } from '../../util/iteratees';
 import { getServerTime } from '../../util/serverTime';
 import { updateReactionCount } from '../helpers';
 import {
@@ -329,7 +332,7 @@ export function removePeerStory<T extends GlobalState>(
 
   const newOrderedIds = orderedIds.filter((id) => id !== storyId);
   const newProfileIds = profileIds.filter((id) => id !== storyId);
-  const lastStoryId = newOrderedIds.length ? orderedIds[orderedIds.length - 1] : undefined;
+  const lastStoryId = newOrderedIds.length ? newOrderedIds[newOrderedIds.length - 1] : undefined;
 
   const previousStoryId = orderedIds[orderedIds.indexOf(storyId) - 1];
   const newLastReadId = lastReadId === storyId ? previousStoryId : lastReadId;
@@ -358,6 +361,10 @@ export function removePeerStory<T extends GlobalState>(
     if (tab.storyViewer.lastViewedByPeerId && tab.storyViewer.lastViewedByPeerId[peerId] === storyId) {
       global = updateLastViewedStoryForPeer(global, peerId, previousStoryId, tab.id);
     }
+
+    if (tab.storyViewer.peerId !== peerId || tab.storyViewer.storyId !== storyId) {
+      global = removeStoryFromViewerList(global, peerId, storyId, tab.id);
+    }
   });
 
   if (!hasStories) {
@@ -374,6 +381,33 @@ export function removePeerStory<T extends GlobalState>(
   }
 
   return global;
+}
+
+export function removeStoryFromViewerList<T extends GlobalState>(
+  global: T,
+  peerId: string,
+  storyId: number,
+  ...[tabId = getCurrentTabId()]: TabArgs<T>
+): T {
+  const { storyViewer } = selectTabState(global, tabId);
+  const { storyList } = storyViewer;
+  const storyIds = storyList?.storyIdsByPeerId[peerId];
+  if (!storyList || !storyIds?.includes(storyId)) return global;
+
+  const restStoryIds = storyIds.filter((id) => id !== storyId);
+
+  return updateTabState(global, {
+    storyViewer: {
+      ...storyViewer,
+      storyList: restStoryIds.length ? {
+        peerIds: storyList.peerIds,
+        storyIdsByPeerId: { ...storyList.storyIdsByPeerId, [peerId]: restStoryIds },
+      } : {
+        peerIds: storyList.peerIds.filter((id) => id !== peerId),
+        storyIdsByPeerId: omit(storyList.storyIdsByPeerId, [peerId]),
+      },
+    },
+  }, tabId);
 }
 
 export function updateSentStoryReaction<T extends GlobalState>(
@@ -590,6 +624,77 @@ export function updateStealthMode<T extends GlobalState>(
     stories: {
       ...global.stories,
       stealthMode,
+    },
+  };
+}
+
+export function addStoryAlbum<T extends GlobalState>(global: T, peerId: string, album: ApiStoryAlbum): T {
+  return {
+    ...global,
+    stories: {
+      ...global.stories,
+      albumsByPeerId: {
+        ...global.stories.albumsByPeerId,
+        [peerId]: [...(global.stories.albumsByPeerId[peerId] || []), album],
+      },
+    },
+  };
+}
+
+export function updateChatsToPostStories<T extends GlobalState>(global: T, chatsToPostIds: string[]): T {
+  return {
+    ...global,
+    stories: {
+      ...global.stories,
+      chatsToPostIds,
+    },
+  };
+}
+
+export function updateStoriesBlocklist<T extends GlobalState>(global: T, blockedIds: string[]): T {
+  return {
+    ...global,
+    stories: {
+      ...global.stories,
+      blockedIds,
+    },
+  };
+}
+
+export function updateStoryPostSettings<T extends GlobalState>(global: T, storyPostSettings: StoryPostSettings): T {
+  return {
+    ...global,
+    settings: {
+      ...global.settings,
+      storyPostSettings,
+    },
+  };
+}
+
+export function removeStoryPostingCheck<T extends GlobalState>(global: T, peerId: string): T {
+  return {
+    ...global,
+    stories: {
+      ...global.stories,
+      postingCheckByPeerId: omit(global.stories.postingCheckByPeerId!, [peerId]),
+    },
+  };
+}
+
+export function updateStoryPostingCheck<T extends GlobalState>(
+  global: T,
+  peerId: string,
+  check: ApiStoryPostingCheck,
+  date: number,
+): T {
+  return {
+    ...global,
+    stories: {
+      ...global.stories,
+      postingCheckByPeerId: {
+        ...global.stories.postingCheckByPeerId,
+        [peerId]: { check, date },
+      },
     },
   };
 }

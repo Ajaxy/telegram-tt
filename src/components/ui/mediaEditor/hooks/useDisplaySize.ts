@@ -10,6 +10,7 @@ interface UseDisplaySizeOptions {
   imageWidth: number;
   imageHeight: number;
   reservedHeight: number;
+  canUpscale?: boolean;
   isDisabled?: boolean;
 }
 
@@ -20,6 +21,7 @@ export default function useDisplaySize({
   imageWidth,
   imageHeight,
   reservedHeight,
+  canUpscale,
   isDisabled,
 }: UseDisplaySizeOptions) {
   const [areaSize, setAreaSize] = useState(EMPTY_SIZE);
@@ -34,11 +36,12 @@ export default function useDisplaySize({
       return { displaySize: EMPTY_SIZE, displayScale: 0 };
     }
 
-    const displayScale = Math.min(areaSize.width / imageWidth, availableHeight / imageHeight, 1);
+    const fitScale = Math.min(areaSize.width / imageWidth, availableHeight / imageHeight);
+    const displayScale = canUpscale ? fitScale : Math.min(fitScale, 1);
 
     return {
       displaySize: { width: imageWidth * displayScale, height: imageHeight * displayScale },
       displayScale,
     };
-  }, [areaSize, imageWidth, imageHeight, reservedHeight]);
+  }, [areaSize, imageWidth, imageHeight, reservedHeight, canUpscale]);
 }

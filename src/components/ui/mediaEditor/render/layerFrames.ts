@@ -7,11 +7,14 @@ import { ApiMediaFormat } from '../../../../api/types';
 
 import { getStickerMediaHash } from '../../../../global/helpers';
 import { IS_WEBM_SUPPORTED } from '../../../../util/browser/windowEnvironment';
+import { preloadImage } from '../../../../util/files';
 import generateUniqueId from '../../../../util/generateUniqueId';
 import { requestMediaWorker } from '../../../../util/launchMediaWorkers';
 import * as mediaLoader from '../../../../util/mediaLoader';
 import { seekVideo } from '../export/renderVideoElementFrame';
-import { loadTextLayerFonts, measureLayer, renderTextLayerImage } from './layers';
+import {
+  closeLayerFrames, getIsLayerBaked, loadTextLayerFonts, measureLayer, renderTextLayerImage, renderWidgetLayerImage,
+} from './layers';
 
 type Options = {
   shouldRenderText?: boolean;
@@ -30,11 +33,20 @@ export async function loadLayerFrames(
 
   await loadTextLayerFonts(layers);
 
-  await Promise.all(layers.map(async (layer) => {
-    if (layer.type === 'text') {
-      if (shouldRenderText) {
+  const results = await Promise.allSettled(layers.map(async (layer) => {
+    if (layer.type === 'photo') {
+      const image = await createImageBitmap(await preloadImage(layer.photo!.dataUrl));
+      frames[layer.id] = { frames: [image], frameRate: 1 };
+      return;
+    }
+
+    if (layer.type !== 'sticker') {
+      if (shouldRenderText && getIsLayerBaked(layer)) {
+        const image = layer.type === 'widget'
+          ? renderWidgetLayerImage(layer, frameSize)
+          : renderTextLayerImage(layer, frameSize);
         frames[layer.id] = {
-          frames: [renderTextLayerImage(layer, frameSize)],
+          frames: [image],
           frameRate: 1,
           frameWidth: frameSize.width,
         };
@@ -54,6 +66,12 @@ export async function loadLayerFrames(
       { frames: [], frameRate: STICKER_FRAME_RATE }
     ));
   }));
+
+  const failure = results.find((result): result is PromiseRejectedResult => result.status === 'rejected');
+  if (failure) {
+    closeLayerFrames(frames);
+    throw failure.reason;
+  }
 
   return frames;
 }

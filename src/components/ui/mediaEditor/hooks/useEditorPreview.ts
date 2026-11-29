@@ -2,7 +2,7 @@ import {
   useEffect, useLayoutEffect, useMemo, useRef,
 } from '@teact';
 
-import type { DrawAction, MediaEditDocument } from '../../../../types/mediaEditor';
+import type { CropState, DrawAction, MediaEditDocument } from '../../../../types/mediaEditor';
 import type { Size } from '../render/transform';
 
 import requestVideoFrame from '../../../../util/requestVideoFrame';
@@ -23,6 +23,7 @@ interface UseEditorPreviewOptions {
   currentAction?: DrawAction;
   shouldRenderEveryFrame?: boolean;
   maxPixelRatio?: number;
+  cropOverrideRef?: { current?: CropState };
 }
 
 const MAX_CANVAS_SIDE = 4096;
@@ -37,6 +38,7 @@ export default function useEditorPreview({
   currentAction,
   shouldRenderEveryFrame,
   maxPixelRatio = Infinity,
+  cropOverrideRef,
 }: UseEditorPreviewOptions) {
   const scratch = useMemo(createFrameScratch, []);
   const dpr = useDevicePixelRatio();
@@ -57,11 +59,13 @@ export default function useEditorPreview({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
+    const cropOverride = cropOverrideRef?.current;
+
     composeFrame({
       ctx,
       frame,
       sourceSize,
-      doc,
+      doc: cropOverride ? { ...doc, crop: cropOverride } : doc,
       scratch,
       isCropMode,
       currentAction: isCropMode ? undefined : currentAction,
@@ -131,5 +135,5 @@ export default function useEditorPreview({
     };
   }, [paint, renderCanvas]);
 
-  return { canvasSize, canvasCssSize };
+  return { canvasSize, canvasCssSize, renderPreview: renderCanvas };
 }

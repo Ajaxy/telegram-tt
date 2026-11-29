@@ -216,8 +216,9 @@ export const getGeolocationStatus = async () => {
     if (permissionStatus.state === 'denied') {
       return { accessRequested: true, accessGranted: false };
     }
-  } catch (error) {
-    return { accessRequested: false, accessGranted: false };
+  } catch (err) {
+    const isPositionUnavailable = err instanceof GeolocationPositionError && err.code !== err.PERMISSION_DENIED;
+    return { accessRequested: isPositionUnavailable, accessGranted: isPositionUnavailable };
   }
 
   return { accessRequested: false, accessGranted: false };

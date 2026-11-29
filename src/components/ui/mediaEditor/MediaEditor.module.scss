@@ -123,6 +123,15 @@ $column-layout: "(max-width: 600px), (max-width: 1024px) and (min-height: 601px)
   &.hiddenForGhost {
     opacity: 0;
   }
+
+  &.framing {
+    touch-action: none;
+    cursor: grab;
+
+    &:active {
+      cursor: grabbing;
+    }
+  }
 }
 
 .canvas {
@@ -133,7 +142,8 @@ $column-layout: "(max-width: 600px), (max-width: 1024px) and (min-height: 601px)
     cursor: crosshair;
   }
 
-  .canvasAnimated & {
+  .canvasAnimated &,
+  .cropGeometryAnimated & {
     transition: transform var(--slide-transition);
   }
 
@@ -405,6 +415,10 @@ $mode-tabs-gap: 0.5rem;
   display: flex;
   flex: 1;
   flex-direction: column;
+}
+
+.discardActions {
+  align-items: flex-end;
 }
 
 .modeTabsFade {
@@ -796,6 +810,9 @@ $mode-tabs-gap: 0.5rem;
 }
 
 .videoControls {
+  // Only the controls take presses: the gaps between them leave the layer handles below the canvas reachable
+  pointer-events: none;
+
   position: absolute;
   bottom: 1.5rem;
   left: 50%;
@@ -815,12 +832,42 @@ $mode-tabs-gap: 0.5rem;
   }
 
   &.hidden {
-    pointer-events: none;
     opacity: 0;
   }
 
   @media #{$column-layout} {
     width: min(36.5rem, calc(100% - 11rem));
+  }
+}
+
+.captionRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(3rem, 1fr);
+  flex-shrink: 0;
+  width: 100%;
+
+  @media #{$column-layout} {
+    grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(3.5rem, 1fr);
+  }
+}
+
+.captionBar {
+  grid-column: 2;
+}
+
+.withCaptionBar .videoControls {
+  bottom: calc(2.75rem + var(--caption-bar-height));
+}
+
+.withCaptionBar .canvasContainer {
+  margin-bottom: var(--music-timeline-height);
+}
+
+.withCaptionBar .canvasControls {
+  transition: opacity 0.15s ease;
+
+  :global(body.no-media-viewer-animations) & {
+    transition: none;
   }
 }
 
@@ -833,6 +880,7 @@ $mode-tabs-gap: 0.5rem;
 }
 
 .videoButton {
+  pointer-events: auto;
   flex-shrink: 0;
   margin-bottom: 0.25rem;
   color: var(--color-white);
@@ -862,6 +910,7 @@ $mode-tabs-gap: 0.5rem;
 }
 
 .timelineWrapper {
+  pointer-events: auto;
   position: relative;
   flex: 1;
   min-width: 0;
@@ -886,9 +935,28 @@ $mode-tabs-gap: 0.5rem;
   position: relative;
   height: 3rem;
   border-radius: 0.5rem;
+
+  &.movable {
+    cursor: grab;
+  }
+}
+
+:global(body.cursor-grabbing) {
+  .canvas,
+  .layersOverlay,
+  .layerBox,
+  .layerHandle,
+  .trimTimeline,
+  .trimFrame,
+  .trimHandle,
+  .coverMarker {
+    cursor: grabbing;
+  }
 }
 
 .timelineFrames {
+  position: relative;
+
   overflow: hidden;
   display: flex;
 
@@ -898,23 +966,15 @@ $mode-tabs-gap: 0.5rem;
   background-color: rgba(255, 255, 255, 0.1);
 }
 
-.timelineFrame {
-  flex-shrink: 0;
+.musicSkeleton {
+  height: 3rem;
+  border-radius: 0.5rem;
+  background-color: rgba(255, 255, 255, 0.1);
+}
 
-  width: var(--frame-width);
+.timelineCanvas {
+  width: 100%;
   height: 100%;
-
-  opacity: 0;
-
-  transition: opacity 0.35s ease;
-
-  :global(body.no-media-viewer-animations) & {
-    transition: none;
-  }
-
-  &.loaded {
-    opacity: 1;
-  }
 }
 
 .trimShade {
@@ -1181,6 +1241,10 @@ $mode-tabs-gap: 0.5rem;
   overflow: clip;
 
   border-radius: 0.25rem;
+
+  .storyTurning & {
+    overflow: visible;
+  }
 }
 
 .snapGuide {
@@ -1299,6 +1363,18 @@ $mode-tabs-gap: 0.5rem;
   }
 }
 
+.widgetLayer,
+.photoLayer {
+  pointer-events: none;
+  position: absolute;
+  animation: fadeIn 0.2s ease;
+}
+
+.retainedArea {
+  pointer-events: none;
+  position: absolute;
+}
+
 .stickerLayer {
   position: absolute;
   animation: fadeIn 0.2s ease;
@@ -1316,6 +1392,8 @@ $mode-tabs-gap: 0.5rem;
 }
 
 .stickerPanel {
+  display: flex;
+  flex-direction: column;
   height: 100%;
   padding: 0.5rem 1rem 1rem;
 }
@@ -1327,7 +1405,8 @@ $mode-tabs-gap: 0.5rem;
 
 .stickerIsland {
   overflow: hidden;
-  height: 100%;
+  flex: 1;
+  min-height: 0;
   padding: 0;
 }
 
@@ -1516,6 +1595,7 @@ $mode-tabs-gap: 0.5rem;
 }
 
 .coverMenuWrapper {
+  pointer-events: auto;
   position: relative;
   align-self: center;
   transition: opacity 0.2s ease;

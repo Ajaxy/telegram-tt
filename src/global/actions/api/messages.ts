@@ -46,6 +46,7 @@ import {
   SUPPORTED_PHOTO_CONTENT_TYPES,
   SUPPORTED_VIDEO_CONTENT_TYPES,
   TON_CURRENCY_CODE,
+  VIDEO_PROCESSING_PROGRESS_SHARE,
 } from '../../../config';
 import { revokeAttachmentUrls } from '../../../util/attachments';
 import { ensureProtocol } from '../../../util/browser/url';
@@ -224,7 +225,6 @@ const TTL_CLEANUP_DELAY_BUFFER = SECOND_IN_MS;
 const uploadProgressCallbacks = new Map<MessageKey, ApiOnProgress>();
 const processedVideoMessageKeys = new Set<MessageKey>();
 const VIDEO_PROCESSING_FAILED_ERROR = 'VIDEO_PROCESSING_FAILED';
-const VIDEO_PROCESSING_PROGRESS_SHARE = 0.33;
 
 const ttlCleanupTimersByChatId = new Map<string, { timer: number; expiresAt: number }>();
 const audioForwardTokens = new Map<number, symbol>();

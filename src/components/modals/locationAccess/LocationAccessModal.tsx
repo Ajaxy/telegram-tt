@@ -67,7 +67,7 @@ const LocationAccessModal = ({
         });
         showNotification(
           { message: {
-            key: 'PermissionNoLocationPosition',
+            key: accessGranted ? 'ShareYouLocationUnable' : 'PermissionNoLocationPosition',
             options: { withNodes: true, withMarkdown: true, renderTextFilters: ['br', 'links'] },
           } },
         );

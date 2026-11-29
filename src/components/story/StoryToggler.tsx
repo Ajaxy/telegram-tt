@@ -1,20 +1,26 @@
 import {
-  beginHeavyAnimation, memo, useEffect, useMemo,
+  beginHeavyAnimation, memo, useEffect, useMemo, useRef,
 } from '../../lib/teact/teact';
 import { getActions, withGlobal } from '../../global';
 
 import type { ApiChat, ApiUser } from '../../api/types';
 import type { GlobalState } from '../../global/types';
+import type { StoryUpload } from '../../types';
 
 import { ANIMATION_END_DELAY, PREVIEW_AVATAR_COUNT } from '../../config';
 import { selectIsForumPanelOpen, selectPerformanceSettingsValue, selectTabState } from '../../global/selectors';
+import { compact } from '../../util/iteratees';
 import { animateClosing, animateOpening, ANIMATION_DURATION } from './helpers/ribbonAnimation';
+import { getLastStoryUploadByPeerId, mergeStoryUploadPeerIds } from './helpers/storyUploads';
 
+import useForceUpdate from '../../hooks/useForceUpdate';
 import useLang from '../../hooks/useLang';
+import useLastCallback from '../../hooks/useLastCallback';
 import useShowTransition from '../../hooks/useShowTransition';
+import useSyncEffect from '../../hooks/useSyncEffect';
 import useStoryPreloader from './hooks/useStoryPreloader';
 
-import Avatar from '../common/Avatar';
+import StoryTogglerAvatar from './StoryTogglerAvatar';
 
 import styles from './StoryToggler.module.scss';
 
@@ -32,7 +38,13 @@ interface StateProps {
   usersById: Record<string, ApiUser>;
   chatsById: Record<string, ApiChat>;
   peerStories: GlobalState['stories']['byPeerId'];
+  storyUploads?: StoryUpload[];
 }
+
+type StackPlace = {
+  slot: number;
+  isFarEnd: boolean;
+};
 
 const PRELOAD_PEERS = 5;
 
@@ -47,46 +59,25 @@ function StoryToggler({
   isArchived,
   withAnimation,
   peerStories,
+  storyUploads,
 }: OwnProps & StateProps) {
   const { toggleStoryRibbon } = getActions();
 
   const lang = useLang();
 
-  const peers = useMemo(() => {
-    if (orderedPeerIds.length === 1) {
-      return [usersById[orderedPeerIds[0]] || chatsById[orderedPeerIds[0]]];
-    }
+  const forceUpdate = useForceUpdate();
 
-    return orderedPeerIds
-      .map((id) => usersById[id] || chatsById[id])
-      .filter((peer) => peer && peer.id !== currentUserId)
+  const peerIds = useMemo(() => mergeStoryUploadPeerIds(orderedPeerIds, storyUploads), [orderedPeerIds, storyUploads]);
+  const uploadByPeerId = useMemo(() => getLastStoryUploadByPeerId(storyUploads), [storyUploads]);
+
+  const isSelfInStack = Boolean(uploadByPeerId[currentUserId] || usersById[currentUserId]?.hasUnreadStories)
+    || peerIds.length <= PREVIEW_AVATAR_COUNT;
+
+  const stackPeerIds = useMemo(() => (
+    peerIds
+      .filter((id) => (usersById[id] || chatsById[id]) && (id !== currentUserId || isSelfInStack))
       .slice(0, PREVIEW_AVATAR_COUNT)
-      .reverse();
-  }, [currentUserId, orderedPeerIds, usersById, chatsById]);
-
-  const closeFriends = useMemo(() => {
-    if (!peers?.length) return {};
-    return peers.reduce((acc, peer) => {
-      const stories = peerStories[peer.id];
-      if (!stories) return acc;
-
-      const isCloseFriend = stories.orderedIds.some((id) => {
-        const story = stories.byId[id];
-        if (!story || !('isForCloseFriends' in story)) return false;
-        const isRead = stories.lastReadId && story.id <= stories.lastReadId;
-        return story.isForCloseFriends && !isRead;
-      });
-
-      acc[peer.id] = isCloseFriend;
-      return acc;
-    }, {} as Record<string, boolean>);
-  }, [peerStories, peers]);
-
-  const preloadPeerIds = useMemo(() => {
-    return orderedPeerIds.slice(0, PRELOAD_PEERS);
-  }, [orderedPeerIds]);
-
-  useStoryPreloader(preloadPeerIds);
+  ), [peerIds, usersById, chatsById, currentUserId, isSelfInStack]);
 
   const isVisible = canShow && isShown;
   // For some reason, setting 'slow' here also fixes scroll freezes on iOS when collapsing Story Ribbon
@@ -95,6 +86,55 @@ function StoryToggler({
     className: 'slow',
     withShouldRender: true,
   });
+
+  const wasRenderedRef = useRef(false);
+  const isMounting = shouldRender && !wasRenderedRef.current;
+  wasRenderedRef.current = shouldRender;
+
+  const renderedPeerIdsRef = useRef<string[]>([]);
+  const placeByPeerIdRef = useRef<Record<string, StackPlace>>({});
+
+  useSyncEffect(() => {
+    stackPeerIds.forEach((id, index) => {
+      placeByPeerIdRef.current[id] = { slot: stackPeerIds.length - 1 - index, isFarEnd: index === 0 };
+    });
+
+    const prevRenderedPeerIds = isMounting ? [] : renderedPeerIdsRef.current;
+    const addedPeerIds = stackPeerIds.filter((id) => !prevRenderedPeerIds.includes(id));
+    renderedPeerIdsRef.current = addedPeerIds.length ? prevRenderedPeerIds.concat(addedPeerIds) : prevRenderedPeerIds;
+  }, [stackPeerIds, isMounting]);
+
+  const handleAvatarHidden = useLastCallback((peerId: string) => {
+    if (stackPeerIds.includes(peerId)) return;
+
+    renderedPeerIdsRef.current = renderedPeerIdsRef.current.filter((id) => id !== peerId);
+    forceUpdate();
+  });
+
+  const renderedPeerIds = renderedPeerIdsRef.current;
+
+  const closeFriends = useMemo(() => {
+    return renderedPeerIds.reduce((acc, id) => {
+      const stories = peerStories[id];
+      if (!stories) return acc;
+
+      const isCloseFriend = stories.orderedIds.some((storyId) => {
+        const story = stories.byId[storyId];
+        if (!story || !('isForCloseFriends' in story)) return false;
+        const isRead = stories.lastReadId && story.id <= stories.lastReadId;
+        return story.isForCloseFriends && !isRead;
+      });
+
+      acc[id] = isCloseFriend;
+      return acc;
+    }, {} as Record<string, boolean>);
+  }, [peerStories, renderedPeerIds]);
+
+  const preloadPeerIds = useMemo(() => {
+    return orderedPeerIds.slice(0, PRELOAD_PEERS);
+  }, [orderedPeerIds]);
+
+  useStoryPreloader(preloadPeerIds);
 
   useEffect(() => {
     if (!withAnimation || isForumPanelOpen) return;
@@ -111,6 +151,8 @@ function StoryToggler({
     return undefined;
   }
 
+  const renderedPeers = compact(renderedPeerIds.map((id) => usersById[id] || chatsById[id]));
+
   return (
     <button
       ref={ref}
@@ -120,17 +162,25 @@ function StoryToggler({
       aria-label={lang('AriaStoryTogglerOpen')}
       onClick={() => toggleStoryRibbon({ isShown: true, isArchived })}
       dir={lang.isRtl ? 'rtl' : undefined}
+      teactFastList
     >
-      {peers.map((peer) => (
-        <Avatar
-          key={peer.id}
-          peer={peer}
-          size="tiny"
-          className={styles.avatar}
-          withStorySolid
-          forceFriendStorySolid={closeFriends[peer.id]}
-        />
-      ))}
+      {renderedPeers.map((peer) => {
+        const { slot, isFarEnd } = placeByPeerIdRef.current[peer.id];
+
+        return (
+          <StoryTogglerAvatar
+            key={peer.id}
+            peer={peer}
+            slot={slot}
+            isShown={stackPeerIds.includes(peer.id)}
+            isFarEnd={isFarEnd}
+            isCloseFriend={closeFriends[peer.id]}
+            upload={uploadByPeerId[peer.id]}
+            noMountTransition={isMounting}
+            onHidden={handleAvatarHidden}
+          />
+        );
+      })}
     </button>
   );
 }
@@ -150,5 +200,6 @@ export default memo(withGlobal<OwnProps>((global, { isArchived }): Complete<Stat
     usersById: global.users.byId,
     chatsById: global.chats.byId,
     peerStories: byPeerId,
+    storyUploads: isArchived ? undefined : selectTabState(global).storyUploads,
   };
 })(StoryToggler));

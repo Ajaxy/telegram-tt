@@ -1,11 +1,15 @@
 import {
   useCallback, useEffect, useMemo, useState,
 } from '../../lib/teact/teact';
-import { getActions } from '../../global';
+import { getActions, getGlobal } from '../../global';
 
+import { selectCanPostOwnStories } from '../../global/selectors';
 import buildClassName from '../../util/buildClassName';
+import { openStoryMediaPicker } from '../../util/storyPosting';
 
+import useSelector from '../../hooks/data/useSelector';
 import useLang from '../../hooks/useLang';
+import useLastCallback from '../../hooks/useLastCallback';
 
 import Icon from '../common/icons/Icon';
 import Button from '../ui/Button';
@@ -29,8 +33,9 @@ const NewChatButton = ({
   onNewGroup,
   isAccountFrozen,
 }: OwnProps) => {
+  const { openFrozenAccountModal, checkCanPostStory, openStoryDrafts } = getActions();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const { openFrozenAccountModal } = getActions();
+  const canPostStories = useSelector(selectCanPostOwnStories);
 
   const shouldRender = isShown || isMenuOpen;
 
@@ -53,20 +58,35 @@ const NewChatButton = ({
       openFrozenAccountModal();
       return;
     }
+    if (!isMenuOpen && canPostStories) checkCanPostStory({ peerId: getGlobal().currentUserId! });
     setIsMenuOpen(!isMenuOpen);
-  }, [isMenuOpen, isAccountFrozen]);
+  }, [isMenuOpen, isAccountFrozen, canPostStories]);
 
   const handleClose = useCallback(() => {
     setIsMenuOpen(false);
   }, []);
+
+  const handleNewStory = useLastCallback(() => {
+    openStoryMediaPicker(getGlobal().currentUserId!);
+  });
+
+  const handleStoryDrafts = useLastCallback(() => {
+    openStoryDrafts();
+  });
 
   const menuItems = useMemo(() => (
     <>
       <MenuItem icon="channel" onClick={onNewChannel}>{lang('NewChannel')}</MenuItem>
       <MenuItem icon="group" onClick={onNewGroup}>{lang('NewGroup')}</MenuItem>
       <MenuItem icon="user" onClick={onNewPrivateChat}>{lang('NewMessageTitle')}</MenuItem>
+      {canPostStories && (
+        <>
+          <MenuItem icon="story-drafts" onClick={handleStoryDrafts}>{lang('StoryDraftsMenu')}</MenuItem>
+          <MenuItem icon="add-story" onClick={handleNewStory}>{lang('StoryNewTitle')}</MenuItem>
+        </>
+      )}
     </>
-  ), [lang, onNewChannel, onNewGroup, onNewPrivateChat]);
+  ), [lang, canPostStories, onNewChannel, onNewGroup, onNewPrivateChat]);
 
   return (
     <div className={fabClassName} dir={lang.isRtl ? 'rtl' : undefined}>

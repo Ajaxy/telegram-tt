@@ -21,6 +21,14 @@
   display: none;
 }
 
+.addStory {
+  transition: var(--transition), scale 150ms ease-out;
+}
+
+.addStoryDragOver {
+  scale: 1.15;
+}
+
 .profileInfo {
   background-color: var(--color-background-secondary);
 

@@ -1,15 +1,48 @@
-import type { ActionReturnType, ReportSection } from '../../types';
+import type {
+  ApiAttachment, ApiFormattedText, ApiInputPrivacyRules, ApiPeer,
+} from '../../../api/types';
+import type {
+  StoryPrivacyChoice, StoryPublisherRepost, StoryPublisherSource, StoryPublishSettings, StoryUpload,
+} from '../../../types';
+import type { MediaEditorStoryResult, StoryWidget } from '../../../types/mediaEditor';
+import type { ActionReturnType, GlobalState, ReportSection } from '../../types';
+import { ApiMediaFormat } from '../../../api/types';
+import { LeftColumnContent } from '../../../types';
 
-import { DEBUG, MESSAGE_ID_REQUIRED_ERROR } from '../../../config';
-import { getCurrentTabId } from '../../../util/establishMultitabRole';
-import { getServerTime } from '../../../util/serverTime';
-import { callApi } from '../../../api/gramjs';
-import { buildApiInputPrivacyRules } from '../../helpers';
-import { addActionHandler, getGlobal, setGlobal } from '../../index';
 import {
+  DEBUG, JPEG_MIME_TYPE, MESSAGE_ID_REQUIRED_ERROR, VIDEO_MP4_TYPE,
+} from '../../../config';
+import { areDeepEqual } from '../../../util/areDeepEqual';
+import { isValidProtocol } from '../../../util/browser/url';
+import { getCurrentTabId } from '../../../util/establishMultitabRole';
+import { fetchBlob } from '../../../util/files';
+import generateUniqueId from '../../../util/generateUniqueId';
+import { buildCollectionByKey, compact } from '../../../util/iteratees';
+import * as mediaLoader from '../../../util/mediaLoader';
+import { getServerTime } from '../../../util/serverTime';
+import {
+  deleteStoryDraft, getStoryDraft, getStorySource, saveStorySource,
+} from '../../../util/storyDrafts';
+import {
+  buildStoryPublisherSource, fetchStoryShareMedia, showStoryPostingRefusal,
+} from '../../../util/storyPosting';
+import {
+  cancelStoryUpload, generateStoryRandomId, retryStoryUpload, startStoryUpload, UPLOAD_FAILED_ERROR,
+} from '../../../util/storyUploadQueue';
+import { callApi } from '../../../api/gramjs';
+import {
+  buildApiInputPrivacyRules, getPhotoMediaHash, getStoryMediaHash, getVideoMediaHash,
+} from '../../helpers';
+import { getStoryPostingBlocker, getStoryPostingCheck } from '../../helpers/stories';
+import { addActionHandler, getActions, getGlobal, setGlobal } from '../../index';
+import {
+  addChats,
   addStories,
   addStoriesForPeer,
+  addStoryAlbum,
   removePeerStory,
+  removeStoryPostingCheck,
+  updateChatsToPostStories,
   updateLastReadStoryForPeer,
   updateLastViewedStoryForPeer,
   updatePeer,
@@ -21,18 +54,30 @@ import {
   updatePeersWithStories,
   updateSentStoryReaction,
   updateStealthMode,
+  updateStoriesBlocklist,
+  updateStoryPostingCheck,
+  updateStoryPostSettings,
   updateStoryViews,
   updateStoryViewsLoading,
 } from '../../reducers';
 import { updateTabState } from '../../reducers/tabs';
 import {
+  selectCanRepostMessageToStory,
+  selectChatMessage,
+  selectIsChatListPanelOpen,
   selectIsCurrentUserFrozen,
+  selectIsCurrentUserPremium,
   selectPeer, selectPeerStories, selectPeerStory,
-  selectPinnedStories, selectTabState,
+  selectPinnedStories, selectStoryRepostChat,
+  selectTabState,
 } from '../../selectors';
+import { selectCurrentLimit } from '../../selectors/limits';
 import { selectActiveStoriesCollectionId } from '../../selectors/stories';
 
 const INFINITE_LOOP_MARKER = 100;
+const FILE_REFERENCE_ERROR_PREFIX = 'FILE_REFERENCE_';
+
+const pendingPostingCheckPeerIds = new Set<string>();
 
 addActionHandler('loadAllStories', async (global): Promise<void> => {
   let i = 0;
@@ -570,11 +615,13 @@ addActionHandler('editStoryPrivacy', (global, actions, payload): ActionReturnTyp
 
   const allowedIds = [...privacy.allowUserIds, ...privacy.allowChatIds];
   const blockedIds = [...privacy.blockUserIds, ...privacy.blockChatIds];
+  const isNobody = privacy.visibility === 'nobody';
 
   const inputPrivacy = buildApiInputPrivacyRules(global, {
     visibility: privacy.visibility,
-    isUnspecified: privacy.isUnspecified,
-    allowedIds,
+    // Story rules never include `DisallowAll`; with nobody selected, only the author sees the story
+    isUnspecified: isNobody || undefined,
+    allowedIds: isNobody ? (allowedIds.length ? allowedIds : [global.currentUserId!]) : [],
     blockedIds,
     botsPrivacy: 'none',
   });
@@ -729,3 +776,659 @@ addActionHandler('resetSelectedStoryAlbum', (global, actions, payload): ActionRe
     selectedStoryAlbumId: undefined,
   }, tabId);
 });
+
+addActionHandler('checkCanPostStory', async (global, actions, payload): Promise<void> => {
+  const { peerId, force, tabId = getCurrentTabId() } = payload;
+  // A frozen account learns the reason from its own window, not from a failed request
+  if (pendingPostingCheckPeerIds.has(peerId) || selectIsCurrentUserFrozen(global)) return;
+
+  const cachedCheck = getStoryPostingCheck(global, peerId);
+  if (cachedCheck && cachedCheck.type !== 'error' && !force) {
+    advanceStoryPublisher(peerId, tabId);
+    return;
+  }
+
+  const peer = selectPeer(global, peerId);
+  if (!peer) return;
+
+  // A failed or forced check is asked again, and whoever waits for the answer must not take the old one
+  if (cachedCheck) {
+    global = removeStoryPostingCheck(global, peerId);
+    setGlobal(global);
+  }
+
+  pendingPostingCheckPeerIds.add(peerId);
+  const check = await callApi('fetchCanPostStory', { peer }) ?? { type: 'error' as const };
+  pendingPostingCheckPeerIds.delete(peerId);
+
+  global = getGlobal();
+  global = updateStoryPostingCheck(global, peerId, check, getServerTime());
+  setGlobal(global);
+
+  // Other tabs can wait for the same answer
+  Object.values(global.byTabId).forEach(({ id }) => advanceStoryPublisher(peerId, id));
+});
+
+function advanceStoryPublisher(peerId: string, tabId: number) {
+  const global = getGlobal();
+  const publisher = selectTabState(global, tabId).storyPublisher;
+  if (publisher?.step !== 'loading' || publisher.edit || publisher.peerId !== peerId) return;
+
+  const check = getStoryPostingCheck(global, peerId);
+  if (!check) return;
+
+  if (check.type === 'allowed') {
+    if (!publisher.source && !publisher.repost) return;
+
+    getActions().setStoryPublisherStep({ step: publisher.repost ? 'settings' : 'editor', tabId });
+    return;
+  }
+
+  getActions().closeStoryPublisher({ tabId });
+  showStoryPostingRefusal(check, peerId, tabId);
+}
+
+addActionHandler('postStory', (global, actions, payload): ActionReturnType => {
+  const { result, settings, tabId = getCurrentTabId() } = payload;
+  const { storyPublisher, storyUploads, leftColumn } = selectTabState(global, tabId);
+  const peer = selectPeer(global, settings.peerId);
+  if (!storyPublisher?.source || !peer) return undefined;
+
+  const id = generateUniqueId();
+  const { draft } = storyPublisher;
+  const source = storyPublisher.source;
+  const attachment = buildStoryAttachment(result, source, id);
+  // A blob URL is resolved when the request starts, so closing the publisher can't revoke it under the request
+  const sourceMediaPromise = fetchBlob(source.blobUrl).catch(() => undefined);
+  const caption = prepareStoryCaption(global, result.caption);
+
+  global = updateTabState(global, {
+    storyUploads: [...(storyUploads || []), {
+      id, peerId: peer.id, state: 'preparing', progress: 0,
+    }],
+  }, tabId);
+  if (peer.id === global.currentUserId) {
+    const { peerId, albumIds, ...postSettings } = settings;
+    global = updateStoryPostSettings(global, postSettings);
+  }
+  setGlobal(global);
+
+  actions.closeStoryPublisher({ shouldKeepSource: result.processing ? true : undefined, tabId });
+  if (leftColumn.contentKey === LeftColumnContent.ChatList && !selectIsChatListPanelOpen(global, tabId)) {
+    actions.toggleStoryRibbon({ isShown: true, tabId });
+  }
+
+  startStoryUpload(id, {
+    peer,
+    attachment,
+    isSilent: result.isSilent,
+    caption,
+    mediaAreas: result.mediaAreas,
+    privacy: buildStoryPrivacyRules(global, peer.id, settings.privacy),
+    period: settings.period,
+    isPinned: settings.isPinned,
+    isNoForwards: settings.isNoForwards,
+    albumIds: settings.albumIds,
+    music: storyPublisher.music,
+  }, {
+    onProgress: (progress, state) => {
+      setStoryUpload(id, tabId, (upload) => ({ ...upload, progress, state }));
+    },
+    onDone: (storyId, mediaId, story) => {
+      if (story) getActions().apiUpdate({ '@type': 'updateStory', peerId: story.peerId, story });
+      setStoryUpload(id, tabId, () => undefined);
+      if (storyId && !result.processing?.audio) {
+        keepStorySource({
+          peerId: peer.id,
+          storyId,
+          mediaId,
+          source,
+          mediaPromise: sourceMediaPromise,
+          result,
+          period: settings.period,
+        });
+      }
+      if (draft) void deleteStoryDraft(draft.id);
+      getActions().showNotification({ message: { key: 'StoryPosted' }, tabId });
+      getActions().checkCanPostStory({ peerId: peer.id, force: true, tabId });
+    },
+    onError: (error, refusal) => {
+      setStoryUpload(id, tabId, (upload) => ({ ...upload, state: 'failed' }));
+
+      if (refusal && refusal.type !== 'error') {
+        global = getGlobal();
+        global = updateStoryPostingCheck(global, peer.id, refusal, getServerTime());
+        setGlobal(global);
+        showStoryPostingRefusal(refusal, peer.id, tabId);
+        return;
+      }
+
+      getActions().showNotification({
+        message: { key: 'StoryUploadFailedWithReason', variables: { error } },
+        tabId,
+      });
+      getActions().checkCanPostStory({ peerId: peer.id, force: true, tabId });
+    },
+  });
+
+  return undefined;
+});
+
+addActionHandler('openStoryEditor', async (global, actions, payload): Promise<void> => {
+  const { peerId, storyId, tabId = getCurrentTabId() } = payload;
+  const story = selectPeerStory(global, peerId, storyId);
+  if (!story || !('content' in story)) return;
+
+  const { text: caption, photo, video } = story.content;
+  // The source from this browser keeps the layers while the story still has the media it was made from
+  const record = await getStorySource(peerId, storyId, (photo ?? video)?.id).catch(() => undefined);
+  if (record) {
+    actions.openStoryPublisher({
+      peerId,
+      source: {
+        blobUrl: URL.createObjectURL(record.media),
+        mimeType: record.mimeType,
+        filename: record.filename,
+        size: record.media.size,
+      },
+      edit: { storyId, editState: record.editState, caption },
+      tabId,
+    });
+    return;
+  }
+
+  const loadingId = generateUniqueId();
+  actions.openStoryPublisher({
+    peerId, edit: { storyId, caption, retainedAreas: story.mediaAreas }, loadingId, tabId,
+  });
+  const mediaUrl = await mediaLoader.fetch(getStoryMediaHash(story, 'download'), ApiMediaFormat.BlobUrl);
+  const media = mediaUrl ? await fetchBlob(mediaUrl).catch(() => undefined) : undefined;
+  if (!media) {
+    failStoryMediaLoading('StoryEditLoadFailed', loadingId, tabId);
+    return;
+  }
+
+  actions.setStoryPublisherSource({
+    loadingId,
+    // The publisher revokes its source, so the cached media gets a URL of its own
+    source: {
+      blobUrl: URL.createObjectURL(media),
+      mimeType: video ? VIDEO_MP4_TYPE : JPEG_MIME_TYPE,
+      filename: `story.${video ? 'mp4' : 'jpg'}`,
+      size: media.size,
+    },
+    tabId,
+  });
+});
+
+addActionHandler('editStory', (global, actions, payload): ActionReturnType => {
+  const { result, tabId = getCurrentTabId() } = payload;
+  const { storyPublisher, storyUploads } = selectTabState(global, tabId);
+  const edit = storyPublisher?.edit;
+  const peer = storyPublisher && selectPeer(global, storyPublisher.peerId);
+  const story = edit && peer && selectPeerStory(global, peer.id, edit.storyId);
+  if (!storyPublisher || !edit || !peer || !story || !('content' in story)) return undefined;
+
+  const caption = prepareStoryCaption(global, result.caption);
+  const oldCaption = story.content.text;
+  const isCaptionChanged = (caption?.text || '') !== (oldCaption?.text || '')
+    || !areDeepEqual(caption?.entities || [], oldCaption?.entities || []);
+
+  if (!result.isMediaChanged) {
+    actions.closeStoryPublisher({ tabId });
+    if (!isCaptionChanged) return undefined;
+
+    void callApi('editStory', { peer, storyId: edit.storyId, caption: caption ?? { text: '' } }).then((response) => {
+      showStoryEditResult(response ? response.error : UPLOAD_FAILED_ERROR, tabId);
+    });
+    return undefined;
+  }
+
+  const id = generateUniqueId();
+  const source = storyPublisher.source!;
+  const attachment = buildStoryAttachment(result, source, id);
+  // A blob URL is resolved when the request starts, so closing the publisher can't revoke it under the request
+  const sourceMediaPromise = fetchBlob(source.blobUrl).catch(() => undefined);
+
+  global = updateTabState(global, {
+    storyUploads: [...(storyUploads || []), {
+      id, peerId: peer.id, state: 'preparing', progress: 0,
+    }],
+  }, tabId);
+  setGlobal(global);
+
+  actions.closeStoryPublisher({ shouldKeepSource: result.processing ? true : undefined, tabId });
+
+  startStoryUpload(id, {
+    peer,
+    attachment,
+    isSilent: result.isSilent,
+    caption,
+    // Widgets made in this browser are fully known, so removing the last one clears the areas of the story
+    mediaAreas: result.mediaAreas ?? (edit.editState ? [] : undefined),
+    retainedAreasTransform: result.retainedAreasTransform,
+    editStoryId: edit.storyId,
+  }, {
+    onProgress: (progress, state) => {
+      setStoryUpload(id, tabId, (upload) => ({ ...upload, progress, state }));
+    },
+    onDone: (storyId, mediaId) => {
+      setStoryUpload(id, tabId, () => undefined);
+      showStoryEditResult(undefined, tabId);
+      if (edit.retainedAreas?.length) return;
+
+      keepStorySource({
+        peerId: peer.id,
+        storyId: edit.storyId,
+        mediaId,
+        source,
+        mediaPromise: sourceMediaPromise,
+        result,
+        period: story.expireDate - getServerTime(),
+      });
+    },
+    onError: (error) => {
+      setStoryUpload(id, tabId, (upload) => ({ ...upload, state: 'failed' }));
+      showStoryEditResult(error, tabId);
+    },
+  });
+
+  return undefined;
+});
+
+addActionHandler('openStoryDraft', async (global, actions, payload): Promise<void> => {
+  const { id, tabId = getCurrentTabId() } = payload;
+  const record = await getStoryDraft(id).catch(() => undefined);
+  if (!record) {
+    actions.showNotification({ message: { key: 'StoryDraftLost' }, tabId });
+    return;
+  }
+
+  actions.closeStoryDrafts({ tabId });
+  global = getGlobal();
+  const blocker = getStoryPostingBlocker(global, record.peerId);
+  if (blocker) {
+    showStoryPostingRefusal(blocker, record.peerId, tabId);
+    return;
+  }
+
+  actions.openStoryPublisher({
+    peerId: record.peerId,
+    source: {
+      blobUrl: URL.createObjectURL(record.media),
+      mimeType: record.mimeType,
+      filename: record.filename,
+      size: record.media.size,
+    },
+    draft: {
+      id,
+      editState: record.editState,
+      caption: record.caption,
+      period: record.period,
+      music: record.music && {
+        audioId: record.music.audio.id,
+        trim: record.music.trim,
+        blobUrl: URL.createObjectURL(record.music.media),
+      },
+    },
+    music: record.music?.audio,
+    tabId,
+  });
+});
+
+addActionHandler('repostStory', async (global, actions, payload): Promise<void> => {
+  const { settings, tabId = getCurrentTabId() } = payload;
+  const repost = selectTabState(global, tabId).storyPublisher?.repost;
+  const peer = selectPeer(global, settings.peerId);
+  if (!repost || !peer) return;
+
+  actions.closeStoryPublisher({ tabId });
+
+  const privacy = buildStoryPrivacyRules(global, peer.id, settings.privacy);
+  const randomId = generateStoryRandomId();
+  let result = await sendStoryRepost(peer, repost, settings, privacy, randomId);
+  // A stale file reference is refreshed once, as the story may have been loaded long ago
+  if (result?.error?.startsWith(FILE_REFERENCE_ERROR_PREFIX)) {
+    global = getGlobal();
+    const fromPeer = selectPeer(global, repost.peerId);
+    const stories = fromPeer && await callApi('fetchPeerStoriesByIds', { peer: fromPeer, ids: [repost.storyId] });
+    if (stories) {
+      global = getGlobal();
+      global = addStoriesForPeer(global, repost.peerId, stories.stories);
+      setGlobal(global);
+      result = await sendStoryRepost(peer, repost, settings, privacy, randomId);
+    }
+  }
+
+  if (result?.refusal && result.refusal.type !== 'error') {
+    global = getGlobal();
+    global = updateStoryPostingCheck(global, peer.id, result.refusal, getServerTime());
+    setGlobal(global);
+    showStoryPostingRefusal(result.refusal, peer.id, tabId);
+    return;
+  }
+
+  if (result?.isOutcomeUnknown) {
+    actions.loadPeerStories({ peerId: peer.id });
+    actions.showNotification({ message: { key: 'StoryMaybePosted' }, tabId });
+  } else {
+    actions.showNotification({
+      message: !result || result.error
+        ? { key: 'StoryUploadFailedWithReason', variables: { error: result?.error || UPLOAD_FAILED_ERROR } }
+        : { key: 'StoryPosted' },
+      tabId,
+    });
+  }
+  actions.checkCanPostStory({ peerId: peer.id, force: true, tabId });
+});
+
+addActionHandler('createStoryAlbum', async (global, actions, payload): Promise<void> => {
+  const { peerId, title, onSuccess, onError } = payload;
+  const peer = selectPeer(global, peerId);
+  if (!peer) return;
+
+  const album = await callApi('createStoryAlbum', { peer, title });
+  if (!album) {
+    onError?.();
+    return;
+  }
+
+  global = getGlobal();
+  global = addStoryAlbum(global, peerId, album);
+  setGlobal(global);
+  onSuccess?.(album.albumId);
+});
+
+addActionHandler('shareStoryFromWebApp', async (global, actions, payload): Promise<void> => {
+  const {
+    mediaUrl, text, widgetLink, tabId = getCurrentTabId(),
+  } = payload;
+  if (selectTabState(global, tabId).storyPublisher) return;
+
+  const peerId = global.currentUserId!;
+  const blocker = getStoryPostingBlocker(global, peerId);
+  if (blocker) {
+    showStoryPostingRefusal(blocker, peerId, tabId);
+    return;
+  }
+
+  // A link widget is a Premium feature and takes only https links
+  const widget: StoryWidget | undefined = widgetLink && selectIsCurrentUserPremium(global)
+    && isValidProtocol(widgetLink.url, ['https'])
+    ? { type: 'link', url: widgetLink.url, name: widgetLink.name }
+    : undefined;
+
+  const loadingId = generateUniqueId();
+  actions.openStoryPublisher({
+    peerId, caption: text ? { text } : undefined, widget, loadingId, tabId,
+  });
+
+  const file = await fetchStoryShareMedia(mediaUrl).catch(() => undefined);
+  const source = file && buildStoryPublisherSource(file);
+  if (!source) {
+    failStoryMediaLoading('StoryShareFailed', loadingId, tabId);
+    return;
+  }
+
+  actions.setStoryPublisherSource({ source, loadingId, tabId });
+});
+
+addActionHandler('openMessageStoryPublisher', async (global, actions, payload): Promise<void> => {
+  const { chatId, messageId, tabId = getCurrentTabId() } = payload;
+  const message = selectChatMessage(global, chatId, messageId);
+  if (!message || !selectCanRepostMessageToStory(global, message)) return;
+
+  const chat = selectStoryRepostChat(global, message)!;
+  const postId = chat.id === chatId ? messageId : message.forwardInfo!.fromMessageId!;
+
+  if (selectTabState(global, tabId).storyPublisher) return;
+
+  const peerId = global.currentUserId!;
+  const blocker = getStoryPostingBlocker(global, peerId);
+  if (blocker) {
+    showStoryPostingRefusal(blocker, peerId, tabId);
+    return;
+  }
+
+  const loadingId = generateUniqueId();
+  actions.openStoryPublisher({
+    peerId,
+    widget: {
+      type: 'channelPost', chatId: chat.id, accessHash: chat.accessHash, messageId: postId, title: chat.title,
+    },
+    loadingId,
+    tabId,
+  });
+
+  // The post media is put on the frame as a photo; a video gives its preview frame
+  const { photo, video } = message.content;
+  const hash = photo ? getPhotoMediaHash(photo, 'full') : getVideoMediaHash(video!, 'preview');
+  const mediaUrl = hash && await mediaLoader.fetch(hash, ApiMediaFormat.BlobUrl);
+  const media = mediaUrl ? await fetchBlob(mediaUrl).catch(() => undefined) : undefined;
+  if (!media) {
+    failStoryMediaLoading('StoryShareFailed', loadingId, tabId);
+    return;
+  }
+
+  actions.setStoryPublisherSource({
+    loadingId,
+    source: {
+      blobUrl: URL.createObjectURL(media),
+      mimeType: JPEG_MIME_TYPE,
+      filename: 'post.jpg',
+      size: media.size,
+    },
+    tabId,
+  });
+});
+
+addActionHandler('loadChatsToPostStories', async (): Promise<void> => {
+  const chats = await callApi('fetchChatsToPostStories');
+  if (!chats) return;
+
+  let global = getGlobal();
+  global = addChats(global, buildCollectionByKey(chats, 'id'));
+  global = updateChatsToPostStories(global, chats.map(({ id }) => id));
+  setGlobal(global);
+});
+
+// `contacts.setBlocked` replaces the whole list, so every page is loaded before the list can be edited
+addActionHandler('loadStoriesBlocklist', async (): Promise<void> => {
+  const blockedIds: string[] = [];
+  let totalCount = Infinity;
+
+  while (blockedIds.length < totalCount) {
+    const result = await callApi('fetchBlockedUsers', { isOnlyStories: true, offset: blockedIds.length });
+    if (!result) return;
+    if (!result.blockedIds.length) break;
+
+    blockedIds.push(...result.blockedIds);
+    totalCount = result.totalCount;
+  }
+
+  let global = getGlobal();
+  global = updateStoriesBlocklist(global, blockedIds);
+  setGlobal(global);
+});
+
+addActionHandler('saveStoriesBlocklist', async (global, actions, payload): Promise<void> => {
+  const { userIds } = payload;
+  const previousIds = global.stories.blockedIds || [];
+  const peers = userIds.map((id) => selectPeer(global, id)).filter(Boolean);
+
+  const result = await callApi('setStoriesBlocklist', {
+    peers,
+    limit: Math.max(previousIds.length, peers.length),
+  });
+  if (!result) return;
+
+  global = getGlobal();
+  global = updateStoriesBlocklist(global, userIds);
+  setGlobal(global);
+});
+
+addActionHandler('retryStoryUpload', (global, actions, payload): ActionReturnType => {
+  const { id } = payload;
+  retryStoryUpload(id);
+});
+
+addActionHandler('removeStoryUpload', (global, actions, payload): ActionReturnType => {
+  const { id, tabId = getCurrentTabId() } = payload;
+  cancelStoryUpload(id);
+  setStoryUpload(id, tabId, () => undefined);
+});
+
+function setStoryUpload(id: string, tabId: number, update: (upload: StoryUpload) => StoryUpload | undefined) {
+  let global = getGlobal();
+  const uploads = selectTabState(global, tabId).storyUploads;
+  if (!uploads?.some((upload) => upload.id === id)) return;
+
+  const newUploads = compact(uploads.map((upload) => (upload.id === id ? update(upload) : upload)));
+  global = updateTabState(global, { storyUploads: newUploads.length ? newUploads : undefined }, tabId);
+  setGlobal(global);
+}
+
+function buildStoryAttachment(
+  result: MediaEditorStoryResult, source: StoryPublisherSource, uniqueId: string,
+): ApiAttachment {
+  const {
+    photo, processing, outputSize, outputDuration, previewBlob, editState, attachedStickers,
+  } = result;
+
+  if (photo) {
+    return {
+      blobUrl: URL.createObjectURL(photo),
+      filename: 'story.jpg',
+      mimeType: processing ? source.mimeType : 'image/jpeg',
+      size: photo.size,
+      quick: outputSize,
+      sourceBlobUrl: processing ? source.blobUrl : undefined,
+      editState: processing ? editState : undefined,
+      videoProcessing: processing,
+      attachedStickers,
+      uniqueId,
+    };
+  }
+
+  return {
+    blobUrl: source.blobUrl,
+    filename: source.filename,
+    mimeType: source.mimeType,
+    size: source.size,
+    quick: { ...outputSize, duration: outputDuration },
+    previewBlobUrl: previewBlob ? URL.createObjectURL(previewBlob) : undefined,
+    editState,
+    videoProcessing: processing,
+    attachedStickers,
+    uniqueId,
+  };
+}
+
+function sendStoryRepost(
+  peer: ApiPeer,
+  repost: StoryPublisherRepost,
+  settings: StoryPublishSettings,
+  privacy: ApiInputPrivacyRules,
+  randomId: string,
+) {
+  const global = getGlobal();
+  const fromPeer = selectPeer(global, repost.peerId);
+  const story = selectPeerStory(global, repost.peerId, repost.storyId);
+  if (!fromPeer || !story || !('content' in story)) return undefined;
+
+  return callApi('postStory', {
+    peer,
+    media: { type: 'repost', photo: story.content.photo, video: story.content.video },
+    privacy,
+    period: settings.period,
+    isPinned: settings.isPinned,
+    isNoForwards: settings.isNoForwards,
+    albumIds: settings.albumIds,
+    music: story.music,
+    fwdFrom: { peer: fromPeer, storyId: repost.storyId },
+    randomId,
+  });
+}
+
+function showStoryEditResult(error: string | undefined, tabId: number) {
+  getActions().showNotification({
+    message: error ? { key: 'StoryUploadFailedWithReason', variables: { error } } : { key: 'StoryEdited' },
+    tabId,
+  });
+}
+
+function failStoryMediaLoading(key: 'StoryEditLoadFailed' | 'StoryShareFailed', loadingId: string, tabId: number) {
+  const global = getGlobal();
+  if (selectTabState(global, tabId).storyPublisher?.loadingId !== loadingId) return;
+
+  getActions().closeStoryPublisher({ tabId });
+  getActions().showNotification({ message: { key }, tabId });
+}
+
+// The source lets the story be edited later with its layers; without free space only that is lost
+function keepStorySource({
+  peerId, storyId, mediaId, source, mediaPromise, result, period,
+}: {
+  peerId: string;
+  storyId: number;
+  mediaId?: string;
+  source: StoryPublisherSource;
+  mediaPromise: Promise<Blob | undefined>;
+  result: MediaEditorStoryResult;
+  period: number;
+}) {
+  const date = getServerTime();
+
+  mediaPromise.then((media) => media && saveStorySource({
+    peerId,
+    storyId,
+    mediaId,
+    date,
+    expiresAt: date + period,
+    media,
+    mimeType: source.mimeType,
+    filename: source.filename,
+    editState: { document: result.editState.document, undoStack: [], redoStack: [] },
+    caption: result.caption,
+    period,
+    thumbnail: result.previewBlob,
+  })).catch(() => undefined);
+}
+
+function prepareStoryCaption<T extends GlobalState>(global: T, caption?: ApiFormattedText) {
+  if (!caption?.text.trim()) return undefined;
+
+  const text = Array.from(caption.text).slice(0, selectCurrentLimit(global, 'storyCaptionLength')).join('');
+  const { storiesEntities } = global.appConfig;
+  const canFormat = storiesEntities === 'enabled'
+    || (storiesEntities === 'premium' && selectIsCurrentUserPremium(global));
+  const entities = canFormat
+    ? caption.entities?.filter(({ offset }) => offset < text.length).map((entity) => ({
+      ...entity,
+      length: Math.min(entity.length, text.length - entity.offset),
+    }))
+    : undefined;
+
+  return { text, entities };
+}
+
+function buildStoryPrivacyRules<T extends GlobalState>(global: T, peerId: string, privacy: StoryPrivacyChoice) {
+  if (peerId !== global.currentUserId) {
+    return buildApiInputPrivacyRules(global, {
+      visibility: 'everybody', allowedIds: [], blockedIds: [], botsPrivacy: 'none',
+    });
+  }
+
+  const { visibility } = privacy;
+  return buildApiInputPrivacyRules(global, {
+    visibility,
+    // Story rules never include `DisallowAll`; with nobody selected, only the author sees the story
+    isUnspecified: visibility === 'nobody' || undefined,
+    allowedIds: visibility === 'nobody'
+      ? (privacy.selectedIds.length ? privacy.selectedIds : [global.currentUserId])
+      : [],
+    blockedIds: visibility === 'everybody' ? privacy.excludedEveryoneIds
+      : visibility === 'contacts' ? privacy.excludedContactIds : [],
+    botsPrivacy: 'none',
+  });
+}

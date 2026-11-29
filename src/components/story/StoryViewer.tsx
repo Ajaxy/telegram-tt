@@ -15,6 +15,7 @@ import {
   selectTabState,
 } from '../../global/selectors';
 import captureEscKeyListener from '../../util/captureEscKeyListener';
+import { enterDarkModalScope } from '../../util/darkModalScope';
 import { disableDirectTextInput, enableDirectTextInput } from '../../util/directInputManager';
 import { animateClosing, animateOpening } from './helpers/ghostAnimation';
 
@@ -88,10 +89,12 @@ function StoryViewer({
 
     disableDirectTextInput();
     const stopPriorityPlayback = dispatchPriorityPlaybackEvent();
+    const leaveDarkModalScope = enterDarkModalScope();
 
     return () => {
       enableDirectTextInput();
       stopPriorityPlayback();
+      leaveDarkModalScope();
     };
   }, [isOpen]);
 

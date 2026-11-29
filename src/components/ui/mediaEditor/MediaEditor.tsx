@@ -1,18 +1,25 @@
 import {
   memo, useEffect, useLayoutEffect, useMemo, useRef, useState,
 } from '@teact';
-import { setExtraStyles } from '@teact/teact-dom';
+import { addExtraClass, removeExtraClass, setExtraStyles } from '@teact/teact-dom';
 import { getActions, getGlobal } from '../../../global';
 
-import type { ApiAvatarUpload } from '../../../api/types';
 import type {
-  CropState, DrawAction, DrawSettings, EditorLayer, MediaEditDocument, MediaEditState, TextSettings,
-  VideoProcessingParams, VideoQualityLevel, VideoTrim,
+  ApiAudio, ApiAvatarUpload, ApiFormattedText, ApiMediaArea,
+} from '../../../api/types';
+import type { IAnchorPosition } from '../../../types';
+import type {
+  CropState, DrawAction, DrawSettings, EditorLayer, MediaEditDocument, MediaEditorStoryDraft, MediaEditorStoryResult,
+  MediaEditState, MediaTrim, StoryWidget, TextSettings, VideoProcessingParams, VideoQualityLevel,
 } from '../../../types/mediaEditor';
 import type { CancellableCallback } from '../../../util/PostMessageConnector';
 import type { LayerFrames } from './render/layers';
 import type { Size } from './render/transform';
-import type { AvatarShape, EditorTabId, VideoQualityControl } from './types';
+import type { ReactionWidget, ReactionWidgetMenuState } from './story/ReactionWidgetMenu';
+import type {
+  AvatarShape, EditorTabId, VideoProbe, VideoQualityControl,
+} from './types';
+import { ApiMediaFormat } from '../../../api/types';
 
 import {
   AVATAR_VIDEO_MAX_DURATION,
@@ -21,21 +28,38 @@ import {
   MAX_EDITABLE_VIDEO_PIXELS,
   MAX_EDITABLE_VIDEO_SOURCE_SIZE,
   MIN_TRIMMABLE_VIDEO_DURATION,
+  STORY_DEFAULT_PERIOD,
+  STORY_FRAME_HEIGHT,
+  STORY_FRAME_WIDTH,
+  STORY_MUSIC_MAX_DURATION,
+  STORY_PHOTO_PASSTHROUGH_MAX_SIZE,
+  STORY_PREVIEW_SIDE,
+  STORY_SMALL_FRAME_HEIGHT,
+  STORY_SMALL_FRAME_WIDTH,
+  STORY_VIDEO_MAX_DURATION,
+  STORY_VIDEO_MAX_FRAME_RATE,
+  STORY_VIDEO_PASSTHROUGH_MAX_SIZE,
   SUPPORTED_VIDEO_CONTENT_TYPES,
   VIDEO_COVER_JPEG_QUALITY,
   VIDEO_COVER_MAX_SIDE,
   VIDEO_GIF_MAX_SOURCE_SIZE,
   VIDEO_THUMB_MAX_SIDE,
 } from '../../../config';
-import { requestForcedReflow, requestMeasure } from '../../../lib/fasterdom/fasterdom';
+import { requestForcedReflow, requestMeasure, requestMutation } from '../../../lib/fasterdom/fasterdom';
+import { getAudioMediaHash } from '../../../global/helpers';
+import { selectCurrentLimit } from '../../../global/selectors/limits';
 import { selectAnimationLevel } from '../../../global/selectors/sharedState';
 import { selectCanAnimateInterface } from '../../../global/selectors/ui';
 import { selectCurrentUserId } from '../../../global/selectors/users';
+import { animateNumber, timingFunctions } from '../../../util/animation';
+import { areDeepEqual } from '../../../util/areDeepEqual';
 import { areRecordsShallowEqual } from '../../../util/areShallowEqual';
 import { getEditStateCoverUrls } from '../../../util/attachments';
 import buildClassName from '../../../util/buildClassName';
 import buildStyle from '../../../util/buildStyle';
 import captureEscKeyListener from '../../../util/captureEscKeyListener';
+import { enterDarkModalScope } from '../../../util/darkModalScope';
+import download from '../../../util/download';
 import getPointerPosition from '../../../util/events/getPointerPosition';
 import isTextInputTarget from '../../../util/events/isTextInputTarget';
 import { blobToFile, fetchBlob } from '../../../util/files';
@@ -44,8 +68,9 @@ import generateUniqueId from '../../../util/generateUniqueId';
 import { omit } from '../../../util/iteratees';
 import { getIsKeyboardShortcut } from '../../../util/keyboardShortcuts';
 import { cancelVideoProcessing, requestVideoProcessing } from '../../../util/launchVideoProcessingWorker';
+import * as mediaLoader from '../../../util/mediaLoader';
 import { resolveTransitionName } from '../../../util/resolveTransitionName';
-import { formatFileSize } from '../../../util/text/textFormat';
+import { formatFileSize, getUtf8Length } from '../../../util/text/textFormat';
 import { exportEditedMedia } from '../../../util/videoProcessingQueue';
 import { REM } from '../../common/helpers/mediaDimensions';
 import {
@@ -55,10 +80,11 @@ import {
   landGhostInMediaEditor,
   prepareMediaEditorGhost,
 } from '../../mediaViewer/helpers/ghostAnimation';
+import { buildRichMessageFromFormatted } from '../textInput/richText';
 import { renderCoverImage } from './export/exportCover';
 import { exportImage, getExtensionFromMimeType } from './export/exportImage';
 import { renderVideoElementFrame } from './export/renderVideoElementFrame';
-import { checkCanEncodeVideo } from './export/videoCapabilities';
+import { checkCanEncodeAac, checkCanEncodeVideo } from './export/videoCapabilities';
 import {
   estimateVideoSize,
   getAudioBitrateEstimate,
@@ -79,11 +105,15 @@ import {
   hasAnimatedStickers, hasMissingStickerFrames, loadLayerFrames,
 } from './render/layerFrames';
 import { closeLayerFrames, getIsLayerVisible, TEXT_FONTS } from './render/layers';
-import { computeRotationZoom, fitCropToMaxSide, getEffectiveDimensions } from './render/transform';
-import { getTotalRotation } from './crop';
+import { getStoryBackground } from './render/storyBackground';
+import { fitCropToMaxSide, getEffectiveDimensions } from './render/transform';
+import { buildStoryMediaAreas, getIsViewerDrawnArea, transformRetainedAreas } from './story/mediaAreas';
+import { checkStoryWidgetLimits, createWidgetLayer } from './story/storyWidgets';
+import { getRotationZoom, getTotalRotation } from './crop';
 import {
-  applyCrop, applyTrim, clampCoverTime, createAvatarVideoDocument, createEditDocument, EMPTY_EDIT_DOCUMENT,
-  getVideoProcessingMode,
+  applyCrop, applyTrim, buildRetainedAreasTransform, clampCoverTime, computeStoryFrameAfterTurn,
+  createAvatarVideoDocument, createEditDocument, createStoryEditDocument, EMPTY_EDIT_DOCUMENT, getAttachedStickers,
+  getVideoProcessingMode, hasPictureEdits, turnStoryFrameAroundMedia,
 } from './editDocument';
 import { getAvailableTabs } from './tabs';
 
@@ -93,9 +123,12 @@ import useFlag from '../../../hooks/useFlag';
 import useLang from '../../../hooks/useLang';
 import useLastCallback from '../../../hooks/useLastCallback';
 import useLayoutEffectWithPrevDeps from '../../../hooks/useLayoutEffectWithPrevDeps';
+import useMedia from '../../../hooks/useMedia';
 import { dispatchPriorityPlaybackEvent } from '../../../hooks/usePriorityPlaybackCheck';
+import useResizeObserver from '../../../hooks/useResizeObserver';
 import useShowTransition from '../../../hooks/useShowTransition';
 import useWindow from '../../../hooks/useWindow';
+import useRichEditor from '../../middle/composer/hooks/useRichEditor';
 import { PREDEFINED_COLORS } from './hooks/useColorPicker';
 import useCropper from './hooks/useCropper';
 import useDisplaySize from './hooks/useDisplaySize';
@@ -103,6 +136,7 @@ import useDrawing, { DEFAULT_BRUSH_SIZE } from './hooks/useDrawing';
 import useEditHistory from './hooks/useEditHistory';
 import useEditorPreview from './hooks/useEditorPreview';
 import useMediaSource, { getKnownMediaSize } from './hooks/useMediaSource';
+import useStoryFraming from './hooks/useStoryFraming';
 import useVideoPlayback from './hooks/useVideoPlayback';
 
 import Icon from '../../common/icons/Icon';
@@ -117,7 +151,14 @@ import Transition from '../Transition';
 import CropOverlay from './canvas/CropOverlay';
 import LayersOverlay from './canvas/LayersOverlay';
 import RotationSlider from './canvas/RotationSlider';
+import ReactionWidgetMenu from './story/ReactionWidgetMenu';
+import StoryCaptionBar from './story/StoryCaptionBar';
+import StoryMusicTimeline from './story/StoryMusicTimeline';
+import TrackVolumeMenu from './story/TrackVolumeMenu';
 import VideoControls from './video/VideoControls';
+import Modal, {
+  ModalCloseButton, ModalFooterActions, ModalHeader, ModalTitle,
+} from '@gili/modal/Modal';
 
 import styles from './MediaEditor.module.scss';
 
@@ -145,10 +186,23 @@ export type MediaEditorResult = {
 } | {
   kind: 'avatar';
   avatar: ApiAvatarUpload;
+} | MediaEditorStoryResult;
+
+type StoryEditorOptions = {
+  peerId: string;
+  period?: number;
+  caption?: ApiFormattedText;
+  isEditing?: boolean;
+  retainedAreas?: ApiMediaArea[];
+  isDraft?: boolean;
+  initialWidget?: StoryWidget;
+  music?: ApiAudio;
+  draftMusic?: { audioId: string; trim: MediaTrim; blobUrl: string };
 };
 
 export type OwnProps = {
   isOpen: boolean;
+  isInactive?: boolean;
   source?: MediaEditorSource;
   sourceSizeHint?: Size;
   hasOriginGhost?: boolean;
@@ -163,8 +217,11 @@ export type OwnProps = {
   isOwnAvatar?: boolean;
   initialCoverTime?: number;
   chatId?: string;
+  story?: StoryEditorOptions;
   onClose: VoidFunction;
   onApply: (result: MediaEditorResult) => void;
+  onSaveDraft?: (draft: MediaEditorStoryDraft) => Promise<boolean>;
+  onDeleteDraft?: NoneToVoidFunction;
 };
 
 type VideoFrameRequest = {
@@ -189,6 +246,8 @@ type TransformAnimation = { kind: 'rotate' | 'flip' };
 
 type StartTransforms = { canvas: string; layers: string };
 
+type StoryTurn = { rotation: number; scale: number; cancel: NoneToVoidFunction };
+
 type GhostPhase = 'flying' | 'landed' | 'revealing' | 'done';
 
 const DEFAULT_FRAME_RATE = 30;
@@ -197,6 +256,10 @@ const THUMB_QUALITY = 0.8;
 const CONTROLS_RESERVED_HEIGHT = 6.5 * REM;
 const VIDEO_COVER_CONTROLS_RESERVED_HEIGHT = 7 * REM;
 const AVATAR_VIDEO_CONTROLS_RESERVED_HEIGHT = 13.5 * REM;
+const MUSIC_TIMELINE_HEIGHT = 3.5 * REM;
+const CANVAS_BORDER_RADIUS = 0.25 * REM;
+// The plate of a reposted post sits low on the frame, under the post media
+const INITIAL_WIDGET_POSITION = 0.85;
 const CANVAS_ANIMATION_FALLBACK = 1000;
 const QUARTER_TURN_DEGREES = 90;
 const GHOST_LANDING_MAX_WAIT = 1500;
@@ -208,6 +271,7 @@ const DEFAULT_TEXT_SETTINGS: TextSettings = {
 };
 const DEFAULT_DRAW_SETTINGS: DrawSettings = { tool: 'pen', color: DEFAULT_DRAW_COLOR, size: DEFAULT_BRUSH_SIZE };
 const EMPTY_LAYERS: EditorLayer[] = [];
+const STORY_VIDEO_OUTPUT_SIZE: Size = { width: STORY_SMALL_FRAME_WIDTH, height: STORY_SMALL_FRAME_HEIGHT };
 
 function waitForCanvasAnimationEnd(
   canvas: HTMLCanvasElement, eventType: 'animationend' | 'transitionend', onEnd: NoneToVoidFunction,
@@ -225,8 +289,31 @@ function waitForCanvasAnimationEnd(
   };
 }
 
+// A story video that is already an upright H.264 MP4 of a story size is only remuxed, the rest is reencoded to 720×1280
+function getStoryVideoProcessingMode(doc: MediaEditDocument, size: Size, blob: Blob, probe?: VideoProbe) {
+  const mode = getVideoProcessingMode(doc, size);
+  if (mode === 'transcode' || (probe?.audioHandling === 'transcode' && !doc.isMuted)) return 'transcode';
+
+  const isStorySize = getIsStoryFrameSize(size) && blob.size <= STORY_VIDEO_PASSTHROUGH_MAX_SIZE;
+  const isUprightH264 = probe?.videoCodec === 'avc' && !probe.rotation;
+  return isStorySize && isUprightH264 && blob.type === 'video/mp4' ? 'remux' : 'transcode';
+}
+
+function getIsStoryFrameSize({ width, height }: Size) {
+  return (width === STORY_FRAME_WIDTH && height === STORY_FRAME_HEIGHT)
+    || (width === STORY_SMALL_FRAME_WIDTH && height === STORY_SMALL_FRAME_HEIGHT);
+}
+
+// Like Telegram Desktop, a smaller source is published in the smaller story size
+function getStoryPhotoSize({ width, height }: Size): Size {
+  return Math.max(width, height) >= STORY_FRAME_HEIGHT
+    ? { width: STORY_FRAME_WIDTH, height: STORY_FRAME_HEIGHT }
+    : STORY_VIDEO_OUTPUT_SIZE;
+}
+
 const MediaEditor = ({
   isOpen,
+  isInactive,
   source: editorSource,
   sourceSizeHint,
   hasOriginGhost,
@@ -241,8 +328,11 @@ const MediaEditor = ({
   isOwnAvatar,
   initialCoverTime,
   chatId,
+  story,
   onClose,
   onApply,
+  onSaveDraft,
+  onDeleteDraft,
 }: OwnProps) => {
   const {
     closeMediaViewer, showNotification, loadRecentStickers, loadFeaturedStickers, loadEmojiStickerGroups,
@@ -251,6 +341,7 @@ const MediaEditor = ({
 
   const lang = useLang();
   const renderingWindow = useWindow();
+  const captionEditor = useRichEditor();
   const animationLevel = useSelector(selectAnimationLevel);
   const canAnimateInterface = useSelector(selectCanAnimateInterface);
   const currentUserId = useSelector(selectCurrentUserId);
@@ -266,10 +357,20 @@ const MediaEditor = ({
   const transitionRef = useRef<HTMLDivElement>();
   const canvasRef = useRef<HTMLCanvasElement>();
   const canvasAreaRef = useRef<HTMLDivElement>();
+  const canvasContainerRef = useRef<HTMLDivElement>();
+  const captionBarRef = useRef<HTMLDivElement>();
 
   const isVideo = Boolean(editorSource && SUPPORTED_VIDEO_CONTENT_TYPES.has(editorSource.mimeType));
   const isAvatar = Boolean(avatarShape);
-  const fixedAspectRatio = isAvatar ? 1 : lockedAspectRatio;
+  const isStory = Boolean(story);
+
+  const [captionBarHeight, setCaptionBarHeight] = useState(0);
+  const [storyPeriod, setStoryPeriod] = useState(story?.period ?? STORY_DEFAULT_PERIOD);
+  const initialCaptionRef = useRef<ApiFormattedText>();
+  useResizeObserver(captionBarRef, (entry) => {
+    setCaptionBarHeight(entry.borderBoxSize[0].blockSize);
+  }, !shouldRender || !isStory);
+  const fixedAspectRatio = isAvatar ? 1 : isStory ? STORY_FRAME_WIDTH / STORY_FRAME_HEIGHT : lockedAspectRatio;
   const defaultTabId: EditorTabId = fixedAspectRatio && !isVideo ? 'crop' : 'adjust';
   const [activeTabId, setActiveTabId] = useState<EditorTabId>(defaultTabId);
 
@@ -280,12 +381,16 @@ const MediaEditor = ({
   const isTransformAnimating = Boolean(transformAnimation);
   const getStartTransformsRef = useRef<(displaySize: Size) => StartTransforms>();
   const layersFrameRef = useRef<HTMLDivElement>();
+  const storyTurnCropRef = useRef<CropState>();
+  const pendingStoryTurnRef = useRef<{ rotation: number; cropperWidth: number }>();
+  const storyTurnRef = useRef<StoryTurn>();
   const [drawSettings, setDrawSettings] = useState<DrawSettings>(DEFAULT_DRAW_SETTINGS);
 
   const editorSourceUrl = editorSource?.blobUrl;
   const { source, isError: isSourceError } = useMediaSource(
     isOpen ? editorSourceUrl : undefined, editorSource?.mimeType, initialVideoTime,
   );
+
   const sourceSize = useCurrentOrPrev(source?.size, true, isOpen);
   const layoutSourceSize = sourceSize
     ?? (editorSourceUrl ? getKnownMediaSize(editorSourceUrl) : undefined) ?? sourceSizeHint;
@@ -311,10 +416,10 @@ const MediaEditor = ({
   const { crop } = doc;
 
   const [canEncodeVideo, setCanEncodeVideo] = useState<boolean | undefined>();
-  const encodedSize = layoutSourceSize && (isVideo || canSendGifs || isAvatar) ? (
-    isAvatar
-      ? getAvatarSize(layoutSourceSize)
-      : getOutputSize(layoutSourceSize, 'transcode', isVideo ? undefined : getGifLevel(layoutSourceSize))
+  const encodedSize = layoutSourceSize && (isVideo || canSendGifs || isAvatar || isStory) ? (
+    isAvatar ? getAvatarSize(layoutSourceSize)
+      : isStory ? STORY_VIDEO_OUTPUT_SIZE
+        : getOutputSize(layoutSourceSize, 'transcode', isVideo ? undefined : getGifLevel(layoutSourceSize))
   ) : undefined;
   const encodedWidth = encodedSize?.width;
   const encodedHeight = encodedSize?.height;
@@ -348,15 +453,16 @@ const MediaEditor = ({
   const isTooLargeForGif = Boolean(videoSource && videoSource.blob.size > VIDEO_GIF_MAX_SOURCE_SIZE);
   const canSendAsGif = canConvertToGif && !isTooLargeForGif;
   const isGif = Boolean(canSendAsGif && doc.isGif);
-  const canPhotoAnimate = Boolean(!isVideo && (canSendGifs || isAvatar) && canEncodeVideo !== false);
+  const canPhotoAnimate = Boolean(!isVideo && (canSendGifs || isAvatar || isStory) && canEncodeVideo !== false);
 
-  const canAddStickers = Boolean(chatId || (isAvatar && currentUserId));
+  const canAddStickers = Boolean(chatId || ((isAvatar || isStory) && currentUserId));
   const availableTabs = useMemo(() => getAvailableTabs({
     isVideo, canProcessVideo: shouldShowProcessingTools, canAddStickers,
   }), [isVideo, shouldShowProcessingTools, canAddStickers]);
   const activeTab = availableTabs.find((tab) => tab.id === activeTabId) || availableTabs[0];
   const activeTabIndex = availableTabs.indexOf(activeTab);
-  const isCropMode = Boolean(activeTab.isCropMode);
+  const isCropMode = Boolean(activeTab.isCropMode) && !isStory;
+  const isStoryFraming = isStory && Boolean(activeTab.isCropMode);
   const isCropView = isCropMode || cropTransition === 'leave';
   const isDrawMode = activeTab.id === 'draw';
   const canDraw = isDrawMode && !isCropView;
@@ -364,8 +470,11 @@ const MediaEditor = ({
   const isTextMode = activeTab.id === 'text';
   const isLayerMode = isTextMode || activeTab.id === 'stickers';
   const isCoverAvailable = Boolean(isVideo && canSetCover && !isGif);
-  const reservedHeight = isVideo && isAvatar ? AVATAR_VIDEO_CONTROLS_RESERVED_HEIGHT
-    : isVideo && canSetCover ? VIDEO_COVER_CONTROLS_RESERVED_HEIGHT : CONTROLS_RESERVED_HEIGHT;
+  // A video keeps its own timeline, and the music one goes above it
+  const musicTimelineHeight = isVideo && story?.music ? MUSIC_TIMELINE_HEIGHT : 0;
+  const reservedHeight = (isVideo && isAvatar ? AVATAR_VIDEO_CONTROLS_RESERVED_HEIGHT
+    : isVideo && canSetCover ? VIDEO_COVER_CONTROLS_RESERVED_HEIGHT : CONTROLS_RESERVED_HEIGHT)
+  + captionBarHeight + musicTimelineHeight;
   const canAnimate = animationLevel > 0 && canAnimateInterface;
 
   const tabs = useMemo(() => availableTabs.map((tab) => ({
@@ -373,6 +482,7 @@ const MediaEditor = ({
   })), [availableTabs, lang]);
 
   useEffect(() => (isOpen ? dispatchPriorityPlaybackEvent() : undefined), [isOpen]);
+  useEffect(() => (isOpen ? enterDarkModalScope() : undefined), [isOpen]);
 
   useEffect(() => {
     if (!isOpen || !canAddStickers) return;
@@ -384,6 +494,7 @@ const MediaEditor = ({
 
   const [isShowingOriginal, setIsShowingOriginal] = useState(false);
   const [isDiscardDialogOpen, openDiscardDialog, closeDiscardDialog] = useFlag();
+  const [isSavingDraft, markSavingDraft, unmarkSavingDraft] = useFlag();
   const initialDocRef = useRef<MediaEditDocument>();
   const hasAdjustments = hasColorAdjustments(doc);
   const previewDoc = useMemo(() => (
@@ -395,6 +506,12 @@ const MediaEditor = ({
   const [editingLayerId, setEditingLayerId] = useState<string | undefined>();
   const editingLayerIdRef = useRef<string>();
   const layers = doc.layers ?? EMPTY_LAYERS;
+  const [reactionWidgetMenu, setReactionWidgetMenu] = useState<ReactionWidgetMenuState & { layerId: string }>();
+  const reactionWidgetLayer = reactionWidgetMenu && layers.find(({ id }) => id === reactionWidgetMenu.layerId);
+  const reactionWidget = reactionWidgetLayer?.widget?.type === 'reaction' ? reactionWidgetLayer.widget : undefined;
+  useEffect(() => {
+    if (reactionWidgetMenu && !reactionWidget) setReactionWidgetMenu(undefined);
+  }, [reactionWidgetMenu, reactionWidget]);
   const selectedText = layers.find((layer) => layer.id === selectedLayerId)?.text;
   const panelTextSettings = useMemo(
     () => (selectedText ? omit(selectedText, ['value']) : textSettings),
@@ -404,22 +521,38 @@ const MediaEditor = ({
   const [coverImageSource, setCoverImageSource] = useState<MediaEditorSource | undefined>();
   const [coverThumbUrl, setCoverThumbUrl] = useState<string | undefined>();
   const createdCoverUrlsRef = useRef<string[]>([]);
+  const savedFileUrlsRef = useRef<string[]>([]);
   const sessionTokenRef = useRef(0);
+  const isStoryApplyingRef = useRef(false);
   const [isExporting, setIsExporting] = useState(false);
   const exportCallbackRef = useRef<CancellableCallback>();
 
   const canMute = Boolean(probe && videoSource && !isAvatar);
-  const isAvatarVideoBlocked = isAvatar && isVideo && !canProcessVideo;
-  const isAvatarVideoUnsupported = isAvatarVideoBlocked && !isVideoSupportPending && !isSourceError && !isVideoTooLarge;
+  // Avatars and stories always re-encode video, so they can't take it as is
+  const isVideoBlocked = (isAvatar || isStory) && isVideo && !canProcessVideo;
+  const isAvatarVideoUnsupported = isAvatar && isVideoBlocked
+    && !isVideoSupportPending && !isSourceError && !isVideoTooLarge;
   const isRestricted = Boolean(
-    probe && !isVideoSupportPending && !canProcessVideo && !isVideoTooLarge && !isAudioUnsupported,
+    !isVideoBlocked && probe && !isVideoSupportPending && !canProcessVideo && !isVideoTooLarge && !isAudioUnsupported,
   );
+  const storyRejectionKey = !isStory ? undefined
+    : isSourceError ? 'StoryInvalidFile'
+      : isVideo && videoSource && (canEncodeVideo === false || !probe?.canDecodeVideo) ? 'StoryVideoUnsupported'
+        : undefined;
+
+  useEffect(() => {
+    if (!storyRejectionKey) return;
+
+    showNotification({ message: { key: storyRejectionKey } });
+    onClose();
+  }, [storyRejectionKey, onClose]);
   const restrictedNoteKey = !isRestricted ? undefined
     : isCoverAvailable && canMute ? 'VideoEditingUnsupportedCoverMute'
       : isCoverAvailable ? 'VideoEditingUnsupportedCover'
         : canMute ? 'VideoEditingUnsupportedMute' : undefined;
 
   const handleToggleMute = useLastCallback(() => {
+    finishPendingEdits();
     const currentDoc = getDoc();
     if (!currentDoc.isMuted) {
       commit({ ...currentDoc, isMuted: true, isGif: undefined });
@@ -438,7 +571,7 @@ const MediaEditor = ({
     }
   });
 
-  const hasGhost = Boolean(hasOriginGhost && isOpen) || isAboveMediaViewer;
+  const hasGhost = Boolean(hasOriginGhost && isOpen) || (isAboveMediaViewer && !isStory);
   const isCanvasHiddenForGhost = (hasGhost && !ghostPhase) || ghostPhase === 'flying' || ghostPhase === 'landed';
   const isGhostShown = isCanvasHiddenForGhost || ghostPhase === 'revealing';
   const [isScrubbing, startScrubbing, stopScrubbing] = useFlag();
@@ -454,7 +587,7 @@ const MediaEditor = ({
     duration,
     frameRate,
     trim: doc.trim,
-    isActive: isOpen && !isGhostShown && !coverImageSource && !isScrubbing && !isDiscardDialogOpen,
+    isActive: isOpen && !isInactive && !isGhostShown && !coverImageSource && !isScrubbing && !isDiscardDialogOpen,
     onToggleMute: canMute ? handleToggleMute : undefined,
   });
 
@@ -464,7 +597,11 @@ const MediaEditor = ({
 
   const [qualityLevel, setQualityLevel] = useState<VideoQualityLevel | undefined>();
   const cropSize = useMemo(() => getCropSize(crop), [crop]);
-  const canChooseQuality = canProcessVideo && !isAsFile && !isAvatar;
+  const drawnRetainedAreas = useMemo(() => story?.retainedAreas?.filter(getIsViewerDrawnArea), [story?.retainedAreas]);
+  const drawnRetainedAreasTransform = useMemo(() => (drawnRetainedAreas?.length && sourceSize
+    ? buildRetainedAreasTransform(crop, sourceSize)
+    : undefined), [drawnRetainedAreas, sourceSize, crop]);
+  const canChooseQuality = canProcessVideo && !isAsFile && !isAvatar && !isStory;
   const isProcessed = videoSource ? getVideoProcessingMode(doc, videoSource.size) !== 'none' : false;
   const qualityLevels = useMemo(() => (
     canChooseQuality ? getAvailableLevels(cropSize, isProcessed) : []
@@ -473,17 +610,83 @@ const MediaEditor = ({
   const effectiveQualityLevel = isGif ? getGifLevel(cropSize)
     : userQualityLevel ?? (canProcessVideo && isProcessed ? getMaxLevel(cropSize) : undefined);
 
+  const shouldTranscodeAudio = probe?.audioHandling === 'transcode';
   const processingMode = !videoSource ? 'none'
     : isAvatar ? 'transcode'
-      : getVideoProcessingMode(doc, videoSource.size, effectiveQualityLevel, probe?.audioHandling === 'transcode');
-  const outputSize = useMemo(
-    () => (isAvatar ? getAvatarSize(cropSize) : getOutputSize(cropSize, processingMode, effectiveQualityLevel)),
-    [isAvatar, cropSize, processingMode, effectiveQualityLevel],
-  );
+      : isStory ? getStoryVideoProcessingMode(doc, videoSource.size, videoSource.blob, probe)
+        : getVideoProcessingMode(doc, videoSource.size, effectiveQualityLevel, shouldTranscodeAudio);
+  const outputSize = useMemo(() => (
+    isAvatar ? getAvatarSize(cropSize)
+      : isStory && processingMode === 'transcode' ? STORY_VIDEO_OUTPUT_SIZE
+        : getOutputSize(cropSize, processingMode, effectiveQualityLevel)
+  ), [isAvatar, isStory, cropSize, processingMode, effectiveQualityLevel]);
   const outputDuration = doc.trim ? doc.trim.end - doc.trim.start : duration;
-  const outputFrameRate = isAvatar
-    ? Math.min(frameRate, AVATAR_VIDEO_MAX_FRAME_RATE)
-    : getOutputFrameRate(frameRate, effectiveQualityLevel);
+
+  const storyMusic = source ? story?.music : undefined;
+  const draftMusic = story?.draftMusic?.audioId === storyMusic?.id ? story?.draftMusic : undefined;
+  const musicMediaHash = storyMusic && !draftMusic ? getAudioMediaHash(storyMusic, 'download') : undefined;
+  const loadedMusicUrl = useMedia(musicMediaHash);
+  const musicBlobUrl = draftMusic?.blobUrl ?? loadedMusicUrl;
+  // Music can't outlast the video it plays over
+  const maxMusicDuration = Math.min(STORY_MUSIC_MAX_DURATION, outputDuration || Infinity);
+  const [musicFragment, setMusicFragment] = useState<{ id: string; trim: MediaTrim } | undefined>();
+  const musicTrim = useMemo(() => {
+    if (!storyMusic) return undefined;
+    const { start, end } = musicFragment?.id === storyMusic.id
+      ? musicFragment.trim : { start: 0, end: storyMusic.duration };
+    return { start, end: Math.min(end, start + maxMusicDuration) };
+  }, [storyMusic, musicFragment, maxMusicDuration]);
+
+  const handleMusicTrimChange = useLastCallback((trim: MediaTrim) => {
+    setMusicFragment({ id: storyMusic!.id, trim });
+  });
+
+  // The preview plays the tracks at the shares they get in the export
+  const hasVideoSound = Boolean(videoSource) && !doc.isMuted && probe?.audioHandling !== 'none';
+  const trackShare = storyMusic && hasVideoSound ? 1 / 2 : 1;
+
+  useEffect(() => {
+    if (videoSource) videoSource.frame.volume = (doc.volume ?? 1) * trackShare;
+  }, [videoSource, doc.volume, trackShare]);
+
+  const [volumeMenu, setVolumeMenu] = useState<{ isMusic?: true; anchor: IAnchorPosition }>();
+
+  const handleVideoVolumeMenu = useLastCallback((e: React.MouseEvent) => {
+    e.preventDefault();
+    setVolumeMenu({ anchor: { x: e.clientX, y: e.clientY } });
+  });
+
+  const handleMusicVolumeMenu = useLastCallback((e: React.MouseEvent) => {
+    e.preventDefault();
+    setVolumeMenu({ isMusic: true, anchor: { x: e.clientX, y: e.clientY } });
+  });
+
+  const handleVolumeChange = useLastCallback((value: number) => {
+    const currentDoc = getDoc();
+    const volume = value === 1 ? undefined : value;
+    if (volumeMenu?.isMusic) {
+      preview({ ...currentDoc, musicVolume: volume });
+      return;
+    }
+
+    // Zero volume is the mute of the video, and turning a muted video up brings its sound back like in Telegram for iOS
+    preview(value
+      ? { ...currentDoc, volume, isMuted: undefined, isGif: undefined }
+      : { ...currentDoc, volume: undefined, isMuted: true, isGif: undefined });
+  });
+
+  const handleVolumeMenuClose = useLastCallback(() => {
+    setVolumeMenu(undefined);
+    commit(getDoc());
+  });
+
+  const fetchMusicBlob = useLastCallback(async () => {
+    const url = musicBlobUrl ?? (musicMediaHash && await mediaLoader.fetch(musicMediaHash, ApiMediaFormat.BlobUrl));
+    return url ? fetchBlob(url).catch(() => undefined) : undefined;
+  });
+  const outputFrameRate = isAvatar ? Math.min(frameRate, AVATAR_VIDEO_MAX_FRAME_RATE)
+    : isStory ? Math.min(frameRate, STORY_VIDEO_MAX_FRAME_RATE)
+      : getOutputFrameRate(frameRate, effectiveQualityLevel);
   const videoBitrate = probe ? getVideoBitrate(outputSize, outputFrameRate, probe.videoBitrate) : 0;
   const estimatedSize = probe && videoSource ? estimateVideoSize({
     mode: processingMode,
@@ -496,6 +699,7 @@ const MediaEditor = ({
   }) : 0;
   const isResultTooLarge = processingMode !== 'none' && estimatedSize > MAX_EDITABLE_VIDEO_OUTPUT_SIZE;
   const isAudioLost = isAudioUnsupported && !doc.isMuted && processingMode !== 'none';
+  const isSaveDisabled = isResultTooLarge || isAudioLost || isVideoBlocked;
   const isQualityChanged = !isVideoSupportPending && userQualityLevel !== initialQualityLevel;
   const isDirty = doc !== initialDocRef.current || isQualityChanged;
 
@@ -514,10 +718,13 @@ const MediaEditor = ({
   // Before the media loads, the canvas is laid out from the expected size and edits, so the ghost can land
   const layoutCrop = crop.cropperWidth ? crop : initialEditState?.document.crop;
   const layoutQuarterTurns = layoutCrop?.quarterTurns ?? 0;
+  const layoutFrameWidth = isStory ? layoutCrop?.cropperWidth || STORY_FRAME_WIDTH : 0;
+  const layoutFrameHeight = isStory ? layoutCrop?.cropperHeight || STORY_FRAME_HEIGHT : 0;
   const effectiveDims = useMemo(() => {
+    if (isStory) return { width: layoutFrameWidth, height: layoutFrameHeight };
     if (!layoutSourceSize) return { width: 0, height: 0 };
     return getEffectiveDimensions(layoutSourceSize.width, layoutSourceSize.height, layoutQuarterTurns);
-  }, [layoutSourceSize, layoutQuarterTurns]);
+  }, [isStory, layoutFrameWidth, layoutFrameHeight, layoutSourceSize, layoutQuarterTurns]);
 
   // Display size hook - must be called before useCropper and useEditorPreview
   const { displaySize, displayScale } = useDisplaySize({
@@ -525,6 +732,7 @@ const MediaEditor = ({
     imageWidth: effectiveDims.width,
     imageHeight: effectiveDims.height,
     reservedHeight,
+    canUpscale: isStory,
     isDisabled: !shouldRender,
   });
 
@@ -587,6 +795,21 @@ const MediaEditor = ({
     displayScale,
     getDisplayCoordinates,
     lockedAspectRatio: fixedAspectRatio,
+    getStoryFrame: isStory ? computeStoryFrameAfterTurn : undefined,
+    getCrop,
+    onPreview: handlePreviewCrop,
+    onCommit: handleCommitCrop,
+  });
+
+  const getCanvasRect = useLastCallback(() => canvasRef.current?.getBoundingClientRect());
+  const {
+    handlePointerDown: handleFramingPointerDown,
+    flushWheelZoom,
+  } = useStoryFraming({
+    isActive: isStoryFraming && shouldRender,
+    containerRef: canvasContainerRef,
+    sourceSize,
+    getCanvasRect,
     getCrop,
     onPreview: handlePreviewCrop,
     onCommit: handleCommitCrop,
@@ -657,7 +880,7 @@ const MediaEditor = ({
     );
     const rotation = getTotalRotation(crop);
     const { flipH } = crop;
-    const zoom = computeRotationZoom(effW, effH, crop.rotation);
+    const zoom = getRotationZoom(crop, sourceSize, Boolean(doc.background));
 
     if (rotation === 0 && !flipH && zoom === 1) {
       return { x: effectiveX, y: effectiveY };
@@ -692,7 +915,7 @@ const MediaEditor = ({
   // The preview shows the resolution of the selected quality, like the native editors
   const previewMaxPixelRatio = processingMode === 'transcode' && !isCropView && crop.cropperWidth
     && layerDisplaySize.width ? outputSize.width / layerDisplaySize.width : undefined;
-  const { canvasSize, canvasCssSize } = useEditorPreview({
+  const { canvasSize, canvasCssSize, renderPreview } = useEditorPreview({
     canvasRef,
     frame: source?.frame,
     sourceSize,
@@ -702,14 +925,20 @@ const MediaEditor = ({
     currentAction: currentDrawAction,
     shouldRenderEveryFrame: isPlaying,
     maxPixelRatio: previewMaxPixelRatio,
+    cropOverrideRef: storyTurnCropRef,
   });
   const hasCanvasFrame = Boolean(source) && crop.cropperWidth > 0 && canvasSize.width > 0;
 
-  const handleTrimPreview = useLastCallback((trim: VideoTrim) => {
+  const handleScrubStart = useLastCallback(() => {
+    finishPendingEdits();
+    startScrubbing();
+  });
+
+  const handleTrimPreview = useLastCallback((trim: MediaTrim) => {
     preview(applyTrim(getDoc(), trim, duration, 1 / frameRate));
   });
 
-  const handleTrimCommit = useLastCallback((trim: VideoTrim) => {
+  const handleTrimCommit = useLastCallback((trim: MediaTrim) => {
     commit(applyTrim(getDoc(), trim, duration, 1 / frameRate));
   });
 
@@ -871,7 +1100,17 @@ const MediaEditor = ({
   useEffect(() => {
     if (isOpen && editorSourceUrl) {
       resetSession();
+      savedFileUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+      savedFileUrlsRef.current = [];
       setQualityLevel(initialQualityLevel);
+      if (story) {
+        captionEditor.setValue(story.caption && buildRichMessageFromFormatted(story.caption));
+        initialCaptionRef.current = captionEditor.getAsFormatted();
+        setStoryPeriod(story.period ?? STORY_DEFAULT_PERIOD);
+        setMusicFragment(story.draftMusic && { id: story.draftMusic.audioId, trim: story.draftMusic.trim });
+        // A control left focused under the editor would take the keys meant for it
+        (renderingWindow.document.activeElement as HTMLElement | null)?.blur();
+      }
       // Opened from the Media Viewer → morph its media into the canvas and fade in above it
       setIsAboveMediaViewer(!hasOriginGhost && Boolean(getMediaViewerMedia()));
     }
@@ -887,6 +1126,14 @@ const MediaEditor = ({
 
     if (initialEditState) {
       restore(initialEditState);
+    } else if (isStory) {
+      const storyDoc = createStoryEditDocument(
+        source.size, getStoryBackground(source.frame, source.size), source.kind === 'video' ? duration : undefined,
+      );
+      reset(story.initialWidget ? {
+        ...storyDoc,
+        layers: [{ ...createWidgetLayer(story.initialWidget), y: INITIAL_WIDGET_POSITION }],
+      } : storyDoc);
     } else {
       reset(isAvatar && source.kind === 'video'
         ? createAvatarVideoDocument(source.size, duration, 1 / frameRate, initialCoverTime)
@@ -1002,19 +1249,69 @@ const MediaEditor = ({
 
   useEffect(() => (isOpen ? cancelExport : undefined), [isOpen, cancelExport]);
 
+  const getHasChanges = useLastCallback(() => {
+    if (!isStory) return isDirty;
+
+    const { music, draftMusic: initialMusic } = story;
+    const isMusicChanged = music?.id !== initialMusic?.audioId
+      || (musicFragment?.id === music?.id && !areDeepEqual(musicFragment?.trim, initialMusic?.trim));
+
+    return isDirty || isMusicChanged || !areDeepEqual(captionEditor.getAsFormatted(), initialCaptionRef.current)
+      || storyPeriod !== (story.period ?? STORY_DEFAULT_PERIOD);
+  });
+
   const handleCloseRequest = useLastCallback(() => {
     if (isExporting) {
       cancelExport();
-    } else if (isDirty) {
+    } else if (getHasChanges()) {
       openDiscardDialog();
     } else {
       onClose();
     }
   });
 
+  const discardDialogHeader = useMemo(() => (
+    <ModalHeader>
+      <ModalCloseButton />
+      <ModalTitle>{lang('DiscardChanges')}</ModalTitle>
+    </ModalHeader>
+  ), [lang]);
+
+  const handleDiscardDialogClose = useLastCallback(() => {
+    if (!isSavingDraft) closeDiscardDialog();
+  });
+
   const handleDiscard = useLastCallback(() => {
+    if (isSavingDraft) return;
+
     closeDiscardDialog();
+    if (story?.isDraft) onDeleteDraft?.();
     onClose();
+  });
+
+  const handleSaveDraft = useLastCallback(async () => {
+    if (isSavingDraft) return;
+
+    markSavingDraft();
+    finishPendingEdits();
+    const { document } = getEditState();
+    try {
+      const isSaved = await onSaveDraft!({
+        editState: { document, undoStack: [], redoStack: [] },
+        caption: captionEditor.getAsFormatted(),
+        period: storyPeriod,
+        previewBlob: await renderStoryPreview(document),
+        music: storyMusic && {
+          audio: storyMusic,
+          trim: musicTrim!,
+          blob: await fetchMusicBlob(),
+        },
+      });
+      closeDiscardDialog();
+      if (isSaved) onClose();
+    } finally {
+      unmarkSavingDraft();
+    }
   });
 
   // Esc key handler via captureEscKeyListener (participates in shared handler stack)
@@ -1025,22 +1322,23 @@ const MediaEditor = ({
   }, [isOpen, handleCloseRequest, renderingWindow]);
 
   const handleUndo = useLastCallback(() => {
-    endTextEditing();
+    finishPendingEdits();
     undo();
   });
 
   const handleRedo = useLastCallback(() => {
-    endTextEditing();
+    finishPendingEdits();
     redo();
   });
 
-  function endTextEditing() {
+  function finishPendingEdits() {
     if (editingLayerIdRef.current) (renderingWindow.document.activeElement as HTMLElement | null)?.blur();
+    flushWheelZoom();
   }
 
   // Keyboard shortcuts (undo/redo)
   useEffect(() => {
-    if (!isOpen || coverImageSource || isDiscardDialogOpen || isExporting) return undefined;
+    if (!isOpen || isInactive || coverImageSource || isDiscardDialogOpen || isExporting) return undefined;
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (isTextInputTarget(e.target)) return;
@@ -1064,16 +1362,20 @@ const MediaEditor = ({
     renderingWindow.document.addEventListener('keydown', handleKeyDown);
     return () => renderingWindow.document.removeEventListener('keydown', handleKeyDown);
   }, [
-    isOpen, coverImageSource, isDiscardDialogOpen, isExporting, selectedLayerId, editingLayerId, getDoc,
+    isOpen, isInactive, coverImageSource, isDiscardDialogOpen, isExporting, selectedLayerId, editingLayerId, getDoc,
     renderingWindow,
   ]);
 
   const handleQuarterRotateAnimated = useLastCallback(() => {
-    if (canAnimate && sourceSize) {
-      const { rotation, quarterTurns } = crop;
-      const { width: effW, height: effH } = getEffectiveDimensions(sourceSize.width, sourceSize.height, quarterTurns);
-      const startWidth = displaySize.width * computeRotationZoom(effW, effH, rotation);
-      const startRotation = QUARTER_TURN_DEGREES + rotation;
+    if (canAnimate && sourceSize && isStory) {
+      const turn = storyTurnRef.current;
+      pendingStoryTurnRef.current = {
+        rotation: QUARTER_TURN_DEGREES + crop.rotation + (turn?.rotation ?? 0),
+        cropperWidth: crop.cropperWidth / (turn?.scale ?? 1),
+      };
+    } else if (canAnimate && sourceSize) {
+      const startWidth = displaySize.width * getRotationZoom(crop, sourceSize, Boolean(doc.background));
+      const startRotation = QUARTER_TURN_DEGREES + crop.rotation;
       const canvasTransform = getInFlightTransform(canvasRef.current);
       const layersTransform = getInFlightTransform(layersFrameRef.current);
 
@@ -1126,6 +1428,88 @@ const MediaEditor = ({
     });
   }, [crop, displaySize]);
 
+  const resetStoryTurn = useLastCallback(() => {
+    storyTurnCropRef.current = undefined;
+    renderPreview();
+    if (canvasContainerRef.current) {
+      setExtraStyles(canvasContainerRef.current, { clipPath: '' });
+      removeExtraClass(canvasContainerRef.current, styles.storyTurning);
+    }
+    if (layersFrameRef.current) setExtraStyles(layersFrameRef.current, { transformOrigin: '', transform: '' });
+  });
+
+  const startStoryTurn = useLastCallback((startRotation: number, startScale: number) => {
+    const canvas = canvasRef.current;
+    const container = canvasContainerRef.current;
+    if (!canvas || !container || !sourceSize) return;
+
+    const turnCrop = crop;
+    const turnSourceSize = sourceSize;
+    const { width: effW, height: effH } = getEffectiveDimensions(
+      turnSourceSize.width, turnSourceSize.height, turnCrop.quarterTurns,
+    );
+    const originX = ((effW / 2 - turnCrop.cropperX) / turnCrop.cropperWidth - 0.5) * canvasCssSize.width;
+    const originY = ((effH / 2 - turnCrop.cropperY) / turnCrop.cropperHeight - 0.5) * canvasCssSize.height;
+
+    const turn: StoryTurn = { rotation: startRotation, scale: startScale, cancel: finishTurn };
+
+    function applyTurn() {
+      storyTurnCropRef.current = turnStoryFrameAroundMedia(turnCrop, turnSourceSize, turn.rotation, turn.scale);
+      renderPreview();
+      if (layersFrameRef.current) {
+        setExtraStyles(layersFrameRef.current, {
+          transformOrigin: `calc(50% + ${originX}px) calc(50% + ${originY}px)`,
+          transform: `rotate(${turn.rotation}deg) scale(${turn.scale})`,
+        });
+      }
+    }
+
+    function finishTurn() {
+      if (storyTurnRef.current !== turn) return;
+
+      storyTurnRef.current = undefined;
+      requestMutation(() => {
+        if (!storyTurnRef.current) resetStoryTurn();
+      });
+    }
+
+    storyTurnRef.current = turn;
+    setExtraStyles(container, {
+      clipPath: `inset(calc(50% - ${canvasCssSize.height / 2}px) calc(50% - ${canvasCssSize.width / 2}px) `
+        + `round ${CANVAS_BORDER_RADIUS}px)`,
+    });
+    addExtraClass(container, styles.storyTurning);
+    applyTurn();
+
+    requestMeasure(() => {
+      if (storyTurnRef.current !== turn) return;
+
+      turn.cancel = animateNumber({
+        from: 1,
+        to: 0,
+        duration: parseFloat(getComputedStyle(canvas).getPropertyValue('--slide-transition')),
+        timing: timingFunctions.easeOutQuart,
+        onUpdate: (progress) => {
+          turn.rotation = startRotation * progress;
+          turn.scale = 1 + (startScale - 1) * progress;
+          requestMutation(() => {
+            if (storyTurnRef.current === turn) applyTurn();
+          });
+        },
+        onEnd: finishTurn,
+      });
+    });
+  });
+
+  useLayoutEffect(() => {
+    const pendingTurn = pendingStoryTurnRef.current;
+    pendingStoryTurnRef.current = undefined;
+    storyTurnRef.current?.cancel();
+    if (pendingTurn) startStoryTurn(pendingTurn.rotation, crop.cropperWidth / pendingTurn.cropperWidth);
+  }, [crop]);
+
+  useEffect(() => () => storyTurnRef.current?.cancel(), []);
+
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!transformAnimation || !canvas) return undefined;
@@ -1148,11 +1532,21 @@ const MediaEditor = ({
       return;
     }
 
-    endTextEditing();
-    if (!source || !editorSource) return;
+    finishPendingEdits();
+    if (!source || !editorSource || isSaveDisabled) return;
 
     if (isAvatar) {
       await (videoSource ? saveAvatarVideo() : saveAvatarPhoto());
+      return;
+    }
+
+    if (isStory) {
+      if (isStoryApplyingRef.current) return;
+
+      isStoryApplyingRef.current = true;
+      await saveStory().finally(() => {
+        isStoryApplyingRef.current = false;
+      });
       return;
     }
 
@@ -1350,6 +1744,238 @@ const MediaEditor = ({
     onClose();
   });
 
+  const renderStoryPreview = useLastCallback(async (storyDoc: MediaEditDocument, layerFrames?: LayerFrames) => {
+    const previewSize = fitCropToMaxSide(storyDoc.crop, STORY_PREVIEW_SIDE);
+
+    if (videoSource) {
+      const previewLayerFrames = layerFrames
+        ?? await loadLayerFrames(storyDoc.layers, previewSize, { shouldRenderText: true });
+      const previewFrame = await renderVideoFrame({
+        time: storyDoc.trim?.start ?? 0,
+        doc: storyDoc,
+        maxSide: STORY_PREVIEW_SIDE,
+        quality: VIDEO_COVER_JPEG_QUALITY,
+        layerFrames: previewLayerFrames,
+      });
+      if (!layerFrames) closeLayerFrames(previewLayerFrames);
+      return previewFrame?.blob;
+    }
+
+    const previewLayerFrames = await loadLayerFrames(storyDoc.layers, previewSize, { isFirstFrameOnly: true });
+    const previewBlob = await exportImage(
+      source!.frame, source!.size, storyDoc, 'image/jpeg', previewLayerFrames, previewSize,
+    );
+    closeLayerFrames(previewLayerFrames);
+    return previewBlob;
+  });
+
+  const prepareStoryProcessing = useLastCallback(async (
+    storyDoc: MediaEditDocument,
+  ): Promise<Pick<MediaEditorStoryResult, 'processing' | 'isSilent'> | undefined> => {
+    const isSoundReencoded = Boolean(videoSource) && !storyDoc.isMuted && storyDoc.volume !== undefined
+      && probe?.audioHandling !== 'none';
+    if ((storyMusic || isSoundReencoded) && !await checkCanEncodeAac()) {
+      showNotification({ message: { key: storyMusic ? 'StoryMusicUnsupported' : 'StoryVolumeUnsupported' } });
+      return undefined;
+    }
+
+    const musicBlob = storyMusic ? await fetchMusicBlob() : undefined;
+    if (storyMusic && !musicBlob) {
+      showNotification({ message: { key: 'StoryMusicLoadFailed' } });
+      return undefined;
+    }
+
+    const audio = musicBlob ? { blob: musicBlob, ...musicTrim! } : undefined;
+
+    if (videoSource) {
+      return {
+        processing: {
+          mode: processingMode === 'none' ? 'remux' : processingMode,
+          sourceSize: videoSource.size,
+          outputSize,
+          bitrate: videoBitrate,
+          frameRate: outputFrameRate,
+          audio,
+        },
+        isSilent: !audio && (storyDoc.isMuted || probe?.audioHandling === 'none'),
+      };
+    }
+
+    const visibleLayers = storyDoc.layers?.filter((layer) => getIsLayerVisible(layer, getCropSize(storyDoc.crop)));
+    if (!audio && !hasAnimatedStickers(visibleLayers)) return {};
+
+    if (!canEncodeVideo) {
+      showNotification({ message: { key: 'StoryVideoUnsupported' } });
+      return undefined;
+    }
+
+    return {
+      processing: {
+        mode: 'transcode',
+        sourceSize: source!.size,
+        outputSize: STORY_VIDEO_OUTPUT_SIZE,
+        bitrate: getVideoBitrate(STORY_VIDEO_OUTPUT_SIZE, STORY_VIDEO_MAX_FRAME_RATE, Infinity),
+        frameRate: STORY_VIDEO_MAX_FRAME_RATE,
+        audio,
+      },
+      isSilent: !audio,
+    };
+  });
+
+  const handleSaveToFile = useLastCallback(async () => {
+    finishPendingEdits();
+    if (!source || !editorSource) return;
+
+    const sessionToken = sessionTokenRef.current;
+    const storyDoc = getEditState().document;
+    const storyProcessing = await prepareStoryProcessing(storyDoc);
+    if (!storyProcessing || sessionToken !== sessionTokenRef.current) return;
+
+    const { processing } = storyProcessing;
+    if (
+      processing?.mode === 'remux' && !processing.audio && !storyDoc.trim && !storyDoc.isMuted
+      && storyDoc.volume === undefined
+    ) {
+      saveStoryFile(videoSource!.blob, 'story.mp4');
+      return;
+    }
+
+    if (processing) {
+      const progressCallback = startExport();
+      showNotification({ message: { key: 'StoryPreparingVideo' } });
+      const sourceBlob = videoSource ? videoSource.blob : await fetchBlob(editorSourceUrl!);
+      const video = await exportEditedMedia(sourceBlob, storyDoc, processing, progressCallback, !videoSource)
+        .catch(() => undefined);
+      if (progressCallback.isCanceled || sessionToken !== sessionTokenRef.current) return;
+
+      finishExport();
+      saveStoryFile(video?.blob, 'story.mp4');
+      return;
+    }
+
+    const photoSize = getStoryPhotoSize(source.size);
+    const layerFrames = await loadLayerFrames(storyDoc.layers, photoSize, { isFirstFrameOnly: true });
+    if (hasMissingStickerFrames(storyDoc.layers, layerFrames)) {
+      closeLayerFrames(layerFrames);
+      showNotification({ message: { key: 'EditorStickersLoadFailed' } });
+      return;
+    }
+
+    const photo = await exportImage(source.frame, source.size, storyDoc, 'image/jpeg', layerFrames, photoSize);
+    closeLayerFrames(layerFrames);
+    if (sessionToken !== sessionTokenRef.current) return;
+
+    saveStoryFile(photo, 'story.jpg');
+  });
+
+  function saveStoryFile(blob: Blob | undefined, filename: string) {
+    if (!blob) {
+      showNotification({ message: { key: 'StorySaveFileFailed' } });
+      return;
+    }
+
+    const url = URL.createObjectURL(blob);
+    savedFileUrlsRef.current.push(url);
+    download(url, filename);
+    showNotification({ message: { key: 'StorySaveFileDone' } });
+  }
+
+  const saveStory = useLastCallback(async () => {
+    const caption = captionEditor.getAsFormatted();
+    const extraLength = caption
+      ? getUtf8Length(caption.text) - selectCurrentLimit(getGlobal(), 'storyCaptionLength') : 0;
+    if (extraLength > 0) {
+      showNotification({
+        message: {
+          key: 'ErrorMessageTooLong',
+          variables: { count: extraLength },
+          options: { pluralValue: extraLength },
+        },
+      });
+      return;
+    }
+
+    const sessionToken = sessionTokenRef.current;
+    const editState = getEditState();
+    const storyDoc = editState.document;
+    const mediaAreas = buildStoryMediaAreas(storyDoc);
+    const retainedAreasTransform = story?.retainedAreas?.length && isDirty
+      ? buildRetainedAreasTransform(storyDoc.crop, source!.size)
+      : undefined;
+    const retainedAreas = retainedAreasTransform
+      && transformRetainedAreas(story!.retainedAreas!, retainedAreasTransform);
+    if (!checkStoryWidgetLimits([...(mediaAreas ?? []), ...(retainedAreas ?? [])])) return;
+
+    const storyProcessing = await prepareStoryProcessing(storyDoc);
+    if (!storyProcessing) return;
+
+    const { processing, isSilent } = storyProcessing;
+    const common = {
+      kind: 'story' as const,
+      editState,
+      attachedStickers: getAttachedStickers(storyDoc),
+      caption,
+      period: storyPeriod,
+      isMediaChanged: isDirty,
+      mediaAreas,
+      retainedAreasTransform,
+      processing,
+      isSilent,
+    };
+
+    if (videoSource) {
+      // The video is exported later in the background, so the stickers it needs are checked now
+      const previewLayerFrames = await loadLayerFrames(
+        storyDoc.layers, fitCropToMaxSide(storyDoc.crop, STORY_PREVIEW_SIDE), { shouldRenderText: true },
+      );
+      if (hasMissingStickerFrames(storyDoc.layers, previewLayerFrames)) {
+        closeLayerFrames(previewLayerFrames);
+        showNotification({ message: { key: 'EditorStickersLoadFailed' } });
+        return;
+      }
+
+      const previewBlob = await renderStoryPreview(storyDoc, previewLayerFrames);
+      closeLayerFrames(previewLayerFrames);
+      if (sessionToken !== sessionTokenRef.current) return;
+
+      onApply({
+        ...common,
+        outputSize,
+        outputDuration,
+        previewBlob,
+      });
+      return;
+    }
+
+    const photoSize = getStoryPhotoSize(source!.size);
+    const layerFrames = await loadLayerFrames(storyDoc.layers, photoSize, { isFirstFrameOnly: true });
+    if (hasMissingStickerFrames(storyDoc.layers, layerFrames)) {
+      closeLayerFrames(layerFrames);
+      showNotification({ message: { key: 'EditorStickersLoadFailed' } });
+      return;
+    }
+
+    // An unedited JPEG of a story size is published as is, like in Telegram Desktop
+    const canPassthrough = !hasPictureEdits(storyDoc, source!.size) && editorSource!.mimeType === 'image/jpeg'
+      && getIsStoryFrameSize(source!.size);
+    const originalBlob = canPassthrough ? await fetchBlob(editorSource!.blobUrl) : undefined;
+    const [photo, previewBlob] = await Promise.all([
+      originalBlob && originalBlob.size <= STORY_PHOTO_PASSTHROUGH_MAX_SIZE
+        ? originalBlob
+        : exportImage(source!.frame, source!.size, storyDoc, 'image/jpeg', layerFrames, photoSize),
+      renderStoryPreview(storyDoc),
+    ]);
+    closeLayerFrames(layerFrames);
+    if (!photo || sessionToken !== sessionTokenRef.current) return;
+
+    onApply({
+      ...common,
+      photo,
+      outputSize: photoSize,
+      previewBlob,
+    });
+  });
+
   function startExport() {
     const progressCallback: CancellableCallback = () => undefined;
     exportCallbackRef.current = progressCallback;
@@ -1389,10 +2015,37 @@ const MediaEditor = ({
     commit({ ...getDoc(), layers: newLayers.length ? newLayers : undefined });
   });
 
+  const handleReactionWidgetPick = useLastCallback((layerId: string, anchor: IAnchorPosition) => {
+    setReactionWidgetMenu({ layerId, anchor, isPicker: true });
+  });
+
+  const handleReactionWidgetMenu = useLastCallback((layerId: string, anchor: IAnchorPosition) => {
+    setReactionWidgetMenu({ layerId, anchor });
+  });
+
+  const handleReactionPickerOpen = useLastCallback(() => {
+    setReactionWidgetMenu({ ...reactionWidgetMenu!, isPicker: true });
+  });
+
+  const handleReactionWidgetMenuClose = useLastCallback(() => {
+    setReactionWidgetMenu(undefined);
+  });
+
+  const handleReactionWidgetChange = useLastCallback((widget: ReactionWidget) => {
+    const { layerId } = reactionWidgetMenu!;
+    handleLayersCommit(layers.map((layer) => (layer.id === layerId ? { ...layer, widget } : layer)));
+    setReactionWidgetMenu(undefined);
+  });
+
   const handleLayerSelect = useLastCallback((id?: string) => {
     setSelectedLayerId(id);
     const text = id ? getDoc().layers?.find((layer) => layer.id === id)?.text : undefined;
     if (text) setTextSettings(omit(text, ['value']));
+  });
+
+  const handleLayerAdd = useLastCallback((layer: EditorLayer) => {
+    handleLayersCommit([...getDoc().layers ?? EMPTY_LAYERS, layer]);
+    handleLayerSelect(layer.id);
   });
 
   const handleLayerEditStart = useLastCallback((id: string) => {
@@ -1477,7 +2130,9 @@ const MediaEditor = ({
     const tab = availableTabs[index];
     if (!tab || index === activeTabIndex) return;
 
-    if (canAnimate && Boolean(tab.isCropMode) !== isCropMode) {
+    flushWheelZoom();
+
+    if (canAnimate && !isStory && Boolean(tab.isCropMode) !== isCropMode) {
       if (!tab.isCropMode) {
         setCropTransition('leave');
       } else {
@@ -1504,6 +2159,26 @@ const MediaEditor = ({
 
   const { Panel } = activeTab;
 
+  function renderMusicTimeline() {
+    return (
+      <StoryMusicTimeline
+        key={storyMusic!.id}
+        blobUrl={musicBlobUrl}
+        duration={storyMusic!.duration}
+        trim={musicTrim!}
+        maxDuration={maxMusicDuration}
+        isHidden={isStoryFraming}
+        isInactive={!shouldRender || isInactive || isExporting}
+        getVideoTime={videoSource ? getCurrentTime : undefined}
+        videoStart={doc.trim?.start}
+        isVideoPlaying={isPlaying}
+        volume={(doc.musicVolume ?? 1) * trackShare}
+        onTrimChange={handleMusicTrimChange}
+        onContextMenu={handleMusicVolumeMenu}
+      />
+    );
+  }
+
   function renderPanel(isActive: boolean) {
     return (
       <Panel
@@ -1516,13 +2191,16 @@ const MediaEditor = ({
         canAdjustColors={(!isVideo || shouldShowProcessingTools) && getCanRenderAdjustments()}
         isAspectRatioLocked={Boolean(fixedAspectRatio)}
         isAvatar={isAvatar}
+        isStory={isStory}
         chatId={chatId}
+        sessionKey={editorSourceUrl}
         textSettings={panelTextSettings}
         getDoc={getDoc}
         onTextSettingsChange={handleTextSettingsChange}
         onPreview={preview}
         onCommit={commit}
         onDrawSettingsChange={handleDrawSettingsChange}
+        onLayerAdd={handleLayerAdd}
       />
     );
   }
@@ -1547,14 +2225,25 @@ const MediaEditor = ({
             cropTransition === 'enter' && styles.cropEntering,
             cropTransition === 'leave' && styles.cropCollapsed,
             isTransformAnimating && styles.cropGeometryAnimated,
+            isStory && styles.withCaptionBar,
           )}
+          style={isStory ? buildStyle(
+            `--caption-bar-height: ${captionBarHeight}px`, `--music-timeline-height: ${musicTimelineHeight}px`,
+          ) : undefined}
           onDragOver={isCoverAvailable && isAdjustMode ? handleCoverDragOver : undefined}
           onDrop={isCoverAvailable && isAdjustMode ? handleCoverDrop : undefined}
         >
           <div
-            className={buildClassName(styles.canvasContainer, isCanvasHiddenForGhost && styles.hiddenForGhost)}
+            className={buildClassName(
+              styles.canvasContainer,
+              isCanvasHiddenForGhost && styles.hiddenForGhost,
+              isStoryFraming && styles.framing,
+            )}
             style={cropOffsetStyle}
             inert={isExporting}
+            ref={canvasContainerRef}
+            onMouseDown={isStoryFraming ? handleFramingPointerDown : undefined}
+            onTouchStart={isStoryFraming ? handleFramingPointerDown : undefined}
           >
             <canvas
               ref={canvasRef}
@@ -1566,13 +2255,15 @@ const MediaEditor = ({
               onTouchStart={canDraw ? handlePointerDown : undefined}
               onClick={videoSource && isAdjustMode ? togglePlayback : undefined}
             />
-            {displaySize.width > 0 && (layers.length > 0 || isLayerMode) && (
+            {displaySize.width > 0 && (layers.length > 0 || isLayerMode || Boolean(drawnRetainedAreasTransform)) && (
               <div
                 ref={layersFrameRef}
                 className={buildClassName(styles.layersFrame, transformAnimation?.kind === 'flip' && styles.flipping)}
               >
                 <LayersOverlay
                   layers={layers}
+                  retainedAreas={drawnRetainedAreas}
+                  retainedAreasTransform={drawnRetainedAreasTransform}
                   frameSize={cropSize}
                   displaySize={layerDisplaySize}
                   selectedId={selectedLayerId}
@@ -1586,6 +2277,8 @@ const MediaEditor = ({
                   onLayersCommit={handleLayersCommit}
                   onEditStart={handleLayerEditStart}
                   onEditEnd={handleLayerEditEnd}
+                  onReactionWidgetPick={isStory ? handleReactionWidgetPick : undefined}
+                  onReactionWidgetMenu={isStory ? handleReactionWidgetMenu : undefined}
                 />
               </div>
             )}
@@ -1612,9 +2305,9 @@ const MediaEditor = ({
           </div>
 
           <div
-            className={buildClassName(styles.canvasControls, !isCropMode && styles.hidden)}
-            aria-hidden={!isCropMode}
-            inert={!isCropMode || isExporting}
+            className={buildClassName(styles.canvasControls, !isCropMode && !isStoryFraming && styles.hidden)}
+            aria-hidden={!isCropMode && !isStoryFraming}
+            inert={(!isCropMode && !isStoryFraming) || isExporting}
           >
             <Button
               round
@@ -1639,6 +2332,7 @@ const MediaEditor = ({
             />
           </div>
 
+          {storyMusic && !videoSource && renderMusicTimeline()}
           {videoSource && (
             <VideoControls
               blob={videoSource.blob}
@@ -1647,12 +2341,12 @@ const MediaEditor = ({
               duration={duration}
               frameRate={frameRate}
               canDecodeVideo={Boolean(probe?.canDecodeVideo)}
-              isHidden={!isAdjustMode}
+              isHidden={isCropMode || isStoryFraming}
               isDisabled={isExporting}
               trim={doc.trim}
               isPlaying={!isPausedByUser}
               canTrim={canProcessVideo && duration >= MIN_TRIMMABLE_VIDEO_DURATION}
-              maxTrimDuration={isAvatar ? AVATAR_VIDEO_MAX_DURATION : undefined}
+              maxTrimDuration={isAvatar ? AVATAR_VIDEO_MAX_DURATION : isStory ? STORY_VIDEO_MAX_DURATION : undefined}
               canMute={canMute}
               isMuted={doc.isMuted}
               isGif={isGif}
@@ -1663,10 +2357,11 @@ const MediaEditor = ({
               getCurrentTime={getCurrentTime}
               onTogglePlay={togglePlayback}
               onSeek={seek}
-              onScrubStart={startScrubbing}
+              onScrubStart={handleScrubStart}
               onScrubEnd={stopScrubbing}
               onTrimPreview={handleTrimPreview}
               onTrimCommit={handleTrimCommit}
+              onTimelineContextMenu={isStory ? handleVideoVolumeMenu : undefined}
               onToggleMute={handleToggleMute}
               onCoverFileChoose={handleCoverFileChoose}
               onCoverUseCurrentFrame={handleCoverUseCurrentFrame}
@@ -1674,7 +2369,25 @@ const MediaEditor = ({
               avatarCoverTime={isAvatar ? avatarCoverTime : undefined}
               hint={isAvatar ? lang(isOwnAvatar ? 'AvatarChooseFrame' : 'AvatarChooseFrameOther') : undefined}
               onAvatarCoverChange={handleAvatarCoverChange}
-            />
+            >
+              {storyMusic && renderMusicTimeline()}
+            </VideoControls>
+          )}
+
+          {isStory && (
+            <div className={styles.captionRow} dir={lang.isRtl ? 'rtl' : undefined}>
+              <StoryCaptionBar
+                ref={captionBarRef}
+                className={styles.captionBar}
+                richEditor={captionEditor}
+                peerId={story.peerId}
+                isActive={isOpen}
+                isDisabled={isExporting}
+                period={story.isEditing ? undefined : storyPeriod}
+                onPeriodChange={setStoryPeriod}
+                onSubmit={handleSave}
+              />
+            </div>
           )}
 
           {isVideo && !source && !isSourceError && !isGhostShown && (
@@ -1686,14 +2399,32 @@ const MediaEditor = ({
             <div className={styles.editorStatus}>{lang('VideoEditorLoadFailed')}</div>
           )}
 
+          {isStory && (
+            <ReactionWidgetMenu
+              widget={reactionWidget}
+              menu={reactionWidget && reactionWidgetMenu}
+              onChange={handleReactionWidgetChange}
+              onPickerOpen={handleReactionPickerOpen}
+              onClose={handleReactionWidgetMenuClose}
+            />
+          )}
+          {isStory && (
+            <TrackVolumeMenu
+              anchor={volumeMenu?.anchor}
+              volume={(volumeMenu?.isMusic ? doc.musicVolume : doc.isMuted ? 0 : doc.volume) ?? 1}
+              onChange={handleVolumeChange}
+              onClose={handleVolumeMenuClose}
+            />
+          )}
+
           <FloatingActionButton
             isShown={isDirty || Boolean(fixedAspectRatio)}
-            iconName="check"
+            iconName={isStory && !story.isEditing ? 'arrow-right' : 'check'}
             className={styles.saveButton}
-            disabled={isResultTooLarge || isAudioLost || isAvatarVideoBlocked}
+            disabled={isSaveDisabled}
             isLoading={isExporting}
             onClick={handleSave}
-            ariaLabel={lang('Save')}
+            ariaLabel={lang(isStory && !story.isEditing ? 'Next' : 'Save')}
           />
         </div>
 
@@ -1703,7 +2434,8 @@ const MediaEditor = ({
               <Icon name="close" />
             </Button>
             <div className={styles.headerTitle}>
-              {lang(isAvatar ? 'ChatSetPhotoOrVideo' : lockedAspectRatio ? 'EditorSetCover' : 'EditMedia')}
+              {lang(isStory ? (story.isEditing ? 'StoryEdit' : 'StoryNewTitle')
+                : isAvatar ? 'ChatSetPhotoOrVideo' : lockedAspectRatio ? 'EditorSetCover' : 'EditMedia')}
             </div>
             <div className={styles.headerActions} inert={isExporting}>
               <ShowTransition isOpen={hasAdjustments && isAdjustMode} isCustom className={styles.scaleFade}>
@@ -1718,6 +2450,17 @@ const MediaEditor = ({
                   onMouseLeave={handleHideOriginal}
                 />
               </ShowTransition>
+              {isStory && (
+                <Button
+                  round
+                  color="translucent"
+                  size="smaller"
+                  onClick={handleSaveToFile}
+                  disabled={isExporting || !source}
+                  ariaLabel={lang('StorySaveFile')}
+                  iconName="download"
+                />
+              )}
               <Button
                 round
                 color="translucent"
@@ -1767,16 +2510,37 @@ const MediaEditor = ({
           </div>
         </div>
 
-        <ConfirmDialog
-          isOpen={isDiscardDialogOpen}
-          className="component-theme-dark"
-          title={lang('DiscardChanges')}
-          text={lang('PhotoEditorDiscardAlert')}
-          confirmLabel={lang('Discard')}
-          confirmIsDestructive
-          confirmHandler={handleDiscard}
-          onClose={closeDiscardDialog}
-        />
+        {onSaveDraft ? (
+          <Modal
+            isOpen={isDiscardDialogOpen}
+            header={discardDialogHeader}
+            width="slim"
+            height="auto"
+            ariaLabel={lang('DiscardChanges')}
+            onClose={handleDiscardDialogClose}
+          >
+            <p>{lang('PhotoEditorDiscardAlert')}</p>
+            <ModalFooterActions isVertical className={styles.discardActions}>
+              <Button isText size="smaller" color="danger" fluid disabled={isSavingDraft} onClick={handleDiscard}>
+                {lang(story?.isDraft ? 'StoryDeleteDraft' : 'Discard')}
+              </Button>
+              <Button isText size="smaller" color="primary" fluid isLoading={isSavingDraft} onClick={handleSaveDraft}>
+                {lang(story?.isDraft ? 'StoryKeepDraft' : 'StorySaveDraft')}
+              </Button>
+            </ModalFooterActions>
+          </Modal>
+        ) : (
+          <ConfirmDialog
+            isOpen={isDiscardDialogOpen}
+            className="component-theme-dark"
+            title={lang('DiscardChanges')}
+            text={lang('PhotoEditorDiscardAlert')}
+            confirmLabel={lang('Discard')}
+            confirmIsDestructive
+            confirmHandler={handleDiscard}
+            onClose={closeDiscardDialog}
+          />
+        )}
         {isCoverAvailable && (
           <MediaEditor
             isOpen={Boolean(coverImageSource)}

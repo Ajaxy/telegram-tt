@@ -1,4 +1,6 @@
-import type { ApiSticker } from '../api/types';
+import type {
+  ApiAudio, ApiFormattedText, ApiInputStoryMediaArea, ApiMediaAreaTransform, ApiReaction, ApiSticker,
+} from '../api/types';
 
 export type MediaEditorAspectRatio =
   'free' | 'original' | 'square' | '3:2' | '2:3' | '4:3' | '3:4' | '5:4' | '4:5' | '7:5' | '5:7' | '16:9' | '9:16';
@@ -26,7 +28,7 @@ export interface DrawAction {
   isShiftPressed?: boolean;
 }
 
-export type VideoTrim = {
+export type MediaTrim = {
   start: number;
   end: number;
 };
@@ -79,15 +81,48 @@ export type MediaEditorSettings = {
   text?: TextSettings;
 };
 
+export type StoryWidget = {
+  type: 'link';
+  url: string;
+  name?: string;
+} | {
+  type: 'reaction';
+  reaction: ApiReaction;
+  isDark?: boolean;
+  isFlipped?: boolean;
+} | {
+  type: 'weather';
+  emoji: string;
+  temperatureC: number;
+} | {
+  type: 'channelPost';
+  chatId: string;
+  accessHash?: string;
+  messageId: number;
+  title: string;
+};
+
+export type PhotoLayerContent = {
+  dataUrl: string;
+  aspectRatio: number;
+};
+
 export type EditorLayer = {
   id: string;
-  type: 'text' | 'sticker';
+  type: 'text' | 'sticker' | 'widget' | 'photo';
   x: number;
   y: number;
   scale: number;
   rotation: number;
   text?: TextLayerContent;
   sticker?: ApiSticker;
+  widget?: StoryWidget;
+  photo?: PhotoLayerContent;
+};
+
+export type MediaEditorBackground = {
+  top: string;
+  bottom: string;
 };
 
 export type MediaEditDocument = {
@@ -97,10 +132,14 @@ export type MediaEditDocument = {
   adjustments?: Adjustments;
   tint?: TintState;
   curves?: CurvesState;
-  trim?: VideoTrim;
+  trim?: MediaTrim;
   cover?: VideoCoverSource;
   isMuted?: true;
+  // Story track volumes from 0 to 1, absent at full volume
+  volume?: number;
+  musicVolume?: number;
   isGif?: true;
+  background?: MediaEditorBackground;
 };
 
 export type MediaEditState = {
@@ -117,4 +156,30 @@ export type VideoProcessingParams = {
   outputSize: { width: number; height: number };
   bitrate: number;
   frameRate?: number;
+  audio?: MediaTrim & { blob: Blob };
+};
+
+export type MediaEditorStoryResult = {
+  kind: 'story';
+  editState: MediaEditState;
+  photo?: Blob;
+  processing?: VideoProcessingParams;
+  outputSize: { width: number; height: number };
+  outputDuration?: number;
+  previewBlob?: Blob;
+  attachedStickers?: ApiSticker[];
+  isSilent?: boolean;
+  caption?: ApiFormattedText;
+  period: number;
+  isMediaChanged?: boolean;
+  mediaAreas?: ApiInputStoryMediaArea[];
+  retainedAreasTransform?: ApiMediaAreaTransform;
+};
+
+export type MediaEditorStoryDraft = {
+  editState: MediaEditState;
+  caption?: ApiFormattedText;
+  period: number;
+  previewBlob?: Blob;
+  music?: { audio: ApiAudio; trim: MediaTrim; blob?: Blob };
 };

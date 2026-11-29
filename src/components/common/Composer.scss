@@ -574,16 +574,6 @@
     }
   }
 
-  #story-input-text {
-    .form-control {
-      padding-inline: var(--composer-row-gap);
-    }
-
-    .placeholder-text {
-      left: var(--composer-row-gap);
-    }
-  }
-
   .story-reaction-button {
     --custom-emoji-size: 1.5rem;
 
@@ -940,7 +930,8 @@
 
 #message-input-text,
 #story-input-text,
-#caption-input-text {
+#caption-input-text,
+#story-caption-input-text {
   --composer-input-line-height: 1.375;
   --composer-input-padding-block:
     calc(
@@ -1119,7 +1110,8 @@
 }
 
 #story-input-text,
-#caption-input-text {
+#caption-input-text,
+#story-caption-input-text {
   .input-scroller {
     min-height: var(--base-height, 3rem);
     max-height: 10rem;
@@ -1148,6 +1140,17 @@
     &.active {
       background: var(--color-chat-hover);
     }
+  }
+}
+
+#story-input-text,
+#story-caption-input-text {
+  .form-control {
+    padding-inline: var(--composer-row-gap);
+  }
+
+  .placeholder-text {
+    left: var(--composer-row-gap);
   }
 }
 

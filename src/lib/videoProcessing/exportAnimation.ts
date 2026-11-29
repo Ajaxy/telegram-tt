@@ -58,7 +58,7 @@ export async function exportAnimation(file: Blob, {
       const time = i / frameRate!;
       ctx.clearRect(0, 0, width, height);
       ctx.drawImage(background, 0, 0);
-      drawLayers(ctx, doc.layers!, outputSize, { frames: layerFrames, time });
+      if (doc.layers) drawLayers(ctx, doc.layers, outputSize, { frames: layerFrames, time });
       await videoSource.add(time, 1 / frameRate!);
       onProgress((i + 1) / frameCount);
     }

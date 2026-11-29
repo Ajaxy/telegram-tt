@@ -17,10 +17,14 @@ export async function probe(file: Blob): Promise<VideoProbe | undefined> {
     if (!videoTrack) return undefined;
 
     const audioTrack = await input.getPrimaryAudioTrack();
-    const [duration, stats, canDecodeVideo, width, height, audioHandling, audioBitrate] = await Promise.all([
+    const [
+      duration, stats, canDecodeVideo, videoCodec, rotation, width, height, audioHandling, audioBitrate,
+    ] = await Promise.all([
       input.computeDuration(),
       videoTrack.computePacketStats(PACKET_STATS_COUNT),
       videoTrack.canDecode(),
+      videoTrack.getCodec(),
+      videoTrack.getRotation(),
       videoTrack.getDisplayWidth(),
       videoTrack.getDisplayHeight(),
       getAudioHandling(audioTrack),
@@ -35,6 +39,8 @@ export async function probe(file: Blob): Promise<VideoProbe | undefined> {
       videoBitrate: stats.averageBitrate || (file.size * 8) / duration,
       audioBitrate: audioBitrate || undefined,
       canDecodeVideo,
+      videoCodec: videoCodec || undefined,
+      rotation,
       audioHandling,
     };
   } catch {

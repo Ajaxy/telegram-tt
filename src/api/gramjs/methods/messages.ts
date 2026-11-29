@@ -48,21 +48,16 @@ import {
 
 import {
   DEBUG,
-  GIF_MIME_TYPE,
   MAX_INT_32,
   MENTION_UNREAD_SLICE,
   MESSAGE_ID_REQUIRED_ERROR,
   POLL_UNREAD_SLICE,
   REACTION_UNREAD_SLICE,
-  SUPPORTED_PHOTO_CONTENT_TYPES,
-  SUPPORTED_VIDEO_CONTENT_TYPES,
 } from '../../../config';
 import buildUploadingMedia from '../../../util/buildUploadingMedia';
-import { fetchFile } from '../../../util/files';
-import { compact, omit, split } from '../../../util/iteratees';
+import { omit, split } from '../../../util/iteratees';
 import { getMessageKey, getMtpEphemeralMessageId } from '../../../util/keys/messageKey';
 import { getServerTime } from '../../../util/serverTime';
-import { interpolateArray } from '../../../util/waveform';
 import { API_GENERAL_ID_LIMIT, PINNED_MESSAGES_LIMIT } from '../../../limits';
 import {
   buildApiChatFromPreview,
@@ -133,18 +128,17 @@ import {
   deserializeBytes,
   resolveMessageApiChatId,
 } from '../helpers/misc';
+import { buildInputPhotoFromPhoto, uploadAttachment, uploadVideoCover } from '../helpers/uploadMedia';
 import localDb from '../localDb';
 import { sendApiUpdate } from '../updates/apiUpdateEmitter';
 import { processMessageAndUpdateThreadInfo } from '../updates/entityProcessor';
 import { processAffectedHistory, updateChannelState } from '../updates/updateManager';
 import { requestChatUpdate } from './chats';
 import {
-  handleGramJsUpdate, invokeRequest, invokeRequestBeacon, repairFileReference, uploadFile,
+  handleGramJsUpdate, invokeRequest, invokeRequestBeacon, repairFileReference,
 } from './client';
 
 const FAST_SEND_TIMEOUT = 1000;
-const INPUT_WAVEFORM_LENGTH = 63;
-const VIDEO_COVER_FILENAME = 'cover.jpg';
 
 type TranslateTextParams = ({
   text: ApiFormattedText[];
@@ -1362,102 +1356,6 @@ async function uploadMedia(
   return media;
 }
 
-async function uploadAttachment(chat: ApiChat, attachment: ApiAttachment, onProgress: ApiOnProgress) {
-  const {
-    filename, blobUrl, mimeType, quick, voice, audio, previewBlobUrl, shouldSendAsFile, shouldSendAsSpoiler, ttlSeconds,
-    isRoundVideo, videoCover, shouldSendAsGif, attachedStickers,
-  } = attachment;
-
-  const fetchAndUpload = async (url: string, progressCallback?: (progress: number) => void) => {
-    const file = await fetchFile(url, filename);
-    return uploadFile(file, progressCallback);
-  };
-
-  const isVideo = SUPPORTED_VIDEO_CONTENT_TYPES.has(mimeType);
-  const shouldUploadThumb = audio || isVideo || shouldSendAsFile;
-  const coverPromise = isVideo && !shouldSendAsFile && !shouldSendAsGif && videoCover
-    ? uploadVideoCover(chat, videoCover.blobUrl) : undefined;
-
-  const [[inputFile, thumb], inputCover] = await Promise.all([
-    Promise.all(compact([
-      fetchAndUpload(blobUrl, onProgress),
-      shouldUploadThumb && previewBlobUrl && fetchAndUpload(previewBlobUrl),
-    ])),
-    coverPromise,
-  ]);
-
-  const inputStickers = !shouldSendAsFile && attachedStickers ? compact(attachedStickers.map(buildInputDocument)) : [];
-  const stickers = inputStickers.length ? inputStickers : undefined;
-
-  const attributes: GramJs.TypeDocumentAttribute[] = [new GramJs.DocumentAttributeFilename({ fileName: filename })];
-  if (!shouldSendAsFile) {
-    if (quick) {
-      if (SUPPORTED_PHOTO_CONTENT_TYPES.has(mimeType) && mimeType !== GIF_MIME_TYPE) {
-        return new GramJs.InputMediaUploadedPhoto({
-          file: inputFile,
-          spoiler: shouldSendAsSpoiler,
-          stickers,
-        });
-      }
-
-      if (isVideo) {
-        const { width, height, duration } = quick;
-        if (duration !== undefined) {
-          attributes.push(new GramJs.DocumentAttributeVideo({
-            duration,
-            w: width,
-            h: height,
-            supportsStreaming: true,
-            roundMessage: isRoundVideo || undefined,
-          }));
-        }
-
-        if (shouldSendAsGif) {
-          attributes.push(new GramJs.DocumentAttributeAnimated());
-        }
-
-        if (stickers) {
-          attributes.push(new GramJs.DocumentAttributeHasStickers());
-        }
-      }
-    }
-
-    if (audio) {
-      const { duration, title, performer } = audio;
-      attributes.push(new GramJs.DocumentAttributeAudio({
-        duration,
-        title,
-        performer,
-      }));
-    }
-
-    if (voice) {
-      const { duration, waveform } = voice;
-      const inputWaveform = waveform.length === INPUT_WAVEFORM_LENGTH
-        ? waveform
-        : interpolateArray(waveform, INPUT_WAVEFORM_LENGTH).data;
-      attributes.push(new GramJs.DocumentAttributeAudio({
-        voice: true,
-        duration,
-        waveform: Uint8Array.from(inputWaveform),
-      }));
-    }
-  }
-
-  return new GramJs.InputMediaUploadedDocument({
-    file: inputFile,
-    mimeType,
-    attributes,
-    thumb,
-    forceFile: shouldSendAsFile,
-    nosoundVideo: (isVideo && !shouldSendAsFile && !shouldSendAsGif && !isRoundVideo) || undefined,
-    spoiler: shouldSendAsSpoiler,
-    stickers,
-    videoCover: inputCover,
-    ttlSeconds,
-  });
-}
-
 async function buildVideoCoverEdit(chat: ApiChat, video: ApiVideo, attachment: ApiAttachment) {
   const { videoCover, shouldSendAsSpoiler } = attachment;
   return new GramJs.InputMediaDocument({
@@ -1466,24 +1364,6 @@ async function buildVideoCoverEdit(chat: ApiChat, video: ApiVideo, attachment: A
     videoTimestamp: video.timestamp,
     spoiler: shouldSendAsSpoiler,
   });
-}
-
-async function uploadVideoCover(chat: ApiChat, blobUrl: string) {
-  const file = await fetchFile(blobUrl, VIDEO_COVER_FILENAME);
-  const messageMedia = await invokeRequest(new GramJs.messages.UploadMedia({
-    peer: buildInputPeer(chat.id, chat.accessHash),
-    media: new GramJs.InputMediaUploadedPhoto({ file: await uploadFile(file) }),
-  }), { shouldThrow: true });
-
-  if (!(messageMedia instanceof GramJs.MessageMediaPhoto) || !(messageMedia.photo instanceof GramJs.Photo)) {
-    throw new Error('Failed to upload video cover');
-  }
-
-  return buildInputPhotoFromPhoto(messageMedia.photo);
-}
-
-function buildInputPhotoFromPhoto({ id, accessHash, fileReference }: GramJs.Photo) {
-  return new GramJs.InputPhoto({ id, accessHash, fileReference });
 }
 
 export async function pinMessage({

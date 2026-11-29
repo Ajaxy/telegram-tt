@@ -205,10 +205,30 @@ export const AVATAR_MIN_SIDE = 256; // px
 export const AVATAR_MAX_SIDE = 800; // px
 export const AVATAR_VIDEO_MAX_DURATION = 10; // s
 export const AVATAR_VIDEO_MAX_FRAME_RATE = 30;
+export const VIDEO_PROCESSING_PROGRESS_SHARE = 0.33;
+
+// Story posting
+export const STORY_FRAME_WIDTH = 1080; // px
+export const STORY_FRAME_HEIGHT = 1920; // px
+export const STORY_SMALL_FRAME_WIDTH = 720; // px
+export const STORY_SMALL_FRAME_HEIGHT = 1280; // px
+export const STORY_TALL_MEDIA_RATIO = 1.29;
+export const STORY_ZOOM_MIN = 0.5;
+export const STORY_ZOOM_MAX = 4;
+export const STORY_VIDEO_MAX_DURATION = 60; // s
+export const STORY_MUSIC_MAX_DURATION = 59; // s
+export const STORY_VIDEO_MAX_FRAME_RATE = 30;
+export const STORY_PHOTO_PASSTHROUGH_MAX_SIZE = 10 * 1024 * 1024;
+export const STORY_VIDEO_PASSTHROUGH_MAX_SIZE = 30 * 1024 * 1024;
+export const STORY_DEFAULT_PERIOD = 86400; // s
+export const STORY_PERIODS = [6 * 3600, 12 * 3600, STORY_DEFAULT_PERIOD, 2 * STORY_DEFAULT_PERIOD]; // s
+export const STORY_PREVIEW_SIDE = 320; // px
+export const STORY_POSTING_CHECK_TTL = 60; // s
 
 export const EDITABLE_INPUT_ID = 'editable-message-text';
 export const EDITABLE_INPUT_MODAL_ID = 'editable-message-text-modal';
 export const EDITABLE_STORY_INPUT_ID = 'editable-story-input-text';
+export const EDITABLE_STORY_CAPTION_INPUT_ID = 'editable-story-caption-text';
 // eslint-disable-next-line @stylistic/max-len
 export const EDITABLE_INPUT_CSS_SELECTOR = `.messages-layout .Transition_slide-active #${EDITABLE_INPUT_ID}, .messages-layout .Transition > .Transition_slide-to #${EDITABLE_INPUT_ID}`;
 export const EDITABLE_INPUT_MODAL_CSS_SELECTOR = `#${EDITABLE_INPUT_MODAL_ID}`;
@@ -311,17 +331,19 @@ export const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 export const SVG_EXTENSIONS = new Set(['svg', 'svgz']);
 
 export const VIDEO_WEBM_TYPE = 'video/webm';
+export const VIDEO_MP4_TYPE = 'video/mp4';
+export const JPEG_MIME_TYPE = 'image/jpeg';
 export const GIF_MIME_TYPE = 'image/gif';
 
 export const LOTTIE_STICKER_MIME_TYPE = 'application/x-tgsticker';
 export const VIDEO_STICKER_MIME_TYPE = VIDEO_WEBM_TYPE;
 
 export const SUPPORTED_PHOTO_CONTENT_TYPES = new Set([
-  'image/png', 'image/jpeg', GIF_MIME_TYPE,
+  'image/png', JPEG_MIME_TYPE, GIF_MIME_TYPE,
 ]);
 
 export const SUPPORTED_VIDEO_CONTENT_TYPES = new Set([
-  'video/mp4', 'video/quicktime',
+  VIDEO_MP4_TYPE, 'video/quicktime',
 ]);
 
 export const SUPPORTED_AVATAR_CONTENT_TYPES = [

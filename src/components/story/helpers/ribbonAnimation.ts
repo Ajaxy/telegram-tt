@@ -33,12 +33,10 @@ export function animateOpening(isArchived?: boolean) {
   // Toggle avatars are in the reverse order
   const lastToggleAvatar = toggleAvatars[0];
   const firstToggleAvatar = toggleAvatars[toggleAvatars.length - 1];
-  const lastId = getPeerId(lastToggleAvatar);
 
   Array.from(ribbonPeers).reverse().forEach((peer, index, { length }) => {
     const id = getPeerId(peer);
     if (!id) return;
-    const isLast = id === lastId;
     let toggleAvatar = selectByPeerId(toggler, id);
     let zIndex = RIBBON_Z_INDEX + index + 1;
     if (!toggleAvatar) {
@@ -90,9 +88,6 @@ export function animateOpening(isArchived?: boolean) {
       // If this is a toogle avatar we create a second ghost and do crossfade animation
       if (zIndex > RIBBON_Z_INDEX) {
         ghost2 = createGhost(toggleAvatar);
-        if (isLast) {
-          ghost2.classList.add(togglerStyles.ghostLast);
-        }
       } else {
         // Else we animate only name
         ghost.classList.add(ribbonStyles.ghostAnimateName);
@@ -176,12 +171,10 @@ export function animateClosing(isArchived?: boolean) {
   // Toggle avatars are in the reverse order
   const lastToggleAvatar = toggleAvatars[0];
   const firstToggleAvatar = toggleAvatars[toggleAvatars.length - 1];
-  const lastId = getPeerId(lastToggleAvatar);
 
   Array.from(ribbonPeers).reverse().forEach((peer, index, { length }) => {
     const id = getPeerId(peer);
     if (!id) return;
-    const isLast = id === lastId;
     let toggleAvatar = selectByPeerId(toggler, id);
     let zIndex = RIBBON_Z_INDEX + index + 1;
     if (!toggleAvatar) {
@@ -232,9 +225,6 @@ export function animateClosing(isArchived?: boolean) {
 
       if (zIndex > RIBBON_Z_INDEX) {
         ghost2 = createGhost(toggleAvatar);
-        if (isLast) {
-          ghost2.classList.add(togglerStyles.ghostLast);
-        }
       } else {
         ghost.classList.add(ribbonStyles.ghostAnimateName, ribbonStyles.ghostRevealName);
       }
@@ -310,7 +300,7 @@ function getHTMLElements(isArchived?: boolean) {
   const ribbon = container.querySelector<HTMLElement>('#StoryRibbon');
   const leftMainHeader = container.querySelector<HTMLElement>('.left-header');
   const ribbonPeers = ribbon?.querySelectorAll<HTMLElement>(`.${ribbonStyles.peer}`);
-  const toggleAvatars = toggler?.querySelectorAll<HTMLElement>('.Avatar');
+  const toggleAvatars = toggler && getShownToggleAvatars(toggler);
   return {
     container,
     toggler,
@@ -318,6 +308,16 @@ function getHTMLElements(isArchived?: boolean) {
     ribbonPeers,
     toggleAvatars,
   };
+}
+
+function getShownToggleAvatars(toggler: HTMLElement) {
+  return Array.from(toggler.querySelectorAll<HTMLElement>(`.${togglerStyles.item}:not(.closing)`))
+    .sort((a, b) => getSlot(a) - getSlot(b))
+    .map((item) => item.querySelector<HTMLElement>('.Avatar')!);
+}
+
+function getSlot(item: HTMLElement) {
+  return Number(item.style.getPropertyValue('--_slot'));
 }
 
 function createGhost(sourceEl: HTMLElement) {

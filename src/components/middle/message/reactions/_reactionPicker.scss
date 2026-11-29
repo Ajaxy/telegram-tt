@@ -1,0 +1,32 @@
+@use "../../../../styles/mixins";
+
+@mixin panel {
+  width: calc(var(--symbol-menu-width) + var(--scrollbar-width));
+  height: var(--symbol-menu-height);
+  padding: 0 !important;
+
+  :global(body:not(.no-menu-blur)) & {
+    --color-background: var(--color-background-compact-menu);
+
+    backdrop-filter: blur(25px);
+  }
+}
+
+@mixin story-panel {
+  --color-background-compact-menu: rgba(0, 0, 0, 0.3);
+  --color-text: #fff;
+  --color-text-rgb: 255, 255, 255;
+  --color-text-secondary: #fff;
+  --color-text-secondary-rgb: 255, 255, 255;
+  --color-default-shadow: rgba(0, 0, 0, 0.3);
+
+  :global(.StickerButton.custom-emoji), :global(.sticker-set-cover) {
+    color: #fff;
+  }
+}
+
+@mixin extended-picker {
+  height: calc(100% + 2rem);
+
+  @include mixins.gradient-border-bottom(calc(2rem + 0.5rem), calc(2rem + 0.0625rem));
+}

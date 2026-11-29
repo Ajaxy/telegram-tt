@@ -20,6 +20,7 @@ import { parseJsonWithBigInt } from './numbers';
 import {
   abortPasscodeDisable,
   clearLegacyEncryptedSessionIfAllowed,
+  clearStoryVault,
   forgetDek,
   getDek,
   getDekGeneration,
@@ -34,6 +35,7 @@ import {
 } from './passcode';
 import { clearPrivatePushNotifications } from './pushNotifications';
 import { clearAllStoredSessions } from './sessions';
+import { clearPlaintextStoryRecords } from './storyDrafts';
 
 export async function initGlobal(force: boolean = false, prevGlobal?: GlobalState) {
   prevGlobal = prevGlobal || getGlobal();
@@ -139,6 +141,9 @@ async function applyPasscodeStateOnBootLocked<T extends GlobalState>(global: T):
     meta = await loadPasscodeMeta();
   }
 
+  // Without a passcode, story vault entries are left from an unfinished setup or disable
+  if (!meta) await clearStoryVault().catch(logPlaintextPurgeError);
+
   const hasLegacy = !meta && Boolean(await hasLegacyEncryptedSession());
   if (meta) lockPasscodeSessionStore();
   if (!meta && !hasLegacy) {
@@ -206,6 +211,7 @@ async function purgePasscodePlaintext(shouldPreserveLegacyAccounts = false) {
   if (!shouldPreserveLegacyAccounts) {
     clearAllStoredSessions();
     await removeAllGlobalCaches().catch(logPlaintextPurgeError);
+    await clearPlaintextStoryRecords().catch(logPlaintextPurgeError);
   }
 
   await Promise.all([

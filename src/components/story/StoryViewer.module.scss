@@ -148,6 +148,13 @@
   }
 }
 
+.slideRemoved {
+  .slideInner {
+    opacity: 0;
+    transition: opacity 350ms ease-in-out;
+  }
+}
+
 .slide {
   position: absolute;
   top: 50%;

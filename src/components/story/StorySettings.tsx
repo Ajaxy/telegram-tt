@@ -1,33 +1,33 @@
 import {
-  memo, useEffect, useMemo, useState,
+  memo, useEffect, useMemo, useRef, useState,
 } from '../../lib/teact/teact';
 import { getActions, withGlobal } from '../../global';
 
 import type {
   ApiPrivacySettings, ApiStory, ApiUser, PrivacyVisibility,
 } from '../../api/types';
-import type { IconName } from '../../types/icons';
-import type { RegularLangKey } from '../../types/language';
+import type { StoryPrivacyVisibility } from '../../types';
 
-import { getUserFullName } from '../../global/helpers';
-import { getPeerTitle } from '../../global/helpers/peers';
 import { selectPeerStory, selectTabState } from '../../global/selectors';
+import { areDeepEqual } from '../../util/areDeepEqual';
 import buildClassName from '../../util/buildClassName';
 import { getHours } from '../../util/dates/units';
-import stopEvent from '../../util/stopEvent';
+import { getStoryPrivacySubtitle } from './helpers/privacySubtitle';
 
 import useFlag from '../../hooks/useFlag';
 import useLang from '../../hooks/useLang';
 import useLastCallback from '../../hooks/useLastCallback';
+import useScrollableHint from '../../hooks/useScrollableHint';
 
-import Icon from '../common/icons/Icon';
+import Island, { IslandDescription, IslandTitle } from '../gili/layout/Island';
+import Switch from '../gili/primitives/Switch';
 import Button from '../ui/Button';
 import ListItem from '../ui/ListItem';
 import Modal from '../ui/Modal';
-import Switcher from '../ui/Switcher';
 import Transition from '../ui/Transition';
 import AllowDenyList from './privacy/AllowDenyList';
 import CloseFriends from './privacy/CloseFriends';
+import StoryPrivacySection from './privacy/StoryPrivacySection';
 
 import styles from './StorySettings.module.scss';
 
@@ -43,42 +43,6 @@ interface StateProps {
   usersById: Record<string, ApiUser>;
   currentUserId: string;
 }
-
-type PrivacyAction = 'blockUserIds' | 'closeFriends' | 'blockContactUserIds' | 'allowUserIds';
-
-interface PrivacyOption {
-  name: RegularLangKey;
-  value: PrivacyVisibility;
-  color: [string, string];
-  icon: IconName;
-  actions?: PrivacyAction;
-}
-
-const OPTIONS: PrivacyOption[] = [{
-  name: 'StoryPrivacyOptionEveryone',
-  value: 'everybody',
-  color: ['#50ABFF', '#007AFF'],
-  icon: 'megaphone-filled',
-  actions: 'blockUserIds',
-}, {
-  name: 'Contacts',
-  value: 'contacts',
-  color: ['#C36EFF', '#8B60FA'],
-  icon: 'user-filled',
-  actions: 'blockContactUserIds',
-}, {
-  name: 'StoryPrivacyOptionCloseFriends',
-  value: 'closeFriends',
-  color: ['#88D93A', '#30B73B'],
-  icon: 'star-regular-filled',
-  actions: 'closeFriends',
-}, {
-  name: 'StoryPrivacyOptionSelectedContacts',
-  value: 'nobody',
-  color: ['#FFB743', '#F69A36'],
-  icon: 'group-filled',
-  actions: 'allowUserIds',
-}];
 
 enum Screens {
   privacy,
@@ -99,12 +63,14 @@ function StorySettings({
   const { editStoryPrivacy, toggleStoryInProfile } = getActions();
 
   const lang = useLang();
+  const screenRef = useRef<HTMLDivElement>();
   const [isOpenModal, openModal, closeModal] = useFlag(false);
   const [privacy, setPrivacy] = useState<ApiPrivacySettings | undefined>(visibility);
   const [isPinned, setIsPinned] = useState(story?.isInProfile);
   const [activeKey, setActiveKey] = useState<Screens>(Screens.privacy);
   const [editingBlockingCategory, setEditingBlockingCategory] = useState<PrivacyVisibility>('everybody');
   const isBackButton = activeKey !== Screens.privacy;
+  useScrollableHint(screenRef, { isDisabled: !isOpenModal || isBackButton });
 
   const closeFriendIds = useMemo(() => {
     return (contactListIds || []).filter((userId) => usersById[userId]?.isCloseFriend);
@@ -160,96 +126,53 @@ function StorySettings({
     setActiveKey(Screens.privacy);
   });
 
-  function handleVisibilityChange(newVisibility: PrivacyVisibility) {
+  const handleVisibilityChange = useLastCallback((newVisibility: PrivacyVisibility) => {
     setPrivacy({
       ...privacy!,
       visibility: newVisibility,
     });
-  }
+  });
 
-  function handleActionClick(e: React.MouseEvent<HTMLDivElement>, action: PrivacyAction) {
-    stopEvent(e);
-
-    switch (action) {
+  const handleEditList = useLastCallback((option: StoryPrivacyVisibility) => {
+    switch (option) {
       case 'closeFriends':
         setActiveKey(Screens.closeFriends);
         break;
-      case 'allowUserIds':
+      case 'nobody':
         setActiveKey(Screens.allowList);
         break;
-      case 'blockUserIds':
+      case 'everybody':
+      case 'contacts':
         setActiveKey(Screens.denyList);
-        setEditingBlockingCategory('everybody');
-        break;
-      case 'blockContactUserIds':
-        setActiveKey(Screens.denyList);
-        setEditingBlockingCategory('contacts');
+        setEditingBlockingCategory(option);
         break;
     }
-  }
+  });
 
   const handleIsPinnedToggle = useLastCallback(() => {
     setIsPinned(!isPinned);
   });
 
-  // console.warn(privacy?.visibility, story?.visibility, OPTIONS);
-
   const handleSubmit = useLastCallback(() => {
-    editStoryPrivacy({
-      peerId: story!.peerId,
-      storyId: story!.id,
-      privacy: privacy!,
-    });
+    if (!areDeepEqual(privacy, visibility)) {
+      editStoryPrivacy({
+        peerId: story!.peerId,
+        storyId: story!.id,
+        privacy: privacy!,
+      });
+    }
     if (story!.isInProfile !== isPinned) {
       toggleStoryInProfile({ peerId: story!.peerId, storyId: story!.id, isInProfile: isPinned });
     }
     closeModal();
   });
 
-  function renderActionName(action: PrivacyAction) {
-    if (action === 'closeFriends') {
-      if (closeFriendIds.length === 0) {
-        return lang('StoryPrivacyOptionCloseFriendsDetail');
-      }
-
-      if (closeFriendIds.length === 1) {
-        return getPeerTitle(lang, usersById[closeFriendIds[0]]);
-      }
-
-      return lang('StoryPrivacyOptionPeople', {
-        count: lang.number(closeFriendIds.length),
-      }, { pluralValue: closeFriendIds.length });
-    }
-
-    if ((action === 'blockUserIds' && privacy?.visibility === 'everybody')
-      || (action === 'blockContactUserIds' && privacy?.visibility === 'contacts')) {
-      if (!privacy?.blockUserIds?.length) {
-        return lang('StoryPrivacyOptionContactsDetail');
-      }
-
-      if (privacy.blockUserIds.length === 1) {
-        return lang('StoryPrivacyOptionExcludePerson', {
-          user: getUserFullName(lang, usersById[privacy.blockUserIds[0]]),
-        });
-      }
-
-      return lang('StoryPrivacyOptionExcludePeople', {
-        count: lang.number(privacy.blockUserIds.length),
-      }, { pluralValue: privacy.blockUserIds.length });
-    }
-
-    if (!privacy?.allowUserIds || privacy.allowUserIds.length === 0) {
-      return lang('StoryPrivacyOptionSelectedContactsDetail');
-    }
-
-    if (privacy.allowUserIds.length === 1) {
-      return getUserFullName(lang, usersById[privacy.allowUserIds[0]]);
-    }
-
-    return lang('StoryPrivacyOptionPeople', {
-      count: lang.number(privacy.allowUserIds.length),
-    }, { pluralValue: privacy.allowUserIds.length });
-  }
+  const getOptionSubtitle = useLastCallback((option: StoryPrivacyVisibility) => getStoryPrivacySubtitle(lang, option, {
+    excludedIds: (privacy?.visibility === option && privacy.blockUserIds) || [],
+    selectedIds: privacy?.allowUserIds || [],
+    closeFriendIds,
+    usersById,
+  }));
 
   function renderHeaderContent() {
     switch (activeKey) {
@@ -270,37 +193,39 @@ function StorySettings({
         return renderPrivacyList();
       case Screens.closeFriends:
         return (
-          <CloseFriends
-            key="close-friends"
-            isActive={isActive}
-            contactListIds={contactListIds}
-            currentUserId={currentUserId}
-            usersById={usersById}
-            onClose={handleCloseButtonClick}
-          />
+          <div key="close-friends" className={buildClassName(styles.listScreen, styles.listScreenWithSave)}>
+            <CloseFriends
+              isActive={isActive}
+              contactListIds={contactListIds}
+              usersById={usersById}
+              onClose={handleCloseButtonClick}
+            />
+          </div>
         );
       case Screens.denyList:
         return (
-          <AllowDenyList
-            key="deny-list"
-            id="deny-list"
-            contactListIds={contactListIds}
-            currentUserId={currentUserId}
-            selectedIds={selectedBlockedIds}
-            onSelect={handleDenyUserIdsChange}
-          />
+          <div key={`deny-list-${editingBlockingCategory}`} className={styles.listScreen}>
+            <AllowDenyList
+              id={`deny-${editingBlockingCategory}-list`}
+              contactListIds={contactListIds}
+              usersById={usersById}
+              selectedIds={selectedBlockedIds}
+              onSelect={handleDenyUserIdsChange}
+            />
+          </div>
         );
       case Screens.allowList:
         return (
-          <AllowDenyList
-            key="allow-list"
-            id="allow-list"
-            contactListIds={contactListIds}
-            lockedIds={lockedIds}
-            currentUserId={currentUserId}
-            selectedIds={privacy?.allowUserIds}
-            onSelect={handleAllowUserIdsChange}
-          />
+          <div key="allow-list" className={styles.listScreen}>
+            <AllowDenyList
+              id="allow-list"
+              contactListIds={contactListIds}
+              lockedIds={lockedIds}
+              usersById={usersById}
+              selectedIds={privacy?.allowUserIds}
+              onSelect={handleAllowUserIdsChange}
+            />
+          </div>
         );
     }
   }
@@ -309,69 +234,31 @@ function StorySettings({
     const storyLifeTime = story ? getHours(story.expireDate - story.date) : 0;
 
     return (
-      <>
-        <div className={styles.section}>
-          <h3 className={styles.title}>{lang('StoryPrivacyAlertSubtitleProfile')}</h3>
-          <div className={styles.list}>
-            {OPTIONS.map((option) => (
-              <label
-                key={option.value}
-                className={buildClassName(styles.option, option.value === privacy?.visibility && styles.checked)}
-              >
-                <input
-                  type="radio"
-                  name="story_privacy"
-                  className={styles.input}
-                  value={option.value}
-                  checked={option.value === privacy?.visibility}
-                  onChange={() => handleVisibilityChange(option.value)}
-                  teactExperimentControlled
-                />
-                <span
-                  className={styles.icon}
-                  style={`--color-from: ${option.color[0]}; --color-to: ${option.color[1]}`}
-                >
-                  <Icon name={option.icon} />
-                </span>
-                <div className={styles.optionContent}>
-                  <span className={buildClassName(styles.option_name)}>{lang(option.name)}</span>
-                  {option.actions && (
-                    <div
-                      tabIndex={0}
-                      role="button"
-                      className={styles.action}
-                      aria-label={lang('Edit')}
-                      onClick={(e) => { handleActionClick(e, option.actions!); }}
-                    >
-                      <span className={styles.actionInner}>{renderActionName(option.actions)}</span>
-                      <Icon name="next" />
-                    </div>
-                  )}
-                </div>
-              </label>
-            ))}
-          </div>
-        </div>
-        <div className={styles.section}>
-          <ListItem ripple onClick={handleIsPinnedToggle}>
-            <span>{lang('StoryKeep')}</span>
-            <Switcher
-              id="group-notifications"
-              label={lang('StoryKeep')}
-              checked={isPinned}
-              inactive
+      <div ref={screenRef} className={buildClassName(styles.screen, 'custom-scroll')}>
+        <div className={styles.screenContent}>
+          <IslandTitle>{lang('StoryPrivacyAlertSubtitleProfile')}</IslandTitle>
+          <Island>
+            <StoryPrivacySection
+              visibility={privacy?.visibility}
+              getSubtitle={getOptionSubtitle}
+              onSelect={handleVisibilityChange}
+              onEditList={handleEditList}
             />
-          </ListItem>
-        </div>
-        <div className={styles.footer}>
-          <div className={styles.info}>
+          </Island>
+          <Island>
+            <ListItem ripple onClick={handleIsPinnedToggle}>
+              <span>{lang('StoryKeep')}</span>
+              <Switch checked={Boolean(isPinned)} />
+            </ListItem>
+          </Island>
+          <IslandDescription>
             {lang('StoryKeepInfo', { count: storyLifeTime }, { pluralValue: storyLifeTime })}
-          </div>
+          </IslandDescription>
           <div className={styles.submit}>
-            <Button onClick={handleSubmit}>{lang('StoryPrivacyButtonSave')}</Button>
+            <Button className={styles.submitButton} onClick={handleSubmit}>{lang('StoryPrivacyButtonSave')}</Button>
           </div>
         </div>
-      </>
+      </div>
     );
   }
 

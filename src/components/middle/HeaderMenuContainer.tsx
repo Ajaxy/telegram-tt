@@ -30,6 +30,7 @@ import {
   selectCanGift,
   selectCanManage,
   selectCanManageAutoDelete,
+  selectCanPostStories,
   selectCanSendMoneyToUser,
   selectCanTranslateChat,
   selectChat,
@@ -49,6 +50,7 @@ import {
 } from '../../global/selectors';
 import { isUserId } from '../../util/entities/ids';
 import { disableScrolling } from '../../util/scrollLock';
+import { openStoryMediaPicker } from '../../util/storyPosting';
 import { buildAutoDeletePeriodOptions, DEFAULT_AUTO_DELETE_PERIODS } from '../common/helpers/autoDeletePeriods';
 
 import useAppLayout from '../../hooks/useAppLayout';
@@ -124,6 +126,8 @@ type StateProps = {
   canReportChat?: boolean;
   canGift?: boolean;
   canSendMoney?: boolean;
+  canPostStories?: boolean;
+  canOpenStoryDrafts?: boolean;
   canCreateTopic?: boolean;
   canEditTopic?: boolean;
   hasLinkedChat?: boolean;
@@ -180,6 +184,8 @@ const HeaderMenuContainer = ({
   hasLinkedChat,
   canAddContact,
   canCreateTopic,
+  canPostStories,
+  canOpenStoryDrafts,
   canEditTopic,
   canManage,
   isRightColumnShown,
@@ -236,6 +242,7 @@ const HeaderMenuContainer = ({
     setChatHistoryTtl,
     openAutoDeleteTimerModal,
     openWalletTransferLink,
+    openStoryDrafts,
   } = getActions();
 
   const lang = useLang();
@@ -447,6 +454,16 @@ const HeaderMenuContainer = ({
   const handleMonetizationClick = useLastCallback(() => {
     openMonetizationStatistics({ chatId });
     setShouldCloseFast(!isRightColumnShown);
+    closeMenu();
+  });
+
+  const handlePostStoryClick = useLastCallback(() => {
+    openStoryMediaPicker(chatId);
+    closeMenu();
+  });
+
+  const handleStoryDraftsClick = useLastCallback(() => {
+    openStoryDrafts();
     closeMenu();
   });
 
@@ -833,6 +850,22 @@ const HeaderMenuContainer = ({
               {lang('ReportSelectMessages')}
             </MenuItem>
           )}
+          {canPostStories && (
+            <MenuItem
+              icon="add-story"
+              onClick={handlePostStoryClick}
+            >
+              {lang('StoryPost')}
+            </MenuItem>
+          )}
+          {canOpenStoryDrafts && (
+            <MenuItem
+              icon="story-drafts"
+              onClick={handleStoryDraftsClick}
+            >
+              {lang('StoryDraftsMenu')}
+            </MenuItem>
+          )}
           {canViewBoosts && (
             <MenuItem
               icon="boost-outline"
@@ -1010,6 +1043,8 @@ export default memo(withGlobal<OwnProps>(
       canReportChat,
       canGift,
       canSendMoney: selectCanSendMoneyToUser(global, chatId),
+      canPostStories: isMainThread && selectCanPostStories(global, chatId),
+      canOpenStoryDrafts: isChatWithSelf && selectCanPostStories(global, chatId),
       hasLinkedChat: Boolean(chatFullInfo?.linkedChatId),
       botCommands: chatBot ? userFullInfo?.botInfo?.commands : undefined,
       botPrivacyPolicyUrl: chatBot ? userFullInfo?.botInfo?.privacyPolicyUrl : undefined,

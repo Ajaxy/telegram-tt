@@ -1,0 +1,51 @@
+.modal :global(.modal-dialog) {
+  max-width: 26rem;
+}
+
+.empty {
+  margin: 1rem 0;
+  color: var(--color-text-secondary);
+  text-align: center;
+}
+
+.item {
+  margin-bottom: 0;
+}
+
+.thumbnail {
+  overflow: hidden;
+  flex-shrink: 0;
+
+  width: 2.5rem;
+  height: 2.5rem;
+  margin-block: 0.6875rem;
+  margin-inline-end: 1rem;
+  border-radius: 0.375rem;
+
+  background-color: var(--color-background-secondary);
+}
+
+.thumbnailImage {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.info {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+}
+
+.title {
+  overflow: hidden;
+  font-weight: var(--font-weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.date {
+  font-size: 0.875rem;
+  color: var(--color-text-secondary);
+}

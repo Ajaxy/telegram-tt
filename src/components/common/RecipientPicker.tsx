@@ -59,6 +59,7 @@ export type OwnProps = {
   shouldFilterInviteable?: boolean;
   isMultiSelect?: boolean;
   withFolders?: boolean;
+  headerAction?: TeactNode;
   footer?: TeactNode;
   viewportFooter?: TeactNode;
   loadMore?: NoneToVoidFunction;
@@ -103,6 +104,7 @@ const RecipientPicker = ({
   isMultiSelect,
   maxFolders,
   withFolders,
+  headerAction,
   footer,
   viewportFooter,
   loadMore,
@@ -287,13 +289,15 @@ const RecipientPicker = ({
   const selectedPeerIds = useMemo(() => selectedIds.map((key) => key.peerId), [selectedIds]);
 
   const subheaderContent = useMemo(() => {
+    const hasHeaderAction = Boolean(headerAction) && !search;
     const hasRecentContacts = recentContactIds.length > 0 && !search;
     const hasFolderTabs = shouldRenderFolders;
 
-    if (!hasRecentContacts && !hasFolderTabs) return undefined;
+    if (!hasHeaderAction && !hasRecentContacts && !hasFolderTabs) return undefined;
 
     return (
       <>
+        {hasHeaderAction && headerAction}
         {hasRecentContacts && (
           <Island className={styles.recentContacts}>
             <ListTopPeers
@@ -314,6 +318,7 @@ const RecipientPicker = ({
       </>
     );
   }, [
+    headerAction,
     recentContactIds,
     search,
     shouldRenderFolders,

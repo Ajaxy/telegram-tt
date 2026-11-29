@@ -16,7 +16,7 @@ interface OwnProps {
 function StoryDeleteConfirmModal({
   isOpen, story, onClose,
 }: OwnProps) {
-  const { deleteStory, openNextStory } = getActions();
+  const { deleteStory, removeStoryFromViewer } = getActions();
 
   const lang = useLang();
 
@@ -25,7 +25,7 @@ function StoryDeleteConfirmModal({
       return;
     }
 
-    openNextStory();
+    removeStoryFromViewer({ peerId: story.peerId, storyId: story.id });
     deleteStory({ peerId: story.peerId, storyId: story.id });
     onClose();
   }, [onClose, story]);

@@ -8,21 +8,24 @@ type TimelineFramesParams = {
   count: number;
   width: number;
   height: number;
+  start: number;
+  duration: number;
 };
 
 export async function getTimelineFrames(
   file: Blob,
-  { count, width, height }: TimelineFramesParams,
+  {
+    count, width, height, start, duration,
+  }: TimelineFramesParams,
   onFrame: CancellableCallback,
 ) {
   const input = createInput(file);
 
   try {
     const track = await getDecodableVideoTrack(input);
-    const start = await track.getFirstTimestamp();
-    const end = await track.computeDuration();
-    const step = (end - start) / count;
-    const timestamps = Array.from({ length: count }, (_, i) => start + step * (i + 0.5));
+    const firstTimestamp = await track.getFirstTimestamp();
+    const step = duration / count;
+    const timestamps = Array.from({ length: count }, (_, i) => Math.max(firstTimestamp, start + step * (i + 0.5)));
 
     const sink = new CanvasSink(track, { width, height, fit: 'cover' });
     let index = 0;

@@ -1,13 +1,17 @@
+import type { StoryPublisherDraft, StoryPublisherSource } from '../../../types';
 import type { RegularLangKey } from '../../../types/language';
 import type { ActionReturnType } from '../../types';
 
 import { copyTextToClipboard } from '../../../util/clipboard';
 import { getCurrentTabId } from '../../../util/establishMultitabRole';
 import { omit } from '../../../util/iteratees';
+import { clamp } from '../../../util/math';
+import { showStoryPostingRefusal } from '../../../util/storyPosting';
 import { callApi } from '../../../api/gramjs';
 import { addTabStateResetterAction } from '../../helpers/meta';
+import { getStoryPostingBlocker, getStoryPostingCheck } from '../../helpers/stories';
 import { addActionHandler, getGlobal, setGlobal } from '../../index';
-import { addStoriesForPeer } from '../../reducers';
+import { addStoriesForPeer, removeStoryFromViewerList } from '../../reducers';
 import { updateTabState } from '../../reducers/tabs';
 import {
   selectCurrentViewedStory,
@@ -124,7 +128,8 @@ addActionHandler('toggleStoryRibbon', (global, actions, payload): ActionReturnTy
   const { isShown, isArchived, tabId = getCurrentTabId() } = payload;
 
   const orderedIds = global.stories.orderedPeerIds[isArchived ? 'archived' : 'active'];
-  if (!orderedIds?.length) {
+  const hasUploads = !isArchived && Boolean(selectTabState(global, tabId).storyUploads?.length);
+  if (!orderedIds?.length && !hasUploads) {
     return global;
   }
 
@@ -240,6 +245,49 @@ addActionHandler('openNextStory', (global, actions, payload): ActionReturnType =
   return updateTabState(global, {
     storyViewer: {
       ...tabState.storyViewer,
+      peerId: nextPeerId,
+      storyId: nextStoryId,
+    },
+  }, tabId);
+});
+
+addActionHandler('removeStoryFromViewer', (global, actions, payload): ActionReturnType => {
+  const { peerId, storyId, tabId = getCurrentTabId() } = payload;
+  const { storyViewer } = selectTabState(global, tabId);
+  const { isSinglePeer, isSingleStory, storyList } = storyViewer;
+
+  if (storyViewer.peerId !== peerId || storyViewer.storyId !== storyId) {
+    return removeStoryFromViewerList(global, peerId, storyId, tabId);
+  }
+
+  if (isSingleStory || !storyList) {
+    actions.closeStoryViewer({ tabId });
+    return undefined;
+  }
+
+  const { peerIds, storyIdsByPeerId } = storyList;
+  const storyIds = storyIdsByPeerId[peerId] ?? [];
+  const restStoryIds = storyIds.filter((id) => id !== storyId);
+  let nextPeerId: string | undefined = peerId;
+  let nextStoryId: number | undefined;
+
+  if (restStoryIds.length) {
+    nextStoryId = restStoryIds[clamp(storyIds.indexOf(storyId), 0, restStoryIds.length - 1)];
+  } else if (!isSinglePeer) {
+    nextPeerId = peerIds[peerIds.indexOf(peerId) + 1];
+    nextStoryId = nextPeerId ? storyIdsByPeerId[nextPeerId]?.[0] : undefined;
+  }
+
+  if (!nextPeerId || !nextStoryId) {
+    actions.closeStoryViewer({ tabId });
+    return undefined;
+  }
+
+  global = removeStoryFromViewerList(global, peerId, storyId, tabId);
+
+  return updateTabState(global, {
+    storyViewer: {
+      ...selectTabState(global, tabId).storyViewer,
       peerId: nextPeerId,
       storyId: nextStoryId,
     },
@@ -438,3 +486,122 @@ addActionHandler('closeBoostStatistics', (global, actions, payload): ActionRetur
     boostStatistics: undefined,
   }, tabId);
 });
+
+addActionHandler('openStoryPublisher', (global, actions, payload): ActionReturnType => {
+  const {
+    peerId, source, edit, draft, repost, caption, widget, music, loadingId, tabId = getCurrentTabId(),
+  } = payload;
+
+  // Media that arrives late while another story is being prepared is dropped
+  if (selectTabState(global, tabId).storyPublisher) {
+    revokePublisherUrls(source, draft);
+    return undefined;
+  }
+
+  // A published story is edited without the posting check
+  if (edit) {
+    return updateTabState(global, {
+      storyPublisher: {
+        peerId, source, loadingId, edit, step: source ? 'editor' : 'loading',
+      },
+    }, tabId);
+  }
+
+  const blocker = getStoryPostingBlocker(global, peerId);
+  if (blocker) {
+    revokePublisherUrls(source, draft);
+    showStoryPostingRefusal(blocker, peerId, tabId);
+    return undefined;
+  }
+
+  // A failed check is never trusted later, so it is asked again
+  const isAllowed = getStoryPostingCheck(global, peerId)?.type === 'allowed';
+  if (!isAllowed) actions.checkCanPostStory({ peerId, tabId });
+  // A refused repost shows its modal over the dark story, so the viewer closes only when the publisher opens
+  if (repost) actions.closeStoryViewer({ tabId });
+
+  const isReady = isAllowed && Boolean(source || repost);
+  return updateTabState(global, {
+    storyPublisher: {
+      peerId,
+      source,
+      loadingId,
+      draft,
+      repost,
+      caption,
+      widget,
+      music,
+      step: isReady ? (repost ? 'settings' : 'editor') : 'loading',
+    },
+  }, tabId);
+});
+
+addActionHandler('openStoryDrafts', (global, actions, payload): ActionReturnType => {
+  const { tabId = getCurrentTabId() } = payload || {};
+  return updateTabState(global, { isStoryDraftsOpen: true }, tabId);
+});
+
+addActionHandler('closeStoryDrafts', (global, actions, payload): ActionReturnType => {
+  const { tabId = getCurrentTabId() } = payload || {};
+  return updateTabState(global, { isStoryDraftsOpen: undefined }, tabId);
+});
+
+addActionHandler('setStoryPublisherStep', (global, actions, payload): ActionReturnType => {
+  const { step, tabId = getCurrentTabId() } = payload;
+  const { storyPublisher } = selectTabState(global, tabId);
+  if (!storyPublisher) return undefined;
+
+  return updateTabState(global, {
+    storyPublisher: { ...storyPublisher, step },
+  }, tabId);
+});
+
+addActionHandler('setStoryPublisherMusic', (global, actions, payload): ActionReturnType => {
+  const { music, tabId = getCurrentTabId() } = payload;
+  const { storyPublisher } = selectTabState(global, tabId);
+  if (!storyPublisher) return undefined;
+
+  return updateTabState(global, {
+    storyPublisher: { ...storyPublisher, music },
+  }, tabId);
+});
+
+addActionHandler('setStoryPublisherSource', (global, actions, payload): ActionReturnType => {
+  const { source, loadingId, tabId = getCurrentTabId() } = payload;
+  const { storyPublisher } = selectTabState(global, tabId);
+  // The publisher can be closed, or replaced by another one, while its media loads
+  if (storyPublisher?.loadingId !== loadingId) {
+    URL.revokeObjectURL(source.blobUrl);
+    return undefined;
+  }
+
+  const { peerId, edit } = storyPublisher;
+  const check = edit ? undefined : getStoryPostingCheck(global, peerId);
+  // The check can expire while large media loads, then it is asked again and opens the editor itself
+  if (!edit && !check) actions.checkCanPostStory({ peerId, tabId });
+
+  const isReady = edit || check?.type === 'allowed';
+  return updateTabState(global, {
+    storyPublisher: {
+      ...storyPublisher, source, loadingId: undefined, step: isReady ? 'editor' : storyPublisher.step,
+    },
+  }, tabId);
+});
+
+addActionHandler('closeStoryPublisher', (global, actions, payload): ActionReturnType => {
+  const { shouldKeepSource, tabId = getCurrentTabId() } = payload || {};
+  const { storyPublisher } = selectTabState(global, tabId);
+  if (!storyPublisher) return undefined;
+
+  if (!shouldKeepSource && storyPublisher.source) URL.revokeObjectURL(storyPublisher.source.blobUrl);
+  if (storyPublisher.draft?.music) URL.revokeObjectURL(storyPublisher.draft.music.blobUrl);
+
+  return updateTabState(global, {
+    storyPublisher: undefined,
+  }, tabId);
+});
+
+function revokePublisherUrls(source?: StoryPublisherSource, draft?: StoryPublisherDraft) {
+  if (source) URL.revokeObjectURL(source.blobUrl);
+  if (draft?.music) URL.revokeObjectURL(draft.music.blobUrl);
+}

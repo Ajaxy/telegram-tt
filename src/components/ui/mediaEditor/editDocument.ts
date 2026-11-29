@@ -1,16 +1,27 @@
+import type { ApiMediaAreaTransform } from '../../../api/types';
 import type {
-  CropState, EditorLayer, MediaEditDocument, VideoQualityLevel, VideoTrim,
+  CropState, EditorLayer, MediaEditDocument, MediaEditorBackground, MediaTrim, VideoQualityLevel,
 } from '../../../types/mediaEditor';
 import type { VideoProcessingMode } from './export/videoQuality';
 import type { Size } from './render/transform';
 
-import { AVATAR_VIDEO_MAX_DURATION, MIN_VIDEO_TRIM_DURATION } from '../../../config';
+import {
+  AVATAR_VIDEO_MAX_DURATION,
+  MIN_VIDEO_TRIM_DURATION,
+  STORY_FRAME_HEIGHT,
+  STORY_FRAME_WIDTH,
+  STORY_TALL_MEDIA_RATIO,
+  STORY_VIDEO_MAX_DURATION,
+} from '../../../config';
 import { compact, uniqueByField } from '../../../util/iteratees';
 import { clamp } from '../../../util/math';
 import { getCropSize } from './export/videoQuality';
 import { hasColorAdjustments } from './render/adjustments/values';
-import { getIsLayerVisible } from './render/layers';
+import { getIsLayerBaked, getIsLayerVisible } from './render/layers';
+import { getEffectiveDimensions } from './render/transform';
 import { computeCenteredCrop, DEFAULT_CROP_STATE, getFrameMatrix } from './crop';
+
+const PERCENT = 100;
 
 export const EMPTY_EDIT_DOCUMENT: MediaEditDocument = {
   crop: DEFAULT_CROP_STATE,
@@ -24,6 +35,72 @@ export function createEditDocument(sourceSize: Size, lockedAspectRatio?: number)
       ...computeCenteredCrop(sourceSize.width, sourceSize.height, lockedAspectRatio),
     },
     paint: [],
+  };
+}
+
+export function createStoryEditDocument(
+  sourceSize: Size, background: MediaEditorBackground, duration?: number,
+): MediaEditDocument {
+  return {
+    crop: createStoryCrop(sourceSize),
+    paint: [],
+    trim: duration && duration > STORY_VIDEO_MAX_DURATION ? { start: 0, end: STORY_VIDEO_MAX_DURATION } : undefined,
+    background,
+  };
+}
+
+function createStoryCrop(sourceSize: Size): CropState {
+  return {
+    ...DEFAULT_CROP_STATE,
+    aspectRatio: '9:16',
+    ...computeStoryFrame(sourceSize.width, sourceSize.height),
+  };
+}
+
+// Same placement as Telegram Desktop `CanvasPlacement`: full frame width, tall media covers the whole frame
+export function computeStoryFrame(effW: number, effH: number) {
+  const frameRatio = STORY_FRAME_HEIGHT / STORY_FRAME_WIDTH;
+  const isTall = effH / effW > STORY_TALL_MEDIA_RATIO;
+  const width = isTall ? Math.min(effW, effH / frameRatio) : effW;
+  const height = width * frameRatio;
+
+  return {
+    cropperX: (effW - width) / 2,
+    cropperY: (effH - height) / 2,
+    cropperWidth: width,
+    cropperHeight: height,
+  };
+}
+
+export function computeStoryFrameAfterTurn(crop: CropState, sourceSize: Size, quarterTurns: number) {
+  const { width: prevW, height: prevH } = getEffectiveDimensions(
+    sourceSize.width, sourceSize.height, crop.quarterTurns,
+  );
+  const { width: effW, height: effH } = getEffectiveDimensions(sourceSize.width, sourceSize.height, quarterTurns);
+  const scale = computeStoryFrame(effW, effH).cropperWidth / computeStoryFrame(prevW, prevH).cropperWidth;
+
+  return {
+    cropperX: effW / 2 - (prevW / 2 - crop.cropperX) * scale,
+    cropperY: effH / 2 - (prevH / 2 - crop.cropperY) * scale,
+    cropperWidth: crop.cropperWidth * scale,
+    cropperHeight: crop.cropperHeight * scale,
+  };
+}
+
+export function turnStoryFrameAroundMedia(crop: CropState, sourceSize: Size, rotation: number, scale: number) {
+  const { width: effW, height: effH } = getEffectiveDimensions(
+    sourceSize.width, sourceSize.height, crop.quarterTurns,
+  );
+  const cropperWidth = crop.cropperWidth / scale;
+  const cropperHeight = crop.cropperHeight / scale;
+
+  return {
+    ...crop,
+    rotation: crop.rotation + rotation,
+    cropperX: effW / 2 - ((effW / 2 - crop.cropperX) * cropperWidth) / crop.cropperWidth,
+    cropperY: effH / 2 - ((effH / 2 - crop.cropperY) * cropperHeight) / crop.cropperHeight,
+    cropperWidth,
+    cropperHeight,
   };
 }
 
@@ -45,7 +122,7 @@ export function createAvatarVideoDocument(
 }
 
 export function applyTrim(
-  doc: MediaEditDocument, trim: VideoTrim, duration: number, frameDuration: number,
+  doc: MediaEditDocument, trim: MediaTrim, duration: number, frameDuration: number,
 ): MediaEditDocument {
   const start = clamp(trim.start, 0, duration - MIN_VIDEO_TRIM_DURATION);
   const end = clamp(trim.end, start + MIN_VIDEO_TRIM_DURATION, duration);
@@ -67,12 +144,9 @@ export function applyCrop(doc: MediaEditDocument, crop: CropState, sourceSize: S
   const { crop: prevCrop, layers } = doc;
   if (crop === prevCrop || !layers?.length) return { ...doc, crop };
 
-  const matrix = getFrameMatrix(crop, sourceSize).multiply(getFrameMatrix(prevCrop, sourceSize).inverse());
-  const { a, b } = matrix;
-  const determinant = a * matrix.d - b * matrix.c;
-  const isMirrored = determinant < 0;
-  const angle = (Math.atan2(isMirrored ? -b : b, isMirrored ? -a : a) * 180) / Math.PI;
-  const scale = Math.sqrt(Math.abs(determinant));
+  const {
+    matrix, angle, scale, isMirrored,
+  } = getCropTransform(prevCrop, crop, sourceSize, Boolean(doc.background));
 
   return {
     ...doc,
@@ -91,6 +165,40 @@ export function applyCrop(doc: MediaEditDocument, crop: CropState, sourceSize: S
         scale: layer.scale * scale * (getLayerBaseSize(layer, prevCrop) / getLayerBaseSize(layer, crop)),
       };
     }),
+  };
+}
+
+function getCropTransform(prevCrop: CropState, crop: CropState, sourceSize: Size, hasBackground: boolean) {
+  const matrix = getFrameMatrix(crop, sourceSize, hasBackground)
+    .multiply(getFrameMatrix(prevCrop, sourceSize, hasBackground).inverse());
+  const { a, b } = matrix;
+  const determinant = a * matrix.d - b * matrix.c;
+  const isMirrored = determinant < 0;
+
+  return {
+    matrix,
+    isMirrored,
+    angle: (Math.atan2(isMirrored ? -b : b, isMirrored ? -a : a) * 180) / Math.PI,
+    scale: Math.sqrt(Math.abs(determinant)),
+  };
+}
+
+// The areas of a story from another client were placed on the frame the editor starts with
+export function buildRetainedAreasTransform(crop: CropState, sourceSize: Size): ApiMediaAreaTransform {
+  const initialCrop = createStoryCrop(sourceSize);
+  const {
+    matrix, angle, scale, isMirrored,
+  } = getCropTransform(initialCrop, crop, sourceSize, true);
+  const { a, b, c, d, e, f } = new DOMMatrix()
+    .scale(PERCENT / crop.cropperWidth, PERCENT / crop.cropperHeight)
+    .multiply(matrix)
+    .scale(initialCrop.cropperWidth / PERCENT, initialCrop.cropperHeight / PERCENT);
+
+  return {
+    matrix: [a, b, c, d, e, f],
+    scale: (scale * initialCrop.cropperWidth) / crop.cropperWidth,
+    rotation: angle,
+    isMirrored: isMirrored || undefined,
   };
 }
 
@@ -113,14 +221,15 @@ export function getVideoProcessingMode(
     return 'transcode';
   }
 
-  if (!doc.trim && !doc.isMuted) return 'none';
+  if (!doc.trim && !doc.isMuted && doc.volume === undefined) return 'none';
 
   return shouldTranscodeAudio && !doc.isMuted ? 'transcode' : 'remux';
 }
 
 export function hasPictureEdits(doc: MediaEditDocument, sourceSize: Size) {
   return Boolean(
-    doc.paint.length || doc.layers?.length || hasColorAdjustments(doc) || isCropChanged(doc.crop, sourceSize),
+    doc.paint.length || doc.layers?.some(getIsLayerBaked) || hasColorAdjustments(doc)
+    || isCropChanged(doc.crop, sourceSize),
   );
 }
 

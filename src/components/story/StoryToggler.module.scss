@@ -1,4 +1,12 @@
+@property --_story-ring-cut {
+  inherits: false;
+  initial-value: 100%;
+  syntax: "<percentage>";
+}
+
 .root {
+  --_step: -1.0625rem;
+
   cursor: var(--custom-cursor, pointer);
 
   position: absolute;
@@ -6,8 +14,7 @@
   right: 0.25rem;
   transform: translateY(-50%);
 
-  display: flex;
-  flex-direction: row-reverse;
+  display: grid;
 
   margin: 0;
   padding: 0;
@@ -17,23 +24,44 @@
   outline: none !important;
 
   &[dir="rtl"] {
+    --_step: 1.0625rem;
+
     right: auto;
     left: 0.125rem;
   }
 }
 
+.item {
+  z-index: calc(var(--_slot) + 1);
+  transform: translateX(calc(var(--_slot) * var(--_step)));
+  grid-area: 1 / 1;
+  transition: transform 250ms ease, opacity 250ms ease;
+
+  &:global(.not-open) {
+    opacity: 0;
+  }
+}
+
+.farEnd:global(.not-open) {
+  transform: translateX(calc((var(--_slot) + 1) * var(--_step)));
+}
+
+.leaving {
+  z-index: 0;
+}
+
 .avatar {
   --_gradient-rotation: 90deg;
+  --_story-ring-mask: linear-gradient(var(--_gradient-rotation), #000 var(--_story-ring-cut), transparent 0);
 
-  z-index: 1;
+  transition: --_story-ring-cut 250ms ease;
+
+  &::before {
+    mask-image: var(--_story-ring-mask);
+  }
 
   :dir(rtl) & {
     --_gradient-rotation: -90deg;
-  }
-
-  &:not(:first-child):before {
-    mask-image: linear-gradient(var(--_gradient-rotation), #fff 75%, transparent 0);
-    mask-composite: exclude;
   }
 
   &:global(.animating) {
@@ -41,12 +69,12 @@
   }
 }
 
-.avatarHidden {
-  display: none;
+.covering {
+  --_story-ring-cut: 75%;
 }
 
-.avatar + .avatar {
-  margin-inline-end: -0.875rem;
+.avatarHidden {
+  display: none;
 }
 
 .ghost {
@@ -56,8 +84,4 @@
   position: absolute;
   transform-origin: top left;
   transition: var(--transform-transition), var(--opacity-transition);
-}
-
-.ghostLast:before {
-  mask: none !important;
 }

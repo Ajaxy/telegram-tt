@@ -2,7 +2,7 @@ import type {
   ConversionAudioOptions, ConversionOptions, ConversionVideoOptions, InputAudioTrack,
 } from 'mediabunny';
 import {
-  BufferTarget, Conversion, Mp4OutputFormat, Output, Quality,
+  AudioSample, BufferTarget, Conversion, Mp4OutputFormat, Output, Quality,
 } from 'mediabunny';
 
 import type { LayerFrames } from '../../components/ui/mediaEditor/render/layers';
@@ -24,17 +24,18 @@ type ExportVideoParams = {
   frameRate?: number;
   trim?: { start: number; end: number };
   isMuted?: boolean;
+  volume?: number;
   layerFrames?: LayerFrames;
 };
 
 export const KEY_FRAME_INTERVAL = 1; // s
 const PROGRESS_STEP = 0.01;
-const AAC_BITRATE_PER_CHANNEL = 64_000;
-const AAC_SAMPLE_RATE = 48_000;
+export const AAC_BITRATE_PER_CHANNEL = 64_000;
+export const AAC_SAMPLE_RATE = 48_000;
 const AAC_MAX_CHANNELS = 2;
 
 export async function exportVideo(file: Blob, {
-  doc, sourceSize, outputSize, mode, bitrate, frameRate, trim, isMuted, layerFrames,
+  doc, sourceSize, outputSize, mode, bitrate, frameRate, trim, isMuted, volume, layerFrames,
 }: ExportVideoParams, onProgress: CancellableCallback) {
   const input = createInput(file);
   const output = new Output({
@@ -53,6 +54,11 @@ export async function exportVideo(file: Blob, {
       video: (track) => (track.id === videoTrackId ? videoOptions : { discard: true }),
       audio: async (track) => {
         if (track.id !== audioTrackId) return { discard: true };
+        if (volume !== undefined) {
+          return {
+            ...getAacOptions(track), forceTranscode: true, process: (sample) => scaleAudioSample(sample, volume),
+          };
+        }
         return mode === 'transcode' && await getAudioHandling(track) === 'transcode' ? getAacOptions(track) : undefined;
       },
       showWarnings: false,
@@ -89,7 +95,8 @@ export async function exportVideo(file: Blob, {
       };
       options.copy = { boundaryPolicy: 'shrink' };
     } else {
-      options.copy = { mode: 'forced', boundaryPolicy: 'shrink' };
+      // A volume change reencodes the sound, so only the video has to be copied
+      options.copy = { mode: volume === undefined || isMuted ? 'forced' : 'preferred', boundaryPolicy: 'shrink' };
     }
 
     const conversion = await Conversion.init(options);
@@ -135,6 +142,24 @@ function getAacOptions(track: InputAudioTrack): ConversionAudioOptions {
     sampleRate: AAC_SAMPLE_RATE,
     bitrate: AAC_BITRATE_PER_CHANNEL * numberOfChannels,
   };
+}
+
+function scaleAudioSample(sample: AudioSample, volume: number) {
+  const {
+    numberOfChannels, numberOfFrames, sampleRate, timestamp,
+  } = sample;
+  const data = new Float32Array(numberOfChannels * numberOfFrames);
+  for (let channel = 0; channel < numberOfChannels; channel++) {
+    const plane = data.subarray(channel * numberOfFrames, (channel + 1) * numberOfFrames);
+    sample.copyTo(plane, { planeIndex: channel, format: 'f32-planar' });
+  }
+  for (let i = 0; i < data.length; i++) {
+    data[i] *= volume;
+  }
+
+  return new AudioSample({
+    data, format: 'f32-planar', numberOfChannels, sampleRate, timestamp,
+  });
 }
 
 function assertConversion(conversion: Conversion, isMuted?: boolean) {

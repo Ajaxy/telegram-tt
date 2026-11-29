@@ -1,8 +1,11 @@
-import { useEffect, useState } from '@teact';
+import {
+  useEffect, useRef, useState, useUnmountCleanup,
+} from '@teact';
 
 import type { CancellableCallback } from '../../../../util/PostMessageConnector';
 import type { Size } from '../render/transform';
 
+import { compact } from '../../../../util/iteratees';
 import { cancelVideoProcessing, requestVideoProcessing } from '../../../../util/launchVideoProcessingWorker';
 
 type Options = {
@@ -11,57 +14,101 @@ type Options = {
   count: number;
   frameSize: Size;
   canDecodeVideo: boolean;
+  start: number;
+  duration: number;
 };
 
+type Bitmaps = (ImageBitmap | undefined)[];
+
+export type FrameSet = {
+  start: number;
+  duration: number;
+  frames: Bitmaps;
+};
+
+const NO_FRAME_SETS: FrameSet[] = [];
+
+// Returns the frame sets to draw bottom to top: a new set shows up over the last complete one frame by frame
 export default function useTimelineFrames({
   blob,
   blobUrl,
   count,
   frameSize,
   canDecodeVideo,
+  start,
+  duration,
 }: Options) {
-  const [frames, setFrames] = useState<(ImageBitmap | undefined)[]>([]);
+  const [frameSets, setFrameSets] = useState(NO_FRAME_SETS);
+  const baseSetRef = useRef<FrameSet>();
+  const topSetRef = useRef<FrameSet>();
+  const isTopCompleteRef = useRef(false);
+  const replacedBitmapsRef = useRef<Bitmaps>([]);
   const { width, height } = frameSize;
 
   useEffect(() => {
-    if (!blob || !blobUrl || !count || !width || !height) return undefined;
+    if (!blob || !blobUrl || !count || !width || !height || !duration) return undefined;
 
-    const bitmaps: (ImageBitmap | undefined)[] = new Array(count).fill(undefined);
+    const frameSet: FrameSet = { start, duration, frames: new Array(count).fill(undefined) };
     let isCancelled = false;
-    setFrames(bitmaps);
 
     const handleFrame: CancellableCallback = (index: number, bitmap: ImageBitmap) => {
       if (isCancelled) {
         bitmap.close();
         return;
       }
-      bitmaps[index] = bitmap;
-      setFrames([...bitmaps]);
+
+      frameSet.frames[index] = bitmap;
+      if (topSetRef.current !== frameSet) {
+        const replacedSet = isTopCompleteRef.current ? baseSetRef.current : topSetRef.current;
+        if (isTopCompleteRef.current) baseSetRef.current = topSetRef.current;
+        replacedBitmapsRef.current.push(...replacedSet?.frames || []);
+        topSetRef.current = frameSet;
+        isTopCompleteRef.current = false;
+      }
+      setFrameSets(compact([baseSetRef.current, frameSet]));
     };
 
-    if (canDecodeVideo) {
-      requestVideoProcessing({
-        name: 'getTimelineFrames',
-        args: [blob, { count, width, height }, handleFrame],
-      }).catch(() => undefined);
-    } else {
-      void extractFramesWithVideo(blobUrl, count, { width, height }, handleFrame, () => isCancelled);
-    }
+    const request = canDecodeVideo ? requestVideoProcessing({
+      name: 'getTimelineFrames',
+      args: [blob, {
+        count, width, height, start, duration,
+      }, handleFrame],
+    }) : extractFramesWithVideo(blobUrl, count, { width, height }, start, duration, handleFrame, () => isCancelled);
+
+    void request.then(() => {
+      if (!isCancelled && topSetRef.current === frameSet) isTopCompleteRef.current = true;
+    }, () => undefined);
 
     return () => {
       isCancelled = true;
       if (canDecodeVideo) cancelVideoProcessing(handleFrame);
-      bitmaps.forEach((bitmap) => bitmap?.close());
     };
-  }, [blob, blobUrl, count, width, height, canDecodeVideo]);
+  }, [blob, blobUrl, count, width, height, canDecodeVideo, start, duration]);
 
-  return frames;
+  useEffect(() => {
+    closeBitmaps(replacedBitmapsRef.current);
+    replacedBitmapsRef.current = [];
+  }, [frameSets]);
+
+  useUnmountCleanup(() => {
+    closeBitmaps(replacedBitmapsRef.current);
+    closeBitmaps(baseSetRef.current?.frames || []);
+    closeBitmaps(topSetRef.current?.frames || []);
+  });
+
+  return frameSets;
+}
+
+function closeBitmaps(bitmaps: Bitmaps) {
+  bitmaps.forEach((bitmap) => bitmap?.close());
 }
 
 async function extractFramesWithVideo(
   blobUrl: string,
   count: number,
   frameSize: Size,
+  start: number,
+  duration: number,
   onFrame: (index: number, bitmap: ImageBitmap) => void,
   getIsCancelled: () => boolean,
 ) {
@@ -78,19 +125,17 @@ async function extractFramesWithVideo(
 
     const canvas = new OffscreenCanvas(frameSize.width, frameSize.height);
     const ctx = canvas.getContext('2d')!;
-    const step = video.duration / count;
+    const step = duration / count;
 
     for (let i = 0; i < count; i++) {
       if (getIsCancelled()) return;
-      video.currentTime = step * (i + 0.5);
+      video.currentTime = start + step * (i + 0.5);
       await new Promise((resolve) => {
         video.addEventListener('seeked', resolve, { once: true });
       });
       drawCover(ctx, video, frameSize);
       onFrame(i, await createImageBitmap(canvas));
     }
-  } catch {
-    // Frames stay as placeholders
   } finally {
     video.removeAttribute('src');
     video.load();

@@ -20,6 +20,7 @@ import type {
   ApiInputRichMessage,
   ApiInputSuggestedPostInfo,
   ApiLabeledPrice,
+  ApiMediaArea,
   ApiMediaFormat,
   ApiMessage,
   ApiMessageEntity,
@@ -55,6 +56,7 @@ import type { DC_IDS } from '../config';
 import type { SearchResultKey } from '../util/keys/searchResultKey';
 import type { IconName } from './icons';
 import type { RegularLangKey } from './language';
+import type { MediaEditState, MediaTrim, StoryWidget } from './mediaEditor';
 
 export type TextPart = TeactNode;
 
@@ -409,6 +411,81 @@ export enum StoryViewerOrigin {
   ChatList,
   SearchResult,
 }
+
+export type StoryPublisherStep = 'loading' | 'editor' | 'settings';
+
+export type StoryPublisherSource = {
+  blobUrl: string;
+  mimeType: string;
+  filename: string;
+  size: number;
+};
+
+export type StoryPublisherEdit = {
+  storyId: number;
+  editState?: MediaEditState;
+  caption?: ApiFormattedText;
+  // Areas of a story made in another client, which the editor has no layers for
+  retainedAreas?: ApiMediaArea[];
+};
+
+export type StoryPublisherDraft = {
+  id: string;
+  editState: MediaEditState;
+  caption?: ApiFormattedText;
+  period: number;
+  music?: { audioId: string; trim: MediaTrim; blobUrl: string };
+};
+
+export type StoryPublisherRepost = {
+  peerId: string;
+  storyId: number;
+};
+
+export type StoryPublisherState = {
+  peerId: string;
+  step: StoryPublisherStep;
+  // Downloaded media arrives after the publisher opens; a repost has none and goes straight to the settings
+  source?: StoryPublisherSource;
+  // Ties the media that is still loading to the publisher that asked for it
+  loadingId?: string;
+  edit?: StoryPublisherEdit;
+  draft?: StoryPublisherDraft;
+  repost?: StoryPublisherRepost;
+  caption?: ApiFormattedText;
+  widget?: StoryWidget;
+  music?: ApiAudio;
+};
+
+export type StoryPrivacyVisibility = 'everybody' | 'contacts' | 'closeFriends' | 'nobody';
+
+export type StoryPrivacyChoice = {
+  visibility: StoryPrivacyVisibility;
+  excludedEveryoneIds: string[];
+  excludedContactIds: string[];
+  selectedIds: string[];
+};
+
+export type StoryPostSettings = {
+  privacy: StoryPrivacyChoice;
+  isPinned: boolean;
+  isNoForwards: boolean;
+  period: number;
+};
+
+export type StoryPublishSettings = StoryPostSettings & {
+  peerId: string;
+  albumIds?: number[];
+};
+
+export type StoryUploadState = 'preparing' | 'uploading' | 'failed';
+
+export type StoryUpload = {
+  id: string;
+  peerId: string;
+  state: StoryUploadState;
+  progress: number;
+};
 
 export type AudioVariant = 'inline' | 'sharedMedia' | 'search' | 'attachment' | 'oneTimeModal';
 

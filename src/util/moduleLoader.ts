@@ -9,6 +9,7 @@ export enum Bundles {
   Stars,
   Editor,
   Wallet,
+  Stories,
 }
 
 interface ImportedBundles {
@@ -19,6 +20,7 @@ interface ImportedBundles {
   [Bundles.Stars]: typeof import('../bundles/stars');
   [Bundles.Editor]: typeof import('../bundles/editor');
   [Bundles.Wallet]: typeof import('../bundles/wallet');
+  [Bundles.Stories]: typeof import('../bundles/stories');
 }
 
 type BundlePromises = {
@@ -60,6 +62,9 @@ export async function loadBundle<B extends Bundles>(bundleName: B) {
         break;
       case Bundles.Wallet:
         LOAD_PROMISES[Bundles.Wallet] = import('../bundles/wallet');
+        break;
+      case Bundles.Stories:
+        LOAD_PROMISES[Bundles.Stories] = import('../bundles/stories');
         break;
     }
 

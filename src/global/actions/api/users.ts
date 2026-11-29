@@ -566,10 +566,11 @@ addActionHandler('setEmojiStatus', async (global, actions, payload): Promise<voi
 });
 
 addActionHandler('saveCloseFriends', async (global, actions, payload): Promise<void> => {
-  const { userIds } = payload;
+  const { userIds, onSuccess, onError } = payload;
 
   const result = await callApi('saveCloseFriends', userIds);
   if (!result) {
+    onError?.();
     return;
   }
 
@@ -588,6 +589,7 @@ addActionHandler('saveCloseFriends', async (global, actions, payload): Promise<v
     });
   });
   setGlobal(global);
+  onSuccess?.();
 });
 
 addActionHandler('openSuggestedStatusModal', async (global, actions, payload): Promise<void> => {

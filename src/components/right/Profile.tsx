@@ -48,6 +48,7 @@ import {
   selectActiveDownloads,
   selectCanBanUsers,
   selectCanEditRank,
+  selectCanPostStories,
   selectCanUpdateMainTab,
   selectChat,
   selectChatFullInfo,
@@ -86,6 +87,7 @@ import { isUserId } from '../../util/entities/ids';
 import { getGridCornerClassName } from '../../util/gridCorners';
 import { buildCollectionByKey } from '../../util/iteratees.ts';
 import { resolveTransitionName } from '../../util/resolveTransitionName.ts';
+import { openStoryMediaPicker } from '../../util/storyPosting';
 import { LOCAL_TGS_URLS } from '../common/helpers/animatedAssets';
 import renderText from '../common/helpers/renderText';
 import { getSenderName } from '../left/search/helpers/getSenderName';
@@ -102,6 +104,7 @@ import useLastCallback from '../../hooks/useLastCallback';
 import useMediaTransition from '../../hooks/useMediaTransition';
 import useSyncEffect from '../../hooks/useSyncEffect';
 import useSyncEffectWithPrevDeps from '../../hooks/useSyncEffectWithPrevDeps.ts';
+import useStoryFileDrop from '../story/hooks/useStoryFileDrop';
 import useAsyncRendering from './hooks/useAsyncRendering';
 import useProfileState from './hooks/useProfileState';
 import useProfileViewportIds from './hooks/useProfileViewportIds';
@@ -170,6 +173,7 @@ type StateProps = {
   giftCollections?: ApiStarGiftCollection[];
   areMembersHidden?: boolean;
   canAddMembers?: boolean;
+  canPostStories?: boolean;
   canDeleteMembers?: boolean;
   members?: ApiChatMember[];
   adminMembersById?: Record<string, ApiChatMember>;
@@ -303,6 +307,7 @@ const Profile = ({
   botPreviewMedia,
   areMembersHidden,
   canAddMembers,
+  canPostStories,
   canDeleteMembers,
   commonChatIds,
   members,
@@ -729,6 +734,18 @@ const Profile = ({
     rootRef: containerRef,
     throttleMs: INTERSECTION_THROTTLE,
   });
+
+  const handleAddStoryClick = useLastCallback(() => {
+    openStoryMediaPicker(chatId);
+  });
+
+  const canAddStory = canPostStories && isOwnProfile && resultType === 'stories';
+  const {
+    isDragOver: isStoryDragOver,
+    handleDragOver: handleStoryDragOver,
+    handleDragLeave: handleStoryDragLeave,
+    handleDrop: handleStoryDrop,
+  } = useStoryFileDrop(chatId);
 
   const handleNewMemberDialogOpen = useLastCallback(() => {
     setNewChatMembersDialogState({ newChatMembersProgress: NewChatMembersProgress.InProgress });
@@ -1433,6 +1450,10 @@ const Profile = ({
       noPadding
       className={buildClassName(styles.root, 'Profile', isGeneralSavedMessages && 'is-saved-messages')}
       onScroll={handleScroll}
+      data-dropzone={isStoryDragOver || undefined}
+      onDragOver={canAddStory ? handleStoryDragOver : undefined}
+      onDragLeave={canAddStory ? handleStoryDragLeave : undefined}
+      onDrop={canAddStory ? handleStoryDrop : undefined}
     >
       {!noProfileInfo && !isSavedMessages && (
         renderProfileInfo(
@@ -1479,6 +1500,19 @@ const Profile = ({
           onClick={handleNewMemberDialogOpen}
           ariaLabel={lang('ChannelAddUsers')}
           iconName="add-user-filled"
+        />
+      )}
+      {canPostStories && (
+        <FloatingActionButton
+          className={buildClassName(
+            styles.addStory,
+            isStoryDragOver && styles.addStoryDragOver,
+            !isActive && styles.hidden,
+          )}
+          isShown={Boolean(canRenderContent && canAddStory)}
+          onClick={handleAddStoryClick}
+          ariaLabel={lang('StoryAdd')}
+          iconName="add-story"
         />
       )}
     </Surface>
@@ -1598,6 +1632,7 @@ export default memo(withGlobal<OwnProps>(
       hasPreviewMediaTab,
       areMembersHidden,
       canAddMembers,
+      canPostStories: chatId === global.currentUserId && selectCanPostStories(global, chatId),
       canDeleteMembers,
       currentUserId: global.currentUserId,
       isRightColumnShown: selectIsRightColumnShown(global, isMobile),

@@ -39,6 +39,7 @@ import { waitForTransitionEnd } from '../../util/cssAnimationEndListeners';
 import { processDeepLink } from '../../util/deeplink';
 import { Bundles, loadBundle } from '../../util/moduleLoader';
 import { parseInitialLocationHash, parseLocationHash } from '../../util/routing';
+import { reconcileCanceledStoryUploads } from '../../util/storyUploadQueue';
 import updateIcon from '../../util/updateIcon';
 import { REM } from '../common/helpers/mediaDimensions';
 import { updateTopReserveWithScrollCompensation } from '../middle/helpers/messageListReserves';
@@ -78,6 +79,8 @@ import ModalContainer from '../modals/ModalContainer';
 import PaymentModal from '../payment/PaymentModal.async';
 import ReceiptModal from '../payment/ReceiptModal.async';
 import RightColumn from '../right/RightColumn';
+import StoryDraftsModal from '../story/publish/StoryDraftsModal.async';
+import StoryPublisher from '../story/publish/StoryPublisher.async';
 import StoryViewer from '../story/StoryViewer.async';
 import AttachBotRecipientPicker from './AttachBotRecipientPicker.async';
 import BotTrustModal from './BotTrustModal.async';
@@ -114,6 +117,8 @@ type StateProps = {
   isRightColumnOpen: boolean;
   isMediaViewerOpen: boolean;
   isStoryViewerOpen: boolean;
+  isStoryPublisherOpen: boolean;
+  isStoryDraftsOpen?: boolean;
   isForwardModalOpen: boolean;
   isHistoryCalendarOpen: boolean;
   shouldSkipHistoryAnimations?: boolean;
@@ -168,6 +173,8 @@ const Main = ({
   isRightColumnOpen,
   isMediaViewerOpen,
   isStoryViewerOpen,
+  isStoryPublisherOpen,
+  isStoryDraftsOpen,
   isForwardModalOpen,
   activeGroupCallId,
   isHistoryCalendarOpen,
@@ -383,6 +390,11 @@ const Main = ({
       loadAllChats({ listType: 'saved' });
     }
   }, [isMasterTab, isSynced, isAppConfigLoaded, isAccountFrozen, hasCurrentUser]);
+
+  // Every tab, not only the master: a reloaded tab may have left its own canceled posts
+  useEffect(() => {
+    if (isSynced && hasCurrentUser) void reconcileCanceledStoryUploads();
+  }, [isSynced, hasCurrentUser]);
 
   // Initial Premium API calls
   useEffect(() => {
@@ -652,6 +664,8 @@ const Main = ({
       <RightColumn isMobile={isMobile} />
       <MediaViewer isOpen={isMediaViewerOpen} />
       <StoryViewer isOpen={isStoryViewerOpen} />
+      <StoryPublisher isOpen={isStoryPublisherOpen} />
+      <StoryDraftsModal isOpen={isStoryDraftsOpen} />
       <ForwardRecipientPicker isOpen={isForwardModalOpen} />
       <DraftRecipientPicker requestedDraft={requestedDraft} />
       <Dialogs />
@@ -756,6 +770,8 @@ export default memo(withGlobal<OwnProps>(
       isRightColumnOpen: selectIsRightColumnShown(global, isMobile),
       isMediaViewerOpen: selectIsMediaViewerOpen(global),
       isStoryViewerOpen: selectIsStoryViewerOpen(global),
+      isStoryPublisherOpen: Boolean(selectTabState(global).storyPublisher),
+      isStoryDraftsOpen: selectTabState(global).isStoryDraftsOpen,
       isForwardModalOpen: selectIsForwardModalOpen(global),
       isReactionPickerOpen: selectIsReactionPickerOpen(global),
       isHistoryCalendarOpen: Boolean(historyCalendarSelectedAt),

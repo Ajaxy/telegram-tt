@@ -1,4 +1,4 @@
-@use "../../../../styles/mixins";
+@use "reactionPicker";
 
 .menu {
   z-index: var(--z-reaction-picker) !important;
@@ -14,15 +14,8 @@
   --animation-start-scale: 0.8;
 
   transform-origin: 9rem 4.625rem !important;
-  width: calc(var(--symbol-menu-width) + var(--scrollbar-width));
-  height: var(--symbol-menu-height);
-  padding: 0 !important;
 
-  :global(body:not(.no-menu-blur)) & {
-    --color-background: var(--color-background-compact-menu);
-
-    backdrop-filter: blur(25px);
-  }
+  @include reactionPicker.panel;
 
   &:global(.bubble) {
     --offset-x: -0.75rem;
@@ -55,21 +48,12 @@
 }
 
 .storyMenu {
-  --color-background-compact-menu: rgba(0, 0, 0, 0.3);
-  --color-text: #fff;
-  --color-text-rgb: 255, 255, 255;
-  --color-text-secondary: #fff;
-  --color-text-secondary-rgb: 255, 255, 255;
-  --color-default-shadow: rgba(0, 0, 0, 0.3);
-
   transform-origin: 70% 100% !important;
+
+  @include reactionPicker.story-panel;
 
   &:global(.bubble) {
     --offset-y: calc(100% - 4.0625rem);
-  }
-
-  :global(.StickerButton.custom-emoji), :global(.sticker-set-cover) {
-    color: #fff;
   }
 
   @media (max-width: 600px) {
@@ -96,7 +80,5 @@
 }
 
 .extendedPicker {
-  height: calc(100% + 2rem);
-
-  @include mixins.gradient-border-bottom(calc(2rem + 0.5rem), calc(2rem + 0.0625rem));
+  @include reactionPicker.extended-picker;
 }

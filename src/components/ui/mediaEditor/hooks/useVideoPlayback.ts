@@ -1,6 +1,6 @@
 import { useEffect, useRef, useSignal, useState } from '@teact';
 
-import type { VideoTrim } from '../../../../types/mediaEditor';
+import type { MediaTrim } from '../../../../types/mediaEditor';
 
 import { VIDEO_TIME_PRECISION } from '../../../../config';
 import isTextInputTarget from '../../../../util/events/isTextInputTarget';
@@ -12,14 +12,14 @@ import useWindow from '../../../../hooks/useWindow';
 
 const SEEK_STEP = 1; // s
 const END_EPSILON = 0.05; // s
-const SPACE_CONTROL_SELECTOR = 'button, select, input[type="checkbox"], input[type="radio"]';
+export const SPACE_CONTROL_SELECTOR = 'button, select, input[type="checkbox"], input[type="radio"]';
 const ARROW_CONTROL_SELECTOR = 'select, input[type="range"], [role="slider"]';
 
 type Options = {
   video?: HTMLVideoElement;
   duration: number;
   frameRate: number;
-  trim?: VideoTrim;
+  trim?: MediaTrim;
   isActive: boolean;
   onToggleMute?: NoneToVoidFunction;
 };

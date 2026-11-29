@@ -6,12 +6,15 @@ import { withGlobal } from '../../global';
 import type { ApiTypeStory } from '../../api/types';
 import type { ThemeKey } from '../../types';
 
+import { requestMeasure, requestMutation } from '../../lib/fasterdom/fasterdom';
 import { selectPeerStories, selectTheme } from '../../global/selectors';
 import buildClassName from '../../util/buildClassName';
 import buildStyle from '../../util/buildStyle';
 import { REM } from './helpers/mediaDimensions';
 
 import useDevicePixelRatio from '../../hooks/window/useDevicePixelRatio';
+
+import styles from './AvatarStoryCircle.module.scss';
 
 interface OwnProps {
   peerId: string;
@@ -20,6 +23,8 @@ interface OwnProps {
   withExtraGap?: boolean;
   extraGapPercent?: number;
   colors?: string[];
+  isUploading?: boolean;
+  isUploadFailed?: boolean;
   style?: string;
 }
 
@@ -53,6 +58,8 @@ function AvatarStoryCircle({
   extraGapPercent,
   appTheme,
   colors,
+  isUploading,
+  isUploadFailed,
   style,
 }: OwnProps & StateProps) {
   const ref = useRef<HTMLCanvasElement>();
@@ -90,35 +97,57 @@ function AvatarStoryCircle({
   }, [lastReadId, peerStories, storyIds]);
 
   useLayoutEffect(() => {
-    if (!ref.current) {
-      return;
+    const canvas = ref.current;
+    if (!canvas) {
+      return undefined;
     }
 
-    drawGradientCircle({
-      canvas: ref.current,
-      size: adaptedSize,
-      strokeWidth,
-      segmentsCount: values.total,
-      colorStops: colors || (isCloseFriend ? GREEN : BLUE),
-      readSegmentsCount: values.read,
-      withExtraGap,
-      extraGapPercent,
-      readSegmentColor: appTheme === 'dark' ? DARK_GRAY : GRAY,
-      dpr,
+    function draw(colorStops: string[]) {
+      drawGradientCircle({
+        canvas: canvas!,
+        size: adaptedSize,
+        strokeWidth,
+        segmentsCount: isUploading ? 1 : values.total,
+        colorStops,
+        readSegmentsCount: isUploading ? 0 : values.read,
+        withExtraGap,
+        extraGapPercent,
+        readSegmentColor: appTheme === 'dark' ? DARK_GRAY : GRAY,
+        dpr,
+      });
+    }
+
+    if (!isUploadFailed) {
+      draw(colors || (isCloseFriend && !isUploading ? GREEN : BLUE));
+      return undefined;
+    }
+
+    let isCancelled = false;
+    requestMeasure(() => {
+      if (isCancelled) return;
+
+      const errorColor = canvas.ownerDocument.defaultView!.getComputedStyle(canvas).color;
+      requestMutation(() => {
+        if (!isCancelled) draw([errorColor]);
+      });
     });
+
+    return () => {
+      isCancelled = true;
+    };
   }, [
     appTheme, isCloseFriend, adaptedSize, values.read, values.total, withExtraGap, extraGapPercent, dpr, colors,
-    size, strokeWidth,
+    size, strokeWidth, isUploading, isUploadFailed,
   ]);
 
-  if (!values.total) {
+  if (!values.total && !isUploading) {
     return undefined;
   }
 
   return (
     <canvas
       ref={ref}
-      className={buildClassName('story-circle', className)}
+      className={buildClassName('story-circle', isUploadFailed && styles.failed, className)}
       style={buildStyle(`max-width: ${adaptedSize}px`, `max-height: ${adaptedSize}px`, style)}
     />
   );

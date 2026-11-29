@@ -159,6 +159,7 @@ const WebAppTab = ({
     openEmojiStatusAccessModal,
     openLocationAccessModal,
     changeBrowserModalState,
+    shareStoryFromWebApp,
     closeBrowserModal,
     openPreparedInlineMessageModal,
     updateContentSettings,
@@ -718,6 +719,15 @@ const WebAppTab = ({
       openTelegramLink({ url: linkUrl, shouldIgnoreCache: eventData.force_request });
     }
 
+    if (eventType === 'web_app_share_to_story') {
+      if (!isActive) return;
+
+      changeBrowserModalState({ state: 'minimized' });
+      shareStoryFromWebApp({
+        mediaUrl: eventData.media_url, text: eventData.text, widgetLink: eventData.widget_link,
+      });
+    }
+
     if (eventType === 'web_app_setup_back_button') {
       updateCurrentWebApp({ isBackButtonVisible: eventData.is_visible });
     }
@@ -934,7 +944,7 @@ const WebAppTab = ({
           sendLocationUnavailable();
           showNotification(
             { message: {
-              key: 'PermissionNoLocationPosition',
+              key: accessGranted ? 'ShareYouLocationUnable' : 'PermissionNoLocationPosition',
               options: { withNodes: true, withMarkdown: true, renderTextFilters: ['br', 'links'] },
             } },
           );
