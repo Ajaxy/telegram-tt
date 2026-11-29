@@ -38,6 +38,7 @@ export type RichEditor = {
   editor?: Editor;
   isReady: boolean;
   value: ApiInputRichMessage;
+  isValueEdited: boolean;
   canUndo: boolean;
   canRedo: boolean;
   deleteCharacterBeforeSelection: NoneToVoidFunction;

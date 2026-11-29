@@ -236,6 +236,10 @@ export function isDeepLink(link: string): boolean {
   return Boolean(link.match(RE_TME_LINK) || link.match(RE_TG_LINK) || link.match(RE_TON_TRANSFER_LINK));
 }
 
+export function isWalletTransferLink(link: string) {
+  return RE_TON_TRANSFER_LINK.test(link) || tryParseDeepLink(link)?.type === 'sendGramsLink';
+}
+
 export function tryParseDeepLink(link: string): DeepLink | undefined {
   if (!isDeepLink(link)) {
     return undefined;

@@ -52,7 +52,7 @@ import { ensureProtocol } from '../../../util/browser/url';
 import { IS_IOS } from '../../../util/browser/windowEnvironment';
 import buildUploadingMedia from '../../../util/buildUploadingMedia';
 import { copyTextToClipboardFromPromise } from '../../../util/clipboard';
-import { isDeepLink, RE_TON_TRANSFER_LINK } from '../../../util/deepLinkParser';
+import { isDeepLink, isWalletTransferLink } from '../../../util/deepLinkParser';
 import { getCurrentTabId } from '../../../util/establishMultitabRole';
 import generateUniqueId from '../../../util/generateUniqueId';
 import {
@@ -3349,7 +3349,7 @@ addActionHandler('openUrl', async (global, actions, payload): Promise<void> => {
 
   if (!ignoreDeepLinks && isDeepLink(urlWithProtocol)) {
     // A transfer link hidden under other text is first shown to the user for confirmation, as in the native apps
-    if (!shouldSkipModal && RE_TON_TRANSFER_LINK.test(urlWithProtocol)) {
+    if (!shouldSkipModal && isWalletTransferLink(urlWithProtocol)) {
       actions.toggleSafeLinkModal({ url: urlWithProtocol, tabId });
       return;
     }

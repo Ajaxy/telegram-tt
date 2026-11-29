@@ -190,6 +190,7 @@ const WebAppTab = ({
   const isFullscreenOwnerRef = useRef(false);
   const isFullscreen = modalState === 'fullScreen';
   const isMinimizedState = modalState === 'minimized';
+  const isInForeground = isActive && !isMinimizedState;
 
   const exitFullScreenCallback = useLastCallback(() => {
     setTimeout(() => {
@@ -271,7 +272,7 @@ const WebAppTab = ({
 
   const {
     reloadFrame, forceReloadFrame, sendEvent, sendFullScreenChanged, sendViewport, sendSafeArea, sendTheme,
-  } = useWebAppFrame(frameRef, isOpen, isFullscreen, isSimple, handleEvent, webApp, markLoaded);
+  } = useWebAppFrame(frameRef, isOpen, isFullscreen, isSimple, handleEvent, webApp, markLoaded, isInForeground);
 
   const {
     allowAttribute, isReloadRequired: isMediaReloadRequired, handleMediaAccessEvent, markPermissionsApplied,
@@ -690,7 +691,7 @@ const WebAppTab = ({
     handleMediaAccessEvent(event);
 
     if (eventType === 'web_app_request_fullscreen') {
-      if (!isActive) return;
+      if (!isInForeground) return;
 
       if (getIsWebAppsFullscreenSupported()) {
         changeBrowserModalState({ state: 'fullScreen' });
@@ -710,7 +711,7 @@ const WebAppTab = ({
 
     if (eventType === 'web_app_open_tg_link') {
       // A background tab must not navigate the client
-      if (!isActive) return;
+      if (!isInForeground) return;
       changeBrowserModalState({ state: 'minimized' });
 
       const linkUrl = TME_LINK_PREFIX + eventData.path_full;
@@ -815,6 +816,7 @@ const WebAppTab = ({
     }
 
     if (eventType === 'web_app_switch_inline_query') {
+      if (!isInForeground) return;
       const filter = eventData.chat_types?.map(convertToApiChatType).filter(Boolean);
       const isSamePeer = !filter?.length;
 

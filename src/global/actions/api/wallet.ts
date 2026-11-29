@@ -982,6 +982,8 @@ addActionHandler('openWalletTransferLink', async (global, actions, payload): Pro
     tabId = getCurrentTabId(),
   } = payload;
 
+  if (selectTabState(global, tabId).walletModal) return;
+
   if (!to && !linkUserId) {
     actions.openWalletModal({ tabId });
     return;
@@ -1009,6 +1011,9 @@ addActionHandler('openWalletTransferLink', async (global, actions, payload): Pro
     actions.showNotification({ message: { key: 'WalletSendInvalidAddress' }, tabId });
     return;
   }
+
+  global = getGlobal();
+  if (selectTabState(global, tabId).walletModal) return;
 
   actions.openWalletModal({
     initialRecipient: recipient,

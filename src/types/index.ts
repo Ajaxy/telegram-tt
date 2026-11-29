@@ -222,7 +222,7 @@ export type SettingsHighlight = {
 export type SettingsConfirmation = 'askQuestion' | 'logOut' | 'terminateAllSessions' | 'terminateAllWebSessions';
 
 export type SettingsAction = SettingsConfirmation | 'openPremium' | 'openStars' | 'openTon' | 'sendGift' | 'openFaq'
-  | 'openPrivacyPolicy' | 'uploadWallpaper' | 'resetWallpaper' | 'clearMediaCache' | 'openPasskeys' | 'setBirthday'
+  | 'openPrivacyPolicy' | 'uploadWallpaper' | 'resetWallpaper' | 'openPasskeys' | 'setBirthday'
   | 'setAccountTtl' | 'openWallet';
 
 export enum SettingsScreens {

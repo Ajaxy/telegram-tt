@@ -1061,11 +1061,12 @@ const Composer = ({
 
   const canSendTyping = isForCurrentMessageList && !isInStoryViewer
     && !isRichInputExpansionActive && !hasRichOnlyContent && hasInputContent && !editingMessage;
+  const isRichMessageEdited = richEditor.isValueEdited;
   useEffectWithPrevDeps(([prevRichMessage]) => {
-    if (canSendTyping && richMessage !== prevRichMessage) {
+    if (canSendTyping && isRichMessageEdited && richMessage !== prevRichMessage) {
       sendMessageAction({ type: 'typing' });
     }
-  }, [richMessage, canSendTyping, sendMessageAction]);
+  }, [richMessage, canSendTyping, isRichMessageEdited, sendMessageAction]);
 
   const isAdmin = chat && isChatAdmin(chat);
 
@@ -1933,8 +1934,7 @@ const Composer = ({
 
   useEffect(() => {
     if (requestedDraft) {
-      updateRichMessage(undefined);
-      insertFormattedTextAndUpdateCursor(requestedDraft, true);
+      updateRichMessage(isComposerBlocked ? undefined : buildRichMessageFromFormatted(requestedDraft), true);
       resetOpenChatWithDraft();
 
       requestNextMutation(() => {
@@ -1942,7 +1942,7 @@ const Composer = ({
         focusEditableElement(messageInput, true);
       });
     }
-  }, [editableInputId, insertFormattedTextAndUpdateCursor, requestedDraft, resetOpenChatWithDraft, updateRichMessage]);
+  }, [editableInputId, isComposerBlocked, requestedDraft, resetOpenChatWithDraft, updateRichMessage]);
 
   useEffect(() => {
     if (requestedDraftFiles?.length) {

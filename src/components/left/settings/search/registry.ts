@@ -5,7 +5,7 @@ import type { IconBackdropColor } from '../../../gili/primitives/IconBackdrop';
 import { SettingsScreens } from '../../../../types';
 
 import { IS_IOS, IS_MAC_OS } from '../../../../util/browser/windowEnvironment';
-import { unique } from '../../../../util/iteratees';
+import { uniqueByField } from '../../../../util/iteratees';
 import { getIsKeyboardShortcutAvailable } from '../../../../util/keyboardShortcuts';
 import { KEYBOARD_SHORTCUT_IDS, KEYBOARD_SHORTCUTS } from '../../../../util/keyboardShortcuts/registry';
 
@@ -306,11 +306,10 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
   ...buildEntries(SettingsScreens.KeyboardShortcuts, [
     'SettingsSendEnter', IS_MAC_OS || IS_IOS ? 'SettingsSendCmdenter' : 'SettingsSendCtrlenter',
   ], { requires: 'canSendWithKeyboard' }),
-  ...buildEntries(
-    SettingsScreens.KeyboardShortcuts,
-    unique(KEYBOARD_SHORTCUT_IDS.filter(getIsKeyboardShortcutAvailable).map((id) => KEYBOARD_SHORTCUTS[id].titleKey)),
-    { requires: 'canSendWithKeyboard' },
-  ),
+  ...uniqueByField(
+    KEYBOARD_SHORTCUT_IDS.filter(getIsKeyboardShortcutAvailable).map((id) => KEYBOARD_SHORTCUTS[id]),
+    'titleKey',
+  ).map(({ titleKey, requires }) => ({ screen: SettingsScreens.KeyboardShortcuts, titleKey, requires })),
 
   ...buildEntries(SettingsScreens.General, ['TextSize'], { keywordsKey: 'SettingsKeywordsTextSize' }),
   ...buildEntries(SettingsScreens.General, ['ColorTheme'], { keywordsKey: 'SettingsKeywordsTheme' }),

@@ -35,7 +35,7 @@ import {
   TOPICS_SLICE_SECOND_LOAD,
 } from '../../../config';
 import { copyTextToClipboard } from '../../../util/clipboard';
-import { formatShareText, processDeepLink } from '../../../util/deeplink';
+import { buildLinkDraft, formatShareText, processDeepLink } from '../../../util/deeplink';
 import { isDeepLink } from '../../../util/deepLinkParser';
 import { isUserId } from '../../../util/entities/ids';
 import { getCurrentTabId } from '../../../util/establishMultitabRole';
@@ -1728,7 +1728,7 @@ addActionHandler('openChatByPhoneNumber', async (global, actions, payload): Prom
   }
 
   if (text) {
-    actions.openChatWithDraft({ chatId: chat.id, text: { text }, tabId });
+    actions.openChatWithDraft({ chatId: chat.id, text: buildLinkDraft({ text }), tabId });
   } else {
     actions.openChat({ id: chat.id, tabId });
   }
@@ -3724,7 +3724,7 @@ addActionHandler('resolveBusinessChatLink', async (global, actions, payload): Pr
 
   actions.openChatWithDraft({
     chatId: chatLink.chatId,
-    text: chatLink.text,
+    text: buildLinkDraft(chatLink.text),
     tabId,
   });
 });
@@ -4361,7 +4361,7 @@ async function openChatWithParams<T extends GlobalState>(
   }
 
   if (text) {
-    actions.openChatWithDraft({ chatId: chat.id, text: { text }, tabId });
+    actions.openChatWithDraft({ chatId: chat.id, text: buildLinkDraft({ text }), tabId });
   }
 
   if (messageId && timestamp) {

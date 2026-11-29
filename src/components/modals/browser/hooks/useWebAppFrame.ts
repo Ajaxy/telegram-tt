@@ -44,6 +44,7 @@ function useWebAppFrame(
   onEvent: (event: WebAppInboundEvent) => void,
   webApp?: WebApp,
   onLoad?: () => void,
+  isInForeground?: boolean,
 ) {
   const {
     showNotification,
@@ -252,6 +253,7 @@ function useWebAppFrame(
       }
 
       if (eventType === 'web_app_open_link') {
+        if (!isInForeground) return;
         if (!isValidProtocol(eventData.url, getGlobal().appConfig.webAppAllowedProtocols)) {
           return;
         }

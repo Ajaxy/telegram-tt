@@ -7,7 +7,7 @@ import {
   ensureProtocol, getSuspiciousDomainCharacters, hasSuspiciousUrlCredentials, isSuspiciousUrl,
 } from '../../util/browser/url';
 import buildClassName from '../../util/buildClassName';
-import { RE_TON_TRANSFER_LINK } from '../../util/deepLinkParser';
+import { isWalletTransferLink } from '../../util/deepLinkParser';
 import renderText from '../common/helpers/renderText';
 
 import useLang from '../../hooks/useLang';
@@ -44,7 +44,7 @@ const SafeLinkModal = ({ modal, isOpen, isWidget }: OwnProps & StateProps) => {
 
   const handleOpen = useLastCallback(() => {
     // A transfer link opens the wallet in this app. The system would open it in another app.
-    if (RE_TON_TRANSFER_LINK.test(modal)) {
+    if (isWalletTransferLink(modal)) {
       openUrl({ url: modal, shouldSkipModal: true });
     } else {
       window.open(ensureProtocol(modal), '_blank', 'noopener noreferrer');

@@ -48,6 +48,7 @@ export default function useRichEditor(
   const isEditorEmptyRef = useRef<(editor: Editor) => boolean>();
   const rootRef = useRef<RichEditorRoot>();
   const [currentValue, setCurrentValue] = useState(EMPTY_RICH_MESSAGE);
+  const [isValueEdited, setIsValueEdited] = useState(false);
   const [root, setRoot] = useState<RichEditorRoot | undefined>();
   const [isReady, setIsReady] = useState(false);
   const [hasUnresolvedMedia, setHasUnresolvedMedia] = useState(false);
@@ -109,6 +110,7 @@ export default function useRichEditor(
           const richMessage = buildRichMessage(json, metadataRef.current);
           valueRef.current = richMessage;
           setCurrentValue(richMessage);
+          setIsValueEdited(true);
           setHasUnresolvedMedia(checkHasUnresolvedMedia(json));
           // Undo history retains media blocks and their local uploads until the document is reset
           getRichMediaUploadIds(json).forEach((uploadId) => ownedUploadIdsRef.current.add(uploadId));
@@ -142,6 +144,7 @@ export default function useRichEditor(
     editor: editorRef.current,
     isReady,
     value: currentValue,
+    isValueEdited,
     canUndo,
     canRedo,
     deleteCharacterBeforeSelection: () => deleteEditorCharacterBeforeSelection(editorRef.current),
@@ -183,6 +186,7 @@ export default function useRichEditor(
       metadataRef.current = getRichMessageMetadata(nextValue);
       valueRef.current = nextValue;
       setCurrentValue(nextValue);
+      setIsValueEdited(false);
       const json = buildTiptapJsonFromRichMessage(nextValue);
       setHasUnresolvedMedia(checkHasUnresolvedMedia(json));
       editorRef.current?.chain()
@@ -206,6 +210,7 @@ export default function useRichEditor(
       metadataRef.current = getRichMessageMetadata(valueToSet);
       valueRef.current = valueToSet;
       setCurrentValue(valueToSet);
+      setIsValueEdited(false);
       const json = buildTiptapJsonFromRichMessage(valueToSet);
       setHasUnresolvedMedia(checkHasUnresolvedMedia(json));
       if (editorRef.current) {
@@ -215,7 +220,7 @@ export default function useRichEditor(
     undo: () => {
       editorRef.current?.chain().focus().undo().run();
     },
-  }), [canRedo, canUndo, clearMediaUploads, currentValue, hasUnresolvedMedia, isReady, registerRoot]);
+  }), [canRedo, canUndo, clearMediaUploads, currentValue, hasUnresolvedMedia, isReady, isValueEdited, registerRoot]);
 }
 
 function insertRichEditorMedia(

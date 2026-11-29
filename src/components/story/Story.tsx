@@ -283,12 +283,6 @@ function Story({
   useStoryPreloader(peerId, storyId);
 
   useEffect(() => {
-    if (storyId) {
-      viewStory({ peerId, storyId });
-    }
-  }, [storyId, peerId]);
-
-  useEffect(() => {
     loadPeerSkippedStories({ peerId });
   }, [peerId]);
 
@@ -360,6 +354,11 @@ function Story({
     // Start progress to the nest slide after media has been downloaded or it is unsupported
     if (hasAllData || isUnsupportedVideo || isUnsupportedStory) handlePlayStory();
   }, [hasAllData, isUnsupportedVideo, isUnsupportedStory]);
+
+  const isStoryShown = isStoryPlaying && (hasFullData || isUnsupportedStory);
+  useEffect(() => {
+    if (isStoryShown) viewStory({ peerId, storyId });
+  }, [isStoryShown, peerId, storyId]);
 
   useBackgroundMode(unmarkAppFocused, markAppFocused);
 

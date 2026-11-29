@@ -1,3 +1,4 @@
+import type { selectSettingsSearchFlags } from '../../global/selectors';
 import type { SharedSettings } from '../../global/types';
 import type { RegularLangKey } from '../../types/language';
 
@@ -42,6 +43,7 @@ type KeyboardShortcut = {
   titleKey: RegularLangKey;
   descriptionKey?: RegularLangKey;
   condition?: KeyboardShortcutCondition;
+  requires?: keyof ReturnType<typeof selectSettingsSearchFlags>;
   isEditable?: true;
   defaults: KeyboardShortcutDefault[];
   displayKeys?: string[];
@@ -115,6 +117,7 @@ export const KEYBOARD_SHORTCUTS: Record<KeyboardShortcutId, KeyboardShortcut> = 
     section: 'general',
     scope: 'global',
     titleKey: 'ShortcutsControllerOthersLockByPasscode',
+    requires: 'canSetPasscode',
     isEditable: true,
     defaults: [
       { combo: 'Ctrl+Shift+L' },

@@ -30,7 +30,6 @@ const SETTINGS_ACTIONS: [SettingsScreens, RegularLangKey, SettingsAction][] = [
   [SettingsScreens.EditProfile, 'SettingsBirthday', 'setBirthday'],
   [SettingsScreens.GeneralChatBackground, 'UploadImage', 'uploadWallpaper'],
   [SettingsScreens.GeneralChatBackground, 'ThemeResetToDefaults', 'resetWallpaper'],
-  [SettingsScreens.DataStorage, 'SettingsDataClearMediaCache', 'clearMediaCache'],
   [SettingsScreens.ActiveSessions, 'TerminateAllSessions', 'terminateAllSessions'],
   [SettingsScreens.ActiveWebsites, 'AuthSessionsLogOutApplications', 'terminateAllWebSessions'],
   [SettingsScreens.Privacy, 'SettingsItemPrivacyPasskeys', 'openPasskeys'],
@@ -73,9 +72,6 @@ export function runSettingsAction(action: SettingsAction, tabId = getCurrentTabI
       break;
     case 'resetWallpaper':
       resetWallpaper();
-      break;
-    case 'clearMediaCache':
-      clearMediaCache(tabId);
       break;
     case 'openPasskeys':
       if (getGlobal().settings.passkeys) {
