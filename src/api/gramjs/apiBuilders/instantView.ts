@@ -340,6 +340,7 @@ export function buildApiPageBlock(block: GramJs.TypePageBlock, context: PageMedi
       type: 'blockquoteBlocks',
       blocks: block.blocks.map((childBlock) => buildApiPageBlock(childBlock, context)),
       caption: buildApiRichText(block.caption, context),
+      canCollapse: block.collapsed,
     };
   }
 

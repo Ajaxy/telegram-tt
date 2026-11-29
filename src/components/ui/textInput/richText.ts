@@ -790,6 +790,9 @@ function buildTiptapBlockquoteBlocksNode(
 
   return {
     type: 'blockquote',
+    attrs: {
+      [BLOCKQUOTE_COLLAPSED_ATTR]: block.canCollapse,
+    },
     content: buildTiptapQuoteContent(
       content.length ? content : [{ type: 'paragraph' }],
       block.caption,
@@ -1002,6 +1005,7 @@ function buildBlockquoteBlockFromTiptapNode(node: TiptapJsonContent): ApiPageBlo
     type: 'blockquoteBlocks',
     blocks,
     caption,
+    canCollapse,
   } : undefined;
 }
 
@@ -1518,6 +1522,7 @@ function getBlockAsFormatted(block: ApiPageBlock, isApproximate: boolean): ApiFo
         type: ApiMessageEntityTypes.Blockquote,
         offset: 0,
         length: withCaption.text.length,
+        canCollapse: block.canCollapse,
       }) : undefined;
     }
     case 'pullquote':
@@ -2125,6 +2130,7 @@ function buildStructuralBlockFromFormatted(
     type: 'blockquoteBlocks',
     blocks: buildBlocksFromFormattedRange(text, entities, entity.offset, end, preEntities),
     caption: EMPTY_RICH_TEXT,
+    canCollapse: entity.canCollapse ? true : undefined,
   } : {
     type: 'blockquote',
     text: buildRichTextFromFormatted(text, entities, entity.offset, end),

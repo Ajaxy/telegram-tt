@@ -991,8 +991,24 @@ function renderBlockquoteBlocks(
   sourceKey: string,
   renderBlock: RenderBlockFn,
 ) {
+  let shouldExpand = false;
+  if (block.canCollapse && context.focusedQuoteRange) {
+    forEachPageBlocksRichText([block], (text) => {
+      shouldExpand ||= isInQuoteRange(context.focusedQuoteRange, context.quoteIndexes?.get(text));
+    });
+  }
+
   return (
-    <Blockquote className={styles.block} contentClassName={buildClassName(styles.blockquote, styles.blockquoteBlocks)}>
+    <Blockquote
+      className={styles.block}
+      contentClassName={buildClassName(styles.blockquote, styles.blockquoteBlocks)}
+      canBeCollapsible={block.canCollapse}
+      hasCanvasContent={block.canCollapse && hasCanvasContent(block)}
+      contentKey={block}
+      shouldExpand={shouldExpand}
+      // Keeps expanded height automatic, so nested `details` can grow after toggling
+      recalculationKey={block}
+    >
       {block.blocks.map((nestedBlock, index) => renderBlock(nestedBlock, `${sourceKey}-quote-${index}`))}
       {hasRichText(block.caption) && (
         <footer

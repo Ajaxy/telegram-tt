@@ -46,10 +46,6 @@ function RichEditorBlockquoteView({
   updateAttributes,
 }: TeactNodeViewComponentProps) {
   const className = typeof HTMLAttributes.class === 'string' ? HTMLAttributes.class : undefined;
-  let canCollapse = true;
-  node.forEach((child) => {
-    if (child.type.name !== 'paragraph' && child.type.name !== CAPTION_NODE_NAME) canCollapse = false;
-  });
   const isCollapsed = Boolean(node.attrs[BLOCKQUOTE_COLLAPSED_ATTR]);
   const hasEmptyCaption = node.lastChild?.type.name === CAPTION_NODE_NAME && !node.lastChild.content.size;
 
@@ -60,7 +56,7 @@ function RichEditorBlockquoteView({
   return (
     <Blockquote
       className={className}
-      canBeCollapsible={canCollapse}
+      canBeCollapsible
       noInitialCollapse={!isCollapsed}
       recalculationKey={node}
       ignoredLines={hasEmptyCaption ? 1 : undefined}

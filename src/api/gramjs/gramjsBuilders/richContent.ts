@@ -103,7 +103,7 @@ function buildMtpPageBlock(block: ApiPageBlock): GramJs.TypePageBlock | undefine
     case 'blockquote':
       return buildQuotePageBlock(block.text, block.caption, false, block.canCollapse);
     case 'blockquoteBlocks':
-      return buildBlockquoteBlocksPageBlock(block.blocks, block.caption);
+      return buildBlockquoteBlocksPageBlock(block.blocks, block.caption, block.canCollapse);
     case 'pullquote':
       return buildQuotePageBlock(block.text, block.caption, true);
     case 'photo':
@@ -317,6 +317,7 @@ function buildQuotePageBlock(
 function buildBlockquoteBlocksPageBlock(
   blocks: ApiPageBlock[],
   caption: ApiRichText,
+  canCollapse?: true,
 ) {
   const mtpBlocks = buildMtpPageBlocks(blocks);
   const mtpCaption = buildMtpRichText(caption);
@@ -328,6 +329,7 @@ function buildBlockquoteBlocksPageBlock(
   return new GramJs.PageBlockBlockquoteBlocks({
     blocks: mtpBlocks as GramJs.TypePageBlock[],
     caption: mtpCaption,
+    collapsed: canCollapse,
   });
 }
 
