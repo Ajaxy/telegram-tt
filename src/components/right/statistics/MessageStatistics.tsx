@@ -137,10 +137,12 @@ function MessageStatistics({
         }
 
         const { zoomToken } = graph;
+        const title = lang(GRAPH_TITLES[name]);
 
         addChart(new LovelyChart(containerRef.current!.children[index] as HTMLElement, {
           ...graph,
-          title: lang(GRAPH_TITLES[name]),
+          title,
+          ariaLabel: title,
           onZoom: zoomToken
             ? (x: number) => callApi('fetchStatisticsAsyncGraph', { token: zoomToken, x, dcId })
             : undefined,

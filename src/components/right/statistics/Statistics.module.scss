@@ -12,6 +12,11 @@
     font-size: 13px !important;
   }
 
+  // Axis labels take the weight of the plot canvas, which would inherit the regular weight from the container
+  :global(.lovely-chart--container > canvas) {
+    font-weight: 300;
+  }
+
   :global(.lovely-chart--header) {
     margin: 0 0.75rem;
   }

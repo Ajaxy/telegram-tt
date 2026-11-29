@@ -165,10 +165,12 @@ const Statistics = ({
         }
 
         const { zoomToken } = graph;
+        const title = lang(graphTitles[name]);
 
         addChart(new LovelyChart(containerRef.current!.children[index] as HTMLElement, {
           ...graph,
-          title: lang(graphTitles[name]),
+          title,
+          ariaLabel: title,
           onZoom: zoomToken
             ? (x: number) => callApi('fetchStatisticsAsyncGraph', { token: zoomToken, x, dcId })
             : undefined,

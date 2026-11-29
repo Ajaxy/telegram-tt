@@ -124,9 +124,12 @@ const MonetizationStatistics = ({
           return;
         }
 
+        const title = lang(MONETIZATION_GRAPHS_TITLES[name]);
+
         addChart(new LovelyChart(containerRef.current!.children[index] as HTMLElement, {
           ...graph,
-          title: lang(MONETIZATION_GRAPHS_TITLES[name]),
+          title,
+          ariaLabel: title,
         }));
 
         loadedChartsRef.current.add(name);
