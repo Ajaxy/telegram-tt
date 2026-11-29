@@ -3453,7 +3453,7 @@ export interface ActionPayloads {
     shouldRefresh?: true;
   } | undefined;
   updateResaleGiftsFilter: {
-    filter: ResaleGiftsFilterOptions;
+    filter: Partial<ResaleGiftsFilterOptions>;
   } & WithTabId;
   updateCraftGiftsFilter: {
     filter: ResaleGiftsFilterOptions;

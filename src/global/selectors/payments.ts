@@ -1,3 +1,4 @@
+import type { ApiAppConfig } from '../../api/types';
 import type { ResaleGiftsFilterOptions } from '../../types';
 import type { GlobalState, TabArgs } from '../types';
 
@@ -8,6 +9,7 @@ import memoized from '../../util/memoized';
 import {
   getHasAdminRight, isChatAdmin, isChatChannel,
 } from '../helpers';
+import { getDefaultResaleGiftsSources, getVisibleResaleGiftsSources } from '../helpers/stars';
 import { selectChat } from './chats';
 import { selectTabState } from './tabs';
 import { selectUser } from './users';
@@ -15,10 +17,10 @@ import { selectUser } from './users';
 export type ProfileCollectionKey = number | 'all';
 
 export function selectCanIncludeFragmentResaleGifts<T extends GlobalState>(
-  global: T, isForCraft: boolean, ...[tabId = getCurrentTabId()]: TabArgs<T>
+  global: T, ...[tabId = getCurrentTabId()]: TabArgs<T>
 ) {
   const forPeerId = selectTabState(global, tabId).giftModal?.forPeerId;
-  return !isForCraft && global.appConfig.isStarGiftFragmentResaleEnabled
+  return global.appConfig.isStarGiftFragmentResaleEnabled && global.appConfig.isWalletAvailable
     && (!forPeerId || forPeerId === global.currentUserId);
 }
 
@@ -26,16 +28,27 @@ export function selectResaleGiftsRequestFilter<T extends GlobalState>(
   global: T, ...[tabId = getCurrentTabId()]: TabArgs<T>
 ) {
   const { filter } = selectTabState(global, tabId).resaleGifts;
-  return getResaleGiftsRequestFilter(filter, selectCanIncludeFragmentResaleGifts(global, false, tabId));
+  return getResaleGiftsRequestFilter(filter, global.appConfig, selectCanIncludeFragmentResaleGifts(global, tabId));
 }
 
-const getResaleGiftsRequestFilter = memoized((filter: ResaleGiftsFilterOptions, canIncludeFragment?: boolean) => {
-  const fragmentOnly = canIncludeFragment ? filter.fragmentOnly : undefined;
-  if (!filter.starsOnly && !filter.tonOnly && !fragmentOnly) {
-    return { ...filter, starsOnly: true, tonOnly: true, fragmentOnly };
+// A filter without selected sources takes the defaults when the market opens, since they depend on the gift recipient.
+// Sources that become unavailable are deselected, so a changed config yields a new filter and reloads the market.
+const getResaleGiftsRequestFilter = memoized((
+  filter: ResaleGiftsFilterOptions, appConfig: ApiAppConfig, canIncludeFragment?: boolean,
+) => {
+  if (filter.starsOnly === undefined && filter.tonOnly === undefined && filter.fragmentOnly === undefined) {
+    return { ...filter, ...getDefaultResaleGiftsSources(appConfig, canIncludeFragment) };
   }
 
-  return fragmentOnly === filter.fragmentOnly ? filter : { ...filter, fragmentOnly };
+  const visibleSources = getVisibleResaleGiftsSources(appConfig, canIncludeFragment);
+  const starsOnly = visibleSources.starsOnly && Boolean(filter.starsOnly);
+  const tonOnly = visibleSources.tonOnly && Boolean(filter.tonOnly);
+  const fragmentOnly = visibleSources.fragmentOnly && Boolean(filter.fragmentOnly);
+  if (starsOnly === filter.starsOnly && tonOnly === filter.tonOnly && fragmentOnly === filter.fragmentOnly) {
+    return filter;
+  }
+
+  return { ...filter, starsOnly, tonOnly, fragmentOnly };
 });
 
 export function selectPaymentInputInvoice<T extends GlobalState>(

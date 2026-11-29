@@ -51,7 +51,9 @@ type StateProps = {
   filter: ResaleGiftsFilterOptions;
   attributes?: ApiStarGiftAttribute[];
   counters?: ApiStarGiftAttributeCounter[];
-  canIncludeFragment?: boolean;
+  shouldShowStarsSource?: boolean;
+  shouldShowTonSource?: boolean;
+  shouldShowFragmentSource?: boolean;
 };
 
 const DEFAULT_CRAFT_FILTER: ResaleGiftsFilterOptions = { sortType: 'byPrice' };
@@ -63,7 +65,9 @@ const GiftResaleFilters = ({
   dialogRef,
   className,
   filterType = 'resale',
-  canIncludeFragment,
+  shouldShowStarsSource,
+  shouldShowTonSource,
+  shouldShowFragmentSource,
 }: OwnProps & StateProps) => {
   const {
     updateResaleGiftsFilter,
@@ -74,12 +78,17 @@ const GiftResaleFilters = ({
   const [searchModelQuery, setSearchModelQuery] = useState('');
   const [searchBackdropQuery, setSearchBackdropQuery] = useState('');
   const [searchPatternQuery, setSearchPatternQuery] = useState('');
-  const handleSourceChange = useLastCallback((source: 'starsOnly' | 'tonOnly' | 'fragmentOnly') => {
-    const updatedFilter = { ...filter, [source]: !filter[source] };
-    if (!updatedFilter.starsOnly && !updatedFilter.tonOnly
-      && !(canIncludeFragment && updatedFilter.fragmentOnly)) return;
+  const hasSourceItems = shouldShowStarsSource || shouldShowTonSource || shouldShowFragmentSource;
 
-    updateResaleGiftsFilter({ filter: updatedFilter });
+  const handleSourceChange = useLastCallback((source: 'starsOnly' | 'tonOnly' | 'fragmentOnly') => {
+    updateResaleGiftsFilter({
+      filter: {
+        starsOnly: filter.starsOnly,
+        tonOnly: filter.tonOnly,
+        fragmentOnly: filter.fragmentOnly,
+        [source]: !filter[source],
+      },
+    });
   });
   const filteredAttributes = useMemo(() => {
     const map: {
@@ -424,16 +433,26 @@ const GiftResaleFilters = ({
             name={filter?.sortType === 'byNumber' ? 'check' : 'placeholder'}
           />
         </MenuItem>
-        {filterType === 'resale' && (
+        {hasSourceItems && (
           <>
             <MenuSeparator />
-            <MenuItem icon={filter.starsOnly ? 'check' : 'placeholder'} onClick={() => handleSourceChange('starsOnly')}>
-              {lang('GiftResaleFilterForStars')}
-            </MenuItem>
-            <MenuItem icon={filter.tonOnly ? 'check' : 'placeholder'} onClick={() => handleSourceChange('tonOnly')}>
-              {lang('GiftResaleFilterForTon')}
-            </MenuItem>
-            {canIncludeFragment && (
+            {shouldShowStarsSource && (
+              <MenuItem
+                icon={filter.starsOnly ? 'check' : 'placeholder'}
+                onClick={() => handleSourceChange('starsOnly')}
+              >
+                {lang('GiftResaleFilterForStars')}
+              </MenuItem>
+            )}
+            {shouldShowTonSource && (
+              <MenuItem
+                icon={filter.tonOnly ? 'check' : 'placeholder'}
+                onClick={() => handleSourceChange('tonOnly')}
+              >
+                {lang('GiftResaleFilterForTon')}
+              </MenuItem>
+            )}
+            {shouldShowFragmentSource && (
               <MenuItem
                 icon={filter.fragmentOnly ? 'check' : 'placeholder'}
                 onClick={() => handleSourceChange('fragmentOnly')}
@@ -736,7 +755,9 @@ export default memo(withGlobal<OwnProps>((global, { filterType }): Complete<Stat
       filter: craftModal?.marketFilter || DEFAULT_CRAFT_FILTER,
       attributes: craftModal?.marketAttributes,
       counters: craftModal?.marketCounters,
-      canIncludeFragment: selectCanIncludeFragmentResaleGifts(global, true),
+      shouldShowStarsSource: undefined,
+      shouldShowTonSource: undefined,
+      shouldShowFragmentSource: undefined,
     };
   }
 
@@ -745,6 +766,8 @@ export default memo(withGlobal<OwnProps>((global, { filterType }): Complete<Stat
     filter: selectResaleGiftsRequestFilter(global),
     attributes: resaleGifts.attributes,
     counters: resaleGifts.counters,
-    canIncludeFragment: selectCanIncludeFragmentResaleGifts(global, false),
+    shouldShowStarsSource: global.appConfig.starGiftStarsResale !== 'hidden',
+    shouldShowTonSource: global.appConfig.starGiftTonResale !== 'hidden',
+    shouldShowFragmentSource: selectCanIncludeFragmentResaleGifts(global),
   };
 })(GiftResaleFilters));

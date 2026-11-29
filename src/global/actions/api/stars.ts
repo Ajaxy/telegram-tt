@@ -236,7 +236,13 @@ addActionHandler('updateResaleGiftsFilter', (global, actions, payload): ActionRe
   const { filter, tabId = getCurrentTabId() } = payload;
   const { resaleGifts } = selectTabState(global, tabId);
   global = updateTabState(global, {
-    resaleGifts: { ...resaleGifts, filter },
+    resaleGifts: {
+      ...resaleGifts,
+      filter: {
+        ...resaleGifts.filter,
+        ...filter,
+      },
+    },
   }, tabId);
   setGlobal(global);
   if (resaleGifts.giftId) actions.loadResaleGifts({ giftId: resaleGifts.giftId, shouldRefresh: true, tabId });
@@ -252,6 +258,22 @@ addActionHandler('loadResaleGifts', async (global, actions, payload): Promise<vo
   const forPeerId = tabState.giftModal?.forPeerId;
   global = updateResaleGiftsForLoad(global, giftId, filter, shouldRefresh, tabId);
   const request = selectTabState(global, tabId).resaleGifts;
+  // Without a selected source the market stays empty instead of showing every source
+  if (!request.filter.starsOnly && !request.filter.tonOnly && !request.filter.fragmentOnly) {
+    global = updateTabState(global, {
+      resaleGifts: {
+        ...request,
+        gifts: [],
+        count: 0,
+        isLoading: false,
+        isAllLoaded: true,
+        updateIteration: request.updateIteration + 1,
+      },
+    }, tabId);
+    setGlobal(global);
+    return;
+  }
+
   setGlobal(global);
 
   const result = await callApi('fetchResaleGifts', {

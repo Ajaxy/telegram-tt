@@ -5,11 +5,16 @@ import {
 import { getActions, withGlobal } from '../../../global';
 
 import type {
-  ApiStarGift,
+  ApiAppConfig, ApiStarGift,
 } from '../../../api/types';
 import type { ResaleGiftsFilterOptions } from '../../../types';
 
-import { selectTabState } from '../../../global/selectors';
+import {
+  areResaleGiftsSourcesEqual, getDefaultResaleGiftsSources, getVisibleResaleGiftsSources,
+} from '../../../global/helpers/stars';
+import {
+  selectCanIncludeFragmentResaleGifts, selectResaleGiftsRequestFilter, selectTabState,
+} from '../../../global/selectors';
 import buildClassName from '../../../util/buildClassName';
 import { RESALE_GIFTS_LIMIT } from '../../../limits';
 
@@ -30,9 +35,11 @@ export type OwnProps = {
 };
 
 type StateProps = {
+  appConfig: ApiAppConfig;
   gift?: ApiStarGift;
   resellGifts?: ApiStarGift[];
   filter: ResaleGiftsFilterOptions;
+  canIncludeFragment?: boolean;
   areGiftsAllLoaded?: boolean;
   areGiftsLoading?: boolean;
   updateIteration: number;
@@ -43,9 +50,11 @@ const INTERSECTION_LOAD_MARGIN = 500;
 const GRID_COLUMN_COUNT = 3;
 
 const GiftModalResaleScreen = ({
+  appConfig,
   resellGifts,
   gift,
   filter,
+  canIncludeFragment,
   areGiftsAllLoaded,
   areGiftsLoading,
   updateIteration,
@@ -62,9 +71,12 @@ const GiftModalResaleScreen = ({
     return resellGifts?.map((g) => g.id);
   }, [resellGifts]);
 
-  const hasFilter = Boolean(filter?.modelAttributes?.length
-    || filter?.patternAttributes?.length || filter?.backdropAttributes?.length
-    || !filter.starsOnly || !filter.tonOnly || filter.fragmentOnly);
+  const defaultSources = getDefaultResaleGiftsSources(appConfig, canIncludeFragment);
+  const visibleSources = getVisibleResaleGiftsSources(appConfig, canIncludeFragment);
+  const hasAttributes = Boolean(filter.modelAttributes?.length
+    || filter.patternAttributes?.length || filter.backdropAttributes?.length);
+  const hasDefaultSources = areResaleGiftsSourcesEqual(filter, defaultSources);
+  const hasFilter = hasAttributes || !areResaleGiftsSourcesEqual(filter, visibleSources);
 
   const handleLoadMoreResellGifts = useLastCallback(() => {
     if (gift) {
@@ -91,15 +103,13 @@ const GiftModalResaleScreen = ({
     margin: INTERSECTION_LOAD_MARGIN,
   });
 
+  // Clearing filters that already match the defaults selects every visible source
   const handleResetGiftsFilter = useLastCallback(() => {
     updateResaleGiftsFilter({ filter: {
-      ...filter,
       modelAttributes: [],
       backdropAttributes: [],
       patternAttributes: [],
-      starsOnly: true,
-      tonOnly: true,
-      fragmentOnly: undefined,
+      ...(!hasAttributes && hasDefaultSources ? visibleSources : defaultSources),
     } });
   });
 
@@ -109,7 +119,7 @@ const GiftModalResaleScreen = ({
         name="zoomFade"
         activeKey={updateIteration}
       >
-        {isGiftsEmpty && areGiftsAllLoaded && (
+        {isGiftsEmpty && areGiftsAllLoaded && !areGiftsLoading && (
           <ResaleGiftsNotFound
             description={lang('ResellGiftsNoFound')}
             linkText={hasFilter ? lang('ResellGiftsClearFilters') : undefined}
@@ -148,15 +158,17 @@ export default memo(withGlobal<OwnProps>((global): Complete<StateProps> => {
 
   const { resaleGifts } = selectTabState(global);
   const gift = resaleGifts?.giftId ? starGifts?.byId[resaleGifts.giftId] : undefined;
-  const filter = resaleGifts.filter;
+  const filter = selectResaleGiftsRequestFilter(global);
   const areGiftsAllLoaded = resaleGifts.isAllLoaded;
   const areGiftsLoading = resaleGifts.isLoading;
   const updateIteration = resaleGifts.updateIteration;
 
   return {
+    appConfig: global.appConfig,
     resellGifts: resaleGifts.gifts,
     gift,
     filter,
+    canIncludeFragment: selectCanIncludeFragmentResaleGifts(global),
     areGiftsAllLoaded,
     areGiftsLoading,
     updateIteration,

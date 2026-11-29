@@ -213,7 +213,13 @@ addActionHandler('openStarsSubscriptionModal', (global, actions, payload): Actio
 
 addTabStateResetterAction('closeStarsSubscriptionModal', 'starsSubscriptionModal');
 
-addTabStateResetterAction('closeGiftModal', 'giftModal');
+addActionHandler('closeGiftModal', (global, actions, payload): ActionReturnType => {
+  const { tabId = getCurrentTabId() } = payload || {};
+
+  actions.resetResaleGifts({ tabId });
+
+  return updateTabState(global, { giftModal: undefined }, tabId);
+});
 
 addActionHandler('setGiftModalSelectedGift', (global, actions, payload): ActionReturnType => {
   const { gift, tabId = getCurrentTabId() } = payload;

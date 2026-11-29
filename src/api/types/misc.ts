@@ -328,6 +328,7 @@ export interface ApiCountryCode extends ApiCountry {
 }
 
 export type ApiStoryFeatureAvailability = 'enabled' | 'premium' | 'disabled';
+export type ApiStarGiftResaleAvailability = 'default' | 'visible' | 'hidden';
 
 export interface ApiAppConfig {
   hash: number;
@@ -410,6 +411,8 @@ export interface ApiAppConfig {
   tonStargiftResaleCommissionPermille?: number;
   isStarGiftFixedSaleEnabled?: boolean;
   isStarGiftFragmentResaleEnabled?: boolean;
+  starGiftTonResale?: ApiStarGiftResaleAvailability;
+  starGiftStarsResale?: ApiStarGiftResaleAvailability;
   tonUsdRate?: number;
   tonTopupUrl: string;
   isWalletAvailable?: boolean;
