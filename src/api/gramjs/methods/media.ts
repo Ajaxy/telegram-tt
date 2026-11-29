@@ -192,16 +192,16 @@ function parseMedia(
     return mediaFormat === ApiMediaFormat.BlobUrl ? new Blob([data], { type: mimeType }) : data;
   }
 
-  const dataBytes = new Uint8Array(data);
-
   switch (mediaFormat) {
+    // `Blob` copies the bytes and `TextDecoder` only reads them, so a large download is not copied once more
     case ApiMediaFormat.BlobUrl:
-      return new Blob([dataBytes], { type: mimeType });
+      return new Blob([data as Uint8Array<ArrayBuffer>], { type: mimeType });
     case ApiMediaFormat.Text:
-      return bufferToUtf8(dataBytes);
+      return bufferToUtf8(data);
     case ApiMediaFormat.Progressive:
     case ApiMediaFormat.DownloadUrl:
-      return dataBytes.buffer;
+      // The returned buffer has to hold exactly the downloaded bytes
+      return new Uint8Array(data).buffer;
   }
 
   return undefined;

@@ -25,7 +25,10 @@ type MessageMetadata = {
 const CHAT_STATS = new Map<string, LimitedMap<number, MessageMetadata>>();
 
 export default function useDetectChatLanguage(
-  message: ApiMessage, detectedLanguage?: string, isDisabled?: boolean, getIsReady?: Signal<boolean>,
+  message: ApiMessage,
+  getDetectedLanguage: Signal<string | undefined>,
+  isDisabled?: boolean,
+  getIsReady?: Signal<boolean>,
 ) {
   useEffect(() => {
     if (isDisabled || (getIsReady && !getIsReady())) return;
@@ -35,9 +38,9 @@ export default function useDetectChatLanguage(
       chatId: message.chatId,
       id: message.id,
       isTranslatable,
-      detectedLanguage,
+      detectedLanguage: getDetectedLanguage(),
     });
-  }, [message, detectedLanguage, isDisabled, getIsReady]);
+  }, [message, getDetectedLanguage, isDisabled, getIsReady]);
 }
 
 const throttledMakeChatDecision = throttle(makeChatDecision, THROTTLE_DELAY);

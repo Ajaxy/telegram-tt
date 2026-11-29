@@ -4,9 +4,13 @@ import { callApi } from '../api/gramjs';
 
 const MB = 1024 * 1024;
 const DEFAULT_PART_SIZE = 0.25 * MB;
-const MAX_END_TO_CACHE = 5 * MB - 1; // We only cache the first 2 MB of each file
+const MAX_END_TO_CACHE = 5 * MB - 1; // We only cache the first 5 MB of each file
+// Fits the stories the ribbon preloads, 5 per peer at 2 MB each, for about 20 peers
+const MAX_CACHE_BYTES = 200 * MB;
 
+// Iterates from the least recently used chunk
 const bufferCache = new Map<string, ArrayBuffer>();
+let bufferCacheBytes = 0;
 const sizeCache = new Map<string, number>();
 const pendingRequests = new Map<string, Promise<{ arrayBuffer?: ArrayBuffer; fullSize?: number } | undefined>>();
 
@@ -33,7 +37,7 @@ export async function* makeProgressiveLoader(
 
     // Check if we have the chunk in memory
     const cacheKey = `${url}:${start}-${end}`;
-    let arrayBuffer = bufferCache.get(cacheKey);
+    let arrayBuffer = getCachedChunk(cacheKey);
 
     if (!arrayBuffer) {
       let request = pendingRequests.get(cacheKey);
@@ -63,9 +67,8 @@ export async function* makeProgressiveLoader(
       // Store the chunk in memory
       arrayBuffer = result.arrayBuffer;
 
-      // Cache the first 2 MB of each file
       if (end <= MAX_END_TO_CACHE) {
-        bufferCache.set(cacheKey, result.arrayBuffer);
+        cacheChunk(cacheKey, result.arrayBuffer);
       }
     }
 
@@ -73,5 +76,34 @@ export async function* makeProgressiveLoader(
     yield arrayBuffer;
 
     start = end + 1;
+  }
+}
+
+function getCachedChunk(cacheKey: string) {
+  const arrayBuffer = bufferCache.get(cacheKey);
+  if (arrayBuffer) {
+    // Moves the chunk to the most recently used end
+    bufferCache.delete(cacheKey);
+    bufferCache.set(cacheKey, arrayBuffer);
+  }
+
+  return arrayBuffer;
+}
+
+function cacheChunk(cacheKey: string, arrayBuffer: ArrayBuffer) {
+  const previous = bufferCache.get(cacheKey);
+  if (previous) {
+    bufferCache.delete(cacheKey);
+    bufferCacheBytes -= previous.byteLength;
+  }
+
+  bufferCache.set(cacheKey, arrayBuffer);
+  bufferCacheBytes += arrayBuffer.byteLength;
+
+  for (const [key, buffer] of bufferCache) {
+    if (bufferCacheBytes <= MAX_CACHE_BYTES) break;
+
+    bufferCache.delete(key);
+    bufferCacheBytes -= buffer.byteLength;
   }
 }

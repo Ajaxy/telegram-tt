@@ -12,6 +12,7 @@ import { compareAiTones, getInputTone } from '../../../../util/aiComposeTones';
 import buildClassName from '../../../../util/buildClassName';
 import { MEMO_EMPTY_ARRAY } from '../../../../util/memo';
 
+import useDerivedState from '../../../../hooks/useDerivedState';
 import useFlag from '../../../../hooks/useFlag';
 import useLang from '../../../../hooks/useLang';
 import useLastCallback from '../../../../hooks/useLastCallback';
@@ -68,7 +69,8 @@ const AiTextTranslateEditor = ({
   const triggerRef = useRef<HTMLSpanElement>();
 
   const originalText = useMemo(() => content ? getAiEditorText(content) : undefined, [content]);
-  const detectedLanguage = useTextLanguage(originalText);
+  const getDetectedLanguage = useTextLanguage(originalText);
+  const detectedLanguage = useDerivedState(getDetectedLanguage);
   const hasError = Boolean(error);
 
   const currentLanguageCode = lang.code;

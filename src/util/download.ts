@@ -3,6 +3,7 @@ import { pause } from './schedulers';
 type PendingDownload = {
   url: string;
   filename: string;
+  onStart?: NoneToVoidFunction;
 };
 
 // Chrome prevents more than 10 downloads per second
@@ -12,8 +13,11 @@ const BATCH_INTERVAL = 1000;
 let pendingDownloads: PendingDownload[] = [];
 let planned = false;
 
-export default function download(url: string, filename: string) {
-  pendingDownloads.push({ url, filename });
+/**
+ * @param onStart - Runs once the browser is asked to save the file
+ */
+export default function download(url: string, filename: string, onStart?: NoneToVoidFunction) {
+  pendingDownloads.push({ url, filename, onStart });
   if (!planned) {
     planned = true;
     setTimeout(async () => {
@@ -36,7 +40,7 @@ async function processQueue() {
   pendingDownloads = [];
 }
 
-function downloadOne({ url, filename }: PendingDownload) {
+function downloadOne({ url, filename, onStart }: PendingDownload) {
   const link = document.createElement('a');
   link.href = url;
   link.target = '_blank';
@@ -48,4 +52,6 @@ function downloadOne({ url, filename }: PendingDownload) {
     // eslint-disable-next-line no-console
     console.error(err); // Suppress redundant "Blob loading failed" error popup on IOS
   }
+
+  onStart?.();
 }

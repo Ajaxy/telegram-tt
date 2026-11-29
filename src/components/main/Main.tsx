@@ -35,6 +35,7 @@ import { selectSharedSettings } from '../../global/selectors/sharedState';
 import { IS_TAURI } from '../../util/browser/globalEnvironment';
 import { IS_ANDROID, IS_IOS, IS_MAC_OS, IS_WAVE_TRANSFORM_SUPPORTED } from '../../util/browser/windowEnvironment';
 import buildClassName from '../../util/buildClassName';
+import { startCacheCleanup } from '../../util/cacheApi';
 import { waitForTransitionEnd } from '../../util/cssAnimationEndListeners';
 import { processDeepLink } from '../../util/deeplink';
 import { Bundles, loadBundle } from '../../util/moduleLoader';
@@ -162,6 +163,7 @@ type StateProps = {
 const APP_OUTDATED_TIMEOUT_MS = 5 * 60 * 1000; // 5 min
 const CALL_BUNDLE_LOADING_DELAY_MS = 5000; // 5 sec
 const EDITOR_BUNDLE_LOADING_DELAY_MS = 10000; // 10 sec
+const CACHE_CLEANUP_DELAY_MS = 60000; // 1 min
 
 let DEBUG_isLogged = false;
 
@@ -300,6 +302,10 @@ const Main = ({
       void loadBundle(Bundles.Editor);
     });
   }, isSynced ? EDITOR_BUNDLE_LOADING_DELAY_MS : undefined);
+
+  useTimeout(() => {
+    onFullyIdle(startCacheCleanup);
+  }, CACHE_CLEANUP_DELAY_MS);
 
   const containerRef = useRef<HTMLDivElement>();
   const leftColumnRef = useRef<HTMLDivElement>();

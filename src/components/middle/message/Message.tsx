@@ -153,6 +153,7 @@ import getSingularPaidMedia from './helpers/getSingularPaidMedia';
 
 import useAppLayout from '../../../hooks/useAppLayout';
 import useContextMenuHandlers from '../../../hooks/useContextMenuHandlers';
+import useDerivedState from '../../../hooks/useDerivedState';
 import useEffectWithPrevDeps from '../../../hooks/useEffectWithPrevDeps';
 import useEnsureMessage from '../../../hooks/useEnsureMessage';
 import useEnsureStory from '../../../hooks/useEnsureStory';
@@ -890,12 +891,17 @@ const Message = ({
   }, [dice, memoFirstUnreadIdRef, messageId, isLocal]);
 
   const textForLanguageDetection = useMemo(() => textMessage && extractMessageText(textMessage)?.text, [textMessage]);
-  const detectedLanguage = useTextLanguage(
+  const getDetectedLanguage = useTextLanguage(
     textForLanguageDetection,
     !(areTranslationsEnabled && shouldDetectChatLanguage) || isTypingDraft,
     getIsMessageListReady,
   );
-  useDetectChatLanguage(message, detectedLanguage, !shouldDetectChatLanguage, getIsMessageListReady);
+  useDetectChatLanguage(message, getDetectedLanguage, !shouldDetectChatLanguage, getIsMessageListReady);
+  // Only the context menu reads the language, so detection re-renders the message only while the menu is mounted
+  const detectedLanguage = useDerivedState(
+    () => (contextMenuAnchor ? getDetectedLanguage() : undefined),
+    [contextMenuAnchor, getDetectedLanguage],
+  );
 
   const shouldTranslate = isMessageTranslatable(message, !requestedChatTranslationLanguage);
 

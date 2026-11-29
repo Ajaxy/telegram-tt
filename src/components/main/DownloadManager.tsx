@@ -18,6 +18,8 @@ type StateProps = {
 };
 
 const GLOBAL_UPDATE_DEBOUNCE = 1000;
+// A larger saved file is downloaded again when saved again, instead of staying in memory for the session
+const MAX_KEPT_DOWNLOAD_SIZE = 50 * 1024 * 1024;
 
 const processedHashes = new Set<string>();
 const downloadedHashes = new Set<string>();
@@ -52,11 +54,15 @@ const DownloadManager = ({
       processedHashes.add(mediaHash);
 
       const { size, filename, format: mediaFormat } = metadata;
+      // Only downloads read `?download` hashes, while `document{id}` is shared with the media viewer
+      const releaseOnSave = size > MAX_KEPT_DOWNLOAD_SIZE && mediaHash.endsWith('?download')
+        ? () => mediaLoader.release(mediaHash)
+        : undefined;
 
       const mediaData = mediaLoader.getFromMemory(mediaHash);
 
       if (mediaData) {
-        download(mediaData, filename);
+        download(mediaData, filename, releaseOnSave);
         handleMediaDownloaded(mediaHash);
         return;
       }
@@ -89,7 +95,7 @@ const DownloadManager = ({
             });
           }, { once: true });
         } else if (result) {
-          download(result, filename);
+          download(result, filename, releaseOnSave);
         }
 
         handleMediaDownloaded(mediaHash);

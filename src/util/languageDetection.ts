@@ -46,26 +46,21 @@ function isInitialized() {
   return Boolean(languageDetector || worker);
 }
 
+// Resolves to `undefined` when the language is not recognized, and rejects when detection fails
 export async function detectLanguage(text: string, threshold = DEFAULT_THRESHOLD): Promise<string | undefined> {
   if (!isInitialized()) await initializationDeferred.promise;
 
   if (languageDetector) {
-    try {
-      const results = await languageDetector.detect(text);
-      const first = results[0];
-      if (
-        !first
-        || first.detectedLanguage === UNDEFINED_LANGUAGE
-        || !first.confidence
-        || first.confidence < threshold
-      ) return undefined;
+    const results = await languageDetector.detect(text);
+    const first = results[0];
+    if (
+      !first
+      || first.detectedLanguage === UNDEFINED_LANGUAGE
+      || !first.confidence
+      || first.confidence < threshold
+    ) return undefined;
 
-      return first.detectedLanguage;
-    } catch (error) {
-      // eslint-disable-next-line no-console
-      if (DEBUG) console.error('Failed to detect language: ', error);
-      return undefined;
-    }
+    return first.detectedLanguage;
   }
 
   const result = await worker!.request({ name: 'detectLanguage', args: [text, threshold] });

@@ -80,12 +80,14 @@ import {
   VTT_RIGHT_PROFILE_EXPAND,
 } from '../../util/animations/viewTransitionTypes.ts';
 import { areDeepEqual } from '../../util/areDeepEqual';
+import { areRecordsShallowEqual } from '../../util/areShallowEqual';
 import { IS_TOUCH_ENV } from '../../util/browser/windowEnvironment';
 import buildClassName from '../../util/buildClassName';
 import { captureEvents, SwipeDirection } from '../../util/captureEvents';
 import { isUserId } from '../../util/entities/ids';
 import { getGridCornerClassName } from '../../util/gridCorners';
 import { buildCollectionByKey } from '../../util/iteratees.ts';
+import { MEMO_EMPTY_ARRAY } from '../../util/memo';
 import { resolveTransitionName } from '../../util/resolveTransitionName.ts';
 import { openStoryMediaPicker } from '../../util/storyPosting';
 import { LOCAL_TGS_URLS } from '../common/helpers/animatedAssets';
@@ -272,6 +274,15 @@ const CONTENT_LIST_CLASS: Record<string, string> = {
   similarChannels: styles.similarChannelsList,
   similarBots: styles.similarBotsList,
 };
+
+type StablePick<K extends PropertyKey, T> = {
+  source: Record<K, T>;
+  picked: Record<K, T>;
+};
+
+const FOUND_MESSAGES = new WeakMap<readonly number[], StablePick<number, ApiMessage>>();
+const MEMBER_USERS = new WeakMap<readonly ApiChatMember[], StablePick<string, ApiUser>>();
+const MEMBER_STATUSES = new WeakMap<readonly ApiChatMember[], StablePick<string, ApiUserStatus>>();
 
 const Profile = ({
   chatId,
@@ -1552,7 +1563,7 @@ export default memo(withGlobal<OwnProps>(
     const chat = selectChat(global, chatId);
     const chatFullInfo = selectChatFullInfo(global, chatId);
     const userFullInfo = selectUserFullInfo(global, chatId);
-    const messagesById = selectChatMessages(global, chatId);
+    const chatMessages = selectChatMessages(global, chatId);
 
     const tabState = selectTabState(global);
     const { chatInfo, savedGifts } = tabState;
@@ -1562,6 +1573,8 @@ export default memo(withGlobal<OwnProps>(
 
     const { currentType: mediaSearchType, resultsByType } = selectCurrentSharedMediaSearch(global) || {};
     const { foundIds } = (resultsByType && mediaSearchType && resultsByType[mediaSearchType]) || {};
+    // `Profile` shows only the found messages, so other messages of the chat do not re-render it
+    const messagesById = chatMessages && pickStable(FOUND_MESSAGES, foundIds || MEMO_EMPTY_ARRAY, getId, chatMessages);
 
     const isTopicInfo = Boolean(chat?.isForum && threadId && threadId !== MAIN_THREAD_ID);
 
@@ -1656,8 +1669,11 @@ export default memo(withGlobal<OwnProps>(
       isRightColumnShown: selectIsRightColumnShown(global, isMobile),
       isRestricted,
       activeDownloads,
-      usersById: hasMembersTab || canShowVoiceMessages ? usersById : undefined,
-      userStatusesById: hasMembersTab ? userStatusesById : undefined,
+      // Members are sorted by their users and statuses, so updates of other users do not re-render `Profile`
+      usersById: canShowVoiceMessages ? usersById
+        : hasMembersTab && members ? pickStable(MEMBER_USERS, members, getMemberUserId, usersById) : undefined,
+      userStatusesById: hasMembersTab && members
+        ? pickStable(MEMBER_STATUSES, members, getMemberUserId, userStatusesById) : undefined,
       chatsById: hasCommonChatsTab || canShowVoiceMessages ? chatsById : undefined,
       storyIds,
       hasGiftsTab,
@@ -1697,3 +1713,30 @@ export default memo(withGlobal<OwnProps>(
     };
   },
 )(Profile));
+
+// Keeps the previous record while the picked entries stay the same
+function pickStable<I, K extends PropertyKey, T>(
+  cache: WeakMap<readonly I[], StablePick<K, T>>, items: readonly I[], getKey: (item: I) => K, source: Record<K, T>,
+) {
+  const cached = cache.get(items);
+  if (cached?.source === source) return cached.picked;
+
+  const picked = {} as Record<K, T>;
+  items.forEach((item) => {
+    const key = getKey(item);
+    if (source[key]) picked[key] = source[key];
+  });
+
+  const stablePicked = cached && areRecordsShallowEqual(cached.picked, picked) ? cached.picked : picked;
+  cache.set(items, { source, picked: stablePicked });
+
+  return stablePicked;
+}
+
+function getId(id: number) {
+  return id;
+}
+
+function getMemberUserId(member: ApiChatMember) {
+  return member.userId;
+}
