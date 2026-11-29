@@ -2436,13 +2436,13 @@ export async function checkIsAddressActive(address: string): Promise<boolean | u
 // `endpoint` is a full path from https://toncenter.com/api/v3/index.html, e.g. `/api/v3/masterchainInfo`;
 // a bare name is rejected with `ENDPOINT_INVALID`
 async function invokeTonApiRequest<T = AnyLiteral>(params: TonApiRequestParams): Promise<T | undefined> {
-  let timeout: ReturnType<typeof setTimeout> | undefined;
+  let timeout: number | undefined;
 
   try {
     return await Promise.race([
       requestTonApi<T>(params),
       new Promise<undefined>((resolve) => {
-        timeout = setTimeout(resolve, TON_API_REQUEST_TIMEOUT);
+        timeout = self.setTimeout(resolve, TON_API_REQUEST_TIMEOUT);
       }),
     ]);
   } finally {

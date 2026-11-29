@@ -463,7 +463,7 @@ class TelegramClient {
         if (!lastInterval || lastInterval < PING_INTERVAL_TO_WAKE_UP) {
           await attempts(() => timeout(ping, PING_TIMEOUT), PING_FAIL_ATTEMPTS, PING_FAIL_INTERVAL);
         } else {
-          let wakeUpWarningTimeout: TimeoutId | undefined = setTimeout(() => {
+          let wakeUpWarningTimeout: TimeoutId | undefined = self.setTimeout(() => {
             this._handleUpdate(new UpdateConnectionState(UpdateConnectionState.disconnected));
             wakeUpWarningTimeout = undefined;
           }, PING_WAKE_UP_WARNING_TIMEOUT);
@@ -786,7 +786,7 @@ class TelegramClient {
     if (this._exportedSenderRefCounter[dcId][index] <= 0) {
       if (!this._exportedSenderReleaseTimeouts[dcId]) this._exportedSenderReleaseTimeouts[dcId] = {};
 
-      this._exportedSenderReleaseTimeouts[dcId][index] = setTimeout(() => {
+      this._exportedSenderReleaseTimeouts[dcId][index] = self.setTimeout(() => {
         // eslint-disable-next-line no-console
         if (this._shouldDebugExportedSenders) console.log(`[CC] [idx=${index} dcId=${dcId}] 🚪 Release`);
         sender.disconnect();

@@ -75,7 +75,7 @@ const EmojiInteractionAnimation = ({
   useLayoutEffect(() => {
     const endHeavyAnimation = beginHeavyAnimation();
 
-    timeoutRef.current = setTimeout(() => {
+    timeoutRef.current = window.setTimeout(() => {
       stop();
       endHeavyAnimation();
     }, PLAYING_DURATION);

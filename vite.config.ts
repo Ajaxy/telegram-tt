@@ -144,7 +144,7 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
     plugins.push(createBundleReportPlugin(visualizer((outputOptions) => ({
       filename: resolve(
         DIR_NAME,
-        outputOptions.dir,
+        outputOptions.dir ?? '',
         BUNDLE_STATS_OUT_DIR,
         BUNDLE_STATS_VISUALIZER_FILE,
       ),

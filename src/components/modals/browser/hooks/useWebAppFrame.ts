@@ -123,7 +123,7 @@ function useWebAppFrame(
       sendEvent({
         eventType: 'reload_iframe',
       });
-      reloadTimeoutRef.current = setTimeout(() => {
+      reloadTimeoutRef.current = window.setTimeout(() => {
         forceReloadFrame(url);
       }, RELOAD_TIMEOUT);
       return;

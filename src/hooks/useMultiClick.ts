@@ -17,7 +17,7 @@ export default function useMultiClick(amount: number, callback: NoneToVoidFuncti
       clearTimeout(timeoutRef.current);
     }
 
-    timeoutRef.current = setTimeout(() => {
+    timeoutRef.current = window.setTimeout(() => {
       currentAmountRef.current = 0;
     }, CLICK_TIMEOUT);
   }, [amount, callback]);

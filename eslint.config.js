@@ -10,14 +10,15 @@ import ttMultitabPlugin from 'eslint-plugin-tt-multitab';
 import unusedImports from 'eslint-plugin-unused-imports';
 import tseslint from 'typescript-eslint';
 
+// Teact rules apply to the app and tests; Node scripts get only the shared rules
+const TEACT_FILES = ['src/**', 'tests/**'];
+
 export default defineConfig(
   eslint.configs.recommended,
   tseslint.configs.recommendedTypeChecked,
   tseslint.configs.stylistic,
-  eslintReact.configs['recommended-typescript'],
   importX.flatConfigs.recommended,
   importX.flatConfigs.typescript,
-  ttMultitabPlugin.configs.recommended,
   stylisticJs.configs.customize({
     semi: true,
     arrowParens: 'always',
@@ -39,13 +40,8 @@ export default defineConfig(
     'tauri/target/',
   ]),
   {
-    name: 'teact-config',
+    name: 'shared-config',
     files: ['**/*.{js,mjs,cjs,jsx,mjsx,ts,tsx,mtsx}'],
-    settings: {
-      react: {
-        version: '19',
-      },
-    },
     rules: {
       'no-null/no-null': 'error',
       'no-console': 'error',
@@ -175,9 +171,44 @@ export default defineConfig(
       '@typescript-eslint/prefer-promise-reject-errors': 'off',
       '@typescript-eslint/unbound-method': 'off',
       'unused-imports/no-unused-imports': 'error',
-      'import-x/namespace': ['error', { allowComputed: true }],
       'import-x/no-unresolved': ['error', { ignore: ['^virtual:'] }],
+      // TypeScript checks these, and they parse every imported module again
+      'import-x/default': 'off',
+      'import-x/export': 'off',
+      'import-x/namespace': 'off',
+      'import-x/no-named-as-default': 'off',
       'import-x/no-named-as-default-member': 'off',
+    },
+    plugins: {
+      'no-null': noNullPlugin,
+      'simple-import-sort': simpleImportSortPlugin,
+      'unused-imports': unusedImports,
+    },
+    languageOptions: {
+      parserOptions: {
+        // Finds each file's project through the `tsconfig.json` references, like editors do
+        projectService: true,
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
+  },
+  {
+    ...eslintReact.configs['recommended-typescript'],
+    files: TEACT_FILES,
+  },
+  {
+    ...ttMultitabPlugin.configs.recommended,
+    files: TEACT_FILES,
+  },
+  {
+    name: 'teact-config',
+    files: TEACT_FILES,
+    settings: {
+      react: {
+        version: '19',
+      },
+    },
+    rules: {
       'react-hooks/exhaustive-deps': 'off',
       'react-hooks-static-deps/exhaustive-deps': [
         'error',
@@ -215,17 +246,8 @@ export default defineConfig(
       '@eslint-react/no-leaked-conditional-rendering': 'error',
     },
     plugins: {
-      'no-null': noNullPlugin,
-      'simple-import-sort': simpleImportSortPlugin,
-      'unused-imports': unusedImports,
       'react-hooks-static-deps': reactHooksStaticDeps,
       'tt-multitab': ttMultitabPlugin,
-    },
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.json', './tsconfig.script.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
     },
   },
   {

@@ -1,0 +1,21 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "tsBuildInfoFile": ".cache/.tsconfig.node.tsbuildinfo"
+  },
+  "include": [
+    "dev",
+    "plugins",
+    "*.config.ts",
+    "*.config.js",
+    ".github/workflows/*.js",
+    "deploy/*.js"
+  ],
+  // Checked by `tsconfig.test.json`: they import app code or use WebAssembly, which TypeScript types only in `lib.dom`
+  "exclude": [
+    "dev/generateInitialLangFallback.ts",
+    "dev/generateLangTypes.ts",
+    "dev/tgsToAvif.ts"
+  ]
+}

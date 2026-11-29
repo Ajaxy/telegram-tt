@@ -21,7 +21,7 @@ Telegram web app using TypeScript and Teact, a custom React-like UI library. Cod
 
 ## Verification
 
-- After TypeScript changes, run `npm run check:ts`; after SCSS changes, run `npm run check:css`.
+- After TypeScript changes, run `npm run check:ts`; after SCSS changes, run `npm run check:css`. After changing tests (`tests/`, `*.test.ts(x)`) or scripts listed in `tsconfig.test.json`, also run `npm run check:tests`.
 - For import-order errors, try `npx eslint --fix <filename>`. If it fails, make one manual attempt, then report the remaining error. Suggest that command for unresolved auto-fixable ESLint errors.
 - Keep additional verification proportional to the change. Once relevant checks pass, repeat or broaden them only for new changes, failures, or unresolved concerns.
 - For browser verification, reuse `localhost:1234` if running; otherwise run `npm run dev`. If a sandboxed check fails, confirm through the browser or an approved check outside the sandbox before starting another server.

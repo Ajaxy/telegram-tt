@@ -683,13 +683,13 @@ const Profile = ({
   useEffect(() => {
     const timers: number[] = [];
     if (hasGiftsCollections) {
-      timers.push(setTimeout(markGiftCollectionsShowed, CONTENT_PANEL_SHOW_DELAY));
+      timers.push(window.setTimeout(markGiftCollectionsShowed, CONTENT_PANEL_SHOW_DELAY));
     } else {
       unmarkGiftCollectionsShowed();
     }
 
     if (hasStoryAlbums) {
-      timers.push(setTimeout(markStoryAlbumsShowed, CONTENT_PANEL_SHOW_DELAY));
+      timers.push(window.setTimeout(markStoryAlbumsShowed, CONTENT_PANEL_SHOW_DELAY));
     } else {
       unmarkStoryAlbums();
     }

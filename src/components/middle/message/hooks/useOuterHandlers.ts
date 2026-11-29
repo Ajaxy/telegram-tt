@@ -126,7 +126,7 @@ export default function useOuterHandlers(
       return;
     }
 
-    doubleTapTimeoutRef.current = setTimeout(() => {
+    doubleTapTimeoutRef.current = window.setTimeout(() => {
       doubleTapTimeoutRef.current = undefined;
       handleTap(e);
     }, QUICK_REACTION_DOUBLE_TAP_DELAY);

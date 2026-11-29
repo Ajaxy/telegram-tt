@@ -1038,7 +1038,7 @@ const WebAppTab = ({
         clearTimeout(appNameDisplayTimeoutRef.current);
       }
 
-      appNameDisplayTimeoutRef.current = setTimeout(() => {
+      appNameDisplayTimeoutRef.current = window.setTimeout(() => {
         setShouldShowAppNameInFullscreen(false);
         appNameDisplayTimeoutRef.current = undefined;
       }, APP_NAME_DISPLAY_DURATION);
@@ -1063,18 +1063,18 @@ const WebAppTab = ({
     if (mainButtonFastTimeoutRef.current) clearTimeout(mainButtonFastTimeoutRef.current);
 
     if (isMainButtonVisible) {
-      mainButtonFastTimeoutRef.current = setTimeout(() => {
+      mainButtonFastTimeoutRef.current = window.setTimeout(() => {
         setShouldShowMainButton(true);
       }, 35);
       setShouldHideMainButton(false);
-      mainButtonChangeTimeoutRef.current = setTimeout(() => {
+      mainButtonChangeTimeoutRef.current = window.setTimeout(() => {
         setShouldDecreaseWebFrameSize(true);
       }, MAIN_BUTTON_ANIMATION_TIME);
     }
 
     if (!isMainButtonVisible) {
       setShouldShowMainButton(false);
-      mainButtonChangeTimeoutRef.current = setTimeout(() => {
+      mainButtonChangeTimeoutRef.current = window.setTimeout(() => {
         setShouldHideMainButton(true);
       }, MAIN_BUTTON_ANIMATION_TIME);
     }
@@ -1085,18 +1085,18 @@ const WebAppTab = ({
     if (secondaryButtonFastTimeoutRef.current) clearTimeout(secondaryButtonFastTimeoutRef.current);
 
     if (isSecondaryButtonVisible) {
-      secondaryButtonFastTimeoutRef.current = setTimeout(() => {
+      secondaryButtonFastTimeoutRef.current = window.setTimeout(() => {
         setShouldShowSecondaryButton(true);
       }, 35);
       setShouldHideSecondaryButton(false);
-      secondaryButtonChangeTimeoutRef.current = setTimeout(() => {
+      secondaryButtonChangeTimeoutRef.current = window.setTimeout(() => {
         setShouldDecreaseWebFrameSize(true);
       }, MAIN_BUTTON_ANIMATION_TIME);
     }
 
     if (!isSecondaryButtonVisible) {
       setShouldShowSecondaryButton(false);
-      secondaryButtonChangeTimeoutRef.current = setTimeout(() => {
+      secondaryButtonChangeTimeoutRef.current = window.setTimeout(() => {
         setShouldHideSecondaryButton(true);
       }, MAIN_BUTTON_ANIMATION_TIME);
     }

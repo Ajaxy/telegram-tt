@@ -326,7 +326,7 @@ function scheduleChannelDifference(channelId: string, reason: ChannelDifferenceR
 
   scheduler.reason = reason;
   scheduler.deadline = deadline;
-  scheduler.timeout = setTimeout(() => {
+  scheduler.timeout = self.setTimeout(() => {
     scheduler.timeout = undefined;
     scheduler.deadline = undefined;
     if (scheduler.isInFlight) {
@@ -375,7 +375,7 @@ function restartShortpollFromNow(channelId: string) {
 function scheduleGetDifference() {
   if (seqTimeout) return;
 
-  seqTimeout = setTimeout(async () => {
+  seqTimeout = self.setTimeout(async () => {
     await getDifference();
     seqTimeout = undefined;
   }, UPDATE_WAIT_TIMEOUT);

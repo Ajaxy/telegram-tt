@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import type { TLMessage } from './tl/core';
+
 import { concat, writeInt32LE, writeUint32LE } from '../../util/encoding/buffer';
 import { IGE } from './crypto/IGE';
 import MTProtoState from './network/MTProtoState';
@@ -190,7 +192,7 @@ describe('TDLib-derived MTProto security checks', () => {
       const { authKey, authKeyBytes, state } = await createState();
       const packet = await buildEncryptedPacket(state, authKey, authKeyBytes);
 
-      const message = await state.decryptMessageData(packet);
+      const message = await state.decryptMessageData(packet) as TLMessage;
 
       expect(message.obj).toBe(true);
     });
@@ -283,7 +285,7 @@ describe('TDLib-derived MTProto security checks', () => {
       const packet = await buildEncryptedPacket(state, authKey, authKeyBytes);
       await state.decryptMessageData(packet);
 
-      const replayedMessage = await state.decryptMessageData(packet);
+      const replayedMessage = await state.decryptMessageData(packet) as TLMessage;
       expect(state.consumeMessageReplay(replayedMessage)).toBe(true);
     });
 
@@ -311,7 +313,7 @@ describe('TDLib-derived MTProto security checks', () => {
           seqNo: 4,
           paddingLength: 16,
         }),
-      );
+      ) as TLMessage;
 
       expect(container.obj).toBeInstanceOf(MessageContainer);
       if (!(container.obj instanceof MessageContainer)) throw new Error('Expected a message container');

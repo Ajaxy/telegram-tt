@@ -87,7 +87,7 @@ export function startWebsync() {
 
   const timeout = WEBSYNC_TIMEOUT - (currentTs - ts);
 
-  lastTimeout = setTimeout(() => {
+  lastTimeout = window.setTimeout(() => {
     const { auth } = getGlobal();
 
     const authed = auth.state === 'authorizationStateReady' || hasStoredSession();

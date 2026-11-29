@@ -183,7 +183,7 @@ const ConfettiContainer = ({ confetti }: StateProps) => {
     let hideTimeout: number;
     if (prevConfettiTime !== lastConfettiTime) {
       generateConfetti(width || windowSize.width, height || windowSize.height);
-      hideTimeout = setTimeout(forceUpdate, CONFETTI_FADEOUT_TIMEOUT);
+      hideTimeout = window.setTimeout(forceUpdate, CONFETTI_FADEOUT_TIMEOUT);
       if (!isRafStartedRef.current) {
         isRafStartedRef.current = true;
         requestMeasure(updateCanvas);
