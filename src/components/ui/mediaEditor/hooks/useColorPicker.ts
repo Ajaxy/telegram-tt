@@ -183,6 +183,13 @@ export default function useColorPicker({ initialColor, onChange }: UseColorPicke
     updateColor(buildColorFromHex(newColor));
   });
 
+  const handleEyedropperClick = useLastCallback(async () => {
+    const result = await new renderingWindow.EyeDropper!().open().catch(() => undefined);
+    if (!result) return;
+
+    handleColorSelect(result.sRGBHex);
+  });
+
   const handleHueSliderMouseDown = useLastCallback((e: React.MouseEvent) => {
     handleHueChange(e);
     setupColorDrag(handleHueChange);
@@ -217,6 +224,7 @@ export default function useColorPicker({ initialColor, onChange }: UseColorPicke
     handleRgbInput,
     handleRgbInputBlur,
     handleColorSelect,
+    handleEyedropperClick,
     handleHueSliderMouseDown,
     handleSatBrightMouseDown,
     handleTouchEnd,

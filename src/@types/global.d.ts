@@ -186,8 +186,17 @@ interface DocumentPictureInPicture extends EventTarget {
   requestWindow(options?: DocumentPictureInPictureOptions): Promise<Window>;
 }
 
+interface ColorSelectionResult {
+  sRGBHex: string;
+}
+
+interface EyeDropper {
+  open(): Promise<ColorSelectionResult>;
+}
+
 interface Window {
   readonly documentPictureInPicture?: DocumentPictureInPicture;
+  readonly EyeDropper?: new () => EyeDropper;
 }
 
 interface HTMLElement {

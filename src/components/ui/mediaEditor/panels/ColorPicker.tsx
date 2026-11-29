@@ -8,6 +8,7 @@ import useLang from '../../../../hooks/useLang';
 import useWindow from '../../../../hooks/useWindow';
 import useColorPicker from '../hooks/useColorPicker';
 
+import Icon from '../../../common/icons/Icon';
 import InputText from '../../InputText';
 import Island from '@gili/layout/Island';
 
@@ -51,6 +52,7 @@ function ColorPicker({
     handleRgbInput,
     handleRgbInputBlur,
     handleColorSelect,
+    handleEyedropperClick,
     handleHueSliderMouseDown,
     handleSatBrightMouseDown,
     handleTouchEnd,
@@ -64,10 +66,11 @@ function ColorPicker({
 
   const hueDeg = hue * HUE_DEGREES;
   const isCustomColor = !colors.includes(selectedColor);
+  const isEyedropperSupported = Boolean(renderingWindow.EyeDropper);
 
   return (
     <Island className={buildClassName(styles.colorPicker, isColorPickerOpen && styles.colorPickerOpen)}>
-      <div className={styles.colorRow}>
+      <div className={buildClassName(styles.colorRow, isEyedropperSupported && styles.withEyedropper)}>
         {colors.map((color) => {
           const isSelected = color === selectedColor;
 
@@ -84,6 +87,18 @@ function ColorPicker({
             />
           );
         })}
+        {isEyedropperSupported && (
+          <button
+            type="button"
+            className={styles.eyedropper}
+            aria-label={lang('Eyedropper')}
+            aria-hidden={!isColorPickerOpen}
+            inert={!isColorPickerOpen}
+            onClick={handleEyedropperClick}
+          >
+            <Icon name="eyedropper" />
+          </button>
+        )}
         <button
           type="button"
           className={buildClassName(

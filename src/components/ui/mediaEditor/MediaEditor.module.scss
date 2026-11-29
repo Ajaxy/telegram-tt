@@ -768,6 +768,53 @@ $mode-tabs-gap: 0.5rem;
   }
 }
 
+.withEyedropper .hueSlider {
+  inset-inline-end: 5rem;
+}
+
+.eyedropper {
+  pointer-events: none;
+  cursor: var(--custom-cursor, pointer);
+
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 2.75rem;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-block: auto;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+
+  font-size: 1.25rem;
+  color: var(--color-text-secondary);
+
+  opacity: 0;
+  background: none;
+  outline: none;
+
+  transition: opacity 0.2s ease, color 0.15s ease;
+
+  .colorPickerOpen & {
+    pointer-events: auto;
+    opacity: 1;
+  }
+
+  &:hover,
+  &:focus-visible {
+    color: var(--color-text);
+  }
+
+  :global(body.no-page-transitions) & {
+    transition: none;
+  }
+}
+
 .hueHandle {
   pointer-events: none;
 

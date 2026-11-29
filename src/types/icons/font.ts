@@ -142,6 +142,7 @@ export type FontIconName =
   | 'eye-crossed'
   | 'eye-crossed-outline'
   | 'eye-outline'
+  | 'eyedropper'
   | 'file-badge'
   | 'flag'
   | 'flag-filled'

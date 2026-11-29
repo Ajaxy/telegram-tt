@@ -2157,6 +2157,7 @@ export interface LangPair {
   'Brush': undefined;
   'Neon': undefined;
   'Eraser': undefined;
+  'Eyedropper': undefined;
   'AspectRatio': undefined;
   'AspectRatioFree': undefined;
   'AspectRatioOriginal': undefined;
