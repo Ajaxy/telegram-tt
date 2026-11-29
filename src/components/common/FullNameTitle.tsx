@@ -164,6 +164,7 @@ const FullNameTitle = ({
               name="slideFade"
               direction={-1}
               shouldCleanup
+              noHeavyAnimation
             >
               <GiftEffectWrapper
                 withSparkles={emojiStatus.type === 'collectible'}

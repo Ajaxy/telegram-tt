@@ -14,7 +14,7 @@ import type { GlobalState, TabArgs } from '../types';
 
 import { areDeepEqual } from '../../util/areDeepEqual';
 import { getCurrentTabId } from '../../util/establishMultitabRole';
-import { mapValues, omit, omitUndefined, unique } from '../../util/iteratees';
+import { mapValues, omitUndefined, pick, unique } from '../../util/iteratees';
 import { MEMO_EMPTY_ARRAY } from '../../util/memo';
 import { areInputSavedGiftsEqual } from '../helpers/payments';
 import { getSavedGiftKey } from '../helpers/stars';
@@ -76,6 +76,10 @@ export function updateUser<T extends GlobalState>(global: T, userId: string, use
     global = updateContactList(global, [updatedUser]);
   }
 
+  if (updatedUser === byId[userId]) {
+    return global;
+  }
+
   return replaceUsers(global, {
     ...byId,
     [userId]: updatedUser,
@@ -83,80 +87,67 @@ export function updateUser<T extends GlobalState>(global: T, userId: string, use
 }
 
 export function updateUsers<T extends GlobalState>(global: T, newById: Record<string, ApiUser>): T {
-  const updatedById = Object.keys(newById).reduce((acc: Record<string, ApiUser>, id) => {
-    const updatedUser = getUpdatedUser(global, id, newById[id]);
-    if (updatedUser) {
-      acc[id] = updatedUser;
-    }
-
-    return acc;
-  }, {});
-
-  global = replaceUsers(global, {
-    ...global.users.byId,
-    ...updatedById,
-  });
-
-  global = updateContactList(global, Object.values(updatedById));
-
-  return global;
+  return applyUsers(global, newById, Object.keys(newById));
 }
 
 // @optimization Allows to avoid redundant updates which cause a lot of renders
 export function addUsers<T extends GlobalState>(global: T, newById: Record<string, ApiUser>): T {
   const { byId } = global.users;
-  let isUpdated = false;
 
-  const addedById = Object.keys(newById).reduce<Record<string, ApiUser>>((acc, id) => {
+  const ids = Object.keys(newById).filter((id) => {
     const existingUser = byId[id];
     const newUser = newById[id];
 
-    if (existingUser && !existingUser.isMin && (newUser.isMin || existingUser.accessHash === newUser.accessHash)) {
-      return acc;
-    }
-
-    const updatedUser = getUpdatedUser(global, id, newUser);
-    if (updatedUser) {
-      acc[id] = updatedUser;
-      if (!isUpdated) {
-        isUpdated = true;
-      }
-    }
-
-    return acc;
-  }, {});
-
-  if (!isUpdated) {
-    return global;
-  }
-
-  global = replaceUsers(global, {
-    ...byId,
-    ...addedById,
+    return !existingUser || existingUser.isMin || (!newUser.isMin && existingUser.accessHash !== newUser.accessHash);
   });
 
-  global = updateContactList(global, Object.values(addedById));
+  return applyUsers(global, newById, ids);
+}
 
-  return global;
+// Contacts are synced with every user in `ids`, including the unchanged ones
+function applyUsers<T extends GlobalState>(global: T, newById: Record<string, ApiUser>, ids: string[]): T {
+  const { byId } = global.users;
+  const incomingUsers: ApiUser[] = [];
+  const updatedById: Record<string, ApiUser> = {};
+
+  ids.forEach((id) => {
+    const updatedUser = getUpdatedUser(global, id, newById[id]);
+    if (!updatedUser) return;
+
+    incomingUsers.push(updatedUser);
+    if (updatedUser !== byId[id]) {
+      updatedById[id] = updatedUser;
+    }
+  });
+
+  if (Object.keys(updatedById).length) {
+    global = replaceUsers(global, {
+      ...byId,
+      ...updatedById,
+    });
+  }
+
+  return updateContactList(global, incomingUsers);
 }
 
 // @optimization Don't spread/unspread global for each element, do it in a batch
 function getUpdatedUser(global: GlobalState, userId: string, userUpdate: Partial<ApiUser>) {
   const { byId } = global.users;
   const user = byId[userId];
-  const omitProps: (keyof ApiUser)[] = [];
 
   if (userUpdate.isMin && user && !user.isMin) {
     return undefined; // Do not apply updates from min constructor
   }
 
-  if (areDeepEqual(user?.usernames, userUpdate.usernames)) {
-    omitProps.push('usernames');
+  const changedKeys = (Object.keys(userUpdate) as (keyof ApiUser)[])
+    .filter((key) => !areDeepEqual(user?.[key], userUpdate[key]));
+  if (user && !changedKeys.length) {
+    return user;
   }
 
   const updatedUser: ApiUser = {
     ...user,
-    ...omit(userUpdate, omitProps),
+    ...pick(userUpdate, changedKeys),
   };
 
   if (!updatedUser.id || !updatedUser.type) {
@@ -225,6 +216,14 @@ export function updateUserFullInfo<T extends GlobalState>(
   global: T, userId: string, fullInfo: Partial<ApiUserFullInfo>,
 ): T {
   const userFullInfo = global.users.fullInfoById[userId];
+  const updatedFullInfo = {
+    ...userFullInfo,
+    ...fullInfo,
+  };
+
+  if (areDeepEqual(userFullInfo, updatedFullInfo)) {
+    return global;
+  }
 
   return {
     ...global,
@@ -232,10 +231,7 @@ export function updateUserFullInfo<T extends GlobalState>(
       ...global.users,
       fullInfoById: {
         ...global.users.fullInfoById,
-        [userId]: {
-          ...userFullInfo,
-          ...fullInfo,
-        },
+        [userId]: updatedFullInfo,
       },
     },
   };
@@ -275,12 +271,15 @@ export function updateUserSavedMusic<T extends GlobalState>(
 export function addUserStatuses<T extends GlobalState>(global: T, newById: Record<string, ApiUserStatus>): T {
   const { statusesById } = global.users;
 
-  global = replaceUserStatuses(global, {
-    ...statusesById,
-    ...newById,
-  });
+  const changedIds = Object.keys(newById).filter((id) => !areDeepEqual(statusesById[id], newById[id]));
+  if (!changedIds.length) {
+    return global;
+  }
 
-  return global;
+  return replaceUserStatuses(global, {
+    ...statusesById,
+    ...pick(newById, changedIds),
+  });
 }
 
 export function closeNewContactDialog<T extends GlobalState>(

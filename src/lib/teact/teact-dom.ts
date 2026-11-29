@@ -257,8 +257,7 @@ function renderWithVirtual<T extends VirtualElement | undefined>(
         if (isTag) {
           const $newAsTag = $new as VirtualElementTag;
 
-          setElementRef($current, undefined);
-          setElementRef($newAsTag, currentTarget as DOMElement);
+          updateElementRef($current, $newAsTag, currentTarget as DOMElement);
 
           if (nextSibling || options.forceMoveToEnd) {
             insertBefore(parentEl, currentTarget, nextSibling);
@@ -720,6 +719,22 @@ function setElementRef($element: VirtualElementTag, element: DOMElement | undefi
     ref.onChange?.();
   } else if (typeof ref === 'function') {
     ref(element);
+  }
+}
+
+function updateElementRef($current: VirtualElementTag, $new: VirtualElementTag, element: DOMElement) {
+  const { ref } = $new.props;
+
+  if (ref !== $current.props.ref) {
+    setElementRef($current, undefined);
+    setElementRef($new, element);
+    return;
+  }
+
+  // A ref object shared by several elements, such as `Transition` slides, points to the one updated last
+  if (typeof ref === 'object' && ref.current !== element) {
+    ref.current = element;
+    ref.onChange?.();
   }
 }
 

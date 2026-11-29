@@ -216,6 +216,7 @@ const PrivateChatInfo = ({
             shouldRestoreHeight
             activeKey={messagesCount !== undefined ? 1 : 2}
             className="message-count-transition"
+            noHeavyAnimation
           >
             {messagesCount !== undefined
               ? (messagesCount > 0

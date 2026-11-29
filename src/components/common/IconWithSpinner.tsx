@@ -15,7 +15,7 @@ type OwnProps = {
 
 const IconWithSpinner = ({ iconName, isLoading }: OwnProps) => {
   return (
-    <Transition className={styles.root} activeKey={isLoading ? 0 : 1} name="fade">
+    <Transition className={styles.root} activeKey={isLoading ? 0 : 1} name="fade" noHeavyAnimation>
       {isLoading ? (
         <Spinner className={styles.spinner} color="white" />
       ) : (
