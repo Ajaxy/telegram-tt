@@ -255,6 +255,7 @@ const Photo = <T,>({
       className={componentClassName}
       style={style}
       onClick={isUploading ? undefined : handleClick}
+      data-testid="message-photo"
     >
       {withBlurredBackground && (
         <canvas ref={blurredBackgroundRef} className="thumbnail blurred-bg" />

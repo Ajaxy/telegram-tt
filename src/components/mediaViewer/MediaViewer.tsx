@@ -652,6 +652,7 @@ const MediaViewer = ({
   return (
     <dialog
       id="MediaViewer"
+      data-testid="media-viewer"
       ref={dialogRef}
       aria-modal="true"
       className={shouldHideOpeningMedia ? 'opening' : undefined}

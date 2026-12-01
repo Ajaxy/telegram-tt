@@ -130,7 +130,8 @@ const TabList = ({
 
   const hasContextActions = tabs.some((tab) => tab.contextActions?.length);
 
-  const renderTab = (tab: TabWithProperties, index: number) => {
+  // The active indicator repeats the tabs, so only the main row gets test ids
+  const renderTab = (tab: TabWithProperties, index: number, isIndicator?: boolean) => {
     const customEmojiId = tab.customEmojiDocumentId
       || (typeof tab.emoticon === 'object' ? tab.emoticon.documentId : undefined);
     const stringEmoticon = typeof tab.emoticon === 'string' ? tab.emoticon : undefined;
@@ -145,6 +146,7 @@ const TabList = ({
           stretched && styles.stretched,
         )}
         onClick={() => handleTabClick(index)}
+        data-testid={isIndicator ? undefined : tab.testId}
         data-file-hover-open={onFileHoverOpen ? true : undefined}
         onFileHoverOpen={onFileHoverOpen ? (e) => handleFileHoverOpen(index, e) : undefined}
         onContextMenu={hasContextActions ? (e) => handleContextMenu(index, e) : undefined}
@@ -181,7 +183,7 @@ const TabList = ({
         clipPath && styles.ready,
       )}
     >
-      {tabs.map(renderTab)}
+      {tabs.map((tab, index) => renderTab(tab, index))}
 
       <div
         ref={clipPathContainerRef}
@@ -192,7 +194,7 @@ const TabList = ({
         style={clipPath ? `clip-path: ${clipPath}` : undefined}
         aria-hidden
       >
-        {tabs.map(renderTab)}
+        {tabs.map((tab, index) => renderTab(tab, index, true))}
       </div>
     </div>
   );

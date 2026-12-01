@@ -103,6 +103,7 @@ const CommentButton = ({
         isLoading && 'loading',
       )}
       dir={lang.isRtl ? 'rtl' : 'ltr'}
+      data-testid="comment-button"
       onClick={handleClick}
       role="button"
       tabIndex={0}

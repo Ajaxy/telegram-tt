@@ -28,6 +28,7 @@ export enum RowDividerInset {
 
 export type RowProps = {
   ref?: ElementRef<HTMLDivElement>;
+  testId?: string;
   before?: TeactNode;
   title: TeactNode;
   subtitle?: TeactNode;
@@ -51,6 +52,7 @@ export type RowProps = {
 
 const Row = ({
   ref,
+  testId,
   before,
   title,
   subtitle,
@@ -109,6 +111,7 @@ const Row = ({
     <div
       ref={ref}
       data-list-row
+      data-testid={testId}
       className={fullClassName}
       role={role}
       tabIndex={tabIndex}

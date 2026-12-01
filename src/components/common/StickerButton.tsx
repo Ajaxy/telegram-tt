@@ -282,6 +282,7 @@ const StickerButton = <T extends number | ApiSticker | ApiBotInlineMediaResult |
       className={fullClassName}
       title={title || (sticker?.emoji)}
       data-sticker-id={id}
+      data-testid="sticker-button"
       onMouseDown={handleMouseDown}
       onClick={handleClick}
       onContextMenu={handleContextMenu}

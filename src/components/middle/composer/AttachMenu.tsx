@@ -248,6 +248,7 @@ const AttachMenu = ({
             ) : (
               <ResponsiveHoverButton
                 id="attach-menu-button"
+                testId="attach-button"
                 disabled={Boolean(editingMessage && (!isRichInputExpanded || canEditMedia))}
                 className={buildClassName('AttachMenu--button composer-action-button', isAttachMenuOpen && 'activated')}
                 round
@@ -289,14 +290,14 @@ const AttachMenu = ({
             {canAttachMedia && canAttachFiles && (
               <>
                 {canSendVideoOrPhoto && !isFile && (
-                  <MenuItem icon="media" onClick={handleQuickSelect}>
+                  <MenuItem icon="media" onClick={handleQuickSelect} testId="attach-media">
                     {lang(canSendVideoAndPhoto ? 'AttachmentMenuPhotoOrVideo'
                       : (canSendPhotos ? 'AttachPhoto' : 'AttachVideo'))}
                   </MenuItem>
                 )}
                 {((canSendDocuments || canSendAudios) && !isPhotoOrVideo)
                   && (
-                    <MenuItem icon="document" onClick={handleDocumentSelect}>
+                    <MenuItem icon="document" onClick={handleDocumentSelect} testId="attach-document">
                       {lang(!canSendDocuments && canSendAudios ? 'InputAttachPopoverMusic' : 'AttachDocument')}
                     </MenuItem>
                   )}

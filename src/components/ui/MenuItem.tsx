@@ -24,6 +24,7 @@ export type MenuItemProps = {
   disabled?: boolean;
   destructive?: boolean;
   ariaLabel?: string;
+  testId?: string;
   withWrap?: boolean;
   withPreventDefaultOnMouseDown?: boolean;
   hasIconPremiumBadge?: boolean;
@@ -56,6 +57,7 @@ const MenuItem = (props: MenuItemProps) => {
     disabled,
     destructive,
     ariaLabel,
+    testId,
     withWrap,
     rel = 'noopener noreferrer',
     withPreventDefaultOnMouseDown,
@@ -124,6 +126,7 @@ const MenuItem = (props: MenuItemProps) => {
         className={fullClassName}
         href={href}
         download={download}
+        data-testid={testId}
         aria-label={ariaLabel}
         title={ariaLabel}
         target={target || (href.startsWith(window.location.origin) || IS_TEST ? '_self' : '_blank')}
@@ -146,6 +149,7 @@ const MenuItem = (props: MenuItemProps) => {
       onKeyDown={handleKeyDown}
       onMouseDown={handleMouseDown}
       onContextMenu={onContextMenu}
+      data-testid={testId}
       aria-label={ariaLabel}
       title={ariaLabel}
       dir={lang.isRtl ? 'rtl' : undefined}

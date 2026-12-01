@@ -47,6 +47,7 @@ const ReactionSelectorReaction = ({
   return (
     <div
       className={buildClassName(styles.root, chosen && styles.chosen)}
+      data-testid="reaction-option"
       onClick={handleClick}
       onMouseEnter={isReady && !isFirstPlay ? activate : undefined}
     >

@@ -37,6 +37,7 @@ const ExpiryInput = ({ value, error, onChange }: OwnProps) => {
       tabIndex={0}
       maxLength={MAX_FIELD_LENGTH}
       teactExperimentControlled
+      testId="payment-card-expiry"
     />
   );
 };

@@ -194,7 +194,13 @@ const FloatingActionButtons = ({
   );
 
   return (
-    <div ref={elementRef} className={fabClassName} inert={isHidden} data-floating-action-buttons>
+    <div
+      ref={elementRef}
+      className={fabClassName}
+      inert={isHidden}
+      data-floating-action-buttons
+      data-testid="floating-buttons"
+    >
       {unreadCountButtons.map((button) => (
         <ScrollDownButton
           key={button.icon}
@@ -204,6 +210,7 @@ const FloatingActionButtons = ({
           onReadAll={button.onReadAll}
           unreadCount={button.unreadCount}
           className={buildUnreadCountButtonClassName(button)}
+          testId={`scroll-${button.icon}`}
         />
       ))}
 
@@ -213,6 +220,7 @@ const FloatingActionButtons = ({
         onClick={handleScrollDownClick}
         unreadCount={unreadCount}
         className={styles.unread}
+        testId="scroll-down"
       />
     </div>
   );

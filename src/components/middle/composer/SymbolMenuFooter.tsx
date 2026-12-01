@@ -46,6 +46,7 @@ const SymbolMenuFooter = ({
 
         onClick={() => onSwitchTab(tab)}
         ariaLabel={lang(SYMBOL_MENU_TAB_TITLES[tab])}
+        testId={`symbol-tab-${SymbolMenuTabs[tab].toLowerCase()}`}
         round
         faded
         color="translucent"

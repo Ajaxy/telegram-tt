@@ -416,6 +416,7 @@ const TrackRow = ({
           ripple={!isMobile}
           size="smaller"
           className="toggle-play"
+          testId="track-play"
           color={coverBlobUrl ? 'translucent-white' : 'primary'}
           ariaLabel={lang(isPlaying ? 'AudioPause' : 'AudioPlay')}
           onClick={handleButtonClick}
@@ -454,6 +455,7 @@ const TrackRow = ({
     <div
       ref={containerRef}
       className={fullClassName}
+      data-testid="track"
       dir={lang.isRtl ? 'rtl' : 'ltr'}
       onMouseDown={handleBeforeContextMenu}
       onContextMenu={contextActions ? handleContextMenu : undefined}

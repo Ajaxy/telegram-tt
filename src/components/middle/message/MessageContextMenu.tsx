@@ -503,7 +503,7 @@ const MessageContextMenu = ({
           <MenuItem icon="schedule" onClick={onReschedule}>{lang('MessageScheduleEditTime')}</MenuItem>
         )}
         {canReply && (
-          <MenuItem icon="reply" onClick={onReply}>
+          <MenuItem icon="reply" testId="message-reply" onClick={onReply}>
             {lang(canQuote ? 'ContextQuoteAndReply' : 'Reply')}
           </MenuItem>
         )}
@@ -514,7 +514,7 @@ const MessageContextMenu = ({
             }, { pluralValue: repliesThreadInfo.messagesCount })}
           </MenuItem>
         )}
-        {canEdit && <MenuItem icon="edit" onClick={onEdit}>{lang('Edit')}</MenuItem>}
+        {canEdit && <MenuItem icon="edit" testId="message-edit" onClick={onEdit}>{lang('Edit')}</MenuItem>}
         {canAppendTodoList && (
           <MenuItem icon="add" onClick={onAppendTodoList}>
             {lang('MenuButtonAppendTodoList')}
@@ -596,8 +596,8 @@ const MessageContextMenu = ({
             </MenuItem>
           )
         ))}
-        {canPin && <MenuItem icon="pin" onClick={onPin}>{lang('DialogPin')}</MenuItem>}
-        {canUnpin && <MenuItem icon="unpin" onClick={onUnpin}>{lang('DialogUnpin')}</MenuItem>}
+        {canPin && <MenuItem icon="pin" testId="message-pin" onClick={onPin}>{lang('DialogPin')}</MenuItem>}
+        {canUnpin && <MenuItem icon="unpin" testId="message-unpin" onClick={onUnpin}>{lang('DialogUnpin')}</MenuItem>}
         {canSaveGif && <MenuItem icon="gifs" onClick={onSaveGif}>{lang('ContextSaveGif')}</MenuItem>}
         {canManageMusicInProfile && (
           !isMusicProfileStatusLoaded ? (
@@ -621,7 +621,9 @@ const MessageContextMenu = ({
             {isDownloading ? lang('ContextCancelDownload') : lang('AccActionDownload')}
           </MenuItem>
         )}
-        {canForward && <MenuItem icon="forward" onClick={onForward}>{lang('Forward')}</MenuItem>}
+        {canForward && (
+          <MenuItem icon="forward" testId="message-forward" onClick={onForward}>{lang('Forward')}</MenuItem>
+        )}
         {canRepostToStory && (
           <MenuItem icon="play-story" onClick={onRepostToStory}>{lang('StoryRepostToStory')}</MenuItem>
         )}

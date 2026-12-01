@@ -257,7 +257,7 @@ const SymbolMenu = ({
 
   const content = (
     <>
-      <div className="SymbolMenu-main" onClick={stopPropagation}>
+      <div className="SymbolMenu-main" data-testid="symbol-menu" onClick={stopPropagation}>
         {isActivated && (
           <Transition
             name={resolveTransitionName('slide', animationLevel)}

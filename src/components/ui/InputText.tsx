@@ -31,6 +31,7 @@ type OwnProps = {
   autoFocus?: boolean;
   teactExperimentControlled?: boolean;
   noMargin?: boolean;
+  testId?: string;
   inputMode?: 'text' | 'none' | 'tel' | 'url' | 'email' | 'numeric' | 'decimal' | 'search';
   onChange?: (e: ChangeEvent<HTMLInputElement>) => void;
   onInput?: (e: FormEvent<HTMLInputElement>) => void;
@@ -62,6 +63,7 @@ const InputText = ({
   autoFocus,
   teactExperimentControlled,
   noMargin,
+  testId,
   onChange,
   onInput,
   onKeyPress,
@@ -90,6 +92,7 @@ const InputText = ({
         className="form-control"
         type="text"
         id={id}
+        data-testid={testId}
         dir="auto"
         value={value || ''}
         tabIndex={tabIndex}

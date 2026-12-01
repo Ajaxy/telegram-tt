@@ -89,6 +89,7 @@ const ChatMessage = ({
   return (
     <ListItem
       className="ChatMessage chat-item-clickable"
+      testId="search-message"
       ripple={!isMobile}
       onClick={handleClick}
       buttonRef={buttonRef}

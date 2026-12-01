@@ -287,6 +287,7 @@ const Video = <T,>({
       onClick={isUploading ? undefined : (e) => handleClick(e)}
       onMouseEnter={hasCover ? markHovered : undefined}
       onMouseLeave={hasCover ? unmarkHovered : undefined}
+      data-testid="message-video"
     >
       {withBlurredBackground && (
         <canvas ref={blurredBackgroundRef} className="thumbnail blurred-bg" />

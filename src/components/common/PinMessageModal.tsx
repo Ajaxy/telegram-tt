@@ -96,7 +96,7 @@ const PinMessageModal = ({
         />
       )}
       <div className="dialog-buttons">
-        <Button className="confirm-dialog-button" isText onClick={handlePinMessage}>
+        <Button className="confirm-dialog-button" isText testId="pin-confirm" onClick={handlePinMessage}>
           {lang('DialogPin')}
         </Button>
         <Button className="confirm-dialog-button" isText onClick={onClose}>{lang('Cancel')}</Button>

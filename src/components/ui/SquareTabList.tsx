@@ -27,6 +27,7 @@ export type TabWithProperties = {
   emoticon?: string | ApiMessageEntityCustomEmoji;
   customEmojiDocumentId?: string;
   noTitleAnimations?: boolean;
+  testId?: string;
 };
 
 type OwnProps = {

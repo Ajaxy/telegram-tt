@@ -66,6 +66,7 @@ const MentionTooltip = ({ isOpen, ...props }: OwnProps) => {
           <ListItem
             key={id}
             className="chat-item-clickable scroll-item smaller-icon"
+            testId={`mention-option-${id}`}
             onClick={handleClick}
             clickArg={id}
             focus={selectedIndex === index}

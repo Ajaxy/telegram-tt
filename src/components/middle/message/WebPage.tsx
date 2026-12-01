@@ -220,6 +220,7 @@ const WebPage = ({
     <PeerColorWrapper
       className={className}
       data-initial={(siteName || displayUrl)[0]}
+      data-testid="message-webpage"
       dir={lang.isRtl ? 'rtl' : 'auto'}
       onClick={handleContainerClick}
     >

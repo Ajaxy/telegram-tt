@@ -23,6 +23,7 @@ type OwnProps = {
   titleClassName?: string;
   subtitleClassName?: string;
   style?: string;
+  testId?: string;
   onClick?: NoneToVoidFunction;
   onDisabledClick?: NoneToVoidFunction;
 };
@@ -40,6 +41,7 @@ const PickerItem = ({
   titleClassName,
   subtitleClassName,
   style,
+  testId,
   onClick,
   onDisabledClick,
 }: OwnProps) => {
@@ -78,6 +80,7 @@ const PickerItem = ({
       onClick={handleClick}
       onKeyDown={isClickable ? handleKeyDown : undefined}
       style={style}
+      data-testid={testId}
       dir={lang.isRtl ? 'rtl' : undefined}
       role={isClickable ? 'button' : undefined}
       tabIndex={isClickable ? 0 : undefined}

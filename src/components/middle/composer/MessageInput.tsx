@@ -778,6 +778,7 @@ const MessageInput = ({
               className={className}
               contentEditable={canRenderRichEditor && isRichEditorEditable}
               role="textbox"
+              data-testid={isAttachmentModalInput ? 'caption-input' : 'message-input'}
               aria-disabled={canRenderRichEditor && !isRichEditorReady}
               aria-invalid={isInvalid || undefined}
               aria-readonly={isCollapsedRichOnlyPreview || undefined}

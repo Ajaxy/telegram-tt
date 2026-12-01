@@ -947,6 +947,9 @@ function setAttribute(element: DOMElement, key: string, value: any, namespace?: 
     element.innerHTML = value.__html;
   } else if (key.startsWith('on')) {
     addEventListener(element, key, value, key.endsWith('Capture'));
+  } else if (key === 'data-testid') {
+    // Test ids serve e2e runs and stay out of production pages
+    if (DEBUG) element.setAttribute(key, value);
   } else if (
     key.startsWith('data-') || key.startsWith('aria-') || HTML_ATTRIBUTES.has(key)
   ) {

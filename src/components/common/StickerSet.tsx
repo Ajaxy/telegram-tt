@@ -280,6 +280,7 @@ const StickerSet = ({
       className={
         buildClassName('symbol-set', isLocked && 'symbol-set-locked')
       }
+      data-testid="sticker-set"
     >
       {!shouldHideHeader && (
         <div className="symbol-set-header">

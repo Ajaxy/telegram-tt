@@ -467,6 +467,7 @@ const Chat = ({
     <ListItem
       ref={ref}
       className={chatClassName}
+      testId={`chat-item-${chatId}`}
       href={href}
       style={offsetTop !== undefined ? `top: ${offsetTop}px` : undefined}
       ripple={!isForum && !isMobile}

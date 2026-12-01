@@ -304,8 +304,10 @@ const SettingsHeader = ({
   }
 
   return (
-    <div className={hasProfileBackground && currentScreen === SettingsScreens.Main
-      ? 'left-header' : 'left-header secondary'}
+    <div
+      className={hasProfileBackground && currentScreen === SettingsScreens.Main
+        ? 'left-header' : 'left-header secondary'}
+      data-testid="settings-header"
     >
       <Button
         round
@@ -314,6 +316,7 @@ const SettingsHeader = ({
         onClick={onReset}
         ariaLabel={lang('AccDescrGoBack')}
         iconName="arrow-left"
+        testId="settings-back"
       />
       {renderHeaderContent()}
     </div>

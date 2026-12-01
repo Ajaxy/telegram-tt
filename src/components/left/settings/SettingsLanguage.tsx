@@ -112,6 +112,7 @@ const SettingsLanguage = ({
       label: nativeName,
       subLabel: name,
       isLoading: langCode === selectedLanguage && isLoading,
+      testId: `language-${langCode}`,
     } satisfies ItemPickerOption)).sort((a) => {
       return currentLangCode && (a.value === currentLangCode || a.value === shortLangCode) ? -1 : 0;
     });

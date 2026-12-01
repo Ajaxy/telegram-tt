@@ -246,6 +246,7 @@ const HeaderPinnedMessage = ({
         'HeaderPinnedMessageWrapper', styles.root,
         className,
       )}
+      data-testid="pinned-message"
     >
       {(renderingPinnedMessagesCount > 1 || shouldShowLoader) && (
         <Button

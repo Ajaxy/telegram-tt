@@ -112,6 +112,7 @@ const SettingsGeneral = ({
           min={12}
           max={20}
           value={messageTextSize}
+          testId="text-size-slider"
           onChange={handleMessageTextSizeChange}
         />
         <Row

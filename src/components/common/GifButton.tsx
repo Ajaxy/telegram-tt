@@ -144,6 +144,7 @@ const GifButton = ({
       ref={ref}
       className={fullClassName}
       style={aspectRatioStyle}
+      data-testid="gif-button"
       onMouseDown={handleMouseDown}
       onClick={handleClick}
       onContextMenu={handleContextMenu}

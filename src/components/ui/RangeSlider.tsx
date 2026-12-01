@@ -19,6 +19,7 @@ type OwnProps = {
   readOnly?: boolean;
   bold?: boolean;
   className?: string;
+  testId?: string;
   renderValue?: (value: number) => TeactNode;
   onChange: (value: number) => void;
   isCenteredLayout?: boolean;
@@ -35,6 +36,7 @@ const RangeSlider: FC<OwnProps> = ({
   readOnly,
   bold,
   className,
+  testId,
   renderValue,
   onChange,
   isCenteredLayout,
@@ -105,6 +107,7 @@ const RangeSlider: FC<OwnProps> = ({
           step={step}
           type="range"
           className="RangeSlider__input"
+          data-testid={testId}
           onChange={handleChange}
         />
         {options && (

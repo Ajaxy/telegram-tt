@@ -38,6 +38,7 @@ export type MenuItemContextAction =
 interface OwnProps {
   ref?: ElementRef<HTMLDivElement>;
   buttonRef?: ElementRef<HTMLDivElement | HTMLAnchorElement>;
+  testId?: string;
   icon?: IconName;
   iconClassName?: string;
   iconBg?: IconBackdropColor;
@@ -74,6 +75,7 @@ interface OwnProps {
 const ListItem = ({
   ref,
   buttonRef,
+  testId,
   icon,
   iconClassName,
   iconBg,
@@ -168,6 +170,7 @@ const ListItem = ({
     <div
       ref={containerRef}
       className={fullClassName}
+      data-testid={testId}
       dir={lang.isRtl ? 'rtl' : undefined}
       style={style}
       onMouseDown={onMouseDown}

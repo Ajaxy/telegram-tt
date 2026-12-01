@@ -288,6 +288,7 @@ const ChatOrUserPicker = ({
       <PickerItem
         key={id}
         className={ITEM_CLASS_NAME}
+        testId={`picker-chat-${id}`}
         title={(
           <div className="title-wrapper">
             <FullNameTitle

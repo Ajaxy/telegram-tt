@@ -481,6 +481,7 @@ const Profile = ({
       return {
         type: tab.type,
         title: lang(tab.key),
+        testId: `profile-tab-${tab.type}`,
         contextActions,
       } satisfies TabWithPropertiesAndType;
     });
@@ -1250,7 +1251,7 @@ const Profile = ({
               key={id}
               teactOrderKey={i}
               className="chat-item-clickable contact-list-item scroll-item small-icon"
-
+              testId={`profile-member-${id}`}
               onClick={() => handleMemberClick(id)}
               onFileHoverOpen={() => handleMemberClick(id)}
               contextActions={getMemberContextAction(id)}

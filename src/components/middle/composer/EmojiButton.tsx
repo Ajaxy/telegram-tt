@@ -38,6 +38,7 @@ const EmojiButton: FC<OwnProps> = ({
       className={className}
       onMouseDown={handleClick}
       title={`:${emoji.names[0]}:`}
+      data-testid="emoji-button"
     >
       {IS_EMOJI_SUPPORTED ? emoji.native : (
         <img

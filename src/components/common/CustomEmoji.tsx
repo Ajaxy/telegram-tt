@@ -39,6 +39,7 @@ type OwnProps = {
   forceTextColor?: boolean;
   observeIntersectionForLoading?: ObserveFn;
   observeIntersectionForPlaying?: ObserveFn;
+  testId?: string;
   onClick?: NoneToVoidFunction;
   onAnimationEnd?: NoneToVoidFunction;
 } & ({
@@ -55,6 +56,7 @@ const CustomEmoji = ({
   ref,
   documentId,
   sticker,
+  testId,
   className,
   alt,
   style,
@@ -131,6 +133,7 @@ const CustomEmoji = ({
       data-entity-type={ApiMessageEntityTypes.CustomEmoji}
       data-document-id={documentId}
       data-alt={alt ?? customEmoji?.emoji}
+      data-testid={testId}
       style={style}
     >
       {isSelectable && (

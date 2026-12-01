@@ -31,6 +31,7 @@ export type ItemPickerOption = {
   disabled?: boolean;
   isLoading?: boolean;
   value: string;
+  testId?: string;
 };
 
 type SingleModeProps = {
@@ -198,6 +199,7 @@ const ItemPicker = ({
         inactive={isViewOnly}
         ripple
         inputElement={getInputElement()}
+        testId={item.testId}
 
         onClick={() => handleItemClick(value)}
 

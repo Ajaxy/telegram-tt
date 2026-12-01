@@ -328,7 +328,11 @@ const VoiceRecordBar = ({
   }
 
   return (
-    <div ref={ref} className={buildClassName(styles.root, isMounted && styles.mounted, 'voice-record-bar')}>
+    <div
+      ref={ref}
+      className={buildClassName(styles.root, isMounted && styles.mounted, 'voice-record-bar')}
+      data-testid="voice-record-bar"
+    >
       <Button
         className={styles.sideButton}
         round

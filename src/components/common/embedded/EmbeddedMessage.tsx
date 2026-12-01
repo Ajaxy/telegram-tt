@@ -420,6 +420,7 @@ const EmbeddedMessage = ({
         suggestedPostInfo && 'is-suggested-post',
       )}
       dir={lang.isRtl ? 'rtl' : undefined}
+      data-testid="embedded-message"
       onClick={onClick || canExpand ? handleClick : undefined}
     >
       <RippleEffect />

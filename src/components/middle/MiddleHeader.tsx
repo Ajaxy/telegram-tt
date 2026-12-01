@@ -307,6 +307,7 @@ const MiddleHeader = ({
         {(isLeftColumnHideable || currentTransitionKey > 0) && renderBackButton(shouldShowCloseButton, !isSavedDialog)}
         <div
           className="chat-info-wrapper"
+          data-testid="chat-header-info"
           onMouseDown={handleLongPressMouseDown}
           onMouseUp={handleLongPressMouseUp}
           onMouseLeave={handleLongPressMouseLeave}
@@ -366,6 +367,7 @@ const MiddleHeader = ({
           color="translucent"
           onClick={handleBackClick}
           onFileHoverOpen={navigateBack}
+          testId="chat-back"
           ariaLabel={lang(asClose ? 'Close' : 'Back')}
         >
           <div className={buildClassName('animated-close-icon', !asClose && 'state-back')} />

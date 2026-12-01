@@ -351,6 +351,7 @@ const ForwardRecipientPicker = ({
           className="picker-footer-button"
           color="primary"
           disabled={isInitial && !canCopyLink}
+          testId="forward-confirm"
           onClick={isInitial ? handleCopyLink : handleForwardToMultiple}
         >
           <Transition name="fade" activeKey={isInitial ? 0 : 1} slideClassName={styles.buttonSlide}>

@@ -157,6 +157,7 @@ const LeftMainHeader = ({
         size="smaller"
         color="translucent"
         className={buildClassName(isOpen && 'active')}
+        testId="main-menu-button"
 
         onClick={isSearchButton ? handleForumSearchClick : hasMenu ? onTrigger : () => onReset()}
         ariaLabel={hasMenu ? lang('AriaLabelOpenMenu') : lang('AriaLabelBackChatList')}

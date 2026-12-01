@@ -20,6 +20,7 @@ type OwnProps = {
   value: string;
   placeholder: string;
   ariaLabel: string;
+  testId?: string;
   isActive?: boolean;
   leadingButtonIconName?: IconName;
   leadingButtonAriaLabel?: string;
@@ -38,6 +39,7 @@ const TextFormatterInput = ({
   value,
   placeholder,
   ariaLabel,
+  testId,
   isActive,
   leadingButtonIconName,
   leadingButtonAriaLabel,
@@ -123,6 +125,7 @@ const TextFormatterInput = ({
           inputMode={inputMode}
           dir={dir}
           aria-label={ariaLabel}
+          data-testid={testId}
           onChange={handleChange}
           onKeyDown={handleKeyDown}
           onMouseDown={(e) => e.stopPropagation()}

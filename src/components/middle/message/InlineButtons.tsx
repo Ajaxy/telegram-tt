@@ -103,6 +103,7 @@ const InlineButtons = ({ className, inlineButtons, isEphemeral, isReceipt, onCli
                 || (isEphemeral && isKeyboardButtonUnsupportedForEphemeral(button))
                 || (button.action.type === 'suggestedMessage' && button.action.disabled)}
               onClick={() => onClick(button)}
+              testId={`inline-button-${button.action.type}`}
             >
               {renderIcon(button)}
               <span className={styles.inlineButtonText}>

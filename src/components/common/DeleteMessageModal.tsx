@@ -565,7 +565,13 @@ const DeleteMessageModal = ({
         <div className={buildClassName('dialog-buttons',
           isMediaDropdownOpen ? styles.dialogButtons : styles.proceedButtons)}
         >
-          <Button color="danger" className="confirm-dialog-button" isText onClick={handleDeleteMessageList}>
+          <Button
+            color="danger"
+            className="confirm-dialog-button"
+            isText
+            testId="delete-message-confirm"
+            onClick={handleDeleteMessageList}
+          >
             {shouldShowOption ? lang('DeleteProceedBtn') : lang('Delete')}
           </Button>
           <Button className="confirm-dialog-button" isText onClick={onCloseHandler} autoFocus>

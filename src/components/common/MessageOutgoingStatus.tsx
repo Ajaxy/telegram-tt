@@ -17,7 +17,7 @@ enum Keys {
 
 const MessageOutgoingStatus = ({ status }: OwnProps) => {
   return (
-    <div className="MessageOutgoingStatus">
+    <div className="MessageOutgoingStatus" data-testid="message-status" data-status={status}>
       <Transition name="reveal" activeKey={Keys[status]} noHeavyAnimation>
         {status === 'failed' ? (
           <div className="MessageOutgoingStatus--failed">

@@ -730,6 +730,7 @@ const MediaViewerSlides = ({
         )}
         onClick={handleControlsVisibility}
         ref={activeSlideRef}
+        data-testid="media-viewer-current"
       >
         <MediaViewerContent
           item={activeItem}

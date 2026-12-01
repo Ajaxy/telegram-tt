@@ -95,6 +95,7 @@ const MiddleSearchResult = ({
       role="button"
       tabIndex={0}
       className={buildClassName(styles.root, isActive && styles.active, className)}
+      data-testid="chat-search-result"
       onClick={handleClick}
     >
       <Avatar

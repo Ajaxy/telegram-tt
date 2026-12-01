@@ -179,7 +179,7 @@ const ChatBadge = ({
     );
 
     const unreadMentionsElement = unreadMentionsCount && (
-      <div className={buildClassName(baseClassName, styles.mention, styles.round)}>
+      <div className={buildClassName(baseClassName, styles.mention, styles.round)} data-testid="chat-mention">
         <Icon name="mention" />
       </div>
     );
@@ -189,7 +189,7 @@ const ChatBadge = ({
     );
 
     const unreadCountElement = isUnread ? (
-      <div className={buildClassName(statefulClassName, styles.unread)}>
+      <div className={buildClassName(statefulClassName, styles.unread)} data-testid="chat-unread">
         {!hasUnreadMark && <AnimatedCounter text={formatIntegerCompact(lang, unreadCount!)} />}
       </div>
     ) : undefined;

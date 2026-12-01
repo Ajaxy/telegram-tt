@@ -21,7 +21,7 @@ function DeleteMenuItem({ autoDeleteAt, onDelete }: OwnProps) {
   const hasAutoDeleteTimer = Boolean(autoDeleteAt && autoDeleteAt > getServerTime());
 
   return (
-    <MenuItem destructive icon="delete" onClick={onDelete}>
+    <MenuItem destructive icon="delete" testId="message-delete" onClick={onDelete}>
       <MenuItemTitle>{lang('Delete')}</MenuItemTitle>
       {hasAutoDeleteTimer && (
         <MenuItemSubtitle>

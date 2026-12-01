@@ -371,6 +371,7 @@ const TextFormatter = ({
           value={linkUrl}
           placeholder={lang('FormattingEnterUrl')}
           ariaLabel={lang('FormattingEnterUrl')}
+          testId="format-link-input"
           isActive={isLinkControlOpen}
           leadingButtonIconName="arrow-left"
           leadingButtonAriaLabel={lang('Cancel')}
@@ -425,6 +426,7 @@ function FormatButton({
       iconName={iconName}
       iconHasPremiumBadge={hasPremiumBadge}
       disabled={isDisabled}
+      testId={`format-${iconName}`}
       onClick={onClick}
     />
   );

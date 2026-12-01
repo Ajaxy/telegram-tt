@@ -71,6 +71,7 @@ const CardInput = ({ value, error, onChange, isActive }: OwnProps) => {
         tabIndex={0}
         maxLength={CARD_NUMBER_MAX_LENGTH}
         teactExperimentControlled
+        testId="payment-card-number"
       />
       <span className="right-addon">{cardIcon}</span>
     </div>

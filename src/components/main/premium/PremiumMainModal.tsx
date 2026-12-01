@@ -401,7 +401,7 @@ const PremiumMainModal = ({
     }
 
     return (
-      <div className={styles.footerText} dir={lang.isRtl ? 'rtl' : undefined}>
+      <div className={styles.footerText} dir={lang.isRtl ? 'rtl' : undefined} data-testid="premium-status-text">
         {renderTextWithEntities({
           text: promo.statusText,
           entities: promo.statusEntities,
@@ -443,6 +443,7 @@ const PremiumMainModal = ({
             <div
               className={buildClassName(styles.main, !isHeaderHidden && styles.withHeader, 'custom-scroll')}
               onScroll={handleScroll}
+              data-testid="premium-content"
             >
               {renderHeader()}
               {!isPremium && !isGift && renderSubscriptionOptions()}
@@ -484,7 +485,13 @@ const PremiumMainModal = ({
               </div>
               {!isPremium && selectedSubscriptionOption && (
                 <div className={styles.footer}>
-                  <Button className={styles.button} isShiny withPremiumGradient onClick={handleClick}>
+                  <Button
+                    className={styles.button}
+                    isShiny
+                    withPremiumGradient
+                    onClick={handleClick}
+                    testId="premium-subscribe"
+                  >
                     {lang('SubscribeToPremium', { price: subscribeButtonText }, { withNodes: true })}
                   </Button>
                 </div>

@@ -200,6 +200,7 @@ const SymbolMenuButton = ({
         </Button>
       ) : (
         <ResponsiveHoverButton
+          testId="symbol-menu-button"
           className={buildClassName('composer-action-button symbol-menu-button', isSymbolMenuOpen && 'activated')}
           round
           color="translucent"

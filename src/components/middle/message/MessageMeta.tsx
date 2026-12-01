@@ -170,6 +170,7 @@ const MessageMeta = ({
       dir={lang.isRtl ? 'rtl' : 'ltr'}
       onClick={onClick}
       data-ignore-on-paste
+      data-testid="message-meta"
     >
       {effectEmoji && (
         <span className="message-effect-icon" onClick={onEffectClick}>
@@ -181,7 +182,7 @@ const MessageMeta = ({
       )}
       {Boolean(message.viewsCount) && (
         <>
-          <span className="message-views" title={viewsTitle}>
+          <span className="message-views" title={viewsTitle} data-testid="message-views">
             {formatIntegerCompact(lang, message.viewsCount)}
           </span>
           <Icon name="eye" />

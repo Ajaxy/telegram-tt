@@ -74,6 +74,7 @@ function ReactionButton({
         className,
       )}
       size="tiny"
+      testId="message-reaction"
       onClick={handleClick}
     >
       {shouldRenderAnimatedEmoji ? (

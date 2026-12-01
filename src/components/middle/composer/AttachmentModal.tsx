@@ -972,6 +972,7 @@ const AttachmentModal = ({
             <div className={styles.sendWrapper}>
               <Button
                 ref={mainButtonRef}
+                testId="attachment-send"
                 className={styles.send}
                 size="smaller"
                 inline

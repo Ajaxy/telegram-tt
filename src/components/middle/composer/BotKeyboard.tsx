@@ -111,6 +111,7 @@ const BotKeyboard = ({
                     ripple
                     noFastClick
                     noForcedUpperCase
+                    testId="bot-keyboard-button"
                     disabled={isButtonUnsupported(button.action)
                       || (renderedMessage.isEphemeral && isKeyboardButtonUnsupportedForEphemeral(button))}
                     onClick={() => handleButtonClick(button)}

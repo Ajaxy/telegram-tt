@@ -618,6 +618,7 @@ const PaymentModal = ({
             onClick={handleButtonClick}
             disabled={isSubmitDisabled}
             isLoading={isLoading}
+            testId="payment-submit"
           >
             {buttonText}
           </Button>

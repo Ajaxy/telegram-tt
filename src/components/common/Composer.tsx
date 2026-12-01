@@ -3751,6 +3751,7 @@ const Composer = ({
       </div>
       <Button
         ref={mainButtonRef}
+        testId="composer-main-button"
         round
         color={isInStoryViewer ? 'translucent' : 'secondary'}
         className={buildClassName(

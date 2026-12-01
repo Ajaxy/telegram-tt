@@ -207,6 +207,7 @@ const FooterActionBar = ({
           size="smaller"
           iconName={mainButton.iconName}
           noForcedUpperCase
+          testId="footer-action"
           onClick={mainButton.onClick}
         >
           {mainButton.label}

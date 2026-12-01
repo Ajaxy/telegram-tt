@@ -474,6 +474,7 @@ const MediaViewerActions = ({
         ariaLabel={closeLabel}
         onClick={onCloseMediaViewer}
         iconName="close"
+        testId="media-viewer-close"
       />
       {canDelete && renderDeleteModal()}
     </div>

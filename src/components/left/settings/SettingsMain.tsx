@@ -138,6 +138,7 @@ const SettingsMain = ({
             subtitle={lang('SettingsAccountDesc')}
             dividerInset={RowDividerInset.IconCompact}
             onClick={() => openSettingsScreen({ screen: SettingsScreens.EditProfile })}
+            testId="settings-account"
           />
 
           <Row
@@ -146,6 +147,7 @@ const SettingsMain = ({
             subtitle={lang('SettingsGeneralDesc')}
             dividerInset={RowDividerInset.IconCompact}
             onClick={() => openSettingsScreen({ screen: SettingsScreens.General })}
+            testId="settings-general"
           />
 
           <Row
@@ -154,6 +156,7 @@ const SettingsMain = ({
             subtitle={lang('SettingsNotificationsDesc')}
             dividerInset={RowDividerInset.IconCompact}
             onClick={() => openSettingsScreen({ screen: SettingsScreens.Notifications })}
+            testId="settings-notifications"
           />
 
           <Row
@@ -162,6 +165,7 @@ const SettingsMain = ({
             subtitle={lang('SettingsPrivacyDesc')}
             dividerInset={RowDividerInset.IconCompact}
             onClick={() => openSettingsScreen({ screen: SettingsScreens.Privacy })}
+            testId="settings-privacy"
           />
 
           <Row
@@ -170,6 +174,7 @@ const SettingsMain = ({
             subtitle={lang('SettingsDataDesc')}
             dividerInset={RowDividerInset.IconCompact}
             onClick={() => openSettingsScreen({ screen: SettingsScreens.DataStorage })}
+            testId="settings-data"
           />
 
           <Row
@@ -178,6 +183,7 @@ const SettingsMain = ({
             subtitle={lang('SettingsFoldersDesc')}
             dividerInset={RowDividerInset.IconCompact}
             onClick={() => openSettingsScreen({ screen: SettingsScreens.Folders })}
+            testId="settings-folders"
           />
 
           <Row
@@ -186,6 +192,7 @@ const SettingsMain = ({
             subtitle={lang('SettingsPerformanceDesc')}
             dividerInset={RowDividerInset.IconCompact}
             onClick={() => openSettingsScreen({ screen: SettingsScreens.Performance })}
+            testId="settings-animations"
           />
 
           <Row
@@ -194,6 +201,7 @@ const SettingsMain = ({
             subtitle={lang('SettingsStickersDesc')}
             dividerInset={RowDividerInset.IconCompact}
             onClick={() => openSettingsScreen({ screen: SettingsScreens.Stickers })}
+            testId="settings-stickers"
           />
 
           <Row
@@ -202,6 +210,7 @@ const SettingsMain = ({
             subtitle={lang('SettingsLanguageDesc', { language: lang.languageInfo?.nativeName || lang.rawCode })}
             dividerInset={RowDividerInset.IconCompact}
             onClick={() => openSettingsScreen({ screen: SettingsScreens.Language })}
+            testId="settings-language"
           />
 
           {!isMobileDevice && (
@@ -222,6 +231,7 @@ const SettingsMain = ({
             afterClassName="settings-item__current-value"
             dividerInset={RowDividerInset.IconCompact}
             onClick={() => openSettingsScreen({ screen: SettingsScreens.ActiveSessions })}
+            testId="settings-sessions"
           />
         </Island>
 
@@ -232,6 +242,7 @@ const SettingsMain = ({
               title={lang('TelegramPremium')}
               dividerInset={RowDividerInset.IconCompact}
               onClick={() => openPremiumModal()}
+              testId="settings-premium"
             />
           )}
 

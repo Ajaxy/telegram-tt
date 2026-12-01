@@ -348,6 +348,7 @@ const HeaderActions = ({
               onClick={handleSearchClick}
               ariaLabel={searchLabel}
               iconName="search"
+              testId="chat-search-button"
             />
           )}
           {canCall && (

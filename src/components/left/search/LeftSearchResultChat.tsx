@@ -131,6 +131,7 @@ const LeftSearchResultChat = ({
   return (
     <ListItem
       className="chat-item-clickable search-result"
+      testId={`search-chat-${chatId}`}
       contextActions={contextActions}
       buttonRef={buttonRef}
       withPortalForMenu

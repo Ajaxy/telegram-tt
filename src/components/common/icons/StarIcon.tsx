@@ -14,6 +14,7 @@ type OwnProps = {
   className?: string;
   style?: string;
   forceVector?: boolean;
+  testId?: string;
   onClick?: VoidFunction;
 };
 
@@ -27,6 +28,7 @@ const StarIcon = ({
   className,
   style,
   forceVector,
+  testId,
   onClick,
 }: OwnProps) => {
   const randomId = useUniqueId();
@@ -54,6 +56,7 @@ const StarIcon = ({
         styles[size],
       )}
       style={style}
+      data-testid={testId}
     >
       {renderIcon()}
     </i>

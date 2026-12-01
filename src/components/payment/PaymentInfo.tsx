@@ -97,6 +97,7 @@ const PaymentInfo = ({
             inputMode="text"
             tabIndex={0}
             error={formErrors.cardholder && lang.withRegular(formErrors.cardholder)}
+            testId="payment-cardholder"
           />
         )}
         <section className="inline-inputs">
@@ -114,6 +115,7 @@ const PaymentInfo = ({
             tabIndex={0}
             error={formErrors.cvv && lang.withRegular(formErrors.cvv)}
             teactExperimentControlled
+            testId="payment-card-cvc"
           />
         </section>
         {needCountry || needZip ? (
@@ -153,6 +155,7 @@ const PaymentInfo = ({
               tabIndex={0}
               maxLength={12}
               error={formErrors.billingZip && lang.withRegular(formErrors.billingZip)}
+              testId="payment-billing-zip"
             />
           )}
         </section>
