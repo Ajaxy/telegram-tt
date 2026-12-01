@@ -15,7 +15,7 @@ export type KeyboardShortcutId =
   | 'clearFormatting' | 'subscript' | 'superscript' | 'paragraph' | 'headings' | 'codeBlock' | 'bulletList'
   | 'orderedList' | 'undo' | 'redo'
   | 'toggleRoundVideoPlayback' | 'exitRoundVideoFullscreen'
-  | 'closeMediaViewer' | 'previousMedia' | 'nextMedia' | 'toggleVideoPlayback' | 'seekVideo'
+  | 'closeMediaViewer' | 'previousMedia' | 'nextMedia' | 'toggleVideoPlayback' | 'seekVideo' | 'seekFullscreenVideo'
   | 'closeStoryViewer' | 'toggleStoryPlayback' | 'previousStory' | 'nextStory'
   | 'closeMediaEditor' | 'mediaEditorUndo' | 'mediaEditorRedo' | 'deleteLayer'
   | 'mediaEditorPlayback' | 'mediaEditorSeek' | 'mediaEditorFrameStep' | 'mediaEditorMute';
@@ -418,6 +418,12 @@ export const KEYBOARD_SHORTCUTS: Record<KeyboardShortcutId, KeyboardShortcut> = 
     defaults: [{ combo: 'Space' }, { combo: 'Enter' }],
   },
   seekVideo: {
+    section: 'mediaViewer',
+    scope: 'mediaViewer',
+    titleKey: 'ShortcutSeekVideo',
+    defaults: [{ combo: 'Shift+ArrowLeft' }, { combo: 'Shift+ArrowRight' }],
+  },
+  seekFullscreenVideo: {
     section: 'mediaViewer',
     scope: 'mediaViewer',
     titleKey: 'ShortcutSeekVideo',

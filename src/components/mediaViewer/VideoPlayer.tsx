@@ -313,7 +313,6 @@ const VideoPlayer = ({
   useEffect(() => {
     if (!isMediaViewerOpen) return undefined;
     const rewind = (dir: number) => {
-      if (!isFullscreen) return;
       const video = videoRef.current!;
       const newTime = clamp(video.currentTime + dir * REWIND_STEP, 0, video.duration);
       if (Number.isFinite(newTime)) {
@@ -329,6 +328,9 @@ const VideoPlayer = ({
       } else if (getIsKeyboardShortcut(e, 'seekVideo')) {
         e.preventDefault();
         rewind(e.key === 'ArrowLeft' ? -1 : 1);
+      } else if (getIsKeyboardShortcut(e, 'seekFullscreenVideo')) {
+        e.preventDefault();
+        if (isFullscreen) rewind(e.key === 'ArrowLeft' ? -1 : 1);
       }
     };
 
