@@ -75,6 +75,7 @@ import { getServerTime } from '../../../util/serverTime';
 import { cancelVideoAttachmentProcessing, processVideoAttachment } from '../../../util/videoProcessingQueue';
 import { callApi, cancelApiProgress } from '../../../api/gramjs';
 import {
+  checkRichListItem,
   getIsSavedDialog,
   getOutgoingMessagesCount,
   getUserFullName,
@@ -1933,6 +1934,34 @@ addActionHandler('toggleTodoCompleted', (global, actions, payload): ActionReturn
 
   callApi('toggleTodoCompleted', { chat, messageId: message.id, completedIds, incompletedIds });
 });
+addActionHandler('toggleRichMessageListItem', (global, actions, payload): ActionReturnType => {
+  const {
+    chatId, messageId, isScheduled, item, isChecked,
+  } = payload;
+  const chat = selectChat(global, chatId);
+  const message = isScheduled
+    ? selectScheduledMessage(global, chatId, messageId)
+    : selectChatMessage(global, chatId, messageId);
+  const richMessage = message?.content.richMessage;
+  if (!chat || !message || !richMessage || richMessage.isPart) return;
+
+  const blocks = checkRichListItem(richMessage.blocks, item, isChecked);
+  // Update locally first, as API updates are throttled and the next click must see this one
+  const messageUpdate = { content: { ...message.content, richMessage: { ...richMessage, blocks } } };
+  global = isScheduled
+    ? updateScheduledMessage(global, chatId, messageId, messageUpdate)
+    : updateChatMessage(global, chatId, messageId, messageUpdate);
+  setGlobal(global);
+
+  void callApi('editMessage', {
+    chat,
+    message,
+    text: '',
+    richMessage: { blocks, isRtl: richMessage.isRtl },
+    isAppliedLocally: true,
+  });
+});
+
 addActionHandler('appendTodoList', (global, actions, payload): ActionReturnType => {
   const {
     chatId, items, messageId,

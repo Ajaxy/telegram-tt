@@ -41,6 +41,8 @@ import type {
   ApiNewMediaTodo,
   ApiNotification,
   ApiNotifyPeerType,
+  ApiPageListItem,
+  ApiPageListOrderedItem,
   ApiPaymentStatus,
   ApiPeer,
   ApiPhoto,
@@ -1928,6 +1930,13 @@ export interface ActionPayloads {
     messageId: number;
     completedIds: number[];
     incompletedIds: number[];
+  };
+  toggleRichMessageListItem: {
+    chatId: string;
+    messageId: number;
+    isScheduled?: boolean;
+    item: ApiPageListItem | ApiPageListOrderedItem;
+    isChecked: boolean;
   };
   appendTodoList: {
     chatId: string;

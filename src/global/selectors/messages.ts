@@ -658,6 +658,70 @@ export function selectCanForwardMessage<T extends GlobalState>(global: T, messag
   return canForward;
 }
 
+// https://github.com/telegramdesktop/tdesktop/blob/6627de646022af1394134974477109cd1439e1bb/Telegram/SourceFiles/data/data_peer_values.cpp#L367C2-L372C3
+function selectCanPinMessagesInChat<T extends GlobalState>(global: T, chat: ApiChat) {
+  if (isUserId(chat.id)) return true;
+
+  if (isChatChannel(chat)) {
+    return getHasAdminRight(chat, 'editMessages');
+  }
+
+  const hasPinMessageRight = getHasAdminRight(chat, 'pinMessages');
+  const isPinMessageRightBanned = isUserRightBanned(chat, 'pinMessages', selectChatFullInfo(global, chat.id));
+
+  if (isChatSuperGroup(chat)) {
+    const hasUsernameOrGeo = chat.hasUsername || chat.hasGeo;
+    return hasPinMessageRight || (!hasUsernameOrGeo && !isPinMessageRightBanned);
+  }
+
+  if (isChatBasicGroup(chat)) {
+    return !chat.isForbidden && !chat.isNotJoined
+      && (hasPinMessageRight || !isPinMessageRightBanned);
+  }
+
+  return hasPinMessageRight;
+}
+
+export function selectCanEditMessage<T extends GlobalState>(global: T, message: ApiMessage) {
+  const chat = selectChat(global, message.chatId);
+  if (!chat || selectIsChatRestricted(global, message.chatId)) {
+    return false;
+  }
+
+  const isChannel = isChatChannel(chat);
+  const { content } = message;
+
+  // https://github.com/telegramdesktop/tdesktop/blob/335095a332607c41a8d20b47e61f5bbd66366d4b/Telegram/SourceFiles/data/data_peer.cpp#L653
+  const canEditMessagesIndefinitely = (() => {
+    if (content.todo) return true;
+    if (isUserId(chat.id)) return selectIsChatWithSelf(global, message.chatId);
+    if (isChatBasicGroup(chat)) return false;
+    if (isChatSuperGroup(chat)) return selectCanPinMessagesInChat(global, chat);
+    if (isChannel) return getHasAdminRight(chat, 'editMessages');
+    return false;
+  })();
+
+  const isMessageEditable = (
+    (
+      canEditMessagesIndefinitely
+      || getServerTime() - message.date < (global.config?.editTimeLimit || Infinity)
+    ) && !(
+      content.sticker || content.contact || content.pollId || content.action
+      || (content.video?.isRound) || content.location || content.invoice || content.giveaway || content.giveawayResults
+      || isMessageDocumentSticker(message) || content.dice || content.widget
+    )
+    && !isForwardedMessage(message)
+    && !message.viaBotId
+    && !chat.isForbidden
+  );
+
+  const hasMessageEditRight = isOwnMessage(message) || (isChannel && getHasAdminRight(chat, 'editMessages'));
+  const isUploading = selectUploadProgress(global, message) !== undefined;
+
+  return !isMessageLocal(message) && !isActionMessage(message) && !isUploading
+    && isMessageEditable && hasMessageEditRight;
+}
+
 // This selector is slow and not to be used within lists (e.g. Message component)
 export function selectAllowedMessageActionsSlow<T extends GlobalState>(
   global: T, message: ApiMessage, threadId: ThreadId,
@@ -668,7 +732,6 @@ export function selectAllowedMessageActionsSlow<T extends GlobalState>(
     return {};
   }
 
-  const chatFullInfo = selectChatFullInfo(global, message.chatId);
   const isPrivate = isUserId(chat.id);
   const isChatWithSelf = selectIsChatWithSelf(global, message.chatId);
   const isBasicGroup = isChatBasicGroup(chat);
@@ -683,57 +746,10 @@ export function selectAllowedMessageActionsSlow<T extends GlobalState>(
   const isAction = isActionMessage(message);
   const hasTtl = hasMessageTtl(message);
   const { content } = message;
-  const isDocumentSticker = isMessageDocumentSticker(message);
   const isBoostMessage = message.content.action?.type === 'boostApply';
   const isMonoforum = chat.isMonoforum;
 
-  // https://github.com/telegramdesktop/tdesktop/blob/6627de646022af1394134974477109cd1439e1bb/Telegram/SourceFiles/data/data_peer_values.cpp#L367C2-L372C3
-  const canPinMessage = (() => {
-    if (isPrivate) return true;
-
-    if (isChannel) {
-      return getHasAdminRight(chat, 'editMessages');
-    }
-
-    const hasPinMessageRight = getHasAdminRight(chat, 'pinMessages');
-    const isPinMessageRightBanned = isUserRightBanned(chat, 'pinMessages', chatFullInfo);
-
-    if (isSuperGroup) {
-      const hasUsernameOrGeo = chat.hasUsername || chat.hasGeo;
-      return hasPinMessageRight || (!hasUsernameOrGeo && !isPinMessageRightBanned);
-    }
-
-    if (isBasicGroup) {
-      return !chat.isForbidden && !chat.isNotJoined
-        && (hasPinMessageRight || !isPinMessageRightBanned);
-    }
-
-    return hasPinMessageRight;
-  })();
-
-  // https://github.com/telegramdesktop/tdesktop/blob/335095a332607c41a8d20b47e61f5bbd66366d4b/Telegram/SourceFiles/data/data_peer.cpp#L653
-  const canEditMessagesIndefinitely = (() => {
-    if (content.todo) return true;
-    if (isPrivate) return isChatWithSelf;
-    if (isBasicGroup) return false;
-    if (isSuperGroup) return canPinMessage;
-    if (isChannel) return getHasAdminRight(chat, 'editMessages');
-    return false;
-  })();
-
-  const isMessageEditable = (
-    (
-      canEditMessagesIndefinitely
-      || getServerTime() - message.date < (global.config?.editTimeLimit || Infinity)
-    ) && !(
-      content.sticker || content.contact || content.pollId || content.action
-      || (content.video?.isRound) || content.location || content.invoice || content.giveaway || content.giveawayResults
-      || isDocumentSticker || content.dice || content.widget
-    )
-    && !isForwarded
-    && !message.viaBotId
-    && !chat.isForbidden
-  );
+  const canPinMessage = selectCanPinMessagesInChat(global, chat);
 
   const isSavedDialog = getIsSavedDialog(chat.id, threadId, global.currentUserId);
 
@@ -771,9 +787,7 @@ export function selectAllowedMessageActionsSlow<T extends GlobalState>(
   );
 
   const hasMessageEditRight = isOwn || (isChannel && getHasAdminRight(chat, 'editMessages'));
-
-  const isUploading = selectUploadProgress(global, message) !== undefined;
-  const canEdit = !isLocal && !isAction && !isUploading && isMessageEditable && hasMessageEditRight;
+  const canEdit = selectCanEditMessage(global, message);
 
   const hasSticker = Boolean(message.content.sticker);
   const hasFavoriteSticker = hasSticker && selectIsStickerFavorite(global, message.content.sticker!);

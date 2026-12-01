@@ -121,6 +121,29 @@ export function getNestedRichText(text: ApiRichText): ApiRichText {
   }
 }
 
+export function checkRichListItem(
+  blocks: ApiPageBlock[], target: ApiPageListItem | ApiPageListOrderedItem, isChecked: boolean,
+): ApiPageBlock[] {
+  const updateItems = <T extends ApiPageListItem | ApiPageListOrderedItem>(items: T[]) => items.map((item): T => {
+    if (item === target) return { ...item, isChecked: isChecked || undefined };
+    return item.type === 'blocks' ? { ...item, blocks: checkRichListItem(item.blocks, target, isChecked) } : item;
+  });
+
+  return blocks.map((block): ApiPageBlock => {
+    switch (block.type) {
+      case 'list':
+        return { ...block, items: updateItems(block.items) };
+      case 'orderedList':
+        return { ...block, items: updateItems(block.items) };
+      case 'details':
+      case 'blockquoteBlocks':
+        return { ...block, blocks: checkRichListItem(block.blocks, target, isChecked) };
+      default:
+        return block;
+    }
+  });
+}
+
 function appendCountedPageBlocksUsage(blocks: ApiPageBlock[], depth: number, usage: RichMessageUsage) {
   usage.blockCount += blocks.length;
   appendPageBlocksUsage(blocks, depth, usage);

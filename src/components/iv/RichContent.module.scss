@@ -218,8 +218,20 @@
   line-height: calc(1em + 0.25rem);
 }
 
+.checklist {
+  padding-inline-start: 0;
+
+  > .listItem > .unorderedListContent {
+    margin-inline-start: 0;
+  }
+}
+
 .listItem {
   margin: 0.125rem 0;
+}
+
+.listItemWithCheckbox {
+  list-style: none;
 }
 
 .unorderedListContent {
@@ -263,8 +275,20 @@
   --ui-check-color: var(--message-checkbox-foreground, var(--color-primary-foreground));
 
   display: inline-flex;
-  margin-inline-end: 0.25rem;
+  margin-bottom: 0.5rem;
+  margin-inline-end: 0.375rem;
   vertical-align: text-bottom;
+}
+
+.interactiveCheckbox {
+  cursor: var(--custom-cursor, pointer);
+  position: relative;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -0.25rem;
+  }
 }
 
 .pullquote {

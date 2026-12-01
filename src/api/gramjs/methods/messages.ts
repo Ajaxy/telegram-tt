@@ -1078,6 +1078,7 @@ export async function editMessage({
   richMessage,
   attachment,
   noWebPage,
+  isAppliedLocally,
 }: {
   chat: ApiChat;
   message: ApiMessage;
@@ -1086,6 +1087,8 @@ export async function editMessage({
   richMessage?: ApiInputRichMessage;
   attachment?: ApiAttachment;
   noWebPage?: boolean;
+  // The caller already showed this content, so a failed build reverts it and NOT_MODIFIED is expected
+  isAppliedLocally?: boolean;
 }, onProgress?: ApiOnProgress) {
   const isScheduled = message.date * 1000 > getServerTime() * 1000;
   const { video } = message.content;
@@ -1097,6 +1100,15 @@ export async function editMessage({
   const media = attachment && !isCoverOnlyEdit ? buildUploadingMedia(attachment) : undefined;
   const inputRichMessage = richMessage && buildInputRichMessage(richMessage);
   if (richMessage && (!inputRichMessage || media)) {
+    if (isAppliedLocally) {
+      sendApiUpdate({
+        '@type': isScheduled ? 'updateScheduledMessage' : 'updateMessage',
+        id: message.id,
+        chatId: chat.id,
+        message,
+        isFull: true,
+      });
+    }
     return;
   }
 
@@ -1152,6 +1164,8 @@ export async function editMessage({
       ...(isInvertedMedia && { invertMedia: isInvertedMedia }),
     }), { shouldThrow: true });
   } catch (err) {
+    if (isAppliedLocally && err instanceof RPCError && err.errorMessage === 'MESSAGE_NOT_MODIFIED') return;
+
     if (DEBUG) {
       // eslint-disable-next-line no-console
       console.warn(err);

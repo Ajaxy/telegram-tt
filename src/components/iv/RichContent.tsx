@@ -114,6 +114,7 @@ type OwnProps = {
   observeIntersectionForLoading?: ObserveFn;
   observeIntersectionForPlaying?: ObserveFn;
   onTelegramChannelClick?: (channelUsername: string) => void;
+  onListItemCheck?: (item: ApiPageListItem | ApiPageListOrderedItem, isChecked: boolean) => void;
 };
 
 type RichTextContext = {
@@ -155,6 +156,7 @@ const RichContent = ({
   observeIntersectionForLoading,
   observeIntersectionForPlaying,
   onTelegramChannelClick,
+  onListItemCheck,
 }: OwnProps) => {
   const {
     openMapModal, openMediaViewer, openUrl, searchChatMediaMessages,
@@ -296,6 +298,7 @@ const RichContent = ({
     observeIntersectionForPlaying,
     lang,
     onTelegramChannelClick,
+    onListItemCheck,
   };
   function renderTopLevelBlock(block: ApiPageBlock, index: number) {
     if (block.type === 'unsupported') {
@@ -394,17 +397,18 @@ const RichContent = ({
         return <span id={getPageAnchorId(containerId, block.name)} />;
       case 'list':
         return (
-          <ul className={styles.list}>
+          <ul className={buildClassName(styles.list, getIsChecklist(block.items) && styles.checklist)}>
             {block.items.map((item, index) => (
               renderListItem(item, renderContext, `${sourceKey}-list-${index}`, renderBlock)
             ))}
           </ul>
         );
-      case 'orderedList':
+      case 'orderedList': {
+        const isChecklist = getIsChecklist(block.items);
         if (block.items.some((item) => !item.num)) {
           return (
             <ol
-              className={styles.list}
+              className={buildClassName(styles.list, isChecklist && styles.checklist)}
               start={block.start}
               reversed={block.isReversed}
               type={getOrderedListType(block.orderType)}
@@ -419,10 +423,11 @@ const RichContent = ({
         return (
           <ol className={buildClassName(styles.list, styles.orderedList)}>
             {block.items.map((item, index) => renderOrderedListItem(
-              item, renderContext, `${sourceKey}-ordered-list-${index}`, renderBlock,
+              item, renderContext, `${sourceKey}-ordered-list-${index}`, renderBlock, isChecklist,
             ))}
           </ol>
         );
+      }
       case 'blockquote':
         return renderQuoteBlock(block, renderContext);
       case 'blockquoteBlocks':
@@ -582,6 +587,7 @@ type RenderBlockContext = {
   observeIntersectionForPlaying?: ObserveFn;
   lang: LangFn;
   onTelegramChannelClick?: (channelUsername: string) => void;
+  onListItemCheck?: (item: ApiPageListItem | ApiPageListOrderedItem, isChecked: boolean) => void;
 };
 
 type RenderBlockFn = (block: ApiPageBlock, sourceKey: string) => TeactNode;
@@ -1095,7 +1101,7 @@ function renderListItem(
 ) {
   return (
     <li
-      className={styles.listItem}
+      className={buildClassName(styles.listItem, item.isCheckbox && styles.listItemWithCheckbox)}
       data-rich-quote-index={item.type === 'text' ? context.quoteIndexes?.get(item.text) : undefined}
       data-checkbox={item.isCheckbox ? 'true' : undefined}
       data-checked={item.isChecked ? 'true' : undefined}
@@ -1115,7 +1121,7 @@ function renderNativeOrderedListItem(
 ) {
   return (
     <li
-      className={styles.listItem}
+      className={buildClassName(styles.listItem, item.isCheckbox && styles.listItemWithCheckbox)}
       data-rich-quote-index={item.type === 'text' ? context.quoteIndexes?.get(item.text) : undefined}
       data-checkbox={item.isCheckbox ? 'true' : undefined}
       data-checked={item.isChecked ? 'true' : undefined}
@@ -1132,6 +1138,7 @@ function renderOrderedListItem(
   context: RenderBlockContext,
   sourceKey: string,
   renderBlock: RenderBlockFn,
+  isChecklist: boolean,
 ) {
   return (
     <li
@@ -1140,7 +1147,11 @@ function renderOrderedListItem(
       data-checkbox={item.isCheckbox ? 'true' : undefined}
       data-checked={item.isChecked ? 'true' : undefined}
     >
-      <span className={styles.orderedListMarker} data-rich-copy-ignore>{`${item.num}.`}</span>
+      {!isChecklist && (
+        <span className={styles.orderedListMarker} data-rich-copy-ignore>
+          {item.isCheckbox ? undefined : `${item.num}.`}
+        </span>
+      )}
       <div className={styles.orderedListContent} data-rich-copy-wrapper>
         {renderListItemContent(item, context, sourceKey, renderBlock)}
       </div>
@@ -1164,12 +1175,19 @@ function renderListItemContent(
     return content;
   }
 
+  const contentId = context.onListItemCheck
+    ? `${context.richTextContext.containerId}-list-item-${sourceKey}` : undefined;
+
   return (
     <div className={styles.checkboxListItem} data-rich-copy-wrapper>
-      <span data-rich-copy-ignore>{renderCheckbox(item.isChecked)}</span>
-      <div className={styles.listItemContent} data-rich-copy-wrapper>{content}</div>
+      <span data-rich-copy-ignore>{renderCheckbox(item, context, contentId)}</span>
+      <div id={contentId} className={styles.listItemContent} data-rich-copy-wrapper>{content}</div>
     </div>
   );
+}
+
+function getIsChecklist(items: (ApiPageListItem | ApiPageListOrderedItem)[]) {
+  return items.every((item) => item.isCheckbox);
 }
 
 function getOrderedListType(orderType?: string) {
@@ -1185,12 +1203,39 @@ function getOrderedListType(orderType?: string) {
   }
 }
 
-function renderCheckbox(isChecked?: true) {
+function renderCheckbox(
+  item: ApiPageListItem | ApiPageListOrderedItem,
+  context: RenderBlockContext,
+  contentId?: string,
+) {
+  const { onListItemCheck } = context;
+  if (!onListItemCheck) {
+    return (
+      <span className={styles.checkboxWrapper}>
+        <Checkbox checked={item.isChecked} nonInteractive />
+      </span>
+    );
+  }
+
   return (
-    <span className={styles.checkboxWrapper}>
-      <Checkbox checked={isChecked} nonInteractive />
-    </span>
+    <label
+      className={buildClassName(styles.checkboxWrapper, styles.interactiveCheckbox)}
+      onMouseDown={stopPropagation}
+      onClick={stopPropagation}
+      onDoubleClick={stopPropagation}
+    >
+      <Checkbox
+        checked={Boolean(item.isChecked)}
+        aria-labelledby={contentId}
+        teactExperimentControlled
+        onChange={(isChecked) => onListItemCheck(item, isChecked)}
+      />
+    </label>
   );
+}
+
+function stopPropagation(e: React.MouseEvent) {
+  e.stopPropagation();
 }
 
 function renderTableCell(

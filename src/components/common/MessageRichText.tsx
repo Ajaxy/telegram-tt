@@ -1,19 +1,22 @@
 import { memo, useEffect, useMemo, useState } from '../../lib/teact/teact';
-import { getGlobal, getPromiseActions } from '../../global';
+import { getActions, getGlobal, getPromiseActions } from '../../global';
 
 import type {
   ApiMessage,
   ApiPageBlock,
+  ApiPageListItem,
+  ApiPageListOrderedItem,
   ApiRichMessage,
   ApiRichText,
 } from '../../api/types';
+import type { GlobalState } from '../../global/types';
 import type { ObserveFn } from '../../hooks/useIntersectionObserver';
 import type { ThemeKey, ThreadId } from '../../types';
 
 import { RICH_CONTENT_BODY_FONT_SIZE_PX } from '../../config';
 import { getIsGpuCanvasAvailable } from '../../lib/gpuCanvas/gpuCanvas';
 import { isRichMediaMessage } from '../../global/helpers';
-import { selectChatMessage } from '../../global/selectors';
+import { selectCanEditMessage, selectChatMessage } from '../../global/selectors';
 import { selectMessageTextSize } from '../../global/selectors/sharedState';
 import buildClassName from '../../util/buildClassName';
 import { findRichQuoteRange, getRichQuoteTexts } from '../../util/text/richQuote';
@@ -41,6 +44,8 @@ type OwnProps = {
   canAutoLoadMedia?: boolean;
   isProtected?: boolean;
   noPlaylist?: boolean;
+  isScheduled?: boolean;
+  canCheckListItems?: boolean;
   isAtBubbleTop?: boolean;
   theme: ThemeKey;
   observeIntersectionForLoading?: ObserveFn;
@@ -60,12 +65,15 @@ const MessageRichText = ({
   canAutoLoadMedia,
   isProtected,
   noPlaylist,
+  isScheduled,
+  canCheckListItems,
   isAtBubbleTop,
   theme,
   observeIntersectionForLoading,
   observeIntersectionForPlaying,
 }: OwnProps) => {
   const { loadRichMessage } = getPromiseActions();
+  const { toggleRichMessageListItem } = getActions();
 
   const [expandedMessageKey, setExpandedMessageKey] = useState<string>();
   const [loadingMessageKey, setLoadingMessageKey] = useState<string>();
@@ -75,6 +83,11 @@ const MessageRichText = ({
 
   const richMessage = forcedRichMessage || message.content.richMessage;
   const messageKey = `${message.chatId}-${message.id}`;
+  const canEditSelector = useMemo(() => (global: GlobalState) => Boolean(
+    canCheckListItems && !forcedRichMessage && richMessage && !richMessage.isPart
+    && !message.isTypingDraft && !message.isEphemeral && selectCanEditMessage(global, message),
+  ), [canCheckListItems, forcedRichMessage, richMessage, message]);
+  const canEdit = useSelector(canEditSelector);
   const cutoff = richMessage?.partCutoff;
   const hasCutoff = cutoff !== undefined;
   const isExpanded = expandedMessageKey === messageKey && !richMessage?.isPart;
@@ -128,6 +141,12 @@ const MessageRichText = ({
     });
   });
 
+  const handleListItemCheck = useLastCallback((item: ApiPageListItem | ApiPageListOrderedItem, isChecked: boolean) => {
+    toggleRichMessageListItem({
+      chatId: message.chatId, messageId: message.id, isScheduled, item, isChecked,
+    });
+  });
+
   useEffect(() => {
     if (shouldRevealQuote) handleShowMore();
   }, [shouldRevealQuote, handleShowMore]);
@@ -158,6 +177,7 @@ const MessageRichText = ({
       threadId={threadId}
       observeIntersectionForLoading={observeIntersectionForLoading}
       observeIntersectionForPlaying={observeIntersectionForPlaying}
+      onListItemCheck={canEdit ? handleListItemCheck : undefined}
     />
   );
 
