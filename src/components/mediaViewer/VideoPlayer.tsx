@@ -317,6 +317,8 @@ const VideoPlayer = ({
       const newTime = clamp(video.currentTime + dir * REWIND_STEP, 0, video.duration);
       if (Number.isFinite(newTime)) {
         video.currentTime = newTime;
+        setCurrentTime(newTime);
+        toggleControls(true, true);
       }
     };
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -341,7 +343,7 @@ const VideoPlayer = ({
     return () => {
       document.removeEventListener('keydown', handleKeyDown, isFullscreen);
     };
-  }, [togglePlayState, isMediaViewerOpen, isFullscreen, isInPictureInPicture]);
+  }, [togglePlayState, isMediaViewerOpen, isFullscreen, isInPictureInPicture, setCurrentTime, toggleControls]);
 
   const handleLoadedMetadata = useLastCallback(() => {
     const { videoWidth: width, videoHeight: height } = videoRef.current!;

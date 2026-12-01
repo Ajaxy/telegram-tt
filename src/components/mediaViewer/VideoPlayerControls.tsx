@@ -137,9 +137,11 @@ const VideoPlayerControls = ({
     };
     scheduleHide();
     if (!IS_TOUCH_ENV) window.addEventListener('mousemove', restartHide);
+    window.addEventListener('keydown', restartHide);
     return () => {
       if (closeTimeoutRef.current) window.clearTimeout(closeTimeoutRef.current);
       window.removeEventListener('mousemove', restartHide);
+      window.removeEventListener('keydown', restartHide);
     };
   }, [isPlaying, isVisible, setVisibility, isPlaybackMenuOpen, getIsSeeking]);
 
