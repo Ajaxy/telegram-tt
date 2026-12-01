@@ -55,6 +55,11 @@
     &.has-focus {
       border-color: transparent;
     }
+
+    @include mixins.dark-without-glass {
+      border-color: var(--color-borders);
+      box-shadow: none;
+    }
   }
 
   input {

@@ -123,6 +123,10 @@
       // The row hover fill is translucent on the dialog glass, so the ring takes its opaque equivalent
       &:hover .forum-badge {
         outline-color: color-mix(in srgb, var(--color-text-secondary) 8%, var(--color-background));
+
+        @include mixins.without-glass {
+          outline-color: var(--color-item-hover);
+        }
       }
     }
   }

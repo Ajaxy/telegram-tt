@@ -73,7 +73,7 @@
     --color-background-menu-separator: #0000001a;
     --color-web-app-placeholder: #EFEFF4;
     --color-background-selected: #f4f4f5;
-    // Counters of muted chats take the color of the pin icon next to them
+    // Counters of muted chats on glass take the color of the pin icon next to them
     --color-badge-muted: var(--color-list-icon);
     --color-background-secondary: #f4f4f5;
     --color-background-secondary-accent: #e4e4e5;
@@ -439,6 +439,8 @@
       --glass-tint: 100%;
       --glass-filter: none;
       --glass-light-strength: 0%;
+      --color-badge-muted: var(--color-gray);
+      --color-interactive-element-rest: var(--color-chat-hover);
 
       @include mixins.glass-light-shadows;
     }
@@ -448,6 +450,8 @@
         --glass-tint: 100%;
         --glass-filter: none;
         --glass-light-strength: 0%;
+        --color-badge-muted: var(--color-gray);
+        --color-interactive-element-rest: var(--color-chat-hover);
 
         @include mixins.glass-light-shadows;
       }

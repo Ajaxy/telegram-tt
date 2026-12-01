@@ -19,6 +19,10 @@
     }
   }
 
+  :global(body.no-glass-effect:not(.no-menu-blur)) & {
+    backdrop-filter: blur(25px);
+  }
+
   :global(.StickerButton.custom-emoji), :global(.sticker-set-cover) {
     color: var(--color-primary);
   }

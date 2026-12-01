@@ -1,7 +1,13 @@
+@use "../../styles/mixins";
+
 .root {
   --radius: 0.75rem;
   // Translucent chips darken whatever lies under them, the column glass and the row hover fill alike
   --first-column-background-color: var(--color-interactive-element-hover);
+
+  @include mixins.without-glass {
+    --first-column-background-color: var(--color-background-selected);
+  }
 
   pointer-events: none;
 
@@ -19,14 +25,34 @@
   transition: 0.25s ease-out background-color;
 
   @media (hover: hover) {
+    :global(.ListItem-button:hover) & {
+      @include mixins.without-glass {
+        --first-column-background-color: var(--color-forum-unread-topic-hover);
+      }
+    }
+
     &:hover {
       --first-column-background-color: var(--color-interactive-element-active);
+
+      @include mixins.without-glass {
+        --first-column-background-color: var(--color-forum-hover-unread-topic-hover) !important;
+      }
     }
   }
 
   @media not (hover: hover) {
+    :global(.ListItem-button:active) & {
+      @include mixins.without-glass {
+        --first-column-background-color: var(--color-forum-unread-topic-hover);
+      }
+    }
+
     &:active {
       --first-column-background-color: var(--color-interactive-element-active);
+
+      @include mixins.without-glass {
+        --first-column-background-color: var(--color-forum-hover-unread-topic-hover) !important;
+      }
     }
   }
 }

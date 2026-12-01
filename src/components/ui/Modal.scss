@@ -100,9 +100,12 @@
       // Cards and row fills lie on the glass as translucent layers of it
       --color-island: color-mix(in srgb, var(--color-background) var(--modal-glass-tint), transparent);
       --shadow-island: var(--shadow-glass-edge), 0 1px 4px 0 #0000000D;
-      --color-chat-hover: var(--color-interactive-element-hover);
-      --color-item-hover: var(--color-interactive-element-hover);
-      --color-item-active: var(--color-interactive-element-active);
+
+      @include mixins.with-glass {
+        --color-chat-hover: var(--color-interactive-element-hover);
+        --color-item-hover: var(--color-interactive-element-hover);
+        --color-item-active: var(--color-interactive-element-active);
+      }
 
       position: relative;
       transform: translate3d(0, -1rem, 0);

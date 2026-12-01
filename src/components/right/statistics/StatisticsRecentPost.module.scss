@@ -1,3 +1,5 @@
+@use "../../../styles/mixins";
+
 .root {
   cursor: var(--custom-cursor, pointer);
   position: relative;
@@ -39,18 +41,39 @@
         var(--color-avatar-story-unread-to) 97.44%,
       );
     // Keeps only the ring, so the gap to the thumbnail shows the card behind it
-    mask-image: radial-gradient(closest-side, transparent calc(100% - 0.125rem), black calc(100% - 0.125rem + 0.5px));
+    @include mixins.with-glass {
+      mask-image: radial-gradient(closest-side, transparent calc(100% - 0.125rem), black calc(100% - 0.125rem + 0.5px));
+    }
+  }
+
+  &::after {
+    @include mixins.without-glass {
+      content: "";
+
+      position: absolute;
+      z-index: 0;
+      top: -0.125rem;
+      left: -0.125rem;
+
+      width: 2.5rem;
+      height: 2.5rem;
+      border-radius: 50%;
+
+      background: var(--color-background);
+    }
   }
 }
 
 // The avatar story ring cuts its gap out of the card instead of covering it with the surface color
 .image:global(.Avatar.with-story-solid) {
-  &::before {
-    mask-image: radial-gradient(closest-side, transparent calc(100% - 0.125rem), black calc(100% - 0.125rem + 0.5px));
-  }
+  @include mixins.with-glass {
+    &::before {
+      mask-image: radial-gradient(closest-side, transparent calc(100% - 0.125rem), black calc(100% - 0.125rem + 0.5px));
+    }
 
-  &::after {
-    content: none;
+    &::after {
+      content: none;
+    }
   }
 }
 
@@ -82,8 +105,10 @@
   }
 
   &.withStoryCircle {
+    z-index: 1;
     top: 0;
     left: 0;
+
     width: 2.25rem;
     height: 2.25rem;
   }

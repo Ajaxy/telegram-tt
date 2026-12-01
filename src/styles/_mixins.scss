@@ -178,6 +178,10 @@
 
   opacity: 0;
 
+  @include without-glass {
+    background-color: var(--color-background);
+  }
+
   transition:
     transform var(--pane-slide-transition, var(--slide-transition)),
     opacity var(--pane-slide-transition, var(--slide-transition));
@@ -210,6 +214,40 @@
   }
 }
 
+// Styles that apply only with glass, or only where the Glass Effect setting is off or blur is unsupported. They add no
+// specificity, so later rules of the element override them as they override its own. `:global` wraps the parts of the
+// selector apart, as `postcss-remove-global` does not strip one with parentheses inside.
+@mixin with-glass {
+  @supports (backdrop-filter: blur(0)) {
+    :where(:global(body):not(:global(.no-glass-effect))) & {
+      @content;
+    }
+  }
+}
+
+@mixin without-glass {
+  :where(:global(body.no-glass-effect)) & {
+    @content;
+  }
+
+  @supports not (backdrop-filter: blur(0)) {
+    @content;
+  }
+}
+
+// Adds the specificity of `html.theme-dark`
+@mixin dark-without-glass {
+  :global(html.theme-dark) :where(:global(body.no-glass-effect)) & {
+    @content;
+  }
+
+  @supports not (backdrop-filter: blur(0)) {
+    :global(html.theme-dark) & {
+      @content;
+    }
+  }
+}
+
 // Glass shadows take the light colors and `--glass-light-strength` of the scope declaring them, so each scope with its
 // own colors, and the scope where the Glass Effect setting turns the light off, redeclares them
 @mixin glass-light-shadows {
@@ -233,7 +271,8 @@
 }
 
 // Blur and saturation of the backdrop behind glass. Surfaces take it through `--glass-filter`, which the Glass Effect
-// setting turns off, while menus take it directly, so that the Context Menu Blur setting governs them.
+// setting turns off, while menus take it directly and fall back to a plain blur without glass, so that the Context Menu
+// Blur setting governs them.
 $glass-filter: blur(1.25rem) saturate(180%);
 
 // How far the outer glass shadow reaches past the surface edge, so surfaces parked off-screen can clear it
@@ -302,21 +341,13 @@ $glass-shadow-reach: 2rem;
     @include glass-light-shadows;
   }
 
-  :global(body.no-glass-effect) & {
-    @include dimmed-backdrop;
-  }
+  @include without-glass {
+    box-shadow: none;
 
-  @supports not (backdrop-filter: blur(0)) {
-    @include dimmed-backdrop;
-  }
-}
-
-@mixin dimmed-backdrop {
-  box-shadow: none;
-
-  &::before {
-    background-color: rgba(0, 0, 0, 0.2);
-    backdrop-filter: blur(25px);
+    &::before {
+      background-color: rgba(0, 0, 0, 0.2);
+      backdrop-filter: blur(25px);
+    }
   }
 }
 
@@ -342,11 +373,14 @@ $glass-accent-edge:
 }
 
 // Scroll-in modal headers stay clear over the dialog glass, as gili modal headers do, so their scroller fades out the
-// content under a shown header. The fade slides in and out with the header.
+// content under a shown header. The fade slides in and out with the header. Without glass the headers are opaque bars.
 @mixin scroll-header-mask($shown, $height: 3.5rem, $fade: 1rem) {
   $reach: calc(#{$height} + #{$fade});
 
-  mask-image: linear-gradient(to bottom, transparent calc(#{$height} - #{$fade}), #000 #{$reach});
+  @include with-glass {
+    mask-image: linear-gradient(to bottom, transparent calc(#{$height} - #{$fade}), #000 #{$reach});
+  }
+
   mask-repeat: no-repeat;
   mask-position: 0 calc(#{$reach} * -1);
   mask-size: 100% calc(100% + #{$reach});
@@ -360,10 +394,15 @@ $glass-accent-edge:
 }
 
 // Liquid glass of floating menus. They keep the compact menu fill of the theme, which stays readable over any content.
-@mixin glass-menu {
+// Without glass they take `$plain-filter` instead.
+@mixin glass-menu($plain-filter: blur(10px)) {
   background: var(--color-background-compact-menu);
   backdrop-filter: $glass-filter;
   box-shadow: var(--shadow-glass-light), var(--shadow-glass);
+
+  @include without-glass {
+    backdrop-filter: $plain-filter;
+  }
 
   :global(body.no-menu-blur) & {
     background: var(--color-background);
@@ -410,20 +449,22 @@ $glass-accent-edge:
 // Rows of a pane island lie on its glass. A row slides in and out under the open rows above it, so it fades with
 // the slide to keep their contents from showing through each other.
 @mixin glass-pane-rows {
-  > * {
-    background-color: transparent;
-    animation: var(--pane-slide-transition, var(--slide-transition)) forwards;
-    animation-name: rowHide;
-  }
+  @include with-glass {
+    > * {
+      background-color: transparent;
+      animation: var(--pane-slide-transition, var(--slide-transition)) forwards;
+      animation-name: rowHide;
+    }
 
-  > [data-is-panel-open] {
-    animation-name: rowShow;
-  }
+    > [data-is-panel-open] {
+      animation-name: rowShow;
+    }
 
-  // Rows placed without a slide, and rows that slide in from above the clipped top edge with no open row above, show
-  // at once. The flag stays until the row closes, so the duration of a running animation never changes.
-  > [data-is-panel-snapped] {
-    animation-duration: 0s;
+    // Rows placed without a slide, and rows that slide in from above the clipped top edge with no open row above, show
+    // at once. The flag stays until the row closes, so the duration of a running animation never changes.
+    > [data-is-panel-snapped] {
+      animation-duration: 0s;
+    }
   }
 }
 

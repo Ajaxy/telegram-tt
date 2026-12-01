@@ -1,6 +1,12 @@
+@use "../../styles/mixins";
+
 .ArchivedChats {
   overflow: hidden;
   height: 100%;
+
+  @include mixins.without-glass {
+    background: var(--color-background);
+  }
 
   .left-header {
     position: relative;
@@ -10,6 +16,10 @@
   // A hairline parts the header from the scrolled list, as in the other lists on the column glass
   .left-header-shadow {
     box-shadow: inset 0 -0.0625rem 0 var(--color-borders);
+
+    @include mixins.without-glass {
+      box-shadow: 0 2px 2px var(--color-light-shadow);
+    }
   }
 
   .DropdownMenuFiller {

@@ -156,6 +156,10 @@
 
   > :global(.Transition_slide) {
     height: auto;
+
+    @include mixins.without-glass {
+      background-color: var(--color-background);
+    }
   }
 }
 

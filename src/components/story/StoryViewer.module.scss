@@ -795,6 +795,10 @@
     --color-text-lighter: #ccc;
     --color-text: #fff;
     --color-default-shadow: rgba(0, 0, 0, 0.3);
+
+    @include mixins.without-glass {
+      --color-background-selected: rgba(0, 0, 0, 0.2);
+    }
   }
 
   :global(.composer-wrapper) {

@@ -11,6 +11,10 @@
     padding: 1rem;
 
     @include mixins.adapt-padding-to-scrollbar(1rem);
+
+    @include mixins.without-glass {
+      background-color: var(--color-background-secondary);
+    }
   }
 
   .personal-photo {

@@ -4,11 +4,12 @@
   overflow-x: hidden;
   display: flex;
   flex-direction: column;
-
   height: 100%;
 
   // The profile shows the column glass instead of the `Surface` color
-  background-color: transparent;
+  @include mixins.with-glass {
+    background-color: transparent;
+  }
 
   :global(.FloatingActionButton) {
     z-index: 3;
@@ -36,6 +37,10 @@
 .profileInfo {
   :global(.ProfileInfo) {
     --profile-info-bg: transparent;
+
+    @include mixins.without-glass {
+      --profile-info-bg: var(--color-background-secondary);
+    }
   }
 
   :global(.ChatInfo) {
@@ -313,7 +318,10 @@
     // Fades out under the button, so the translucent card shows through
     :global(.ListItem.blured) {
       filter: opacity(0.8);
-      mask-image: linear-gradient(to bottom, black, transparent);
+
+      @include mixins.with-glass {
+        mask-image: linear-gradient(to bottom, black, transparent);
+      }
     }
 
     .showMoreBots,
@@ -324,6 +332,10 @@
       margin: 0 auto;
       margin-top: -1.8125rem;
       border-radius: var(--border-radius-default-small);
+
+      @include mixins.without-glass {
+        box-shadow: -1rem 0 1rem 1rem var(--color-background), -1rem 0 1rem 0.3125rem var(--color-background);
+      }
     }
 
     .moreSimilar {

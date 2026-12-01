@@ -1,3 +1,5 @@
+@use "../../styles/mixins";
+
 @layer ui.leftcolumn {
   #NewChat {
     height: 100%;
@@ -11,8 +13,16 @@
     height: var(--column-header-height);
     padding: 0.5rem 0.8125rem 0.5rem 0.8125rem;
 
-    // Headers show the glass under them, and this animates the fills that screens add on scroll
+    // On glass, headers show it under them, and this animates the fills that screens add on scroll
     transition: background-color 150ms;
+
+    @include mixins.without-glass {
+      background-color: var(--color-background);
+
+      &.secondary {
+        background-color: var(--color-background-secondary);
+      }
+    }
 
     h3 {
       user-select: none;

@@ -1,3 +1,5 @@
+@use "../../../../styles/mixins";
+
 .settings-folders-blocked-icon {
   margin-left: 0.25rem;
   color: var(--color-text-secondary);
@@ -234,4 +236,8 @@
   justify-content: space-between;
   border-bottom: 0.0625rem solid var(--color-background-menu-separator);
   color: var(--color-text-secondary);
+
+  @include mixins.without-glass {
+    border-bottom-color: var(--color-borders);
+  }
 }

@@ -143,6 +143,13 @@
   background-color: transparent;
 }
 
+// Without glass, the field keeps its resting fill until its input takes focus
+.focused .input:not(:global(.has-focus)):not(.withDropdown)::before {
+  @include mixins.without-glass {
+    background-color: var(--color-interactive-element-rest);
+  }
+}
+
 .adaptSearchBorders {
   border-bottom-right-radius: 0;
   border-bottom-left-radius: 0;

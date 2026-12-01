@@ -1,3 +1,5 @@
+@use "../../../../styles/mixins";
+
 .root {
   padding-top: 0.5rem;
 }
@@ -127,6 +129,10 @@
   white-space: nowrap;
 
   box-shadow: inset 0 -0.0625rem 0 var(--color-borders-input);
+
+  @include mixins.without-glass {
+    background-color: var(--color-background);
+  }
 
   transition: opacity 0.2s ease;
 }

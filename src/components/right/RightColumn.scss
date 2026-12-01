@@ -7,8 +7,10 @@
   --color-island: color-mix(in srgb, var(--color-background) var(--right-column-glass-tint), transparent);
   --shadow-island: var(--shadow-glass-edge), 0 1px 4px 0 #0000000D;
   // Rows lie on translucent cards, so hover and pressed fills are translucent too
-  --color-chat-hover: var(--color-interactive-element-hover);
-  --color-item-active: var(--color-interactive-element-active);
+  @include mixins.with-glass {
+    --color-chat-hover: var(--color-interactive-element-hover);
+    --color-item-active: var(--color-interactive-element-active);
+  }
 
   position: absolute;
   z-index: var(--z-right-column);
@@ -40,13 +42,15 @@
     overflow: hidden;
     height: calc(100% - var(--column-header-height));
 
-    // The screen an iOS slide covers fades out instead of dimming over black
+    // The screen an iOS slide covers fades out on glass instead of dimming over black
     @media (min-width: 601px) {
       &.Transition-slideLayers,
       &.Transition-slideLayersBackwards {
-        --layer-blackout-opacity: 1;
+        @include mixins.with-glass {
+          --layer-blackout-opacity: 1;
 
-        background: none !important;
+          background: none !important;
+        }
       }
     }
   }

@@ -1,3 +1,5 @@
+@use "../../../styles/mixins";
+
 .EmojiButton {
   cursor: var(--custom-cursor, pointer);
 
@@ -24,6 +26,10 @@
   &.focus,
   &:hover {
     background-color: var(--color-interactive-element-hover);
+
+    @include mixins.without-glass {
+      background-color: var(--color-background-selected);
+    }
   }
 
   & > img {

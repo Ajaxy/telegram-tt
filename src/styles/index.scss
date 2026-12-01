@@ -591,11 +591,18 @@ body:not(.is-ios) {
   --color-topic-red: rgb(251, 111, 95);
   --color-topic-grey: rgb(153, 153, 153);
   --color-chat-username: rgb(233, 238, 244);
-  --color-interactive-element-hover: rgba(var(--color-text-secondary-rgb), 0.08);
   --color-interactive-element-active: rgba(var(--color-text-secondary-rgb), 0.16);
   --color-interactive-element-rest: rgba(var(--color-text-secondary-rgb), 0.12);
   --color-badge-muted: var(--color-gray);
 
   @include mixins.glass-light-dark;
   @include mixins.glass-light-shadows;
+
+  @include mixins.with-glass {
+    --color-interactive-element-hover: rgba(var(--color-text-secondary-rgb), 0.08);
+  }
+
+  @include mixins.without-glass {
+    --color-interactive-element-rest: var(--color-chat-hover);
+  }
 }

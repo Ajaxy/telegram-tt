@@ -16,6 +16,10 @@
 
   &.secondary {
     background-color: transparent;
+
+    @include mixins.without-glass {
+      background-color: var(--color-background-secondary);
+    }
   }
 
   @include mixins.with-vt-type('rightColumn');
@@ -62,6 +66,15 @@
   .tools {
     display: flex;
     margin-left: auto;
+
+    .Button.danger.text {
+      @include mixins.without-glass {
+        --button-background-color: var(--color-background);
+        --button-active-text-color: var(--color-error-foreground);
+        --button-active-background-color: var(--color-error-background);
+        --button-no-ripple-background-color: var(--color-error-shade);
+      }
+    }
   }
 
   .SearchInput {

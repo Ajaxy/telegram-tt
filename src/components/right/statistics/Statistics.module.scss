@@ -6,6 +6,10 @@
   height: 100%;
   padding: 1rem;
 
+  @include mixins.without-glass {
+    background-color: var(--color-background-secondary);
+  }
+
   :global(.lovely-chart--container) {
     font: inherit !important;
     font-size: 13px !important;
@@ -30,7 +34,9 @@
   // The tooltip floats over the chart as glass. Its own fade keeps the blur, and the extra class outweighs the dark
   // theme rule of the chart that drops the shadow.
   :global(.lovely-chart--tooltip .lovely-chart--tooltip-balloon) {
-    @include mixins.glass-fill;
+    @include mixins.with-glass {
+      @include mixins.glass-fill;
+    }
   }
 
   :global(.lovely-chart--container-type-pie) {

@@ -1,4 +1,5 @@
 @use "sass:map";
+@use "../../styles/mixins";
 @use "../../styles/icons";
 
 .Checkbox {
@@ -149,7 +150,9 @@
 
       // An empty box shows the translucent card it lies on
       :where(#LeftColumn, #RightColumn) & {
-        background-color: transparent;
+        @include mixins.with-glass {
+          background-color: transparent;
+        }
       }
     }
 

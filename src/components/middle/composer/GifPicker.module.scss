@@ -48,6 +48,10 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.125rem;
   align-content: start;
+
+  @include mixins.without-glass {
+    background-color: var(--color-background);
+  }
 }
 
 .gifButton {

@@ -143,12 +143,20 @@
     &:not(.disabled):active {
       background-color: rgba(var(--color-text-secondary-rgb), 0.16);
       transition: none !important;
+
+      @include mixins.without-glass {
+        background-color: var(--color-item-active);
+      }
     }
 
     @media (hover: hover) {
       &:hover, &:focus {
         text-decoration: none;
         background-color: var(--color-interactive-element-hover);
+
+        @include mixins.without-glass {
+          background-color: var(--color-chat-hover);
+        }
       }
     }
   }

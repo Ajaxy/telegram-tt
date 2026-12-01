@@ -43,11 +43,13 @@
 
     // A filled `secondary` button would read as an opaque pill inside the glass plate
     &:global(.secondary) {
-      --ripple-color: var(--color-interactive-element-hover);
-      --button-background-color: transparent;
-      --button-active-text-color: var(--color-text);
-      --button-active-background-color: var(--color-interactive-element-hover);
-      --button-no-ripple-background-color: rgba(var(--color-text-secondary-rgb), 0.16);
+      @include mixins.with-glass {
+        --ripple-color: var(--color-interactive-element-hover);
+        --button-background-color: transparent;
+        --button-active-text-color: var(--color-text);
+        --button-active-background-color: var(--color-interactive-element-hover);
+        --button-no-ripple-background-color: rgba(var(--color-text-secondary-rgb), 0.16);
+      }
     }
   }
 

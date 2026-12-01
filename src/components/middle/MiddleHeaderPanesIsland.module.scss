@@ -34,6 +34,10 @@
 
   > [data-is-panel-open] ~ [data-is-panel-open] {
     box-shadow: inset 0 1px color-mix(in srgb, var(--color-text) 8%, transparent);
+
+    @include mixins.without-glass {
+      box-shadow: inset 0 1px var(--color-borders);
+    }
   }
 
   :global(body.no-page-transitions) & {

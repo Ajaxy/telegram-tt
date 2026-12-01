@@ -1,3 +1,5 @@
+@use "../../../../styles/mixins";
+
 .BaseResult {
   padding-bottom: 0.5rem;
 
@@ -29,7 +31,9 @@
   }
 
   &.with-text .thumb {
-    background-color: var(--color-interactive-element-hover);
+    @include mixins.with-glass {
+      background-color: var(--color-interactive-element-hover);
+    }
   }
 
   .content-inner {

@@ -95,6 +95,11 @@
     /* stylelint-disable-next-line plugin/no-low-performance-animation-properties */
     transition: padding 300ms ease;
 
+    @include mixins.without-glass {
+      box-shadow: inset 0 0 0 0 var(--color-background);
+      transition: box-shadow 300ms ease;
+    }
+
     &:nth-child(1) {
       border-top-left-radius: var(--border-radius-island);
 
@@ -110,6 +115,11 @@
     &.active {
       padding: 0.3125rem;
       border: 0.125rem solid var(--color-primary);
+
+      @include mixins.without-glass {
+        padding: 0;
+        box-shadow: inset 0 0 0 0.3125rem var(--color-background);
+      }
     }
 
     // A hack to make a square

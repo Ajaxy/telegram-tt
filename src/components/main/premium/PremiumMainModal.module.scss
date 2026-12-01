@@ -91,6 +91,11 @@
   height: 3.5rem;
   padding: 0.5rem;
 
+  @include mixins.without-glass {
+    border-bottom: 0.0625rem solid var(--color-borders);
+    background: var(--color-background);
+  }
+
   transition: 0.25s ease-out transform;
 }
 
@@ -141,6 +146,11 @@
       var(--_fade-color) 70%,
       transparent 100%
     );
+
+  @include mixins.without-glass {
+    border-top: 0.0625rem solid var(--color-borders);
+    background: var(--color-background);
+  }
 }
 
 .stickerSetText {

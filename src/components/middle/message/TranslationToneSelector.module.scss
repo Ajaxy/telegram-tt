@@ -14,7 +14,7 @@
   padding: 0.1875rem 0;
   border-radius: var(--border-radius-default);
 
-  @include mixins.glass-menu;
+  @include mixins.glass-menu(blur(25px));
 }
 
 .item {
@@ -36,6 +36,10 @@
 
   &:hover {
     background: var(--color-interactive-element-hover);
+
+    @include mixins.without-glass {
+      background: var(--color-background-compact-menu-hover);
+    }
   }
 
   &.selected {

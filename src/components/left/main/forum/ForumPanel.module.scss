@@ -17,12 +17,21 @@
   // A dense glass sheet over the chat list, edged by its rim and shadow
   @include mixins.glass-surface($tint: max(var(--left-column-glass-tint), 90%), $isFillOnHost: true);
 
+  @include mixins.without-glass {
+    border-left: 1px solid var(--color-borders);
+  }
+
   transition: transform var(--layer-transition);
 
   &.rtl {
     right: 4.75rem;
     left: 0;
     transform: translateX(calc(-100% - #{mixins.$glass-shadow-reach}));
+
+    @include mixins.without-glass {
+      border-right: 1px solid var(--color-borders);
+      border-left: none;
+    }
   }
 
   &.no-animation {

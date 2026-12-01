@@ -3,13 +3,22 @@
 .LeftSearch {
   --left-search-inset: 1rem;
   // Results lie on translucent cards, so hover and pressed fills are translucent too
-  --color-chat-hover: var(--color-interactive-element-hover);
-  --color-item-active: var(--color-interactive-element-active);
+  @include mixins.with-glass {
+    --color-chat-hover: var(--color-interactive-element-hover);
+    --color-item-active: var(--color-interactive-element-active);
+  }
 
   overflow: hidden;
   display: flex;
   flex-direction: column;
   height: 100%;
+
+  // The header color fades out under the tabs
+  @include mixins.without-glass {
+    background:
+      linear-gradient(to bottom, var(--color-background), transparent 1.75rem),
+      var(--color-background-secondary);
+  }
 
   & > .Transition {
     overflow: hidden;
@@ -32,6 +41,10 @@
     padding-top: 1rem;
 
     @include mixins.gradient-border-top(1rem);
+  }
+
+  .chat-list {
+    background: transparent;
   }
 
   .search-island {
@@ -279,6 +292,10 @@
     padding-inline: 0.25rem;
 
     -webkit-overflow-scrolling: touch;
+
+    @include mixins.without-glass {
+      background-color: var(--color-background);
+    }
 
     &::after {
       content: "";

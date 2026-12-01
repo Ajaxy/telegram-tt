@@ -1,3 +1,5 @@
+@use "../../styles/mixins";
+
 .folder {
   cursor: var(--custom-cursor, pointer);
 
@@ -82,9 +84,14 @@
 
     background: var(--color-text-secondary);
 
-    // The capsule stays dark in both app themes, so white text needs the darker muted badge gray of the dark theme
-    :global(html.theme-dark) &:not(.badgeActive) {
-      background: var(--color-badge-muted);
+    // The glass capsule stays dark in both app themes, so white text needs the darker muted badge gray of the dark
+    // theme
+    &:not(.badgeActive) {
+      @include mixins.with-glass {
+        :global(html.theme-dark) & {
+          background: var(--color-badge-muted);
+        }
+      }
     }
   }
 

@@ -1,9 +1,13 @@
 @use "../../../styles/mixins";
 
 .Chat {
-  // Rows show the surface they lie on, which is the glass in the left column
+  // On glass, rows show the surface they lie on
   --background-color: transparent;
   --thumbs-background: var(--background-color);
+
+  @include mixins.without-glass {
+    --background-color: var(--color-background);
+  }
 
   --z-forum-indicator: 2;
   --z-badge: 4;
@@ -41,7 +45,7 @@
     transition: transform var(--chat-transform-transition);
   }
 
-  // `--color-chat-hover` is translucent in the left column list, and `--color-item-hover` is its opaque equivalent
+  // `--color-chat-hover` is translucent on the left column glass, and `--color-item-hover` is its opaque equivalent
   &:hover,
   &.ListItem.has-menu-open {
     .avatar-badge {
@@ -107,6 +111,12 @@
 
       body.no-page-transitions & {
         transition: none;
+      }
+    }
+
+    .status {
+      @include mixins.without-glass {
+        background-color: var(--background-color);
       }
     }
 
@@ -179,6 +189,11 @@
     color: var(--color-text-secondary);
 
     @include mixins.glass-fill;
+
+    @include mixins.without-glass {
+      background-color: var(--color-background-compact-menu);
+      backdrop-filter: blur(0.625rem);
+    }
 
     .icon {
       font-size: 0.875rem;

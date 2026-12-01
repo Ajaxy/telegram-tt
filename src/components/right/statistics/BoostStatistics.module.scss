@@ -4,6 +4,10 @@
   overflow-x: hidden;
   overflow-y: scroll;
   padding: 1rem;
+
+  @include mixins.without-glass {
+    background-color: var(--color-background-secondary);
+  }
 }
 
 .noResults {

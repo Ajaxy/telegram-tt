@@ -154,6 +154,13 @@
 
       @include mixins.glass-surface;
 
+      @include mixins.without-glass {
+        &::before {
+          background-color: var(--color-web-app-browser);
+          backdrop-filter: blur(1.5625rem);
+        }
+      }
+
       /* stylelint-disable @stylistic/value-list-comma-newline-after */
       /* stylelint-disable plugin/no-low-performance-animation-properties */
       transition:

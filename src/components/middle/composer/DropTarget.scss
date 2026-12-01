@@ -20,6 +20,10 @@
 
   @include mixins.glass-fill($tint: max(var(--glass-tint), 90%));
 
+  @include mixins.without-glass {
+    color: #a4acb3;
+  }
+
   transition: opacity 0.15s ease;
 
   corner-shape: squircle;

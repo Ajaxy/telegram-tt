@@ -26,8 +26,10 @@
     --offset-x: 0;
     --animation-start-scale: 0.85;
     // Rows lie on the menu glass, so hover and pressed fills are translucent
-    --color-chat-hover: var(--color-interactive-element-hover);
-    --color-item-active: var(--color-interactive-element-active);
+    @include mixins.with-glass {
+      --color-chat-hover: var(--color-interactive-element-hover);
+      --color-item-active: var(--color-interactive-element-active);
+    }
 
     position: absolute;
     z-index: var(--z-menu-bubble);
@@ -98,17 +100,6 @@
       padding-bottom: 0;
     }
 
-    // Touch screens blur menus only with the Glass Effect setting, as the blur is costly on lower-end phones. The
-    // opaque bubble also drops the translucent `--color-background` that the reaction and status pickers redeclare.
-    @media (pointer: coarse) {
-      body.no-glass-effect & {
-        --color-background: inherit;
-
-        background: var(--color-background);
-        backdrop-filter: none;
-      }
-    }
-
     @media (display-mode: picture-in-picture) {
       overflow-y: auto;
       max-height: calc(100dvh - 2rem);
@@ -126,10 +117,28 @@
     line-height: 1.25;
     color: var(--color-text-secondary);
     text-align: center;
+
+    @include mixins.without-glass {
+      background: var(--color-chat-hover);
+    }
   }
 
-  &.compact .bubble {
-    padding: 0.25rem 0;
+  // Without glass only compact menus are translucent, also when nested in other menus
+  &:where(:not(.compact)) > .bubble {
+    @include mixins.without-glass {
+      background: var(--color-background);
+      backdrop-filter: none;
+    }
+  }
+
+  &.compact {
+    .bubble {
+      padding: 0.25rem 0;
+    }
+
+    .footer {
+      background: none;
+    }
   }
 
   .menu-loading-row {

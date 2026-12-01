@@ -44,6 +44,11 @@
   // White text over any content needs denser glass
   @include mixins.glass-fill(var(--color-toast-background), $tint: max(var(--glass-tint), 80%));
 
+  @include mixins.without-glass {
+    background-color: color-mix(in srgb, var(--color-toast-background) 80%, transparent);
+    backdrop-filter: blur(0.5rem);
+  }
+
   corner-shape: squircle;
 
   .text-entity-link,

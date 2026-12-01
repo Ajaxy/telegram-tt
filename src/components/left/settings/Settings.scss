@@ -2,15 +2,19 @@
 
 #Settings {
   // Rows lie on translucent cards, so hover and pressed fills are translucent too
-  --color-chat-hover: var(--color-interactive-element-hover);
-  --color-item-active: var(--color-interactive-element-active);
+  @include mixins.with-glass {
+    --color-chat-hover: var(--color-interactive-element-hover);
+    --color-item-active: var(--color-interactive-element-active);
+  }
 
   height: 100%;
 
   // Chat previews outside the content keep the opaque `--color-item-hover` for their avatar cut-out rings
   .settings-content,
   .settings-picker-islands {
-    --color-item-hover: var(--color-interactive-element-hover);
+    @include mixins.with-glass {
+      --color-item-hover: var(--color-interactive-element-hover);
+    }
   }
 
   .title-with-date {
@@ -111,7 +115,9 @@
 
   // Shows the column glass, also through the gili `Surface` fill
   #Settings & {
-    background-color: transparent;
+    @include mixins.with-glass {
+      background-color: transparent;
+    }
   }
 
   &.password-form .input-group.error label::first-letter {
@@ -333,6 +339,10 @@
 
 .settings-picker-islands {
   padding: 1rem;
+
+  @include mixins.without-glass {
+    background-color: var(--color-background-secondary);
+  }
 }
 
 .settings-input {

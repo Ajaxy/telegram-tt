@@ -124,6 +124,10 @@
 
     @include mixins.glass-fill;
 
+    @include mixins.without-glass {
+      border: 1px solid var(--color-borders);
+    }
+
     & > .emoji {
       width: 1rem !important;
       height: 1rem !important;
@@ -254,7 +258,9 @@
 
   .composer-action-buttons-container {
     // The buttons slide over the glass pill
-    --slide-background-color: transparent;
+    @include mixins.with-glass {
+      --slide-background-color: transparent;
+    }
 
     position: relative;
     width: auto;

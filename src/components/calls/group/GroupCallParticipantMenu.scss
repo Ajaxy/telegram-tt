@@ -8,6 +8,10 @@
   --color-background: #212121DD;
   --color-item-active: #00000066;
 
+  @include mixins.without-glass {
+    --color-background-compact-menu-hover: #00000066;
+  }
+
   position: absolute;
   z-index: var(--z-modal-menu);
 

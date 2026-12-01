@@ -15,6 +15,10 @@
     backdrop-filter: mixins.$glass-filter;
     box-shadow: var(--shadow-glass);
 
+    @include mixins.without-glass {
+      backdrop-filter: blur(25px);
+    }
+
     body.no-menu-blur & {
       background: var(--color-background);
       backdrop-filter: none;
@@ -26,7 +30,7 @@
   }
 
   &__items-wrapper {
-    @include mixins.glass-menu;
+    @include mixins.glass-menu(blur(25px));
   }
 
   // The big tail is the next sibling of the bar, not its child, so the bar is not the backdrop root of the tail's blur
@@ -46,6 +50,11 @@
     border-right: 0;
     border-left: 0;
     border-radius: 0 0 1rem 1rem;
+
+    // Without glass it shows the page as is, as it did inside the bar
+    @include mixins.without-glass {
+      backdrop-filter: none;
+    }
 
     &--isRtl {
       right: auto;

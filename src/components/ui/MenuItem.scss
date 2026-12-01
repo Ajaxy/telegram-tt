@@ -1,3 +1,5 @@
+@use "../../styles/mixins";
+
 .MenuItem {
   --ripple-color: rgba(0, 0, 0, 0.08);
 
@@ -156,6 +158,14 @@
         transform: scale(0.98);
         text-decoration: none;
         background: var(--color-interactive-element-active);
+      }
+
+      @include mixins.without-glass {
+        &:hover,
+        &:focus,
+        &:active {
+          background: var(--color-background-compact-menu-hover);
+        }
       }
     }
   }

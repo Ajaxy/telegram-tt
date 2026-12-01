@@ -2,7 +2,9 @@
 
 .root {
   // Rows lie on the glass sheet, so hover fills are translucent
-  --color-chat-hover: var(--color-interactive-element-hover);
+  @include mixins.with-glass {
+    --color-chat-hover: var(--color-interactive-element-hover);
+  }
 
   position: absolute;
   z-index: var(--z-forum-panel);
@@ -44,6 +46,10 @@
 
 .header {
   flex-shrink: 0;
+
+  @include mixins.without-glass {
+    background-color: var(--color-background-secondary);
+  }
 }
 
 .headerTransition {

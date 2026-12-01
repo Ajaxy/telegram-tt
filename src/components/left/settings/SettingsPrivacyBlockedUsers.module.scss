@@ -1,12 +1,15 @@
+@use "../../../styles/mixins";
+
 .surface {
   overflow: hidden;
   display: flex;
   flex-direction: column;
-
   height: 100%;
 
   // Shows the column glass through the gili `Surface` fill
-  background-color: transparent;
+  @include mixins.with-glass {
+    background-color: transparent;
+  }
 }
 
 .listIsland {

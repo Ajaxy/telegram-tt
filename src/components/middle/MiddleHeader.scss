@@ -141,6 +141,11 @@
 
     margin-left: auto;
 
+    @include mixins.without-glass {
+      border-radius: 2rem;
+      background-color: var(--color-background);
+    }
+
     body.no-page-transitions & {
       &,
       .HeaderActions {
@@ -210,11 +215,20 @@
     // glass shows through instead of an opaque ring
     .saved-dialog-avatar {
       position: absolute;
-      mask-image: radial-gradient(circle at 3.375rem 50%, transparent 1.375rem, #000 calc(1.375rem + 0.5px));
+
+      @include mixins.with-glass {
+        mask-image: radial-gradient(circle at 3.375rem 50%, transparent 1.375rem, #000 calc(1.375rem + 0.5px));
+      }
     }
 
     .overlay-avatar {
       margin-left: 2.125rem;
+
+      .inner {
+        @include mixins.without-glass {
+          outline: 2px solid var(--color-background);
+        }
+      }
     }
 
     .status,

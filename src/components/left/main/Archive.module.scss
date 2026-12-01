@@ -1,5 +1,11 @@
+@use "../../../styles/mixins";
+
 .root {
   --background-color: transparent;
+
+  @include mixins.without-glass {
+    --background-color: var(--color-background);
+  }
 
   transition: transform var(--chat-transform-transition);
 
@@ -86,6 +92,10 @@
 .avatarWrapper {
   z-index: 1;
   flex-shrink: 0;
+
+  @include mixins.without-glass {
+    background-color: var(--background-color);
+  }
 }
 
 .avatar {

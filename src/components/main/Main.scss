@@ -81,7 +81,7 @@ $shown-slide: ":is(.Transition_slide-active, .Transition_slide-to)";
 #LeftColumn {
   --left-column-min-width: 16rem;
   --left-column-max-width: 26.5rem;
-  // Screens are transparent, so the column glass takes the surface color of the shown screen
+  // Screens are transparent on glass, so it takes the surface color of the shown screen
   --left-column-surface-color: var(--color-background);
   // Tint of the column glass, also for the bands and sheets on it that must turn opaque with it
   --left-column-glass-tint: var(--glass-tint);
@@ -108,7 +108,9 @@ $shown-slide: ":is(.Transition_slide-active, .Transition_slide-to)";
   corner-shape: squircle;
 
   &::before {
-    transition: background-color 0.25s ease-in-out;
+    @include mixins.with-glass {
+      transition: background-color 0.25s ease-in-out;
+    }
   }
 
   // Settings and search lay their cards on the secondary surface, which follows the slides being shown, not the ones
@@ -117,34 +119,53 @@ $shown-slide: ":is(.Transition_slide-active, .Transition_slide-to)";
     > #{$shown-slide} > #Settings,
     > #LeftColumn-main#{$shown-slide} > .Transition > #{$shown-slide} > .LeftSearch
   ) {
-    --left-column-surface-color: var(--color-background-secondary);
+    @include mixins.with-glass {
+      --left-column-surface-color: var(--color-background-secondary);
+    }
   }
 
-  // Screens are transparent, so sliding screens, including the nested ones, cover each other with the surface they lie
-  // on once the column turns opaque. Settings keep theirs while they leave. On the glass the slides stay clear.
+  // Screens are transparent on glass, so sliding screens, including the nested ones, cover each other with the surface
+  // they lie on once the column turns opaque. Settings keep theirs while they leave. Over glass the slides stay clear.
   &,
   #NewChat {
-    --slide-background-color: #{mixins.opaque-fill(var(--left-column-surface-color), var(--left-column-glass-tint))};
+    @include mixins.with-glass {
+      --slide-background-color: #{mixins.opaque-fill(var(--left-column-surface-color), var(--left-column-glass-tint))};
+    }
   }
 
   > .Transition_slide:has(> #Settings),
   #Settings {
-    --slide-background-color: #{mixins.opaque-fill(var(--color-background-secondary), var(--left-column-glass-tint))};
+    @include mixins.with-glass {
+      --slide-background-color: #{mixins.opaque-fill(var(--color-background-secondary), var(--left-column-glass-tint))};
+    }
   }
 
-  // The screen an iOS slide covers fades out instead of dimming over black
+  // The screen an iOS slide covers fades out on glass instead of dimming over black
   &,
   #Settings,
   #NewChat {
     @media (min-width: 601px) {
       &.Transition-slideLayers,
       &.Transition-slideLayersBackwards {
-        background: none !important;
+        @include mixins.with-glass {
+          background: none !important;
 
-        > .Transition_slide {
-          --layer-blackout-opacity: 1;
+          > .Transition_slide {
+            --layer-blackout-opacity: 1;
+          }
         }
       }
+    }
+  }
+
+  // Without glass, screens paint their own surfaces and dim over the black of iOS slides, which the column fill would
+  // hide
+  @include mixins.without-glass {
+    --slide-background-color: transparent;
+
+    &.Transition-slideLayers::before,
+    &.Transition-slideLayersBackwards::before {
+      content: none;
     }
   }
 
