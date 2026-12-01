@@ -332,10 +332,12 @@ const VideoPlayer = ({
       }
     };
 
-    document.addEventListener('keydown', handleKeyDown, false);
+    // A fullscreen video has native controls that toggle playback on the same keys,
+    // so the event is handled in the capture phase and never reaches them
+    document.addEventListener('keydown', handleKeyDown, isFullscreen);
 
     return () => {
-      document.removeEventListener('keydown', handleKeyDown, false);
+      document.removeEventListener('keydown', handleKeyDown, isFullscreen);
     };
   }, [togglePlayState, isMediaViewerOpen, isFullscreen, isInPictureInPicture]);
 
