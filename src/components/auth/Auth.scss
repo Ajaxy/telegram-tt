@@ -1,260 +1,475 @@
+@use '../../styles/mixins';
+
 .Auth {
   height: 100%;
 }
 
-.auth-form {
-  width: 100%;
-  max-width: 25.5rem;
-  margin: 0 auto;
-  padding: 6rem 1rem 1rem;
+.neogram-auth,
+.neogram-home {
+  --neogram-bg: #100b1f;
+  --neogram-surface: rgba(31, 23, 49, 0.78);
+  --neogram-text: #f7f2ff;
+  --neogram-muted: #a79ab8;
+  --neogram-accent: #bb8cff;
+  --neogram-border: rgba(212, 180, 255, 0.2);
 
-  text-align: center;
+  position: relative;
+  display: flex;
+  overflow: auto;
+  flex-direction: column;
+  min-height: 100%;
+  padding: calc(1.25rem + env(safe-area-inset-top)) max(1.5rem, env(safe-area-inset-right)) calc(1.25rem + env(safe-area-inset-bottom)) max(1.5rem, env(safe-area-inset-left));
+  color: var(--neogram-text);
+  background:
+    radial-gradient(ellipse at 50% 35%, rgba(116, 62, 190, 0.2), transparent 55%),
+    var(--neogram-bg);
+  transition: background-color 450ms cubic-bezier(0.22, 1, 0.36, 1), color 450ms cubic-bezier(0.22, 1, 0.36, 1);
 
-  #logo,
-  .AvatarEditable label {
-    display: block;
-
-    width: 7.5rem;
-    height: 7.5rem;
-    margin-right: auto;
-    margin-bottom: 1.75rem;
-    margin-left: auto;
-
-    body.is-tauri & {
-      width: 6rem;
-      height: 6rem;
-      margin-bottom: 1.75rem;
-    }
-
-    @media (min-width: 600px) and (min-height: 450px) {
-      width: 10rem;
-      height: 10rem;
-      margin-bottom: 2.5rem;
-    }
+  &[data-neogram-theme='dark'] {
+    --neogram-bg: #151515;
+    --neogram-surface: rgba(38, 38, 38, 0.9);
+    --neogram-text: #f4f4f4;
+    --neogram-muted: #a3a3a3;
+    --neogram-accent: #9f8aff;
+    --neogram-border: rgba(255, 255, 255, 0.12);
   }
 
-  #logo {
-    background: url("../../assets/telegram-logo.svg") center no-repeat;
-    background-size: 100%;
-  }
-
-  h1 {
-    font-size: 1.25rem;
-    line-height: 1;
-
-    @media (min-width: 600px) {
-      font-size: 2rem;
-      line-height: 1.5;
-    }
-  }
-
-  .note {
-    margin-bottom: 2.5rem;
-    font-size: 0.875rem;
-    line-height: 1.35;
-    color: var(--color-text-secondary);
-
-    @media (min-width: 600px) {
-      margin-bottom: 3rem;
-      font-size: 1rem;
-    }
-  }
-
-  body.is-tauri #auth-phone-number-form & {
-    padding-top: 3rem;
-
-    .form {
-      min-height: 0;
-    }
-  }
-
-  @media (min-width: 600px) and (min-height: 450px) {
-    padding: 6.8125rem 1.5rem 1.5rem;
-
-    &.qr {
-      padding-top: 4rem;
-    }
+  &[data-neogram-theme='light'] {
+    --neogram-bg: #f5f5f7;
+    --neogram-surface: rgba(255, 255, 255, 0.84);
+    --neogram-text: #20192a;
+    --neogram-muted: #746b7e;
+    --neogram-accent: #7345c8;
+    --neogram-border: rgba(85, 59, 120, 0.14);
   }
 }
 
-#auth-registration-form,
-#auth-phone-number-form,
-#auth-code-form,
-#auth-password-form,
-#auth-qr-form {
-  overflow-y: auto;
-  height: 100%;
+.neogram-auth {
+  align-items: center;
+  min-height: 100%;
 }
 
-#auth-phone-number-form {
-  .form {
-    min-height: 26.25rem;
-  }
-}
-
-#auth-code-form,
-#auth-password-form {
-  h1 {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-}
-
-.auth-number-edit {
-  cursor: var(--custom-cursor, pointer);
-
+.neogram-topbar,
+.neogram-home-header {
+  z-index: 1;
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  max-width: 62rem;
+  min-height: 3rem;
+  margin: 0 auto;
+}
+
+.neogram-brand {
+  font-size: 1.6rem;
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: -0.12em;
+  color: var(--neogram-text);
+  text-decoration: none;
+
+  span {
+    color: var(--neogram-accent);
+  }
+}
+
+.neogram-theme-trigger {
+  gap: 0.5rem;
+  border: 1px solid var(--neogram-border) !important;
+  color: var(--neogram-text) !important;
+  text-transform: none !important;
+}
+
+.neogram-theme-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--neogram-accent);
+  box-shadow: 0 0 0.75rem var(--neogram-accent);
+}
+
+.neogram-auth-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
   justify-content: center;
+  width: 100%;
+  max-width: 29rem;
+  margin: 0 auto;
+  padding: 2rem 0;
+  animation: neogram-enter 600ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
 
-  width: 2.5rem;
-  height: 2.5rem;
-  padding: 0.5rem;
+.neogram-orb {
+  display: grid;
+  width: 5.25rem;
+  height: 5.25rem;
+  margin-bottom: 1.5rem;
+  place-items: center;
+  border: 1px solid rgba(215, 177, 255, 0.52);
+  border-radius: 1.75rem;
+  color: #fff;
+  background: linear-gradient(145deg, #a963ff, #5830a4 58%, #25153b);
+  box-shadow: 0 0 3rem rgba(151, 89, 255, 0.35), inset 0 1px rgba(255, 255, 255, 0.5);
+  transform: rotate(-8deg);
 
-  font-size: 1.5rem;
-  color: var(--color-text-secondary);
-
-  opacity: 0.75;
-
-  &:hover,
-  &:focus {
-    opacity: 1;
+  span {
+    font-size: 1.3rem;
+    font-weight: var(--font-weight-semibold);
+    letter-spacing: -0.08em;
+    transform: rotate(8deg);
   }
 }
 
-.auth-button {
-  margin-top: 2.5rem;
+.neogram-eyebrow {
+  margin: 0 0 0.75rem;
+  color: var(--neogram-accent);
+  font-size: 0.67rem;
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.19em;
+  text-align: center;
 }
 
-.auth-button + .auth-button {
-  margin-top: 0.5rem;
+.neogram-auth-content h1,
+.neogram-home-content h1 {
+  margin: 0;
+  font-size: clamp(1.65rem, 5vw, 2.2rem);
+  line-height: 1.2;
+  text-align: center;
 }
 
-.auth-button.text + .auth-button.text {
-  margin-top: 0;
+.neogram-subtitle {
+  margin: 0.75rem 0 1.75rem;
+  color: var(--neogram-muted);
+  font-size: 0.95rem;
+  line-height: 1.5;
+  text-align: center;
 }
 
-#auth-qr-form {
-  .qr-outer {
-    position: relative;
-    height: 280px;
+.neogram-form {
+  width: 100%;
+  padding: 1.2rem;
+  border: 1px solid var(--neogram-border);
+  border-radius: 1.5rem;
+  background: var(--neogram-surface);
+  box-shadow: 0 1.5rem 4rem rgba(0, 0, 0, 0.18);
+  backdrop-filter: blur(1rem);
+}
+
+.neogram-series-label {
+  margin: 0 0 0.65rem 0.15rem;
+  color: var(--neogram-muted);
+  font-size: 0.68rem;
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.13em;
+}
+
+.neogram-series-list {
+  display: grid;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.neogram-series {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 3.75rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid transparent;
+  border-radius: 1rem;
+  color: var(--neogram-text);
+  text-align: left;
+  background: rgba(255, 255, 255, 0.045);
+  transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1), border-color 300ms ease, background-color 300ms ease;
+
+  &:hover {
+    transform: translateY(-1px);
   }
 
-  .qr-inner,
-  .qr-loading {
-    position: absolute;
-    top: 0;
-    left: 0;
+  &.is-selected {
+    border-color: color-mix(in srgb, var(--neogram-accent) 65%, transparent);
+    background: color-mix(in srgb, var(--neogram-accent) 13%, transparent);
+  }
+}
 
-    display: flex;
-    justify-content: center;
+.neogram-series-icon {
+  display: grid;
+  width: 2.25rem;
+  height: 2.25rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 0.75rem;
+  background: color-mix(in srgb, var(--neogram-accent) 17%, transparent);
+}
 
+.neogram-series-copy {
+  display: grid;
+  flex: 1;
+  gap: 0.2rem;
+
+  strong {
+    font-size: 0.82rem;
+    font-weight: var(--font-weight-medium);
+  }
+
+  small {
+    color: var(--neogram-muted);
+    font-size: 0.72rem;
+  }
+}
+
+.neogram-series-check {
+  color: var(--neogram-accent);
+}
+
+.neogram-input {
+  --input-group-margin: 0.75rem;
+
+  .form-control {
+    border-color: var(--neogram-border);
+    border-radius: 0.9rem;
+    color: var(--neogram-text);
+    background: rgba(0, 0, 0, 0.12);
+  }
+
+  label {
+    color: var(--neogram-muted);
+    background-color: var(--neogram-bg);
+  }
+}
+
+.neogram-submit {
+  min-height: 3rem;
+  margin-top: 0.65rem;
+  border-radius: 1rem !important;
+  font-weight: var(--font-weight-semibold);
+  box-shadow: 0 0.5rem 1.5rem color-mix(in srgb, var(--neogram-accent) 23%, transparent);
+}
+
+.neogram-legal {
+  margin: 0.9rem 0 0;
+  color: var(--neogram-muted);
+  font-size: 0.68rem;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.neogram-error {
+  margin: 0.5rem 0;
+  color: var(--color-error);
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+
+.neogram-pin-fields {
+  display: flex;
+  justify-content: center;
+  gap: 0.75rem;
+  margin: 0.75rem 0 1.5rem;
+}
+
+.neogram-pin-input {
+  width: 3.5rem;
+  margin: 0 !important;
+
+  .form-control {
     width: 100%;
-    height: 280px;
-  }
-
-  .qr-inner {
-    transition: none !important;
-    &.open {
-      animation: qr-show 400ms ease-in-out forwards;
-    }
-
-    &:not(.shown) {
-      display: none;
-    }
-  }
-
-  .qr-loading {
-    transition: opacity 1ms;
-  }
-
-  .qr-plane {
-    position: absolute;
-    z-index: 1;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-
-    border-radius: 50%;
-
-    background-color: var(--color-telegram-blue);
-  }
-
-  .qr-container {
-    overflow: hidden;
+    height: 4rem;
+    padding: 0;
+    border: 1px solid var(--neogram-border);
     border-radius: 1.5rem;
-    background-color: white;
-  }
+    color: var(--neogram-text);
+    font-size: 1.5rem;
+    text-align: center;
+    background: rgba(0, 0, 0, 0.12);
+    transition: border-color 250ms ease, transform 350ms cubic-bezier(0.22, 1, 0.36, 1);
 
-  h1 {
-    margin: 1.5rem 0 1rem 0;
-    font-size: 1.25rem;
-  }
-
-  ol {
-    counter-reset: item;
-    padding: 0 1.75rem;
-    list-style: none;
-
-    li {
-      counter-increment: item;
-      display: flex;
-      margin: 0.75rem 0;
-      text-align: left;
-
-      &::before {
-        content: counter(item);
-
-        display: flex;
-        align-items: center;
-        justify-content: center;
-
-        min-width: 1.375rem;
-        height: 1.375rem;
-        margin: 0.0625rem 0.75rem 0 0;
-        padding: 0;
-        border-radius: 50%;
-
-        font-size: 0.875rem;
-        color: white;
-
-        background: var(--color-primary);
-      }
+    &:focus {
+      border-color: var(--neogram-accent);
+      transform: translateY(-2px);
     }
   }
 }
 
-#sign-in-password {
-  word-break: normal !important;
+.neogram-back {
+  display: block;
+  margin: 0.55rem auto 0;
+  color: var(--neogram-muted) !important;
+  text-transform: none !important;
 }
 
-.test-server-badge {
+.neogram-footer {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  max-width: 62rem;
+  margin: 0 auto;
+  color: var(--neogram-muted);
+  font-size: 0.65rem;
+  letter-spacing: 0.1em;
+}
+
+.neogram-loading {
+  display: grid;
+  min-height: 100%;
+  place-items: center;
+}
+
+.neogram-home {
+  min-height: 100%;
+}
+
+.neogram-home-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.neogram-home-content {
+  width: 100%;
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: 5rem 0 7rem;
+  animation: neogram-enter 500ms cubic-bezier(0.22, 1, 0.36, 1) both;
+
+  .neogram-eyebrow,
+  h1,
+  > .neogram-subtitle {
+    text-align: left;
+  }
+}
+
+.neogram-economy {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin-top: 2rem;
+}
+
+.neogram-economy-card {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-height: 7rem;
+  padding: 1.25rem;
+  border: 1px solid var(--neogram-border);
+  border-radius: 1.25rem;
+  background: var(--neogram-surface);
+  animation: neogram-enter 500ms cubic-bezier(0.22, 1, 0.36, 1) both;
+
+  > div {
+    display: grid;
+    gap: 0.2rem;
+  }
+
+  strong {
+    font-size: 1.4rem;
+  }
+
+  small,
+  .neogram-economy-title {
+    color: var(--neogram-muted);
+    font-size: 0.78rem;
+  }
+}
+
+.neogram-economy-icon {
+  display: grid;
+  width: 2.8rem;
+  height: 2.8rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 1rem;
+  color: var(--neogram-accent);
+  font-size: 1.35rem;
+  background: color-mix(in srgb, var(--neogram-accent) 14%, transparent);
+}
+
+.neogram-coming-soon {
+  margin-top: 1.5rem;
+  color: var(--neogram-muted);
+}
+
+.neogram-bottom-nav {
   position: fixed;
-  right: 0.5rem;
-  bottom: 0.5rem;
+  z-index: 10;
+  right: max(1rem, env(safe-area-inset-right));
+  bottom: calc(0.75rem + env(safe-area-inset-bottom));
+  left: max(1rem, env(safe-area-inset-left));
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  width: min(100% - 2rem, 40rem);
+  margin: 0 auto;
+  padding: 0.45rem;
+  border: 1px solid var(--neogram-border);
+  border-radius: 1.35rem;
+  background: var(--neogram-surface);
+  box-shadow: 0 1rem 2rem rgba(0, 0, 0, 0.22);
+  backdrop-filter: blur(1.25rem);
 }
 
-.auth-close {
-  position: absolute;
-  top: 1rem;
-  left: 1rem;
+.neogram-nav-item {
+  display: flex !important;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+  min-width: 0;
+  min-height: 3.25rem;
+  padding: 0.25rem !important;
+  border-radius: 0.9rem !important;
+  color: var(--neogram-muted) !important;
+  font-size: 0.62rem !important;
+  text-transform: none !important;
+  transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1), color 250ms ease, background-color 250ms ease;
 
-  body.is-tauri & {
-    left: var(--window-controls-width);
+  &.is-active {
+    transform: translateY(-2px);
+    color: var(--neogram-accent) !important;
+    background: color-mix(in srgb, var(--neogram-accent) 13%, transparent) !important;
   }
 }
 
-@keyframes qr-show {
-  0% {
-    transform: scale(0.7);
-    opacity: 0;
+.neogram-nav-icon {
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+@keyframes neogram-enter {
+  from { transform: translateY(0.65rem) scale(0.99); opacity: 0; }
+  to { transform: translateY(0) scale(1); opacity: 1; }
+}
+
+@media (max-width: 600px) {
+  .neogram-auth,
+  .neogram-home {
+    padding-right: max(1rem, env(safe-area-inset-right));
+    padding-left: max(1rem, env(safe-area-inset-left));
   }
-  50% {
-    transform: scale(1.1);
-    opacity: 1;
+
+  .neogram-economy {
+    grid-template-columns: 1fr;
   }
-  100% {
-    transform: scale(1);
+
+  .neogram-home-content {
+    padding-top: 3rem;
+  }
+
+  .neogram-bottom-nav {
+    right: max(0.5rem, env(safe-area-inset-right));
+    left: max(0.5rem, env(safe-area-inset-left));
+    width: calc(100% - 1rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .neogram-auth-content,
+  .neogram-home-content,
+  .neogram-economy-card {
+    animation-duration: 1ms;
   }
 }

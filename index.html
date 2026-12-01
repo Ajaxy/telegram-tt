@@ -1,58 +1,48 @@
 <!DOCTYPE html>
-<html lang="en" translate="no" class="notranslate initial">
+<html lang="en" translate="no" class="notranslate initial" data-neogram-theme="neon">
 
 <head>
   <meta charset="UTF-8">
-
-  <title>
-    %TG_APP_TITLE%
-  </title>
-
-  <meta name="description"
-    content="Telegram is a cloud-based mobile and desktop messaging app with a focus on security and speed.">
-  <meta name="viewport"
-        content="width=device-width, initial-scale=1, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>%TG_APP_TITLE%</title>
+  <meta name="description" content="NeoGram — общение и цифровая экономика нового поколения.">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="application-name" content="%TG_APP_TITLE%">
-  <meta name="theme-color" content="#ffffff">
+  <meta name="theme-color" content="#100b1f">
   <meta name="google" content="notranslate">
-
   <meta http-equiv="Content-Security-Policy" content="%TG_CSP%">
-
-  <!-- Open Graph / Facebook -->
-  <meta property="og:type" content="website">
-  <meta property="og:url" content="%TG_PUBLIC_URL%">
-  <meta property="og:title" content="%TG_APP_TITLE%">
-  <meta property="og:description"
-        content="Telegram is a cloud-based mobile and desktop messaging app with a focus on security and speed.">
-  <meta property="og:image" content="%TG_SOCIAL_IMAGE_URL%">
-
-  <!-- Twitter -->
-  <meta property="twitter:card" content="summary">
-  <meta property="twitter:url" content="%TG_PUBLIC_URL%">
-  <meta property="twitter:title" content="%TG_APP_TITLE%">
-  <meta property="twitter:description"
-    content="Telegram is a cloud-based mobile and desktop messaging app with a focus on security and speed.">
-  <meta property="twitter:image" content="%TG_SOCIAL_IMAGE_URL%">
-
+  <script>
+    (function () {
+      var theme = 'neon';
+      try {
+        var savedTheme = localStorage.getItem('neogram.theme');
+        if (savedTheme === 'neon' || savedTheme === 'dark' || savedTheme === 'light') theme = savedTheme;
+      } catch (e) {
+        // Storage can be unavailable in private browsing contexts.
+      }
+      document.documentElement.dataset.neogramTheme = theme;
+      document.documentElement.style.colorScheme = theme === 'light' ? 'light' : 'dark';
+      var colors = { neon: '#100b1f', dark: '#151515', light: '#f5f5f7' };
+      document.documentElement.style.backgroundColor = colors[theme];
+      var meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.content = colors[theme];
+    }());
+  </script>
   <link rel="canonical" href="%TG_PUBLIC_URL%">
   <link rel="apple-touch-icon" sizes="180x180" href="./%TG_APPLE_ICON%.png">
   <link rel="icon" href="./favicon.ico" sizes="32x32">
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="manifest" id="the-manifest-placeholder" href="./site.webmanifest" vite-ignore>
-
-  <!-- Navigation opt-in must apply before parser-blocking scripts allow the first render -->
   <link rel="stylesheet" href="./view-transitions.css">
-  <!-- The last main wallpaper, served by the service worker, so the first paint already has it -->
   <link rel="stylesheet" href="./wallpaper-snapshot.css">
-  <!-- The last islands layout, served the same way, for the elements at the start of `body` -->
   <link rel="stylesheet" href="./skeleton-snapshot.css">
   <script vite-ignore src="./redirect.js"></script>
   <script vite-ignore src="./initialChat.js"></script>
   <style>
     @layer reset, variables, ui, components;
-    @layer ui {
-      @layer tablist, spinner, button, input, layout;
-    }
+    @layer ui { @layer tablist, spinner, button, input, layout; }
+    html, body { min-height: 100%; background: #100b1f; }
+    html[data-neogram-theme="dark"], html[data-neogram-theme="dark"] body { background: #151515; }
+    html[data-neogram-theme="light"], html[data-neogram-theme="light"] body { background: #f5f5f7; }
   </style>
 </head>
 
@@ -62,8 +52,8 @@
   <div class="initial-right-column" aria-hidden="true"></div>
   <noscript>
     <video src="./nojs.mp4" class="nojs-video" muted loop autoplay playsinline disablePictureInPicture></video>
-    <h1>Telegram Web</h1>
-    <p>Please, enable JavaScript to open the app.</p>
+    <h1>NeoGram</h1>
+    <p>Пожалуйста, включите JavaScript.</p>
   </noscript>
   <div id="portals"></div>
   <script vite-ignore src="./compatTest.js"></script>
