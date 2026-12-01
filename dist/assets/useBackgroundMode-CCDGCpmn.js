@@ -1,2 +1,0 @@
-import{U as e,w as t,x as n}from"./teact-DjD5_gJa.js";function r(e){let n=t(e);return n.current=e,n}function i(e){let n=r(e),i=t();return i.current??=((...e)=>n.current?.(...e)),i.current}var[a,o]=e(!document.hasFocus()),s=a;function c(){o(!0)}function l(){o(!1)}window.addEventListener(`blur`,c),window.addEventListener(`focus`,l);function u(e,t,r=!1){let a=i(e),o=i(t);n(()=>{if(!r)return s()&&a(),s.subscribe(()=>{s()?a():o()})},[r,a,o])}function d(){return s()}export{r as a,i,d as n,u as r,s as t};
-//# sourceMappingURL=useBackgroundMode-CCDGCpmn.js.map

@@ -1,0 +1,2 @@
+import{Eg as e}from"./animatedAssets-BRpbufWo.js";import{n as t,t as n}from"./useModuleLoader-UiQd1QW9.js";var r=r=>{let i=n(t.Extra,`MediaEditor`,!r.isOpen);return i?e(i,{...r}):void 0};export{r as t};
+//# sourceMappingURL=MediaEditor.async-CvufDeqI.js.map

@@ -1,0 +1,2 @@
+import{vr as e,x as t}from"./teact-_7FFU68I.js";import{i as n}from"./useBackgroundMode-BYIjdBxG.js";var r=e(),i=e(),a=0,o=(e,o,s=!1)=>{let c=n(e),l=n(o);t(()=>{if(!s)return a&&c(),r.addCallback(c),i.addCallback(l),()=>{i.removeCallback(l),r.removeCallback(c)}},[s,c,l])};function s(){return a>0}function c(){a++,a===1&&r.runCallbacks();let e=!1;function t(){e||(e=!0,a--,a||i.runCallbacks())}return t}export{s as n,o as r,c as t};
+//# sourceMappingURL=usePriorityPlaybackCheck-C-NQtNRx.js.map
