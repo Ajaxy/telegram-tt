@@ -34,3 +34,7 @@ See the existing detailed theme variable reference in Git history or repository 
 ## NeoGram chat surface
 
 The Screen 2 chat list, story ribbon, message bubbles and transaction cards use the existing `--neogram-*` shell palette and do not introduce additional custom properties. Their styles live in `src/components/auth/NeoGramChats.module.scss`; selected rows, story rings and outgoing bubbles derive colors from `--neogram-accent`, while surfaces inherit the current shell theme.
+
+## NeoGram profile and appearance builder
+
+Screen 3 uses the same inherited shell variables without adding custom properties. Profile layouts, four display modes, dual level meters, themed profile banners, payment dialog and the appearance constructor are scoped to `NeoGramProfile.module.scss`. Nature-set particle animations are mounted only with the profile view and paused when the document is hidden; reduced-motion preferences disable the effects. `--neogram-accent`, `--neogram-bg`, `--neogram-surface`, `--neogram-text`, `--neogram-muted`, and `--neogram-border` remain inherited aliases from the active shell theme.
