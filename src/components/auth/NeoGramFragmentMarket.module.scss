@@ -1,0 +1,378 @@
+@use '../../styles/mixins';
+
+.screen {
+  display: flex;
+  width: 100%;
+  max-width: 62rem;
+  flex: 1;
+  flex-direction: column;
+  gap: 1.25rem;
+  margin: 0 auto;
+  padding: 1rem 0 6rem;
+  color: var(--neogram-text);
+  animation: market-enter 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.header,
+.sectionHeading,
+.passportHeader,
+.cardFooter,
+.giftMeta,
+.drawBanner,
+.balance {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.header,
+.sectionHeading,
+.passportHeader,
+.cardFooter {
+  justify-content: space-between;
+}
+
+.header h1,
+.sectionHeading h2,
+.passportHeader h2 {
+  margin: 0;
+}
+
+.header h1 {
+  font-size: clamp(1.45rem, 3.5vw, 2rem);
+}
+
+.header p:not(.neogram-eyebrow) {
+  margin: 0.4rem 0 0;
+  color: var(--neogram-muted);
+  font-size: 0.78rem;
+}
+
+.balance {
+  flex: 0 0 auto;
+  gap: 0.4rem;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid var(--neogram-border);
+  border-radius: 1rem;
+  background: var(--neogram-surface);
+}
+
+.balance > span,
+.balance strong,
+.marketBadge {
+  color: var(--neogram-accent);
+}
+
+.balance strong {
+  font-size: 1rem;
+}
+
+.balance small {
+  color: var(--neogram-muted);
+  font-size: 0.62rem;
+}
+
+.collectionSection,
+.marketSection {
+  display: grid;
+  gap: 0.8rem;
+}
+
+.sectionHeading h2 {
+  font-size: 1rem;
+}
+
+.eyebrow {
+  margin: 0 0 0.3rem;
+  color: var(--neogram-accent);
+  font-size: 0.58rem;
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.15em;
+}
+
+.count,
+.marketBadge {
+  padding: 0.35rem 0.55rem;
+  border: 1px solid var(--neogram-border);
+  border-radius: 999px;
+  font-size: 0.63rem;
+  white-space: nowrap;
+}
+
+.giftGrid,
+.itemGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.giftCard {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  padding: 0;
+  border: 1px solid var(--neogram-border);
+  border-radius: 1.1rem;
+  color: var(--neogram-text);
+  text-align: left;
+  background: var(--neogram-surface);
+  cursor: pointer;
+  transition: transform 450ms cubic-bezier(0.22, 1, 0.36, 1), border-color 300ms ease, box-shadow 350ms ease;
+}
+
+.giftCard:hover {
+  transform: translateY(-0.2rem) rotateX(2deg);
+  box-shadow: 0 0.8rem 2rem rgba(0, 0, 0, 0.18);
+}
+
+.giftMeta {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 0.65rem 0.75rem;
+}
+
+.giftMeta strong {
+  overflow: hidden;
+  width: 100%;
+  font-size: 0.74rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.giftMeta small,
+.serial {
+  color: var(--neogram-muted);
+  font-size: 0.62rem;
+}
+
+.artwork {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  min-height: 7rem;
+  place-items: center;
+  border-radius: inherit;
+  perspective: 50rem;
+  background: radial-gradient(circle at 50% 35%, rgba(255,255,255,.13), transparent 55%), linear-gradient(145deg, rgba(187,140,255,.2), rgba(31,23,49,.55));
+  transform-style: preserve-3d;
+  transition: transform 560ms cubic-bezier(0.22, 1, 0.36, 1), filter 450ms ease;
+}
+
+.giftCard:hover .giftArtwork,
+.marketCard:hover .cardArtwork {
+  transform: rotateY(12deg) rotateX(7deg) scale(1.035);
+  filter: saturate(1.16);
+}
+
+.artwork img {
+  width: 100%;
+  height: 100%;
+  min-height: inherit;
+  object-fit: cover;
+}
+
+.artHalo {
+  position: absolute;
+  z-index: -1;
+  width: 5rem;
+  height: 5rem;
+  border: 1px solid rgba(255,255,255,.34);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,255,255,.26), transparent 70%);
+  box-shadow: 0 0 2.4rem var(--rarity-glow, rgba(187,140,255,.5));
+  transform: translateZ(1.2rem);
+}
+
+.artSymbol {
+  color: #fff;
+  font-size: 2.7rem;
+  text-shadow: 0 0 1.2rem var(--rarity-glow, rgba(187,140,255,.7));
+  transform: translateZ(2.4rem);
+}
+
+.artSerial {
+  position: absolute;
+  right: 0.55rem;
+  bottom: 0.45rem;
+  left: 0.55rem;
+  overflow: hidden;
+  color: rgba(255,255,255,.82);
+  font-size: 0.58rem;
+  text-align: center;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 5px rgba(0,0,0,.4);
+  white-space: nowrap;
+  transform: translateZ(1.4rem);
+}
+
+.artwork.art-common { --rarity-glow: rgba(174,184,199,.5); background-color: #566273; }
+.artwork.art-rare { --rarity-glow: rgba(81,194,255,.72); background-image: linear-gradient(145deg, rgba(31,145,217,.32), rgba(31,23,49,.62)); }
+.artwork.art-epic { --rarity-glow: rgba(188,109,255,.78); background-image: linear-gradient(145deg, rgba(149,79,220,.42), rgba(31,23,49,.62)); }
+.artwork.art-legendary { --rarity-glow: rgba(255,205,111,.85); background-image: linear-gradient(145deg, rgba(230,150,62,.42), rgba(93,49,117,.7)); }
+
+.gift-common { border-color: rgba(174,184,199,.35); }
+.gift-rare { border-color: rgba(81,194,255,.42); }
+.gift-epic { border-color: rgba(188,109,255,.46); }
+.gift-legendary { border-color: rgba(255,205,111,.48); }
+
+.rarityBadge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.25rem;
+  padding: 0.15rem 0.42rem;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 0.55rem;
+  white-space: nowrap;
+}
+
+.rarity-common { color: #bbc5d2; }
+.rarity-rare { color: #69d3ff; }
+.rarity-epic { color: #d29aff; }
+.rarity-legendary { color: #ffd078; }
+
+.animatedRarity {
+  background-image: linear-gradient(100deg, currentColor 15%, #fff 45%, currentColor 75%);
+  background-size: 220% 100%;
+  background-clip: text;
+  color: transparent;
+  animation: rarity-shimmer 4.2s linear infinite;
+}
+
+.tabs {
+  position: relative;
+  display: flex;
+  overflow-x: auto;
+  gap: 0.4rem;
+  padding: 0.45rem;
+  border: 1px solid var(--neogram-border);
+  border-radius: 1.1rem;
+  background: var(--neogram-surface);
+  scrollbar-width: none;
+}
+
+.tab {
+  flex: 0 0 auto;
+  gap: 0.4rem;
+  border-radius: 0.8rem !important;
+  font-size: 0.68rem !important;
+  text-transform: none !important;
+  transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1), background-color 240ms ease, color 240ms ease;
+}
+
+.tab:active { transform: scale(0.96); }
+.activeTab { box-shadow: 0 0.25rem 1rem color-mix(in srgb, var(--neogram-accent) 24%, transparent); }
+.tabContent { min-height: 12rem; }
+.panel { display: grid; gap: 0.85rem; }
+
+.drawBanner {
+  justify-content: space-between;
+  padding: 0.85rem;
+  border: 1px solid color-mix(in srgb, var(--neogram-accent) 40%, var(--neogram-border));
+  border-radius: 1rem;
+  background: linear-gradient(115deg, color-mix(in srgb, var(--neogram-accent) 17%, var(--neogram-surface)), var(--neogram-surface));
+}
+
+.drawBanner > div { display: grid; gap: 0.25rem; }
+.drawBanner strong { font-size: 0.75rem; }
+.drawBanner small,.accessNote { color: var(--neogram-muted); font-size: 0.62rem; line-height: 1.45; }
+.accessNote { margin: 0; }
+
+.marketCard {
+  overflow: hidden;
+  min-width: 0;
+  border: 1px solid var(--neogram-border);
+  border-radius: 1rem;
+  background: var(--neogram-surface);
+  animation: market-card-enter 440ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.cardInspect {
+  display: grid;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  text-align: left;
+  background: transparent;
+  cursor: pointer;
+}
+
+.cardArtwork { min-height: 8rem; border-radius: 0; }
+.cardDetails { display: grid; gap: 0.2rem; padding: 0.65rem 0.7rem 0.35rem; }
+.cardDetails strong { overflow: hidden; font-size: 0.72rem; text-overflow: ellipsis; white-space: nowrap; }
+.cardDetails small { overflow: hidden; color: var(--neogram-muted); font-size: 0.6rem; text-overflow: ellipsis; white-space: nowrap; }
+.cardInspect > .rarityBadge { justify-self: start; margin: 0 0.7rem 0.35rem; }
+.serial { padding: 0 0.7rem 0.35rem; }
+.cardFooter { padding: 0.5rem 0.65rem; border-top: 1px solid var(--neogram-border); }
+.cardFooter > span { color: var(--neogram-accent); font-size: 0.62rem; }
+.empty { padding: 1.5rem; border: 1px dashed var(--neogram-border); border-radius: 1rem; color: var(--neogram-muted); font-size: 0.74rem; text-align: center; }
+.loading { display: grid; min-height: 12rem; place-items: center; }
+.error,.success { margin: 0; padding: 0.65rem 0.8rem; border-radius: 0.75rem; font-size: 0.72rem; }
+.error { color: var(--color-error); background: color-mix(in srgb, var(--color-error) 10%, transparent); }
+.success { color: #7de2a9; background: color-mix(in srgb, #7de2a9 9%, transparent); }
+
+.overlay {
+  position: fixed;
+  z-index: 40;
+  inset: 0;
+  display: grid;
+  overflow: auto;
+  place-items: center;
+  padding: max(1rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom));
+  background: rgba(8, 5, 15, 0.72);
+  backdrop-filter: blur(0.85rem);
+}
+
+.passport {
+  display: flex;
+  overflow: auto;
+  width: min(100%, 30rem);
+  max-height: min(88vh, 48rem);
+  flex-direction: column;
+  gap: 0.85rem;
+  padding: 1rem;
+  border: 1px solid var(--neogram-border);
+  border-radius: 1.35rem;
+  color: var(--neogram-text);
+  background: var(--neogram-bg);
+  box-shadow: 0 1.5rem 5rem rgba(0,0,0,.35);
+  animation: passport-in 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.passportHeader h2 { font-size: 1.1rem; }
+.passportArtwork { min-height: 12rem; border: 1px solid var(--neogram-border); }
+.passportDetails { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.55rem; }
+.passportDetails > div { display: grid; gap: 0.2rem; min-width: 0; padding: 0.6rem; border: 1px solid var(--neogram-border); border-radius: 0.75rem; background: var(--neogram-surface); }
+.passportDetails small { color: var(--neogram-muted); font-size: 0.58rem; }
+.passportDetails strong { overflow-wrap: anywhere; font-size: 0.7rem; }
+.passportDetails > p { grid-column: 1 / -1; margin: 0.2rem 0 0; color: var(--neogram-muted); font-size: 0.65rem; line-height: 1.5; }
+.passportDetails > .rarityBadge { grid-column: 1 / -1; justify-self: start; }
+.dnaValue { font-family: var(--font-family-monospace, monospace); }
+.listingForm { display: flex; align-items: center; gap: 0.75rem; padding-top: 0.5rem; border-top: 1px solid var(--neogram-border); }
+.listingForm > :first-child { min-width: 0; flex: 1; margin: 0; }
+
+@keyframes market-enter { from { opacity: 0; transform: translateY(.5rem); } to { opacity: 1; transform: translateY(0); } }
+@keyframes market-card-enter { from { opacity: 0; transform: translateY(.5rem) scale(.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes passport-in { from { opacity: 0; transform: translateY(1.1rem) scale(.96) rotateX(5deg); } to { opacity: 1; transform: translateY(0) scale(1) rotateX(0); } }
+@keyframes rarity-shimmer { to { background-position: -220% 0; } }
+
+@media (max-width: 650px) {
+  .screen { padding-top: 0.5rem; }
+  .header { align-items: flex-start; }
+  .balance { gap: 0.25rem; padding: 0.55rem; }
+  .giftGrid,.itemGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.55rem; }
+  .giftMeta { gap: 0.35rem; padding: 0.55rem; }
+  .drawBanner { align-items: flex-start; flex-direction: column; }
+  .drawBanner > button { align-self: stretch; }
+  .passportDetails { gap: 0.4rem; }
+  .listingForm { align-items: stretch; flex-direction: column; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .screen,.marketCard,.passport,.animatedRarity { animation-duration: 1ms !important; }
+  .giftCard,.artwork,.tab { transition-duration: 1ms !important; }
+}
