@@ -30,3 +30,7 @@ The remaining reference below documents Telegram theme colors and message-list t
 ## Global variables
 
 See the existing detailed theme variable reference in Git history or repository design docs; NeoGram's added theme variables are fully enumerated above.
+
+## NeoGram chat surface
+
+The Screen 2 chat list, story ribbon, message bubbles and transaction cards use the existing `--neogram-*` shell palette and do not introduce additional custom properties. Their styles live in `src/components/auth/NeoGramChats.module.scss`; selected rows, story rings and outgoing bubbles derive colors from `--neogram-accent`, while surfaces inherit the current shell theme.

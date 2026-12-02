@@ -12,8 +12,8 @@ import DropdownMenu from '../ui/DropdownMenu';
 import InputText from '../ui/InputText';
 import Loading from '../ui/Loading';
 import MenuItem from '../ui/MenuItem';
-import Transition from '../ui/Transition';
 
+import NeoGramChats from './NeoGramChats';
 import './Auth.scss';
 
 type NumberSeries = {
@@ -32,7 +32,7 @@ type ScreenProps = {
 const NUMBER_SERIES: NumberSeries[] = [
   { id: '888', prefix: '+888', icon: '💎', title: 'Коллекционные', pattern: '8888 8888', digits: 8 },
   { id: '777', prefix: '+777', icon: '✨', title: 'Золотые', pattern: '7 777', digits: 4 },
-  { id: '666', prefix: '+666', icon: '🔥', title: 'Л��гендарные', pattern: '6 666', digits: 4 },
+  { id: '666', prefix: '+666', icon: '🔥', title: 'Легендарные', pattern: '6 666', digits: 4 },
 ];
 
 const NAV_ITEMS = [
@@ -66,9 +66,7 @@ function NeoGramAuth({ onSession }: ScreenProps) {
   const [error, setError] = useState('');
   const pinRefs = useRef<Array<HTMLInputElement | undefined>>([]);
 
-  useEffect(() => {
-    applyTheme(theme);
-  }, [theme]);
+  useEffect(() => { applyTheme(theme); }, [theme]);
 
   useEffect(() => {
     let isCancelled = false;
@@ -89,9 +87,7 @@ function NeoGramAuth({ onSession }: ScreenProps) {
     }).finally(() => {
       if (!isCancelled) setIsCheckingSession(false);
     });
-    return () => {
-      isCancelled = true;
-    };
+    return () => { isCancelled = true; };
   }, [onSession]);
 
   async function handleRequestPin(event: React.FormEvent<HTMLFormElement>) {
@@ -144,9 +140,7 @@ function NeoGramAuth({ onSession }: ScreenProps) {
   }
 
   function handlePinKeyDown(index: number, event: React.KeyboardEvent<HTMLInputElement>) {
-    if (event.key === 'Backspace' && !pin[index] && index > 0) {
-      pinRefs.current[index - 1]?.focus();
-    }
+    if (event.key === 'Backspace' && !pin[index] && index > 0) pinRefs.current[index - 1]?.focus();
   }
 
   function handleSignOut() {
@@ -159,9 +153,7 @@ function NeoGramAuth({ onSession }: ScreenProps) {
     onSession?.(undefined);
   }
 
-  if (isCheckingSession) {
-    return <div className="neogram-loading"><Loading /></div>;
-  }
+  if (isCheckingSession) return <div className="neogram-loading"><Loading /></div>;
 
   if (session) {
     return <NeoGramHome session={session} theme={theme} onThemeChange={setTheme} onSignOut={handleSignOut} />;
@@ -185,61 +177,28 @@ function NeoGramAuth({ onSession }: ScreenProps) {
             <div className="neogram-series-label">СЕРИЯ НОМЕРА</div>
             <div className="neogram-series-list">
               {NUMBER_SERIES.map((option) => (
-                <button
-                  key={option.id}
-                  type="button"
-                  className={`neogram-series${series.id === option.id ? ' is-selected' : ''}`}
-                  onClick={() => { setSeries(option); setPhone(''); }}
-                  aria-pressed={series.id === option.id}
-                >
+                <button key={option.id} type="button" className={`neogram-series${series.id === option.id ? ' is-selected' : ''}`} onClick={() => { setSeries(option); setPhone(''); }} aria-pressed={series.id === option.id}>
                   <span className="neogram-series-icon">{option.icon}</span>
                   <span className="neogram-series-copy"><strong>{option.prefix} · {option.title}</strong><small>{option.prefix} {option.pattern}</small></span>
                   <span className="neogram-series-check" aria-hidden="true">{series.id === option.id ? '✓' : ''}</span>
                 </button>
               ))}
             </div>
-            <InputText
-              id="neogram-phone"
-              className="neogram-input"
-              label="Номер телефона"
-              value={phone}
-              placeholder={`${series.prefix} ${series.pattern}`}
-              inputMode="tel"
-              autoComplete="tel-national"
-              onChange={(event) => setPhone(formatLocalNumber(event.target.value, series))}
-            />
+            <InputText id="neogram-phone" className="neogram-input" label="Номер телефона" value={phone} placeholder={`${series.prefix} ${series.pattern}`} inputMode="tel" autoComplete="tel-national" onChange={(event) => setPhone(formatLocalNumber(event.target.value, series))} />
             {error && <p className="neogram-error" role="alert">{error}</p>}
-            <Button className="neogram-submit" type="submit" fluid ripple isLoading={isLoading} disabled={phone.replace(/\D/g, '').length !== series.digits}>
-              Получить PIN
-            </Button>
+            <Button className="neogram-submit" type="submit" fluid ripple isLoading={isLoading} disabled={phone.replace(/\D/g, '').length !== series.digits}>Получить PIN</Button>
             <p className="neogram-legal">Продолжая, вы соглашаетесь с условиями использования NeoGram.</p>
           </form>
         ) : (
           <div className="neogram-form neogram-pin-form">
             <div className="neogram-pin-fields" role="group" aria-label="Четырёхзначный PIN-код">
               {pin.map((digit, index) => (
-                <InputText
-                  key={index}
-                  ref={(element) => { pinRefs.current[index] = element; }}
-                  id={`neogram-pin-${index}`}
-                  className="neogram-pin-input"
-                  value={digit}
-                  maxLength={4}
-                  inputMode="numeric"
-                  autoComplete={index === 0 ? 'one-time-code' : 'off'}
-                  aria-label={`Цифра ${index + 1}`}
-                  onChange={(event) => handlePinChange(index, event.target.value)}
-                  onKeyDown={(event) => handlePinKeyDown(index, event)}
-                />
+                <InputText key={index} ref={(element) => { pinRefs.current[index] = element; }} id={`neogram-pin-${index}`} className="neogram-pin-input" value={digit} maxLength={4} inputMode="numeric" autoComplete={index === 0 ? 'one-time-code' : 'off'} aria-label={`Цифра ${index + 1}`} onChange={(event) => handlePinChange(index, event.target.value)} onKeyDown={(event) => handlePinKeyDown(index, event)} />
               ))}
             </div>
             {error && <p className="neogram-error" role="alert">{error}</p>}
-            <Button className="neogram-submit" fluid ripple isLoading={isLoading} disabled={pin.join('').length !== 4} onClick={handleVerifyPin}>
-              Продолжить
-            </Button>
-            <Button className="neogram-back" isText onClick={() => { setStep('phone'); setError(''); }}>
-              Изменить номер
-            </Button>
+            <Button className="neogram-submit" fluid ripple isLoading={isLoading} disabled={pin.join('').length !== 4} onClick={handleVerifyPin}>Продолжить</Button>
+            <Button className="neogram-back" isText onClick={() => { setStep('phone'); setError(''); }}>Изменить номер</Button>
           </div>
         )}
       </section>
@@ -252,9 +211,7 @@ function ThemeMenu({ theme, onThemeChange }: { theme: NeoGramTheme; onThemeChang
   const labels: Record<NeoGramTheme, string> = { neon: 'NeoGram Neon', dark: 'Тёмная', light: 'Светлая' };
   return (
     <DropdownMenu trigger={({ onTrigger }) => (
-      <Button className="neogram-theme-trigger" color="translucent" size="smaller" onClick={onTrigger} ariaLabel="Выбрать тему">
-        <span className="neogram-theme-dot" />{labels[theme]}
-      </Button>
+      <Button className="neogram-theme-trigger" color="translucent" size="smaller" onClick={onTrigger} ariaLabel="Выбрать тему"><span className="neogram-theme-dot" />{labels[theme]}</Button>
     )}>
       <MenuItem onClick={() => onThemeChange('neon')}>✦ NeoGram Neon</MenuItem>
       <MenuItem onClick={() => onThemeChange('dark')}>◐ Тёмная</MenuItem>
@@ -271,39 +228,34 @@ function NeoGramHome({ session, theme, onThemeChange, onSignOut }: {
 }) {
   const [activeTab, setActiveTab] = useState<(typeof NAV_ITEMS)[number]['id']>('chats');
   const [economy, setEconomy] = useState(economyStore.getSnapshot());
-
   useEffect(() => economyStore.subscribe(setEconomy), []);
-
   const displayName = session.user?.name || 'Участник NeoGram';
 
   return (
-    <main className="neogram-home">
+    <main className="neogram-home" data-neogram-theme={theme}>
       <header className="neogram-home-header">
         <a className="neogram-brand" href="#" aria-label="NeoGram">N<span>G</span></a>
         <div className="neogram-home-actions"><ThemeMenu theme={theme} onThemeChange={onThemeChange} /><Button color="translucent" size="smaller" onClick={onSignOut}>Выйти</Button></div>
       </header>
-      <section className="neogram-home-content">
-        <p className="neogram-eyebrow">{NAV_ITEMS.find((item) => item.id === activeTab)?.label.toUpperCase()}</p>
-        <h1>Добро пожаловать, {displayName}</h1>
-        <p className="neogram-subtitle">Ваше пространство NeoGram готово.</p>
-        <div className="neogram-economy" aria-label="Баланс двойной экономики">
-          <EconomyCard icon="✦" title="Звёзды" amount={economy.stars} level={economy.starsLevel} />
-          <EconomyCard icon="◈" title="GRAM" amount={economy.gram} level={economy.gramLevel} />
-        </div>
-        {economy.error && <p className="neogram-error">Баланс пока недоступен: {economy.error}</p>}
-        {economy.isLoading && <Loading />}
-        {activeTab !== 'chats' && <p className="neogram-coming-soon">Раздел «{NAV_ITEMS.find((item) => item.id === activeTab)?.label}» появится в следующих обновлениях.</p>}
-      </section>
+      {activeTab === 'chats' ? (
+        <NeoGramChats session={session} balance={economy} />
+      ) : (
+        <section className="neogram-home-content">
+          <p className="neogram-eyebrow">{NAV_ITEMS.find((item) => item.id === activeTab)?.label.toUpperCase()}</p>
+          <h1>Добро пожаловать, {displayName}</h1>
+          <p className="neogram-subtitle">Ваше пространство NeoGram готово.</p>
+          <div className="neogram-economy" aria-label="Баланс двойной экономики">
+            <EconomyCard icon="✦" title="Звёзды" amount={economy.stars} level={economy.starsLevel} />
+            <EconomyCard icon="◈" title="GRAM" amount={economy.gram} level={economy.gramLevel} />
+          </div>
+          {economy.error && <p className="neogram-error">Баланс пока недоступен: {economy.error}</p>}
+          {economy.isLoading && <Loading />}
+          <p className="neogram-coming-soon">Раздел «{NAV_ITEMS.find((item) => item.id === activeTab)?.label}» появится в следующих обновлениях.</p>
+        </section>
+      )}
       <nav className="neogram-bottom-nav" aria-label="Основная навигация">
         {NAV_ITEMS.map((item) => (
-          <Button
-            key={item.id}
-            className={`neogram-nav-item${activeTab === item.id ? ' is-active' : ''}`}
-            color="translucent"
-            ariaLabel={item.label}
-            ariaSelected={activeTab === item.id}
-            onClick={() => setActiveTab(item.id)}
-          >
+          <Button key={item.id} className={`neogram-nav-item${activeTab === item.id ? ' is-active' : ''}`} color="translucent" ariaLabel={item.label} ariaSelected={activeTab === item.id} onClick={() => setActiveTab(item.id)}>
             <span className="neogram-nav-icon" aria-hidden="true">{item.icon}</span><span>{item.label}</span>
           </Button>
         ))}
@@ -313,12 +265,7 @@ function NeoGramHome({ session, theme, onThemeChange, onSignOut }: {
 }
 
 function EconomyCard({ icon, title, amount, level }: { icon: string; title: string; amount: number; level: number }) {
-  return (
-    <article className="neogram-economy-card">
-      <span className="neogram-economy-icon" aria-hidden="true">{icon}</span>
-      <div><span className="neogram-economy-title">{title}</span><strong>{amount.toLocaleString()}</strong><small>Уровень {level}</small></div>
-    </article>
-  );
+  return <article className="neogram-economy-card"><span className="neogram-economy-icon" aria-hidden="true">{icon}</span><div><span className="neogram-economy-title">{title}</span><strong>{amount.toLocaleString()}</strong><small>Уровень {level}</small></div></article>;
 }
 
 const Auth = memo(NeoGramAuth);

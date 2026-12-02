@@ -18,26 +18,69 @@ export type NeoGramSession = {
   };
 };
 
+export type NeoGramStory = {
+  id: string;
+  peerId: string;
+  name: string;
+  title: string;
+  avatar?: string;
+  color?: string;
+};
+
+export type NeoGramTransferRequest = {
+  recipientId: string;
+  currency: 'stars' | 'gram';
+  amount: number;
+};
+
+export type NeoGramGiftRequest = {
+  recipientId: string;
+  giftId: string;
+  title: string;
+};
+
+export type NeoGramTransferResult = {
+  transactionId: string;
+  balance: EconomySnapshot;
+};
+
+export type NeoGramGiftResult = {
+  gift: { id: string; title: string; recipientId: string };
+  balance?: EconomySnapshot;
+};
+
+export class NeoGramApiError extends Error {
+  constructor(message: string, public readonly status?: number) {
+    super(message);
+    this.name = 'NeoGramApiError';
+  }
+}
+
 async function request<T>(path: string, token?: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers);
   headers.set('Accept', 'application/json');
   if (init?.body) headers.set('Content-Type', 'application/json');
   if (token) headers.set('Authorization', `Bearer ${token}`);
 
-  const response = await fetch(`${NEOGRAM_API_BASE_URL}${path}`, {
-    ...init,
-    headers,
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${NEOGRAM_API_BASE_URL}${path}`, { ...init, headers });
+  } catch (error) {
+    throw new NeoGramApiError(error instanceof Error ? error.message : 'Не удалось связаться с сервером.');
+  }
   const payload = await response.json().catch(() => undefined) as T | { error?: string; message?: string } | undefined;
   if (!response.ok) {
     const errorPayload = payload as { error?: string; message?: string } | undefined;
-    throw new Error(errorPayload?.message || errorPayload?.error || `Ошибка API (${response.status})`);
+    throw new NeoGramApiError(errorPayload?.message || errorPayload?.error || `Ошибка API (${response.status})`, response.status);
   }
   return payload as T;
 }
 
+function isRouteUnavailable(error: unknown) {
+  return error instanceof NeoGramApiError && (error.status === undefined || error.status === 404 || error.status === 405);
+}
+
 export async function validateNeoGramSession(token?: string) {
-  // Never send an empty credential. The caller can render the login form immediately in that case.
   if (!token) return undefined;
   try {
     const result = await request<{ valid?: boolean; token?: string; accessToken?: string; user?: NeoGramSession['user'] }>(
@@ -85,6 +128,71 @@ export async function fetchEconomy(token: string): Promise<EconomySnapshot> {
     gramLevel: result.gramLevel ?? result.levels?.gram ?? 0,
   };
 }
+
+export async function fetchNeoGramStories(token: string): Promise<NeoGramStory[]> {
+  try {
+    const result = await request<{ stories?: NeoGramStory[] } | NeoGramStory[]>('/stories', token);
+    return Array.isArray(result) ? result : result.stories || [];
+  } catch (error) {
+    if (isRouteUnavailable(error)) return [...MOCK_STORIES];
+    throw error;
+  }
+}
+
+export async function publishNeoGramStory(token: string, story: Pick<NeoGramStory, 'title'>): Promise<NeoGramStory> {
+  try {
+    const result = await request<{ story?: NeoGramStory } | NeoGramStory>('/stories', token, {
+      method: 'POST',
+      body: JSON.stringify(story),
+    });
+    return 'story' in result && result.story ? result.story : result as NeoGramStory;
+  } catch (error) {
+    if (isRouteUnavailable(error)) {
+      return {
+        id: `mock-story-${Date.now()}`, peerId: 'me', name: 'Моя история', title: story.title, avatar: '＋', color: 'violet',
+      };
+    }
+    throw error;
+  }
+}
+
+export async function transferNeoGramCurrency(token: string, transfer: NeoGramTransferRequest): Promise<NeoGramTransferResult> {
+  try {
+    return await request<NeoGramTransferResult>('/economy/transfer', token, {
+      method: 'POST',
+      body: JSON.stringify(transfer),
+    });
+  } catch (error) {
+    if (!isRouteUnavailable(error)) throw error;
+    const current = mockBalances.get(token) || { stars: 150, starsLevel: 3, gram: 42, gramLevel: 1 };
+    const balance = { ...current, [transfer.currency]: Math.max(0, current[transfer.currency] - transfer.amount) };
+    mockBalances.set(token, balance);
+    return { transactionId: `mock-transfer-${Date.now()}`, balance };
+  }
+}
+
+export async function sendNeoGramGift(token: string, gift: NeoGramGiftRequest): Promise<NeoGramGiftResult> {
+  try {
+    return await request<NeoGramGiftResult>('/gifts/send', token, {
+      method: 'POST',
+      body: JSON.stringify(gift),
+    });
+  } catch (error) {
+    if (!isRouteUnavailable(error)) throw error;
+    return {
+      gift: { id: `mock-${gift.giftId}-${Date.now()}`, title: gift.title, recipientId: gift.recipientId },
+      balance: mockBalances.get(token),
+    };
+  }
+}
+
+const MOCK_STORIES: NeoGramStory[] = [
+  { id: 'story-1', peerId: 'mira', name: 'Мира', title: 'В��черний вайб', avatar: 'М', color: 'violet' },
+  { id: 'story-2', peerId: 'alex', name: 'Алексей', title: 'Новая коллекция', avatar: 'А', color: 'pink' },
+  { id: 'story-3', peerId: 'neo-devs', name: 'NeoGram', title: 'Скоро обновление', avatar: 'N', color: 'blue' },
+];
+
+const mockBalances = new Map<string, EconomySnapshot>();
 
 export function getSavedSessionToken() {
   return getStoredNeoGramSession();
