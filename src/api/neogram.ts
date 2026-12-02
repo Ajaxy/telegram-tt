@@ -39,6 +39,33 @@ export type NeoGramProfile = {
 export type NeoGramProfileResult = { profile: NeoGramProfile; balance?: EconomySnapshot };
 export type NeoGramCardPurchase = { packId: string; stars: number; card: { number: string; expiry: string; cvc: string } };
 
+export type NeoGramCollectible = {
+  id: string;
+  title: string;
+  kind: 'gift' | 'number' | 'username';
+  rarity: 'common' | 'rare' | 'epic' | 'legendary';
+  serial?: number;
+  supply?: number;
+  number?: string;
+  username?: string;
+  image?: string;
+  attributes?: Array<{ trait: string; value: string }>;
+  price?: number;
+  ownerName?: string;
+  isListed?: boolean;
+};
+
+export type NeoGramMarketResult = {
+  items: NeoGramCollectible[];
+  balance?: EconomySnapshot;
+};
+
+export type NeoGramMarketMutation = {
+  item?: NeoGramCollectible;
+  balance?: EconomySnapshot;
+  transactionId?: string;
+};
+
 export class NeoGramApiError extends Error {
   constructor(message: string, public readonly status?: number) {
     super(message);
@@ -67,6 +94,40 @@ async function request<T>(path: string, token?: string, init?: RequestInit): Pro
 
 function isRouteUnavailable(error: unknown) {
   return error instanceof NeoGramApiError && (error.status === undefined || error.status === 404 || error.status === 405);
+}
+
+export async function fetchFragmentMarket(token: string, kind: NeoGramCollectible['kind']) {
+  const result = await request<NeoGramMarketResult | NeoGramCollectible[]>(`/fragment/market?kind=${kind}`, token);
+  return Array.isArray(result) ? { items: result } : result;
+}
+
+export async function fetchNeoGramCollectibles(token: string) {
+  const result = await request<NeoGramMarketResult | NeoGramCollectible[]>('/profile/collectibles', token);
+  return Array.isArray(result) ? { items: result } : result;
+}
+
+async function postFragmentMarket(token: string, path: string, payload: Record<string, string | number>) {
+  const result = await request<NeoGramMarketMutation>(path, token, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  return result;
+}
+
+export async function purchaseFragmentListing(token: string, listingId: string, idempotencyKey: string) {
+  return postFragmentMarket(token, '/fragment/market/purchase', { listingId, idempotencyKey });
+}
+
+export async function drawFragmentCollectible(token: string, kind: 'gift' | 'number' | 'username', idempotencyKey: string) {
+  return postFragmentMarket(token, '/fragment/market/draw', { kind, idempotencyKey });
+}
+
+export async function listFragmentCollectible(token: string, collectibleId: string, price: number, idempotencyKey: string) {
+  return postFragmentMarket(token, '/fragment/market/list', { collectibleId, price, idempotencyKey });
+}
+
+export async function purchaseP2PCollectible(token: string, listingId: string, idempotencyKey: string) {
+  return postFragmentMarket(token, '/fragment/market/p2p/purchase', { listingId, idempotencyKey });
 }
 
 export async function validateNeoGramSession(token?: string) {
@@ -185,7 +246,7 @@ const MOCK_STORIES: NeoGramStory[] = [
 ];
 
 const MOCK_PROFILE: NeoGramProfile = {
-  displayName: 'Участник NeoGram', username: '@neogram_user', status: '��оздаю свой цифровой мир ✨', clanTag: '#DEV', premium: true,
+  displayName: 'Участник NeoGram', username: '@neogram_user', status: 'Создаю свой цифровой мир ✨', clanTag: '#DEV', premium: true,
   profileStyle: 'neogram', stats: { friends: 128, gifts: 24, market: 42, games: 16 },
   appearance: { frame: 'aurora', decorations: ['butterfly'], font: 'system', gradient: 'violet', animatedName: false },
   ownedItems: ['aurora', 'amethyst', 'butterfly'],
