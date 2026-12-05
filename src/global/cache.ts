@@ -233,8 +233,16 @@ async function readCache(initialState: GlobalState): Promise<GlobalState> {
   }
 
   const json = localStorage.getItem(GLOBAL_STATE_CACHE_KEY);
-  const cachedFromLocalStorage = json ? parseJsonWithBigInt<GlobalState>(json) : undefined;
-  if (cachedFromLocalStorage) localStorage.removeItem(GLOBAL_STATE_CACHE_KEY);
+  let cachedFromLocalStorage: GlobalState | undefined;
+  if (json !== null) {
+    try {
+      cachedFromLocalStorage = parseJsonWithBigInt<GlobalState>(json);
+    } catch (err) {
+      if (!(err instanceof SyntaxError)) throw err;
+    }
+    // An invalid legacy record should not block fallback to IndexedDB on startup.
+    localStorage.removeItem(GLOBAL_STATE_CACHE_KEY);
+  }
 
   let cached = cachedFromLocalStorage || await loadCachedGlobal();
   const cachedSharedState = await loadCachedSharedState();
