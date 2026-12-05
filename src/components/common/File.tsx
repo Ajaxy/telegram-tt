@@ -51,6 +51,7 @@ type OwnProps = {
   isSelected?: boolean;
   transferProgress?: number;
   actionIcon?: IconName;
+  actionLabel?: string;
   contextActions?: MenuItemContextAction[];
   children?: TeactNode;
   onClick?: () => void;
@@ -75,6 +76,7 @@ const File = ({
   isSelected,
   transferProgress,
   actionIcon,
+  actionLabel,
   contextActions,
   observeIntersection,
   children,
@@ -133,7 +135,7 @@ const File = ({
           {isSelected && <Icon name="check" className="message-select-control-icon" />}
         </div>
       )}
-      <div className="file-icon-container" data-testid="file-action" onClick={isUploading ? undefined : onClick}>
+      <div className="file-icon-container" data-testid="file-action">
         {shouldRenderPreview ? (
           <CompactMediaPreview
             className="file-preview media-inner"
@@ -163,6 +165,14 @@ const File = ({
           <Icon
             name={actionIcon || 'download'}
             className={buildClassName('action-icon', color, shouldSpinnerRender && 'hidden')}
+          />
+        )}
+        {onClick && !isUploading && (
+          <button
+            type="button"
+            className="file-action-button"
+            aria-label={actionLabel || lang('AccActionDownload')}
+            onClick={onClick}
           />
         )}
       </div>
