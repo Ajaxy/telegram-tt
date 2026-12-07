@@ -196,16 +196,17 @@ export class RichEditorTooltipsController {
     }
 
     const canSelect = event.key === 'Enter' || (event.key === 'Tab' && surface === 'mention');
-    if (!canSelect || isPointerDriven || this.selectedIndex < 0) {
+    if (!canSelect || isPointerDriven || !items.length) {
       return false;
     }
 
+    // Enter must not send the message while a menu is open, even with nothing selected
+    event.preventDefault();
     const item = items[this.selectedIndex];
     if (!item) {
-      return false;
+      return true;
     }
 
-    event.preventDefault();
     requestMutation(() => {
       if (!this.isDestroyed && !this.editor.isDestroyed && surface === this.getElectedSurface()) {
         this.selectItem(surface, item);
@@ -280,9 +281,11 @@ export class RichEditorTooltipsController {
 
     const surface = this.getElectedSurface();
     const itemCount = surface ? this.getKeyboardItems(surface).length : 0;
+    const hasDefaultSelection = surface !== 'emoji' && !this.getInlineBot()?.isGallery;
     if (this.mountedSurface !== surface) {
-      this.selectedIndex = surface === 'emoji' || this.getInlineBot()?.isGallery ? -1 : 0;
-    } else if (this.selectedIndex >= itemCount) {
+      this.selectedIndex = hasDefaultSelection ? 0 : -1;
+    } else if (this.selectedIndex >= itemCount || (hasDefaultSelection && this.selectedIndex < 0)) {
+      // Items can arrive after the surface opened empty, e.g. from a remote member search
       this.selectedIndex = itemCount ? 0 : -1;
     }
 
