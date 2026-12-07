@@ -19,15 +19,12 @@
 }
 
 .minimized {
-  margin: -0.5rem -0.5rem 0 -0.5rem !important;
-  background-color: color-mix(in srgb, var(--color-background-secondary) var(--left-column-glass-tint), transparent);
+  overflow: hidden;
+  border-radius: var(--border-radius-default);
+  background-color: var(--color-interactive-element-rest);
 
   &::after {
     display: none;
-  }
-
-  &.noMarginTop {
-    margin-top: 0 !important;
   }
 
   &:hover {
@@ -42,6 +39,9 @@
 
   :global(body.is-ios) &,
   :global(body.is-android) & {
+    // Chat lists have no inline padding here and on narrow screens
+    margin-inline: var(--chat-list-inline-inset) !important;
+
     .button {
       padding-bottom: 0.3125rem !important;
     }
@@ -69,6 +69,14 @@
   .name {
     font-size: 0.8125rem !important;
     line-height: 1.25rem !important;
+  }
+
+  @media (max-width: 600px) {
+    margin-inline: var(--chat-list-inline-inset) !important;
+  }
+
+  @include mixins.without-glass {
+    background-color: var(--color-background-secondary);
   }
 }
 

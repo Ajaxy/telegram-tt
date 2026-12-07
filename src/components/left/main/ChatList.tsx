@@ -251,7 +251,6 @@ const ChatList = ({
           onClick={handleArchivedClick}
           animationType={getAnimationType(ARCHIVE_ANIMATION_ID)}
           offsetTop={panesHeight}
-          isFoldersSidebarShown={isFoldersSidebarShown}
         />
       )}
       {viewportIds?.length ? (
