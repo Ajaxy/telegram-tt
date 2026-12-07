@@ -124,6 +124,10 @@ const CompactMediaPreview = ({
 
   const resolvedPreviewUrl = previewUrl || (!shouldRenderPreviewAsVideo ? fetchedPreviewUrl : undefined);
   const resolvedPreviewVideoUrl = previewVideoUrl || (shouldRenderPreviewAsVideo ? fetchedPreviewUrl : undefined);
+  // A sent video's local file only stands in for its missing picture, so it stays on the first frame,
+  // which a poster would cover until playback
+  const canPlayPreviewVideo = shouldRenderPreviewAsVideo && isIntersectingForPlaying;
+  const previewVideoPoster = shouldRenderPreviewAsVideo ? thumbDataUri : undefined;
   const shouldShowSpoiler = isSpoiler ?? media?.photo?.isSpoiler ?? media?.video?.isSpoiler
     ?? attachment?.shouldSendAsSpoiler;
 
@@ -187,8 +191,8 @@ const CompactMediaPreview = ({
           ref={videoRef}
           className={buildClassName('full-media', styles.media)}
           src={resolvedPreviewVideoUrl}
-          canPlay={isIntersectingForPlaying}
-          poster={thumbDataUri}
+          canPlay={canPlayPreviewVideo}
+          poster={previewVideoPoster}
           loop
           playsInline
           muted
