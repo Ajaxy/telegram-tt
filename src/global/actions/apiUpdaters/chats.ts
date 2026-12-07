@@ -12,7 +12,7 @@ import {
 } from '../../index';
 import {
   addChatListIds,
-  addUnreadMentions,
+  addUnreadMention,
   deleteChatMessages,
   deletePeerPhoto,
   leaveChat,
@@ -247,11 +247,7 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
         global = addUnreadMessageToCounter(global, chatId, message);
 
         if (hasMention) {
-          global = addUnreadMentions({
-            global,
-            chatId,
-            ids: [id],
-          });
+          global = addUnreadMention(global, chatId, message);
         }
       }
 

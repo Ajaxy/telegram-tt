@@ -172,6 +172,9 @@ export interface ActionPayloads {
   initApi: undefined;
   initMain: undefined;
   sync: undefined;
+  syncChat: {
+    chatId: string;
+  };
   saveSession: {
     sessionData?: ApiSessionData;
   };
@@ -458,6 +461,8 @@ export interface ActionPayloads {
   preloadTopChatMessages: undefined;
   loadAllChats: {
     listType: ChatListType;
+    shouldReload?: boolean;
+    shouldKeepList?: boolean;
     whenFirstBatchDone?: () => Promise<void>;
   };
   loadPinnedDialogs: {

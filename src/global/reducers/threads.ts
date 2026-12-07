@@ -200,6 +200,8 @@ export function addUnreadMessageToCounter<T extends GlobalState>(
 ): T {
   const threadId = selectThreadIdFromMessage(global, message);
   const currentReadState = selectThreadReadState(global, chatId, threadId);
+  if (message.id <= (currentReadState?.lastCountedMessageId || 0)) return global;
+
   const newUnreadCount = (currentReadState?.unreadCount || 0) + 1;
   return replaceThreadReadStateParam(global, chatId, threadId, 'unreadCount', newUnreadCount);
 }

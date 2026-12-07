@@ -96,9 +96,8 @@ import {
 } from '../helpers/misc';
 import { scheduleMutedChatUpdate } from '../scheduleUnmute';
 import { sendApiUpdate } from '../updates/apiUpdateEmitter';
-import {
-  applyState, updateChannelState,
-} from '../updates/updateManager';
+import { sendDialogUpdates } from '../updates/dialogUpdates';
+import { checkCommonBoxPts, updateChannelState } from '../updates/updateManager';
 import {
   dispatchErrorUpdate, handleGramJsUpdate, invokeRequest, uploadAvatar,
 } from './client';
@@ -131,6 +130,7 @@ type ChatListData = {
   nextOffsetPeerId?: string;
   nextOffsetDate?: number;
   isFullyLoaded?: true;
+  isLastPage?: boolean;
 };
 
 export async function fetchChats({
@@ -314,7 +314,7 @@ export async function fetchChats({
     userStatusesById,
     draftsById,
     aiStylesById,
-    orderedPinnedIds: withPinned ? orderedPinnedIds : undefined,
+    orderedPinnedIds: resultPinned ? orderedPinnedIds : undefined,
     totalChatCount,
     lastMessageByChatId,
     messages,
@@ -323,6 +323,7 @@ export async function fetchChats({
     nextOffsetPeerId,
     nextOffsetDate,
     isFullyLoaded: nextOffsetDate === undefined ? true : undefined,
+    isLastPage: !result.dialogs.length || chatIds.length === totalChatCount,
     threadReadStatesById,
     threadInfos,
   };
@@ -429,7 +430,7 @@ export async function fetchSavedChats({
     chats,
     users,
     userStatusesById,
-    orderedPinnedIds: withPinned ? orderedPinnedIds : undefined,
+    orderedPinnedIds: hasPinned ? orderedPinnedIds : undefined,
     totalChatCount,
     lastMessageByChatId,
     messages,
@@ -439,6 +440,7 @@ export async function fetchSavedChats({
     nextOffsetId,
     nextOffsetPeerId,
     nextOffsetDate,
+    isLastPage: !result.dialogs.length || chatIds.length === totalChatCount,
     threadInfos,
   };
 }
@@ -595,47 +597,24 @@ export async function requestChatUpdate({
     ? lastLocalMessage
     : lastRemoteMessage;
 
-  const chatUpdate = buildApiChatFromDialog(dialog, peerEntity);
-
   const isChannel = getEntityTypeById(chat.id) === 'channel';
   if (dialog.pts && isChannel) {
     updateChannelState(chat.id, dialog.pts);
   }
 
-  const readState = buildThreadReadState(dialog);
-  const threadInfo = buildApiThreadInfoFromDialog(chat.id, dialog);
-  sendApiUpdate({
-    '@type': 'updateThreadInfo',
-    threadInfo,
-  });
-
-  sendApiUpdate({
-    '@type': 'updateThreadReadState',
-    chatId: id,
-    threadId: MAIN_THREAD_ID,
-    readState,
-  });
-
   sendApiUpdate({
     '@type': 'updateChat',
     id,
-    chat: chatUpdate,
+    chat: buildApiChatFromDialog(dialog, peerEntity),
   });
+  sendDialogUpdates(dialog, noLastMessage ? undefined : lastMessage);
 
-  if (!noLastMessage && lastMessage) {
-    sendApiUpdate({
-      '@type': 'updateChatLastMessage',
-      id,
-      lastMessage,
-    });
-  }
-
-  applyState(result.state);
+  checkCommonBoxPts(result.state.pts);
 
   const notifySettings = buildApiPeerNotifySettings(dialog.notifySettings);
 
   if (notifySettings.mutedUntil) {
-    scheduleMutedChatUpdate(chatUpdate.id, notifySettings.mutedUntil, sendApiUpdate);
+    scheduleMutedChatUpdate(id, notifySettings.mutedUntil, sendApiUpdate);
   }
 
   return { aiStyle: buildApiAiComposeStyle(dialog.draft) };

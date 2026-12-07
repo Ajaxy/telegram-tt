@@ -812,6 +812,8 @@ export interface ThreadReadState {
 
   lastReadOutboxMessageId?: number;
   lastReadInboxMessageId?: number;
+  // The counters received from the server include messages up to this one
+  lastCountedMessageId?: number;
 }
 
 export interface ThreadLocalState {

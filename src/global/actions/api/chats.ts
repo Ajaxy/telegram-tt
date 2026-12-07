@@ -1,6 +1,7 @@
 import type {
   ApiAiComposeStyle, ApiChat, ApiChatFolder, ApiChatFullInfo, ApiChatlistExportedInvite,
   ApiChatMember, ApiDraft, ApiError, ApiMissingInvitedUser,
+  ApiThreadInfo,
   ApiTopic,
   ApiUser,
   LinkContext,
@@ -18,6 +19,7 @@ import {
   NewChatMembersProgress,
   SettingsScreens,
   type ThreadId,
+  type ThreadReadState,
 } from '../../../types';
 
 import {
@@ -42,12 +44,14 @@ import { isUserId } from '../../../util/entities/ids';
 import { getCurrentTabId } from '../../../util/establishMultitabRole';
 import { getOrderedIds, getPinnedChatsCount } from '../../../util/folderManager';
 import {
-  buildCollectionByKey, omit, unique,
+  buildCollectionByKey, mapValues, omit, pick, unique,
 } from '../../../util/iteratees';
 import { isLocalMessageId } from '../../../util/keys/messageKey';
 import { getTranslationFn } from '../../../util/localization';
+import { clamp } from '../../../util/math';
 import { notifyAboutMessage } from '../../../util/notifications';
 import { debounce, pause, throttle } from '../../../util/schedulers';
+import { getServerTime } from '../../../util/serverTime';
 import { extractCurrentThemeParams } from '../../../util/themeStyle';
 import { callApi } from '../../../api/gramjs';
 import {
@@ -70,7 +74,6 @@ import {
   addChatMembers,
   addChats,
   addMessages,
-  addNotifyExceptions,
   addSimilarBots,
   addUsers,
   addUserStatuses,
@@ -87,6 +90,7 @@ import {
   replaceNotifyExceptions,
   replaceSimilarChannels,
   replaceUserStatuses,
+  resetChatListLoading,
   toggleSimilarChannels,
   updateAiChatStyle,
   updateChat,
@@ -170,6 +174,10 @@ const CHATLIST_LIMIT_ERROR_LIST = new Set([
 ]);
 
 const pendingNoPaidMessagesTokenImports = new Map<string, Promise<void>>();
+const chatListLoadIds: Partial<Record<ChatListType, number>> = {};
+// Reloads that keep the list until all pages are loaded
+const chatListReloads: Partial<Record<ChatListType, { startDate: number; unseenChatIds: Set<string> }>> = {};
+let lastChatListLoadId = 0;
 
 const runThrottledForLoadTopChats = throttle((cb) => cb(), 3000, true);
 const runDebouncedForLoadFullChat = debounce((cb) => cb(), 500, false, true);
@@ -574,8 +582,39 @@ addActionHandler('openSupportChat', async (global, actions, payload): Promise<vo
 });
 
 addActionHandler('loadAllChats', async (global, actions, payload): Promise<void> => {
-  const { whenFirstBatchDone } = payload;
-  const listType = payload.listType;
+  const {
+    listType, shouldReload, shouldKeepList, whenFirstBatchDone,
+  } = payload;
+  // A reload takes over the current load, other calls leave it to finish
+  if (!shouldReload && chatListLoadIds[listType]) return;
+
+  lastChatListLoadId++;
+  const loadId = lastChatListLoadId;
+  chatListLoadIds[listType] = loadId;
+
+  if (shouldReload) {
+    chatListReloads[listType] = shouldKeepList
+      ? { startDate: getServerTime(), unseenChatIds: new Set(global.chats.listIds[listType]) }
+      : undefined;
+    global = resetChatListLoading(global, listType);
+    setGlobal(global);
+  }
+
+  try {
+    await loadChatListPages(global, listType, loadId, whenFirstBatchDone);
+  } finally {
+    if (chatListLoadIds[listType] === loadId) chatListLoadIds[listType] = undefined;
+  }
+});
+
+async function loadChatListPages<T extends GlobalState>(
+  global: T,
+  listType: ChatListType,
+  loadId: number,
+  whenFirstBatchDone?: () => Promise<void>,
+) {
+  const reload = chatListReloads[listType];
+  const shouldKeepList = Boolean(reload);
   let isCallbackFired = false;
   let i = 0;
 
@@ -598,19 +637,26 @@ addActionHandler('loadAllChats', async (global, actions, payload): Promise<void>
     // The saved list is keyed on the current user; `Main` asks for it again once the user lands
     if (listType === 'saved' && !selectUser(global, global.currentUserId!)) return;
 
-    const result = await loadChats(
-      listType,
-      true,
-    );
+    const result = await loadChats(listType, true);
+    if (chatListLoadIds[listType] !== loadId) return;
+
+    if (result && shouldKeepList) {
+      // The callback leaves time for newer updates
+      global = getGlobal();
+      global = batchMessageStoreUpdates(global, (g) => replaceMessages(g, result.messages));
+      setGlobal(global);
+    }
 
     const isFirstBatch = !isCallbackFired;
     if (!isCallbackFired) {
       await whenFirstBatchDone?.();
+      if (chatListLoadIds[listType] !== loadId) return;
+
       isCallbackFired = true;
     }
     global = getGlobal();
 
-    if (result?.messages) {
+    if (result?.messages && !shouldKeepList) {
       const { messages } = result;
       global = batchMessageStoreUpdates(global, (g) => (
         isFirstBatch ? replaceMessages(g, messages) : addMessages(g, messages)
@@ -620,7 +666,25 @@ addActionHandler('loadAllChats', async (global, actions, payload): Promise<void>
     setGlobal(global);
     global = getGlobal();
   }
-});
+
+  if (!reload) return;
+
+  // Chats moved to the top during the load are not on the pages that follow
+  const topResult = await loadChats(listType, true, true);
+  if (chatListLoadIds[listType] !== loadId) return;
+
+  chatListReloads[listType] = undefined;
+  if (!topResult) return;
+
+  const { messages, lastDate, isLastPage } = topResult;
+  global = getGlobal();
+  global = batchMessageStoreUpdates(global, (g) => replaceMessages(g, messages));
+  // More chats than fit on a page may have moved during a long load
+  if (isLastPage || (lastDate && lastDate < reload.startDate)) {
+    global = removeUnseenChats(global, listType, reload.unseenChatIds);
+  }
+  setGlobal(global);
+}
 
 addActionHandler('loadPinnedDialogs', async (global, actions, payload): Promise<void> => {
   const {
@@ -3825,6 +3889,9 @@ async function loadChats(
 ) {
   let global = getGlobal();
   const globalBeforeLoad = global;
+  const loadId = chatListLoadIds[listType];
+  const reload = chatListReloads[listType];
+  const shouldKeepList = Boolean(reload);
   const aiChatStyleChangeCount = getAiChatStyleChangeCount();
   const lastLocalServiceMessageId = selectLastServiceNotification(global)?.id;
 
@@ -3834,7 +3901,7 @@ async function loadChats(
   const offsetId = params.nextOffsetId;
 
   const isFirstBatch = !shouldIgnorePagination && !offsetPeer && !offsetDate && !offsetId;
-  const shouldReplaceStaleState = listType === 'active' && isFirstBatch;
+  const shouldReplaceStaleState = listType === 'active' && isFirstBatch && !shouldKeepList;
   const isAccountFreeze = selectIsCurrentUserFrozen(global);
 
   // Right after a reload the current user may not be in the global yet
@@ -3862,19 +3929,47 @@ async function loadChats(
     return;
   }
 
+  // A page of a replaced load does not follow the ones already in the list
+  if (!shouldIgnorePagination && chatListLoadIds[listType] !== loadId) {
+    return;
+  }
+
   const { chatIds } = result;
+  const isFullyLoaded = result.isFullyLoaded || chatIds.length === 0 || chatIds.length === result.totalChatCount;
 
   global = getGlobal();
+
+  const { lastMessageByChatId, threadInfos, threadReadStatesById } = mergeNewerDialogStates(
+    globalBeforeLoad, global, listType, result,
+  );
+
+  if (reload) {
+    chatIds.forEach((id) => reload.unseenChatIds.delete(id));
+    // Chats missing from an incomplete load may still exist
+    if ((isFirstBatch && !result.orderedPinnedIds) || (isFullyLoaded && !result.isLastPage)) {
+      reload.unseenChatIds.clear();
+    }
+  }
 
   global = batchMessageStoreUpdates(global, (chunkGlobal) => {
     const newChats = buildCollectionByKey(result.chats, 'id');
 
     chunkGlobal = updateUsers(chunkGlobal, buildCollectionByKey(result.users, 'id'));
     chunkGlobal = updateChats(chunkGlobal, newChats);
-    if (isFirstBatch) {
+    if (isFirstBatch && !shouldKeepList) {
       chunkGlobal = replaceChatListIds(chunkGlobal, listType, chatIds);
     } else {
       chunkGlobal = addChatListIds(chunkGlobal, listType, chatIds);
+    }
+
+    if (shouldKeepList && listType !== 'saved') {
+      // Some chats may have moved from the other list
+      const otherListType = listType === 'active' ? 'archived' : 'active';
+      chunkGlobal = replaceChatListIds(
+        chunkGlobal,
+        otherListType,
+        chunkGlobal.chats.listIds[otherListType]?.filter((id) => !chatIds.includes(id)),
+      );
     }
 
     if (shouldReplaceStaleState) {
@@ -3882,11 +3977,17 @@ async function loadChats(
       chunkGlobal = replaceNotifyExceptions(chunkGlobal, result.notifyExceptionById);
     } else {
       chunkGlobal = addUserStatuses(chunkGlobal, result.userStatusesById);
-      chunkGlobal = addNotifyExceptions(chunkGlobal, result.notifyExceptionById);
+      // Saved dialogs come without notification settings
+      if (listType !== 'saved') {
+        chunkGlobal = replaceNotifyExceptions(chunkGlobal, {
+          ...omit(chunkGlobal.chats.notifyExceptionById, chatIds),
+          ...result.notifyExceptionById,
+        });
+      }
     }
 
     chunkGlobal = updateChatListSecondaryInfo(chunkGlobal, listType, result);
-    chunkGlobal = updateChatsLastMessageId(chunkGlobal, result.lastMessageByChatId, listType);
+    chunkGlobal = updateChatsLastMessageId(chunkGlobal, lastMessageByChatId, listType);
 
     if (!shouldIgnorePagination) {
       chunkGlobal = replaceChatListLoadingParameters(
@@ -3895,21 +3996,21 @@ async function loadChats(
     }
 
     if (isFullDraftSync) {
-      result.threadInfos.forEach((threadInfo) => {
+      threadInfos.forEach((threadInfo) => {
         chunkGlobal = updateThreadInfo(chunkGlobal, threadInfo);
       });
-      if (result.threadReadStatesById) {
-        chunkGlobal = updateMainThreadReadStates(chunkGlobal, result.threadReadStatesById);
+      if (threadReadStatesById) {
+        chunkGlobal = updateMainThreadReadStates(chunkGlobal, threadReadStatesById);
       }
     } else {
       // Chats seen for the first time have no local thread to count unread messages in
-      result.threadInfos.forEach((threadInfo) => {
+      threadInfos.forEach((threadInfo) => {
         const { chatId } = threadInfo;
         if (selectThreadInfo(chunkGlobal, chatId, MAIN_THREAD_ID)) return;
 
         chunkGlobal = updateThreadInfo(chunkGlobal, threadInfo);
         chunkGlobal = updateThreadReadState(
-          chunkGlobal, chatId, MAIN_THREAD_ID, result.threadReadStatesById![chatId],
+          chunkGlobal, chatId, MAIN_THREAD_ID, threadReadStatesById![chatId],
         );
       });
     }
@@ -3939,10 +4040,7 @@ async function loadChats(
       });
     }
 
-    if (
-      (result.isFullyLoaded || chatIds.length === 0 || chatIds.length === result.totalChatCount)
-      && !chunkGlobal.chats.isFullyLoaded[listType]
-    ) {
+    if (isFullyLoaded && !chunkGlobal.chats.isFullyLoaded[listType]) {
       chunkGlobal = {
         ...chunkGlobal,
         chats: {
@@ -3962,7 +4060,100 @@ async function loadChats(
 
   return {
     messages: result.messages,
+    lastDate: result.nextOffsetDate,
+    isLastPage: result.isLastPage,
   };
+}
+
+function selectListLastMessageId<T extends GlobalState>(global: T, listType: ChatListType, chatId: string) {
+  return selectChatLastMessageId(global, chatId, listType === 'saved' ? 'saved' : 'all');
+}
+
+// Updates applied during the request may be newer than the loaded dialogs
+function mergeNewerDialogStates<T extends GlobalState>(
+  globalBeforeLoad: T,
+  global: T,
+  listType: ChatListType,
+  { lastMessageByChatId, threadInfos, threadReadStatesById }: {
+    lastMessageByChatId: Record<string, number>;
+    threadInfos: ApiThreadInfo[];
+    threadReadStatesById?: Record<string, ThreadReadState>;
+  },
+) {
+  const newerLastMessageByChatId = mapValues(lastMessageByChatId, (id, chatId) => {
+    const currentId = selectListLastMessageId(global, listType, chatId);
+    const isUpdated = currentId !== selectListLastMessageId(globalBeforeLoad, listType, chatId);
+
+    return currentId && isUpdated ? Math.max(currentId, id) : id;
+  });
+
+  return {
+    lastMessageByChatId: newerLastMessageByChatId,
+    threadInfos: threadInfos.map((threadInfo) => {
+      const chatId = listType === 'saved' ? String(threadInfo.threadId) : threadInfo.chatId;
+      const isNewer = newerLastMessageByChatId[chatId] !== lastMessageByChatId[chatId];
+
+      return isNewer ? { ...threadInfo, lastMessageId: newerLastMessageByChatId[chatId] } : threadInfo;
+    }),
+    threadReadStatesById: threadReadStatesById && mapValues(threadReadStatesById, (readState, chatId) => (
+      mergeNewerReadState(globalBeforeLoad, global, chatId, readState)
+    )),
+  };
+}
+
+function mergeNewerReadState<T extends GlobalState>(
+  globalBeforeLoad: T, global: T, chatId: string, readState: ThreadReadState,
+): ThreadReadState {
+  const initial = selectThreadReadState(globalBeforeLoad, chatId, MAIN_THREAD_ID);
+  const current = selectThreadReadState(global, chatId, MAIN_THREAD_ID);
+  if (!current || current === initial) return readState;
+
+  const getIsNewer = (key: 'lastCountedMessageId' | 'lastReadInboxMessageId' | 'lastReadOutboxMessageId') => (
+    current[key] !== initial?.[key] && (current[key] || 0) > (readState[key] || 0)
+  );
+
+  if (getIsNewer('lastCountedMessageId')) return current;
+
+  const newerReadState: ThreadReadState = {
+    ...readState,
+    lastReadOutboxMessageId: (getIsNewer('lastReadOutboxMessageId') ? current : readState).lastReadOutboxMessageId,
+  };
+
+  if (getIsNewer('lastReadInboxMessageId')) {
+    return {
+      ...newerReadState,
+      ...pick(current, ['lastReadInboxMessageId', 'unreadCount', 'unreadMentionsCount']),
+    };
+  }
+
+  const initialMessages = selectChatMessages(globalBeforeLoad, chatId);
+  const newMessages = Object.values(selectChatMessages(global, chatId) || {})
+    .filter(({ id }) => (
+      id > (readState.lastCountedMessageId || 0) && !isLocalMessageId(id) && !initialMessages?.[id]
+    ));
+  const getAddedCount = (key: 'unreadCount' | 'unreadMentionsCount', maxCount: number) => (
+    clamp((current[key] || 0) - (initial?.[key] || 0), 0, maxCount)
+  );
+
+  return {
+    ...newerReadState,
+    unreadCount: (readState.unreadCount || 0) + getAddedCount('unreadCount', newMessages.length),
+    unreadMentionsCount: (readState.unreadMentionsCount || 0)
+      + getAddedCount('unreadMentionsCount', newMessages.filter(({ hasUnreadMention }) => hasUnreadMention).length),
+  };
+}
+
+function removeUnseenChats<T extends GlobalState>(global: T, listType: ChatListType, unseenChatIds: Set<string>) {
+  const { listIds, orderedPinnedIds } = global.chats;
+
+  return replaceChatListIds(global, listType, listIds[listType]?.filter((id) => {
+    if (!unseenChatIds.has(id) || id === SERVICE_NOTIFICATIONS_USER_ID) return true;
+    if (orderedPinnedIds[listType]?.includes(id)) return true;
+
+    const chat = selectChat(global, id);
+    // Communities and their chats are also listed without a dialog
+    return Boolean(chat && (isChatCommunity(chat) || chat.linkedCommunityId));
+  }));
 }
 
 function shouldKeepCurrentDraft(

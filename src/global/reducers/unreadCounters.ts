@@ -1,10 +1,11 @@
 import type { ApiMessage, ApiTopicWithState } from '../../api/types';
 import type { ThreadId, ThreadReadState } from '../../types';
 import type { GlobalState } from '../types';
+import { MAIN_THREAD_ID } from '../../api/types';
 
 import { buildCollectionByKey, unique } from '../../util/iteratees';
 import { groupMessageIdsByThreadId } from '../helpers';
-import { selectThreadReadState } from '../selectors/threads';
+import { selectThreadIdFromMessage, selectThreadReadState } from '../selectors/threads';
 import { addChatMessagesById } from './messages';
 import { replaceThreadReadStateParam } from './threads';
 import { updateTopicWithState } from './topics';
@@ -91,22 +92,48 @@ export function addUnreadCount<T extends GlobalState, TKey extends UnreadCountKe
       continue;
     }
 
-    const readState = selectThreadReadState(global, chatId, threadId);
-    const previousIds = selectThreadUnreadIds(readState, unreadCountKey) || [];
-    const updatedIds = unique([...previousIds, ...threadMessageIds]).sort((a, b) => b - a);
+    global = addThreadUnreadIds(global, chatId, threadId, unreadCountKey, threadMessageIds);
+  }
 
-    global = replaceThreadUnreadIds(global, chatId, threadId, unreadCountKey, updatedIds);
+  return global;
+}
 
-    const delta = updatedIds.length - previousIds.length;
-    if (delta > 0) {
-      global = replaceThreadUnreadCount(
-        global,
-        chatId,
-        threadId,
-        unreadCountKey,
-        (readState?.[unreadCountKey] || 0) + delta,
-      );
-    }
+export function addUnreadMention<T extends GlobalState>(global: T, chatId: string, message: ApiMessage): T {
+  const threadIds = unique([MAIN_THREAD_ID, selectThreadIdFromMessage(global, message)]);
+
+  threadIds.forEach((threadId) => {
+    const { lastCountedMessageId = 0 } = selectThreadReadState(global, chatId, threadId) || {};
+    const isCounted = message.id <= lastCountedMessageId;
+
+    global = addThreadUnreadIds(global, chatId, threadId, 'unreadMentionsCount', [message.id], isCounted);
+  });
+
+  return global;
+}
+
+function addThreadUnreadIds<T extends GlobalState>(
+  global: T,
+  chatId: string,
+  threadId: ThreadId,
+  unreadCountKey: UnreadCountKey,
+  messageIds: number[],
+  areCounted?: boolean,
+): T {
+  const readState = selectThreadReadState(global, chatId, threadId);
+  const previousIds = selectThreadUnreadIds(readState, unreadCountKey) || [];
+  const updatedIds = unique([...previousIds, ...messageIds]).sort((a, b) => b - a);
+
+  global = replaceThreadUnreadIds(global, chatId, threadId, unreadCountKey, updatedIds);
+
+  const delta = updatedIds.length - previousIds.length;
+  if (delta > 0 && !areCounted) {
+    global = replaceThreadUnreadCount(
+      global,
+      chatId,
+      threadId,
+      unreadCountKey,
+      (readState?.[unreadCountKey] || 0) + delta,
+    );
   }
 
   return global;

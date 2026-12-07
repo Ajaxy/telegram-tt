@@ -15,7 +15,7 @@ import { selectChatFullInfo } from '../selectors';
 import { clearEphemeralMessages } from './messages';
 import { deleteMessageWidgetStorage } from './messageWidgetStorage';
 import { updateThreadInfoLastMessageId } from './threads';
-import { addUnreadCount, removeUnreadCount } from './unreadCounters';
+import { removeUnreadCount } from './unreadCounters';
 
 const DEFAULT_CHAT_LISTS: ChatListType[] = ['active', 'archived'];
 
@@ -81,6 +81,21 @@ export function replaceChatListLoadingParameters<T extends GlobalState>(
           nextOffsetPeerId,
           nextOffsetDate,
         },
+      },
+    },
+  };
+}
+
+export function resetChatListLoading<T extends GlobalState>(global: T, type: ChatListType): T {
+  global = replaceChatListLoadingParameters(global, type);
+
+  return {
+    ...global,
+    chats: {
+      ...global.chats,
+      isFullyLoaded: {
+        ...global.chats.isFullyLoaded,
+        [type]: false,
       },
     },
   };
@@ -155,23 +170,6 @@ export function replaceChats<T extends GlobalState>(global: T, newById: Record<s
       byId: newById,
     },
   };
-}
-
-export function addUnreadMentions<T extends GlobalState>({
-  global, chatId, ids, totalCount,
-}: {
-  global: T;
-  chatId: string;
-  ids: number[];
-  totalCount?: number;
-}): T {
-  return addUnreadCount({
-    global,
-    chatId,
-    messageIds: ids,
-    totalCount,
-    unreadCountKey: 'unreadMentionsCount',
-  });
 }
 
 export function removeUnreadMentions<T extends GlobalState>({

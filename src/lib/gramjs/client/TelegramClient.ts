@@ -212,7 +212,7 @@ class TelegramClient {
   private _isSwitchingDc = false;
   private _destroyed = false;
   private _connectedDeferred = new Deferred();
-  private pingCallback?: () => Promise<void>;
+  private pingCallback?: () => void;
 
   private _initWith: (x: unknown) => Api.InvokeWithLayer;
   private _languageAnnouncementPromise = Promise.resolve();
@@ -405,7 +405,7 @@ class TelegramClient {
     }
   }
 
-  setPingCallback(callback: () => Promise<void>) {
+  setPingCallback(callback: () => void) {
     this.pingCallback = callback;
   }
 
@@ -499,11 +499,7 @@ class TelegramClient {
       // just stop even if we're connected. Do so every 30 minutes.
 
       if (Date.now() - this._lastRequest > 30 * 60 * 1000) {
-        try {
-          await this.pingCallback?.();
-        } catch (e: unknown) {
-          // we don't care about errors here
-        }
+        this.pingCallback?.();
 
         lastPongAt = undefined;
       }

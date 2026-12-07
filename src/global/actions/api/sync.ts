@@ -9,16 +9,18 @@ import { DEBUG, MESSAGE_LIST_SLICE, SERVICE_NOTIFICATIONS_USER_ID } from '../../
 import { getCurrentTabId } from '../../../util/establishMultitabRole';
 import { init as initFolderManager } from '../../../util/folderManager';
 import {
-  buildCollectionByKey, omitUndefined, pick, pickTruthy, unique,
+  buildCollectionByKey, mapValues, omitUndefined, pick, pickTruthy, unique,
 } from '../../../util/iteratees';
+import { isLocalMessageId } from '../../../util/keys/messageKey';
 import { finishWebLogin } from '../../../util/webLogin';
 import { callApi, reconnectApi } from '../../../api/gramjs';
-import { getIsSavedDialog } from '../../helpers';
+import { buildChatThreadKey, getIsSavedDialog } from '../../helpers';
 import {
   addActionHandler, getActions, getGlobal, setGlobal,
 } from '../../index';
 import {
   addChatMessagesById,
+  batchMessageStoreUpdates,
   replaceChatMessages,
   safeReplaceViewportIds,
   updateChats,
@@ -28,13 +30,16 @@ import {
 import { updateTabState } from '../../reducers/tabs';
 import {
   replaceThreadLocalStateParam,
+  updateTabThread,
   updateThreadInfo,
+  updateThreadLocalState,
   updateThreadReadState,
 } from '../../reducers/threads';
 import {
   selectChat,
   selectChatMessages,
   selectCurrentMessageList,
+  selectListedIds,
   selectTabState,
   selectTopics,
   selectViewportIds,
@@ -48,6 +53,7 @@ import {
 const SYNC_RECOVERY_TIMEOUT_MS = 30000; // 30 sec
 
 let syncRecoveryTimeout: number | undefined;
+let globalBeforeSync: GlobalState | undefined;
 
 addActionHandler('sync', (global, actions): ActionReturnType => {
   if (DEBUG) {
@@ -60,6 +66,11 @@ addActionHandler('sync', (global, actions): ActionReturnType => {
   }
 
   global = getGlobal();
+  // A restarted sync also covers the gap of the one it replaces
+  if (!global.isSyncing) globalBeforeSync = global;
+  // Lists of a running session must not shrink while their pages load
+  const shouldKeepList = global.isSynced;
+
   global = { ...global, isSyncing: true };
   setGlobal(global);
 
@@ -82,16 +93,21 @@ addActionHandler('sync', (global, actions): ActionReturnType => {
 
   initFolderManager();
 
+  const getIsCurrent = () => syncRecoveryTimeout === statusTimeout;
+
   loadAllChats({
     listType: 'active',
+    shouldReload: true,
+    shouldKeepList,
     whenFirstBatchDone: async () => {
-      if (syncRecoveryTimeout !== statusTimeout) return;
+      if (!getIsCurrent()) return;
 
-      await loadAndReplaceMessages(global, actions);
-      if (syncRecoveryTimeout !== statusTimeout) return;
+      await loadAndReplaceMessages(globalBeforeSync || global, actions, getIsCurrent);
+      if (!getIsCurrent()) return;
 
       clearTimeout(statusTimeout);
       syncRecoveryTimeout = undefined;
+      globalBeforeSync = undefined;
 
       loadCommunities();
 
@@ -110,16 +126,44 @@ addActionHandler('sync', (global, actions): ActionReturnType => {
         console.log('>>> FINISH SYNC');
       }
 
-      loadAllChats({ listType: 'archived' });
+      loadAllChats({ listType: 'archived', shouldReload: true, shouldKeepList });
+      if (getIsSavedListRequested(global)) loadAllChats({ listType: 'saved', shouldReload: true, shouldKeepList });
       preloadTopChatMessages();
     },
   });
 });
 
-async function loadAndReplaceMessages<T extends GlobalState>(global: T, actions: RequiredGlobalActions) {
+addActionHandler('syncChat', (global, actions, payload): ActionReturnType => {
+  const { chatId } = payload;
+
+  // The first sync resets all messages, but the open ones may be already loaded
+  if (!global.isSynced) {
+    const isOpen = Object.values(global.byTabId)
+      .some(({ id: tabId }) => selectCurrentMessageList(global, tabId)?.chatId === chatId);
+    if (isOpen) actions.sync();
+    return;
+  }
+
+  void loadAndReplaceMessages(global, actions, () => true, chatId);
+});
+
+// `Main` starts the first load, as it depends on the current user
+function getIsSavedListRequested<T extends GlobalState>(global: T) {
+  const { isFullyLoaded, loadingParameters } = global.chats;
+  return isFullyLoaded.saved !== undefined || Boolean(loadingParameters.saved.nextOffsetId);
+}
+
+async function loadAndReplaceMessages<T extends GlobalState>(
+  staleGlobal: T, actions: RequiredGlobalActions, getIsCurrent: () => boolean, onlyChatId?: string,
+) {
   let areMessagesLoaded = false;
 
-  global = getGlobal();
+  let global = getGlobal();
+
+  const globalBeforeLoad = global;
+  // After the first sync, unsent messages and the ones open outside message lists cannot be loaded again
+  const shouldKeepMessages = Boolean(global.isSynced);
+  const refreshedListKeys = new Set<string>();
 
   let wasReset = false;
   const preservedTabThreadsByTabId = preserveCurrentTabThreads(global);
@@ -135,6 +179,8 @@ async function loadAndReplaceMessages<T extends GlobalState>(global: T, actions:
   for (const { id: tabId } of tabs) {
     global = getGlobal();
     const { chatId: currentChatId, threadId: currentThreadId } = selectCurrentMessageList(global, tabId) || {};
+    if (onlyChatId && currentChatId !== onlyChatId) continue;
+
     const activeThreadId = currentThreadId || MAIN_THREAD_ID;
     const currentChat = currentChatId ? global.chats.byId[currentChatId] : undefined;
     const currentViewportIds = currentChatId
@@ -145,12 +191,16 @@ async function loadAndReplaceMessages<T extends GlobalState>(global: T, actions:
       : false;
     if (currentChatId && currentChat) {
       const discussionChat = resolveDiscussionChat(global, currentChatId, activeThreadId);
+      const lastStaleId = shouldKeepMessages
+        ? selectListedIds(staleGlobal, currentChatId, activeThreadId)?.findLast((id) => !isLocalMessageId(id))
+        : undefined;
+      const isAtStaleEnd = Boolean(lastStaleId && currentViewportIds?.includes(lastStaleId));
       const [result, resultDiscussion, refreshedViewportMessages] = await Promise.all([
         loadTopMessages(
           global,
           currentChatId,
           activeThreadId,
-          currentViewportIds,
+          isAtStaleEnd ? lastStaleId : currentViewportIds?.[0],
         ),
         discussionChat
           ? callApi('fetchDiscussionMessage', {
@@ -164,8 +214,16 @@ async function loadAndReplaceMessages<T extends GlobalState>(global: T, actions:
           }).catch(() => undefined)
           : undefined,
       ]);
+      if (!getIsCurrent()) return;
+
       global = getGlobal();
-      const { chatId: newCurrentChatId } = selectCurrentMessageList(global, tabId) || {};
+      const { chatId: newCurrentChatId, threadId: newThreadId } = selectCurrentMessageList(global, tabId) || {};
+      const listKey = buildChatThreadKey(currentChatId, activeThreadId);
+
+      // A list that failed to load is better than none
+      if (!result && newCurrentChatId === currentChatId && newThreadId === currentThreadId) {
+        refreshedListKeys.add(listKey);
+      }
 
       if (result && newCurrentChatId === currentChatId) {
         const currentChatMessages = selectChatMessages(global, currentChatId);
@@ -191,9 +249,13 @@ async function loadAndReplaceMessages<T extends GlobalState>(global: T, actions:
         const allMessages = threadStartMessages.concat(result.messages, refreshedViewportMessages || [], localMessages);
         const allMessagesWithTopicLastMessages = allMessages.concat(topicLastMessages);
         const byId = buildCollectionByKey(allMessagesWithTopicLastMessages, 'id');
-        const listedIds = unique(refreshedViewportIds.concat(allMessages.map(({ id }) => id)));
+        // A hole may precede the messages received after the last known one
+        const staleThreadInfo = selectThreadInfo(staleGlobal, currentChatId, activeThreadId);
+        const lastKnownId = Math.max(lastStaleId || 0, staleThreadInfo?.lastMessageId || 0, ...resultMessageIds);
+        const listedIds = unique(refreshedViewportIds.concat(allMessages.map(({ id }) => id)))
+          .filter((id) => !shouldKeepMessages || isLocalMessageId(id) || id <= lastKnownId);
 
-        if (!wasReset) {
+        if (!shouldKeepMessages && !wasReset) {
           global = resetMessages(global, preserveThreads(global));
 
           Object.values(global.byTabId).forEach(({ id: otherTabId }) => {
@@ -216,6 +278,17 @@ async function loadAndReplaceMessages<T extends GlobalState>(global: T, actions:
           );
           global = addChatMessagesById(global, currentChatId, buildCollectionByKey(resultDiscussion.topMessages, 'id'));
         }
+        if (shouldKeepMessages && !refreshedListKeys.has(listKey)) {
+          const isNewestLoaded = result.messages.length <= MESSAGE_LIST_SLICE;
+          // Unsent messages and the ones received during the request are missing in its result
+          const keptIds = selectListedIds(global, currentChatId, activeThreadId)
+            ?.filter((id) => isLocalMessageId(id) || (isNewestLoaded && id > lastKnownId));
+          global = updateThreadLocalState(global, currentChatId, activeThreadId, {
+            listedIds: keptIds,
+            outlyingLists: undefined,
+          });
+          refreshedListKeys.add(listKey);
+        }
         global = updateListedIds(global, currentChatId, activeThreadId, listedIds);
 
         if (messagesThreads) {
@@ -228,16 +301,19 @@ async function loadAndReplaceMessages<T extends GlobalState>(global: T, actions:
         Object.values(global.byTabId).forEach(({ id: otherTabId }) => {
           const { chatId: otherChatId, threadId: otherThreadId } = selectCurrentMessageList(global, otherTabId) || {};
           if (otherChatId === currentChatId && otherThreadId === activeThreadId) {
-            const preservedViewportIds = preservedTabThreadsByTabId[otherTabId]
-              ?.[currentChatId]?.[activeThreadId]?.viewportIds;
-            const mergedMessagesById = selectChatMessages(global, currentChatId) || {};
-            const nextViewportIds = preservedViewportIds?.filter((id) => Boolean(mergedMessagesById[id]));
+            const refreshedIds = selectListedIds(global, currentChatId, activeThreadId) || [];
+            const viewportIds = selectViewportIds(global, currentChatId, activeThreadId, otherTabId) || [];
+            const firstIndex = refreshedIds.findIndex((id) => viewportIds.includes(id));
+            // Missed messages are shown after the last known one
+            const lastIndex = lastStaleId && viewportIds.includes(lastStaleId)
+              ? refreshedIds.length - 1
+              : refreshedIds.findLastIndex((id) => viewportIds.includes(id));
 
             global = safeReplaceViewportIds(
               global,
               currentChatId,
               activeThreadId,
-              nextViewportIds?.length ? nextViewportIds : listedIds,
+              firstIndex !== -1 ? refreshedIds.slice(firstIndex, lastIndex + 1) : listedIds,
               otherTabId,
             );
           }
@@ -263,7 +339,9 @@ async function loadAndReplaceMessages<T extends GlobalState>(global: T, actions:
 
   global = getGlobal();
 
-  if (!areMessagesLoaded) {
+  if (shouldKeepMessages) {
+    global = resetMessageLists(global, globalBeforeLoad, refreshedListKeys, onlyChatId);
+  } else if (!areMessagesLoaded) {
     global = resetMessages(global, preserveThreads(global));
 
     Object.values(global.byTabId).forEach(({ id: otherTabId }) => {
@@ -287,13 +365,58 @@ function resetMessages<T extends GlobalState>(
   global: T,
   preservedByChatId: GlobalState['messages']['byChatId'] = {},
 ) {
-  return {
+  global = {
     ...global,
     messages: {
       ...global.messages,
       byChatId: preservedByChatId,
       // The fetched album items are gone with the messages
       requestedAlbumKeys: undefined,
+    },
+  };
+
+  return resetTopics(global);
+}
+
+// Only drops the lists, so they load again when opened
+function resetMessageLists<T extends GlobalState>(
+  global: T, globalBeforeLoad: T, refreshedListKeys: Set<string>, onlyChatId?: string,
+) {
+  const { byChatId } = globalBeforeLoad.messages;
+
+  global = batchMessageStoreUpdates(global, (g) => {
+    Object.entries(onlyChatId ? pickTruthy(byChatId, [onlyChatId]) : byChatId).forEach(([chatId, { threadsById }]) => {
+      Object.entries(threadsById).forEach(([threadId, { localState }]) => {
+        if (!localState.listedIds && !localState.outlyingLists) return;
+        if (refreshedListKeys.has(buildChatThreadKey(chatId, threadId))) return;
+        // Unsent messages are only known from the list
+        if (selectListedIds(g, chatId, threadId)?.some(isLocalMessageId)) return;
+
+        g = updateThreadLocalState(g, chatId, threadId, {
+          listedIds: undefined, outlyingLists: undefined, lastScrollOffset: undefined,
+        });
+        Object.values(g.byTabId).forEach(({ id: tabId, tabThreads }) => {
+          if (!tabThreads[chatId]?.[threadId]?.viewportIds) return;
+
+          g = updateTabThread(g, chatId, threadId, { viewportIds: undefined, scrollOffset: undefined }, tabId);
+        });
+      });
+    });
+
+    return g;
+  });
+
+  return resetTopics(global, onlyChatId);
+}
+
+function resetTopics<T extends GlobalState>(global: T, onlyChatId?: string): T {
+  return {
+    ...global,
+    chats: {
+      ...global.chats,
+      topicsInfoById: mapValues(global.chats.topicsInfoById, (topicsInfo, chatId) => (
+        onlyChatId && chatId !== onlyChatId ? topicsInfo : { ...topicsInfo, isCache: true as const }
+      )),
     },
   };
 }
@@ -428,7 +551,7 @@ function loadTopMessages<T extends GlobalState>(
   global: T,
   chatId: string,
   threadId: ThreadId,
-  viewportIds?: number[],
+  viewportAnchorId?: number,
 ) {
   const currentUserId = global.currentUserId!;
   const isSavedDialog = getIsSavedDialog(chatId, threadId, currentUserId);
@@ -438,7 +561,6 @@ function loadTopMessages<T extends GlobalState>(
   if (!chat) return undefined;
 
   const readState = selectThreadReadState(global, chatId, threadId);
-  const viewportAnchorId = viewportIds?.[0];
   const shouldRestoreViewport = Boolean(viewportAnchorId && !getIsSavedDialog(chatId, threadId, currentUserId));
 
   return callApi('fetchMessages', {
@@ -455,16 +577,27 @@ function loadTopMessages<T extends GlobalState>(
 let previousGlobal: GlobalState | undefined;
 // RAF can be unreliable when device goes into sleep mode, so sync logic is handled outside any component
 addCallback((global: GlobalState) => {
-  const { connectionState, auth, isSynced } = global;
+  const {
+    connectionState, auth, isSynced, isSyncing,
+  } = global;
   const { isMasterTab } = selectTabState(global);
-  if (!isMasterTab || isSynced || (previousGlobal?.connectionState === connectionState
+  if (!isMasterTab || (previousGlobal?.connectionState === connectionState
     && previousGlobal?.auth.state === auth.state)) {
     previousGlobal = global;
     return;
   }
 
   if (connectionState === 'connectionStateReady' && auth.state === 'authorizationStateReady') {
-    getActions().sync();
+    const { sync, loadAllChats } = getActions();
+
+    if (!isSynced || isSyncing) {
+      sync();
+    } else {
+      // Lists stop loading when the connection is lost
+      loadAllChats({ listType: 'active' });
+      loadAllChats({ listType: 'archived' });
+      if (getIsSavedListRequested(global)) loadAllChats({ listType: 'saved' });
+    }
   }
 
   previousGlobal = global;

@@ -49,19 +49,20 @@ import {
 } from '../helpers/localDb';
 import {
   buildApiError,
-  isResponseUpdate, log,
+  isResponseUpdate, log, TERMINATED_SESSION_ERRORS,
 } from '../helpers/misc';
 import localDb, { clearLocalDb, type InlineBotRepairInfo, type RepairInfo } from '../localDb';
 import { sendApiUpdate } from '../updates/apiUpdateEmitter';
 import { processAndUpdateEntities, processMessageAndUpdateThreadInfo } from '../updates/entityProcessor';
 import {
-  getDifference,
   init as initUpdatesManager,
   processResponseUpdate,
   processUpdate,
   requestChannelDifference as requestChannelDifferenceFromUpdates,
   reset as resetUpdatesManager,
+  scheduleGetDifference,
   setOpenedChannelIds as setOpenedChannelIdsInUpdates,
+  stop as stopUpdatesManager,
   updateChannelState,
 } from '../updates/updateManager';
 import {
@@ -85,7 +86,6 @@ import { ChatAbortController } from '../ChatAbortController';
 const DEFAULT_USER_AGENT = 'Unknown UserAgent';
 const DEFAULT_PLATFORM = 'Unknown platform';
 const ACCOUNT_REQUEST_TIMEOUT_MS = 10000;
-const TERMINATED_SESSION_ERRORS = new Set(['AUTH_KEY_UNREGISTERED', 'SESSION_REVOKED', 'USER_DEACTIVATED']);
 
 GramJsLogger.setLevel(DEBUG_GRAMJS ? 'debug' : 'warn');
 
@@ -148,7 +148,7 @@ export async function init(initialArgs: ApiInitialArgs, onConnected?: NoneToVoid
     }
 
     try {
-      client.setPingCallback(getDifference);
+      client.setPingCallback(scheduleGetDifference);
       await client.start({
         phoneNumber: onRequestPhoneNumber,
         phoneCode: onRequestCode,
@@ -207,6 +207,8 @@ export function setIsPremium({ isPremium }: { isPremium: boolean }) {
 
 const LOG_OUT_TIMEOUT = 2500;
 export async function destroy(noLogOut = false, noClearLocalDb = false) {
+  stopUpdatesManager();
+
   if (!noLogOut && client.isConnected()) {
     await Promise.race([
       invokeRequest(new GramJs.auth.LogOut()),

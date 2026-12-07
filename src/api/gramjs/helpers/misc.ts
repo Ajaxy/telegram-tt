@@ -43,6 +43,10 @@ const ERROR_KEYS: Record<string, RegularLangKey> = {
   IMPORT_TOKEN_INVALID: 'ContactLinkInvalid',
 };
 
+export const TERMINATED_SESSION_ERRORS = new Set([
+  'AUTH_KEY_UNREGISTERED', 'SESSION_REVOKED', 'USER_DEACTIVATED',
+]);
+
 function resolveErrorKey(errorMessage: string) {
   return ERROR_KEYS[errorMessage] || ERROR_KEYS[errorMessage.replace(/_\d+$/, '')];
 }
