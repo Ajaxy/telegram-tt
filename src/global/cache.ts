@@ -58,7 +58,12 @@ import { buildPageAudioById } from './helpers/buildPageAudioById';
 import { selectSharedSettings } from './selectors/sharedState';
 import { selectThreadInfo } from './selectors/threads';
 import { addActionHandler, getGlobal } from './index';
-import { INITIAL_GLOBAL_STATE, INITIAL_PERFORMANCE_STATE_MAX, SHARED_STATE_CACHE_VERSION } from './initialState';
+import {
+  INITIAL_GLOBAL_STATE,
+  INITIAL_PERFORMANCE_STATE_MAX,
+  INITIAL_PERFORMANCE_STATE_MED,
+  SHARED_STATE_CACHE_VERSION,
+} from './initialState';
 import { clearGlobalForLockScreen, updatePasscodeSettings } from './reducers';
 import {
   selectChatLastMessageId,
@@ -93,6 +98,7 @@ const SHARED_STATE_PATTERN_COLORS_CACHE_VERSION = 3;
 const SHARED_STATE_V1_LIGHT_PATTERN_COLOR = '#77854b66';
 const SHARED_STATE_V1_DARK_PATTERN_COLOR = '#27308a66';
 const SHARED_STATE_HEX_PATTERN_COLORS_CACHE_VERSION = 5;
+const SHARED_STATE_MED_GLASS_EFFECT_CACHE_VERSION = 7;
 const updateCacheThrottled = throttle(() => onFullyIdle(() => updateCache()), UPDATE_THROTTLE, false);
 const updateCacheForced = () => updateCache(true);
 
@@ -362,6 +368,18 @@ export function migrateSharedCache(
     };
   }
 
+  if (cacheVersion < SHARED_STATE_MED_GLASS_EFFECT_CACHE_VERSION
+    && areDeepEqual(migrated.settings.performance, { ...INITIAL_PERFORMANCE_STATE_MED, glassEffect: false })) {
+    // The medium animation level used to come without the glass effect
+    migrated = {
+      ...migrated,
+      settings: {
+        ...migrated.settings,
+        performance: INITIAL_PERFORMANCE_STATE_MED,
+      },
+    };
+  }
+
   const migratedSettings = migrated.settings;
   if (migratedSettings.performance.glassEffect === undefined) {
     // Users who never picked an animation level get the default level and its options
@@ -375,8 +393,9 @@ export function migrateSharedCache(
         animationLevel,
         performance: {
           ...performance,
-          // The glass effect belongs to the highest animation level only, so the other levels keep matching their presets
-          glassEffect: areDeepEqual({ ...performance, glassEffect: true }, INITIAL_PERFORMANCE_STATE_MAX),
+          // Only the presets that include the glass effect get it, so every level keeps matching its preset
+          glassEffect: [INITIAL_PERFORMANCE_STATE_MAX, INITIAL_PERFORMANCE_STATE_MED]
+            .some((preset) => areDeepEqual({ ...performance, glassEffect: true }, preset)),
         },
       },
     };
