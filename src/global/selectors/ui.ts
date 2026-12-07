@@ -295,6 +295,21 @@ export function selectWebApp<T extends GlobalState>(
   return tab?.type === 'webApp' ? tab.webApp : undefined;
 }
 
+export function selectIsWebAppDialogOpen<T extends GlobalState>(
+  global: T, ...[tabId = getCurrentTabId()]: TabArgs<T>
+) {
+  const {
+    isPaymentFormLoading, payment, starsPayment, starsBalanceModal, preparedMessageModal, sharePreparedMessageModal,
+    emojiStatusAccessModal, locationAccessModal, mediaAccessModal, suggestedStatusModal,
+  } = selectTabState(global, tabId);
+
+  return Boolean(
+    isPaymentFormLoading || payment.isPaymentModalOpen || starsPayment.inputInvoice || starsBalanceModal
+    || preparedMessageModal || sharePreparedMessageModal || emojiStatusAccessModal || locationAccessModal
+    || mediaAccessModal || suggestedStatusModal,
+  );
+}
+
 export function selectActiveWebApp<T extends GlobalState>(
   global: T, ...[tabId = getCurrentTabId()]: TabArgs<T>
 ) {

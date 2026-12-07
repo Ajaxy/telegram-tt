@@ -1,5 +1,5 @@
 import {
-  memo, useCallback, useMemo, useState,
+  memo, useCallback, useEffect, useMemo, useState,
 } from '../../lib/teact/teact';
 import { getActions } from '../../global';
 
@@ -22,30 +22,26 @@ export type OwnProps = {
 const BotTrustModal = ({ bot, type, shouldRequestWriteAccess }: OwnProps) => {
   const { cancelBotTrustRequest, markBotTrusted } = getActions();
 
-  const [isWriteAllowed, setIsWriteAllowed] = useState(shouldRequestWriteAccess || false);
+  const [isWriteAllowed, setIsWriteAllowed] = useState(false);
 
   const lang = useLang();
 
+  useEffect(() => {
+    if (bot) setIsWriteAllowed(false);
+  }, [bot]);
+
   const handleBotTrustAccept = useCallback(() => {
-    markBotTrusted({ botId: bot!.id, isWriteAllowed });
-  }, [markBotTrusted, isWriteAllowed, bot]);
+    markBotTrusted({ botId: bot!.id, isWriteAllowed: Boolean(shouldRequestWriteAccess) && isWriteAllowed });
+  }, [markBotTrusted, isWriteAllowed, bot, shouldRequestWriteAccess]);
 
   const handleBotTrustDecline = useCallback(() => {
     cancelBotTrustRequest();
   }, []);
 
   const title = type === 'game' ? lang('Telegram') : lang('BotOpenPageTitle');
-  const text = useMemo(() => {
-    switch (type) {
-      case 'game':
-        return lang('BotPermissionGameAlert', { bot: getUserFullName(lang, bot) });
-      case 'webApp':
-        return lang('BotOpenPageMessage', { bot: getUserFullName(lang, bot) });
-      case 'botApp':
-      default:
-        return lang('BotWebViewStartPermission');
-    }
-  }, [bot, type, lang]);
+  const text = useMemo(() => (
+    lang(type === 'game' ? 'BotPermissionGameAlert' : 'BotOpenPageMessage', { bot: getUserFullName(lang, bot) })
+  ), [bot, type, lang]);
 
   return (
     <ConfirmDialog

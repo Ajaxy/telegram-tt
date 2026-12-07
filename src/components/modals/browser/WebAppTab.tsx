@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState } from '../../../lib/teact/teact';
-import { getActions, withGlobal } from '../../../global';
+import { getActions, getGlobal, withGlobal } from '../../../global';
 
 import type { ApiAttachBot, ApiBotAppSettings, ApiUser } from '../../../api/types';
 import type { TabState } from '../../../global/types';
@@ -22,6 +22,7 @@ import { getWebAppKey } from '../../../global/helpers/bots';
 import {
   selectBotAppPermissions,
   selectChatThemePalette,
+  selectIsWebAppDialogOpen,
   selectTabState,
   selectTheme,
   selectUser,
@@ -92,8 +93,6 @@ type StateProps = {
   attachBot?: ApiAttachBot;
   theme?: ThemeKey;
   themePalette: ThemePalette;
-  isPaymentModalOpen?: boolean;
-  paymentStatus?: TabState['payment']['status'];
   modalState?: BrowserModalStateType;
   botAppPermissions?: BotAppPermissions;
   isMediaAccessModalOpen?: boolean;
@@ -104,8 +103,8 @@ type StateProps = {
 const MAIN_BUTTON_ANIMATION_TIME = 250;
 const ANIMATION_WAIT = 400;
 const COLLAPSING_WAIT = 350;
-const POPUP_SEQUENTIAL_LIMIT = 3;
-const POPUP_RESET_DELAY = 2000; // 2s
+const POPUP_LIMIT = 3;
+const POPUP_LIMIT_TIMESPAN = 3000;
 const POPUP_TITLE_MAX_LENGTH = 64;
 const POPUP_MESSAGE_MAX_LENGTH = 256;
 const POPUP_BUTTON_TEXT_MAX_LENGTH = 64;
@@ -128,8 +127,6 @@ const WebAppTab = ({
   bot,
   theme,
   themePalette,
-  isPaymentModalOpen,
-  paymentStatus,
   isActive,
   isTransforming,
   modalState,
@@ -149,11 +146,9 @@ const WebAppTab = ({
     sendWebViewData,
     toggleAttachBot,
     openTelegramLink,
-    setWebAppPaymentSlug,
     switchBotInline,
     sharePhoneWithBot,
     updateWebApp,
-    resetPaymentStatus,
     openChatWithInfo,
     showNotification,
     openEmojiStatusAccessModal,
@@ -178,9 +173,7 @@ const WebAppTab = ({
   const [clipboardRequestId, setClipboardRequestId] = useState<string>();
   const [requestedFileDownload, setRequestedFileDownload] = useState<{ url: string; fileName: string }>();
   const [bottomBarColorFromEvent, setBottomBarColorFromEvent] = useState<string>();
-  const {
-    unlockPopupsAt, handlePopupOpened, handlePopupClosed,
-  } = usePopupLimit(POPUP_SEQUENTIAL_LIMIT, POPUP_RESET_DELAY);
+  const { tryOpenPopup: tryOpenLimitedPopup, handlePopupClosed } = usePopupLimit(POPUP_LIMIT, POPUP_LIMIT_TIMESPAN);
 
   const containerRef = useRef<HTMLDivElement>();
 
@@ -192,6 +185,10 @@ const WebAppTab = ({
   const isFullscreen = modalState === 'fullScreen';
   const isMinimizedState = modalState === 'minimized';
   const isInForeground = isActive && !isMinimizedState;
+
+  const tryOpenPopup = useLastCallback((isExclusive?: boolean) => (
+    Boolean(isInForeground) && !selectIsWebAppDialogOpen(getGlobal()) && tryOpenLimitedPopup(isExclusive)
+  ));
 
   const exitFullScreenCallback = useLastCallback(() => {
     setTimeout(() => {
@@ -273,11 +270,15 @@ const WebAppTab = ({
 
   const {
     reloadFrame, forceReloadFrame, sendEvent, sendFullScreenChanged, sendViewport, sendSafeArea, sendTheme,
-  } = useWebAppFrame(frameRef, isOpen, isFullscreen, isSimple, handleEvent, webApp, markLoaded, isInForeground);
+  } = useWebAppFrame(
+    frameRef, isOpen, isFullscreen, isSimple, handleEvent, webApp, markLoaded, isInForeground, tryOpenPopup,
+  );
 
   const {
     allowAttribute, isReloadRequired: isMediaReloadRequired, handleMediaAccessEvent, markPermissionsApplied,
-  } = useWebAppMediaAccess(sendEvent, forceReloadFrame, webApp, bot, botAppPermissions, isMediaAccessModalOpen);
+  } = useWebAppMediaAccess(
+    sendEvent, forceReloadFrame, webApp, bot, botAppPermissions, isMediaAccessModalOpen, tryOpenPopup,
+  );
 
   const handleReloadFrame = useLastCallback((frameUrl: string) => {
     markPermissionsApplied();
@@ -464,24 +465,6 @@ const WebAppTab = ({
     }
   }, [modalState]);
 
-  useSyncEffect(([prevIsPaymentModalOpen]) => {
-    if (isPaymentModalOpen === prevIsPaymentModalOpen) return;
-    if (webApp?.slug && webAppKey && !isPaymentModalOpen && paymentStatus) {
-      sendEvent({
-        eventType: 'invoice_closed',
-        eventData: {
-          slug: webApp.slug,
-          status: paymentStatus,
-        },
-      });
-      setWebAppPaymentSlug({
-        key: webAppKey,
-        slug: undefined,
-      });
-      resetPaymentStatus();
-    }
-  }, [isPaymentModalOpen, paymentStatus, sendEvent, webApp?.slug, webAppKey]);
-
   const handleRemoveAttachBot = useLastCallback(() => {
     toggleAttachBot({
       botId: bot!.id,
@@ -513,12 +496,9 @@ const WebAppTab = ({
     });
   });
 
-  const handleRejectFileDownload = useLastCallback((shouldCloseActive?: boolean) => {
-    if (shouldCloseActive) {
-      setRequestedFileDownload(undefined);
-      handlePopupClosed();
-    }
-
+  const handleRejectFileDownload = useLastCallback(() => {
+    setRequestedFileDownload(undefined);
+    handlePopupClosed();
     sendEvent({
       eventType: 'file_download_requested',
       eventData: {
@@ -556,26 +536,29 @@ const WebAppTab = ({
     handlePopupClosed();
   });
 
-  async function handleRequestWriteAccess() {
-    if (!bot) return;
+  async function handleRequestWriteAccess(currentBot: ApiUser) {
+    // A rejected call must not keep holding the popup gate
     const canWrite = await callApi('fetchBotCanSendMessage', {
-      bot,
-    });
+      bot: currentBot,
+    }).catch(() => undefined);
 
     if (canWrite) {
+      handlePopupClosed();
       sendEvent({
         eventType: 'write_access_requested',
         eventData: {
           status: 'allowed',
         },
       });
+      return;
     }
-    setIsRequestingWriteAccess(!canWrite);
+    setIsRequestingWriteAccess(true);
   }
 
   const handleRejectClipboardText = useLastCallback(() => {
     if (!clipboardRequestId) return;
     setClipboardRequestId(undefined);
+    handlePopupClosed();
     sendEvent({
       eventType: 'clipboard_text_received',
       eventData: {
@@ -591,6 +574,7 @@ const WebAppTab = ({
     if (!reqId) return;
 
     setClipboardRequestId(undefined);
+    handlePopupClosed();
     window.navigator.clipboard.readText().then((clipboardText) => {
       sendEvent({
         eventType: 'clipboard_text_received',
@@ -616,20 +600,14 @@ const WebAppTab = ({
       bot: bot!,
       url: fileUrl,
       fileName,
-    });
+    }).catch(() => undefined);
 
     if (!canDownload) {
-      sendEvent({
-        eventType: 'file_download_requested',
-        eventData: {
-          status: 'cancelled',
-        },
-      });
+      handleRejectFileDownload();
       return;
     }
 
     setRequestedFileDownload({ url: fileUrl, fileName });
-    handlePopupOpened();
   }
 
   const handleDownloadFile = useLastCallback(() => {
@@ -671,6 +649,7 @@ const WebAppTab = ({
       setSecondaryButton(undefined);
       setRequestedFileDownload(undefined);
       setClipboardRequestId(undefined);
+      handlePopupClosed();
       updateCurrentWebApp({
         isSettingsButtonVisible: false,
         shouldConfirmClosing: false,
@@ -680,7 +659,7 @@ const WebAppTab = ({
       });
       markUnloaded();
     }
-  }, [isOpen]);
+  }, [isOpen, handlePopupClosed]);
 
   const handleOpenChat = useLastCallback(() => {
     openChatWithInfo({ id: bot!.id });
@@ -707,12 +686,12 @@ const WebAppTab = ({
     }
 
     if (eventType === 'web_app_exit_fullscreen') {
-      exitIfFullscreenCallback();
+      if (isActive && isFullscreen) handleCollapseClick();
     }
 
     if (eventType === 'web_app_open_tg_link') {
       // A background tab must not navigate the client
-      if (!isInForeground) return;
+      if (!isInForeground || !tryOpenPopup(false)) return;
       changeBrowserModalState({ state: 'minimized' });
 
       const linkUrl = TME_LINK_PREFIX + eventData.path_full;
@@ -815,14 +794,13 @@ const WebAppTab = ({
     if (eventType === 'web_app_open_popup') {
       if (!validatePopupParameters(eventData)) return;
 
-      if (popupParameters || isRequestingPhone || isRequestingWriteAccess
-        || unlockPopupsAt > Date.now()) {
-        handleAppPopupClose(undefined);
+      if (!tryOpenPopup()) {
+        // An open popup is still awaited; any other refusal is answered, so the SDK can open popups again
+        if (!popupParameters) sendEvent({ eventType: 'popup_closed', eventData: {} });
         return;
       }
 
       setPopupParameters(eventData);
-      handlePopupOpened();
     }
 
     if (eventType === 'web_app_switch_inline_query') {
@@ -841,23 +819,19 @@ const WebAppTab = ({
     }
 
     if (eventType === 'web_app_request_phone') {
-      if (popupParameters || isRequestingWriteAccess || unlockPopupsAt > Date.now()) {
-        handleRejectPhone();
-        return;
+      if (tryOpenPopup()) {
+        setIsRequestingPhone(true);
+      } else {
+        sendEvent({ eventType: 'phone_requested', eventData: { status: 'cancelled' } });
       }
-
-      setIsRequestingPhone(true);
-      handlePopupOpened();
     }
 
     if (eventType === 'web_app_request_write_access') {
-      if (popupParameters || isRequestingPhone || unlockPopupsAt > Date.now()) {
-        handleRejectWriteAccess();
-        return;
+      if (bot && tryOpenPopup()) {
+        handleRequestWriteAccess(bot);
+      } else {
+        sendEvent({ eventType: 'write_access_requested', eventData: { status: 'cancelled' } });
       }
-
-      handleRequestWriteAccess();
-      handlePopupOpened();
     }
 
     if (eventType === 'web_app_invoke_custom_method') {
@@ -866,21 +840,29 @@ const WebAppTab = ({
     }
 
     if (eventType === 'web_app_request_file_download') {
-      if (requestedFileDownload || unlockPopupsAt > Date.now()) {
-        handleRejectFileDownload();
-        return;
+      if (tryOpenPopup()) {
+        handleCheckDownloadFile(eventData.url, eventData.file_name);
+      } else {
+        sendEvent({ eventType: 'file_download_requested', eventData: { status: 'cancelled' } });
       }
-      handleCheckDownloadFile(eventData.url, eventData.file_name);
     }
 
     if (eventType === 'web_app_send_prepared_message') {
       if (!bot || !webAppKey) return;
+      if (!tryOpenPopup(false)) {
+        sendEvent({ eventType: 'prepared_message_failed', eventData: { error: 'USER_DECLINED' } });
+        return;
+      }
       const { id } = eventData;
       openPreparedInlineMessageModal({ botId: bot.id, messageId: id, webAppKey });
     }
 
     if (eventType === 'web_app_request_emoji_status_access') {
       if (!bot) return;
+      if (!tryOpenPopup(false)) {
+        sendEvent({ eventType: 'emoji_status_access_requested', eventData: { status: 'cancelled' } });
+        return;
+      }
       openEmojiStatusAccessModal({ bot, webAppKey });
     }
 
@@ -919,12 +901,11 @@ const WebAppTab = ({
               options: { withNodes: true, withMarkdown: true, renderTextFilters: ['br', 'links'] },
             } },
           );
-          handleAppPopupClose(undefined);
           return;
         }
 
         if (!isAccessRequested) {
-          if (bot && webAppKey) {
+          if (bot && webAppKey && tryOpenPopup(false)) {
             openLocationAccessModal({ bot, webAppKey });
           } else {
             sendLocationUnavailable();
@@ -948,7 +929,6 @@ const WebAppTab = ({
               options: { withNodes: true, withMarkdown: true, renderTextFilters: ['br', 'links'] },
             } },
           );
-          handleAppPopupClose(undefined);
           return;
         }
 
@@ -963,7 +943,14 @@ const WebAppTab = ({
     }
 
     if (eventType === 'web_app_read_text_from_clipboard') {
-      setClipboardRequestId(eventData.req_id);
+      // An empty ID would hold the gate with no dialog to release it
+      if (!eventData.req_id) return;
+      if (tryOpenPopup()) {
+        setClipboardRequestId(eventData.req_id);
+      } else {
+        // eslint-disable-next-line no-null/no-null
+        sendEvent({ eventType: 'clipboard_text_received', eventData: { req_id: eventData.req_id, data: null } });
+      }
     }
 
     if (eventType === 'web_app_verify_age') {
@@ -1127,7 +1114,12 @@ const WebAppTab = ({
   });
 
   const handleCollapseClick = useLastCallback(() => {
-    exitIfFullscreenCallback();
+    if (checkIfFullscreen()) {
+      exitIfFullscreenCallback();
+    } else {
+      // Pseudo-fullscreen: no browser fullscreen to exit, so its exit callback never fires
+      changeBrowserModalState({ state: 'maximized' });
+    }
   });
 
   const handleShowContextMenu = useLastCallback((e: React.MouseEvent) => {
@@ -1421,10 +1413,10 @@ const WebAppTab = ({
         onClose={handleRejectPhone}
         title={lang('ShareYouPhoneNumberTitle')}
         textParts={lang(
-          'AreYouSureShareMyContactInfoBot',
-          undefined,
-          { withNodes: true, withMarkdown: true, renderTextFilters: ['br'],
-          })}
+          'BotSharePhoneDescription',
+          { bot: getUserFullName(lang, bot) },
+          { withNodes: true, withMarkdown: true, renderTextFilters: ['br'] },
+        )}
         confirmHandler={handleAcceptPhone}
         confirmLabel={lang('ContactShare')}
       />
@@ -1432,7 +1424,11 @@ const WebAppTab = ({
         isOpen={isRequestingWriteAccess}
         onClose={handleRejectWriteAccess}
         title={lang('BotAllowWriteTitle')}
-        text={lang('BotAllowWrite')}
+        textParts={lang(
+          'BotAllowWriteDescription',
+          { bot: getUserFullName(lang, bot) },
+          { withNodes: true, withMarkdown: true },
+        )}
         confirmHandler={handleAcceptWriteAccess}
         confirmLabel={lang('BotAllowWriteConfirm')}
       />
@@ -1517,12 +1513,8 @@ export default memo(withGlobal<OwnProps>(
     const currentUser = global.currentUserId ? selectUser(global, global.currentUserId) : undefined;
     const theme = selectTheme(global);
     const tabState = selectTabState(global);
-    const { isPaymentModalOpen, status: regularPaymentStatus } = tabState.payment;
-    const { status: starsPaymentStatus, inputInvoice: starsInputInvoice } = tabState.starsPayment;
     const botAppPermissions = botId ? selectBotAppPermissions(global, botId) : undefined;
     const isMediaAccessModalOpen = Boolean(webApp) && tabState.mediaAccessModal?.webAppKey === getWebAppKey(webApp);
-
-    const paymentStatus = starsPaymentStatus || regularPaymentStatus;
 
     return {
       attachBot,
@@ -1530,8 +1522,6 @@ export default memo(withGlobal<OwnProps>(
       currentUser,
       theme,
       themePalette: selectChatThemePalette(global),
-      isPaymentModalOpen: isPaymentModalOpen || Boolean(starsInputInvoice),
-      paymentStatus,
       modalState,
       botAppPermissions,
       isMediaAccessModalOpen,

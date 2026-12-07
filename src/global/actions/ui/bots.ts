@@ -133,11 +133,6 @@ addActionHandler('updateBrowserCachedSize', (global, actions, payload): ActionRe
   return global;
 });
 
-addActionHandler('setWebAppPaymentSlug', (global, actions, payload): ActionReturnType => {
-  const { key, tabId = getCurrentTabId() } = payload;
-  return updateWebApp(global, key, { slug: payload.slug }, tabId);
-});
-
 addActionHandler('cancelBotTrustRequest', (global, actions, payload): ActionReturnType => {
   const { tabId = getCurrentTabId() } = payload || {};
   return updateTabState(global, {
@@ -157,19 +152,21 @@ addActionHandler('markBotTrusted', (global, actions, payload): ActionReturnType 
     trustedBotIds: Array.from(newTrustedBotIds),
   };
 
-  const tabState = selectTabState(global, tabId);
-  if (tabState.botTrustRequest?.onConfirm) {
-    const { action, payload: callbackPayload } = tabState.botTrustRequest.onConfirm;
-    // @ts-expect-error -- No idea how to type this properly
-    actions[action]({
-      ...(callbackPayload),
-      isWriteAllowed,
-    });
-  }
+  const { botTrustRequest } = selectTabState(global, tabId);
+  if (botTrustRequest?.botId === botId) {
+    if (botTrustRequest.onConfirm) {
+      const { action, payload: callbackPayload } = botTrustRequest.onConfirm;
+      // @ts-expect-error -- No idea how to type this properly
+      actions[action]({
+        ...(callbackPayload),
+        isWriteAllowed,
+      });
+    }
 
-  global = updateTabState(global, {
-    botTrustRequest: undefined,
-  }, tabId);
+    global = updateTabState(global, {
+      botTrustRequest: undefined,
+    }, tabId);
+  }
 
   setGlobal(global);
 });

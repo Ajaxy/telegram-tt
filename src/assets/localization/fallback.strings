@@ -775,6 +775,7 @@
 "MemberRequestsRequestToJoinGroup" = "Request to Join Group";
 "ShareYouPhoneNumberTitle" = "Share your phone number?";
 "AreYouSureShareMyContactInfoBot" = "The bot will know your phone number. This can be useful for integration with other services.\n\n⚠️ Warning! Never enter your Telegram login codes in mini apps.";
+"BotSharePhoneDescription" = "**{bot}** will know your phone number. This can be useful for integration with other services.\n\n⚠️ Warning! Never enter your Telegram login codes in mini apps.";
 "ContactShare" = "Share Contact";
 "OK" = "OK";
 "ShareWith" = "Share with";
@@ -4097,7 +4098,6 @@
 "BotProfilePermissionMicrophone" = "Microphone";
 "BotRemoveFromMenu" = "This will remove **{user}** shortcuts from all menus.";
 "BotRemoveFromMenuTitle" = "Remove bot";
-"BotWebViewStartPermission" = "To launch this web app, you will connect to its website.";
 "Bots_one" = "{count} bot";
 "Bots_other" = "{count} bots";
 "BusinessHoursDayClosed" = "Closed";
@@ -4835,7 +4835,7 @@
 "Voice_other" = "{count} voice messages";
 "WebAppAddToAttachmentAllowMessages" = "Allow **{user}** to send me messages";
 "WebBotAccountDesclaimerDesc" = "**{bot}** shortcuts will be added in your attachment menu and Settings.";
-"BotAllowWrite" = "Do you want to allow this bot to send you messages?";
+"BotAllowWriteDescription" = "This will allow the bot **{bot}** to message you on Telegram.";
 "BotAllowWriteConfirm" = "Allow";
 "BotAllowWriteTitle" = "Allow messaging";
 "BotCloseWarning" = "Changes that you made may not be saved.";

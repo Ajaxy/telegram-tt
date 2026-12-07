@@ -265,17 +265,19 @@ const PaymentModal = ({
 
   const sendForm = useCallback(() => {
     sendPaymentForm({
+      formId: form!.formId,
       shippingOptionId: paymentState.shipping,
       saveCredentials: paymentState.saveCredentials,
       savedCredentialId: paymentState.savedCredentialId,
       tipAmount: paymentState.tipAmount,
     });
-  }, [sendPaymentForm, paymentState]);
+  }, [sendPaymentForm, paymentState, form]);
 
   const handlePaymentFormSubmit = useLastCallback((eventData: PaymentFormSubmitEvent['eventData']) => {
     const { credentials } = eventData;
     setPaymentWebFormCredentials({ credentials });
     sendPaymentForm({
+      formId: form!.formId,
       shippingOptionId: paymentState.shipping,
       saveCredentials: paymentState.saveCredentials,
       tipAmount: paymentState.tipAmount,

@@ -6,6 +6,8 @@ export type WebApp = {
   requestUrl?: string;
   botId: string;
   appName?: string;
+  appShortName?: string;
+  startParam?: string;
   buttonText: string;
   peerId?: string;
   threadId?: ThreadId;
@@ -13,7 +15,6 @@ export type WebApp = {
   isSameOrigin?: true;
   isJoinChat?: boolean;
   isJoinChatBroadcast?: boolean;
-  slug?: string;
   replyInfo?: ApiInputMessageReplyInfo;
   canSendMessages?: boolean;
   isRemoveModalOpen?: boolean;

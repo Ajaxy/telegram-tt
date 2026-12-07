@@ -704,7 +704,7 @@ addActionHandler('requestSimpleWebView', async (global, actions, payload): Promi
     tabId = getCurrentTabId(),
   } = payload;
 
-  if (checkIfOpenOrActivate(global, botId, tabId, url)) return;
+  if (checkIfOpenOrActivate(global, { botId, requestUrl: url }, tabId)) return;
 
   const bot = selectUser(global, botId);
   if (!bot) return;
@@ -757,7 +757,9 @@ addActionHandler('requestWebView', async (global, actions, payload): Promise<voi
     tabId = getCurrentTabId(),
   } = payload;
 
-  if (checkIfOpenOrActivate(global, botId, tabId, url)) return;
+  if (checkIfOpenOrActivate(global, {
+    botId, requestUrl: url, peerId, threadId, startParam,
+  }, tabId)) return;
 
   const bot = selectUser(global, botId);
   if (!bot) return;
@@ -813,6 +815,7 @@ addActionHandler('requestWebView', async (global, actions, payload): Promise<voi
     botId,
     peerId,
     threadId,
+    startParam,
     queryId,
     isSameOrigin,
     replyInfo,
@@ -832,7 +835,7 @@ addActionHandler('openChatInviteWebView', (global, actions, payload): ActionRetu
     tabId = getCurrentTabId(),
   } = payload;
 
-  if (checkIfOpenOrActivate(global, botId, tabId, url)) return;
+  if (checkIfOpenOrActivate(global, { botId, requestUrl: url, peerId }, tabId)) return;
 
   const bot = selectUser(global, botId);
   if (!bot) return;
@@ -919,7 +922,7 @@ addActionHandler('requestMainWebView', async (global, actions, payload): Promise
     return;
   }
 
-  if (checkIfOpenOrActivate(global, botId, tabId)) return;
+  if (checkIfOpenOrActivate(global, { botId, peerId, startParam }, tabId)) return;
 
   const bot = selectUser(global, botId);
   if (!bot) {
@@ -977,6 +980,7 @@ addActionHandler('requestMainWebView', async (global, actions, payload): Promise
     appName: bot.firstName,
     botId,
     peerId,
+    startParam,
     queryId,
     isSameOrigin,
     buttonText: '',
@@ -1046,7 +1050,9 @@ addActionHandler('requestAppWebView', async (global, actions, payload): Promise<
     tabId = getCurrentTabId(),
   } = payload;
 
-  if (checkIfOpenOrActivate(global, botId, tabId, appName)) return;
+  if (checkIfOpenOrActivate(global, {
+    botId, appShortName: appName, peerId: selectCurrentChat(global, tabId)?.id || botId, startParam: startApp,
+  }, tabId)) return;
 
   const bot = selectUser(global, botId);
   if (!bot) return;
@@ -1137,6 +1143,8 @@ addActionHandler('requestAppWebView', async (global, actions, payload): Promise<
   const newActiveApp: WebApp = {
     url,
     appName: appName && bot.firstName,
+    appShortName: appName,
+    startParam: startApp,
     peerId,
     botId,
     isSameOrigin,
@@ -1216,9 +1224,8 @@ export function isWepAppOpened<T extends GlobalState>(
 }
 
 export function checkIfOpenOrActivate<T extends GlobalState>(
-  global: T, botId: string, tabId: number, requestUrl?: string, webAppName?: string,
+  global: T, webAppForCheck: Partial<WebApp>, tabId: number,
 ) {
-  const webAppForCheck = { botId, requestUrl, webAppName };
   if (isWepAppOpened(global, webAppForCheck, tabId)) {
     const key = getWebAppKey(webAppForCheck);
     if (key) {

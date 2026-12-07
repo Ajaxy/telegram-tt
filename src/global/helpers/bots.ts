@@ -16,9 +16,14 @@ export function convertToApiChatType(type: string): ApiChatType | undefined {
 }
 
 export function getWebAppKey(webApp: Partial<WebApp>) {
-  if (webApp.requestUrl) return webApp.requestUrl;
-  if (webApp.appName) return `${webApp.botId}?appName=${webApp.appName}`;
-  return webApp.botId!;
+  const {
+    botId, requestUrl = '', appShortName = '', peerId = '', threadId = '', startParam = '',
+  } = webApp;
+  const params = new URLSearchParams({
+    url: requestUrl, app: appShortName, peer: peerId, thread: String(threadId), start: startParam,
+  });
+
+  return `${botId}?${params}`;
 }
 
 export function isSystemBot(botId: string) {

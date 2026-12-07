@@ -60,6 +60,7 @@ const StarPaymentModal = ({
   const renderingModal = modal || prevModal;
 
   const { form, subscriptionInfo } = renderingModal || {};
+  const formId = form?.formId || subscriptionInfo?.subscriptionFormId;
   const amount = form?.invoice?.totalAmount || subscriptionInfo?.subscriptionPricing?.amount;
   const isBotSubscription = Boolean(form?.invoice.subscriptionPeriod);
   const canShowPeerItem = !subscriptionInfo?.subscriptionPricing;
@@ -69,10 +70,8 @@ const StarPaymentModal = ({
   const lang = useLang();
 
   useEffect(() => {
-    if (!isOpen) {
-      unmarkLoading();
-    }
-  }, [isOpen]);
+    unmarkLoading();
+  }, [isOpen, formId]);
 
   const descriptionText = useMemo(() => {
     if (!renderingModal?.inputInvoice) {
@@ -163,7 +162,7 @@ const StarPaymentModal = ({
       return;
     }
 
-    sendStarPaymentForm({});
+    sendStarPaymentForm({ formId });
     markLoading();
   });
 

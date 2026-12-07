@@ -14,6 +14,7 @@ import {
   selectChatMessage, selectGiftOnchainSaleStatus, selectIsCurrentUserFrozen, selectIsWalletGift,
   selectShouldRemoveGiftAuction, selectStarsPayment, selectTabState, selectWalletAddress,
 } from '../../selectors';
+import { notifyWebAppInvoiceClosed } from '../api/payments';
 
 function buildShortSavedGift(gift: ApiStarGiftUnique, fromId?: string): ApiSavedStarGift {
   return {
@@ -33,10 +34,11 @@ addActionHandler('processOriginStarsPayment', (global, actions, payload): Action
     return undefined;
   }
 
-  actions.closeStarsBalanceModal({ tabId });
+  global = updateTabState(global, { starsBalanceModal: undefined }, tabId);
 
   if (status !== 'paid') {
-    return undefined;
+    if (originStarsPayment) notifyWebAppInvoiceClosed(actions, originStarsPayment, 'cancelled', tabId);
+    return global;
   }
 
   // Re-open previous payment modal
@@ -160,7 +162,13 @@ addActionHandler('openStarsBalanceModal', (global, actions, payload): ActionRetu
   }, tabId);
 });
 
-addTabStateResetterAction('closeStarsBalanceModal', 'starsBalanceModal');
+addActionHandler('closeStarsBalanceModal', (global, actions, payload): ActionReturnType => {
+  const { tabId = getCurrentTabId() } = payload || {};
+  const originStarsPayment = selectTabState(global, tabId).starsBalanceModal?.originStarsPayment;
+  if (originStarsPayment) notifyWebAppInvoiceClosed(actions, originStarsPayment, 'cancelled', tabId);
+
+  return updateTabState(global, { starsBalanceModal: undefined }, tabId);
+});
 
 addActionHandler('closeStarsPaymentModal', (global, actions, payload): ActionReturnType => {
   const { tabId = getCurrentTabId() } = payload || {};
@@ -170,6 +178,7 @@ addActionHandler('closeStarsPaymentModal', (global, actions, payload): ActionRet
   if (!status || status === 'pending') {
     status = 'cancelled';
   }
+  notifyWebAppInvoiceClosed(actions, starsPayment, status, tabId);
 
   return updateTabState(global, {
     starsPayment: {

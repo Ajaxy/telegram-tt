@@ -1,35 +1,29 @@
-import { useRef, useState } from '../../../../lib/teact/teact';
+import { useRef } from '../../../../lib/teact/teact';
 
 import useLastCallback from '../../../../hooks/useLastCallback';
 
-export default function usePopupLimit(sequentialLimit: number, resetAfter: number) {
-  const [unlockPopupsAt, setUnlockPopupsAt] = useState(0);
-  const sequentialCallsRef = useRef(0);
-  const lastClosedDateRef = useRef(0);
+// One gate for every dialog a mini app can open: one at a time, at most `limit` per `timespan`.
+// Refs, not state, so two events handled in the same frame cannot both pass
+export default function usePopupLimit(limit: number, timespan: number) {
+  const isOpenRef = useRef(false);
+  const openedAtRef = useRef<number[]>([]);
 
-  const handlePopupOpened = useLastCallback(() => {
+  // `isExclusive: false` is for modals living outside this tab, which never report closing here
+  const tryOpenPopup = useLastCallback((isExclusive = true) => {
+    if (isOpenRef.current) return false;
+
     const now = Date.now();
+    const openedAt = openedAtRef.current.filter((time) => now - time < timespan);
+    if (openedAt.length >= limit) return false;
 
-    if (now - lastClosedDateRef.current > resetAfter) {
-      sequentialCallsRef.current = 0;
-    }
-
-    sequentialCallsRef.current += 1;
-
-    if (sequentialCallsRef.current >= sequentialLimit) {
-      setUnlockPopupsAt(now + resetAfter);
-    }
+    openedAtRef.current = [...openedAt, now];
+    isOpenRef.current = isExclusive;
+    return true;
   });
 
   const handlePopupClosed = useLastCallback(() => {
-    if (unlockPopupsAt < Date.now()) { // Prevent confused user from extending lock time
-      lastClosedDateRef.current = Date.now();
-    }
+    isOpenRef.current = false;
   });
 
-  return {
-    unlockPopupsAt,
-    handlePopupOpened,
-    handlePopupClosed,
-  };
+  return { tryOpenPopup, handlePopupClosed };
 }

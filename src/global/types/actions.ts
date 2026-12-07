@@ -955,7 +955,6 @@ export interface ActionPayloads {
   // payment
   closePaymentModal: WithTabId | undefined;
   closeStarsPaymentModal: WithTabId | undefined;
-  resetPaymentStatus: WithTabId | undefined;
   addPaymentError: {
     error: TabState['payment']['error'];
   } & WithTabId;
@@ -971,12 +970,14 @@ export interface ActionPayloads {
     saveCredentials?: any;
     savedCredentialId?: string;
     tipAmount?: number;
+    formId: string;
   } & WithTabId;
   sendStarPaymentForm: {
     directInfo?: {
       formId: string;
       inputInvoice: ApiInputInvoice;
     };
+    formId?: string;
   } & WithTabId;
   getReceipt: {
     chatId: string;
@@ -2845,10 +2846,6 @@ export interface ActionPayloads {
   loadPreviewMedias: {
     botId: string;
   };
-  setWebAppPaymentSlug: {
-    key: string;
-    slug?: string;
-  } & WithTabId;
 
   cancelBotTrustRequest: WithTabId | undefined;
   markBotTrusted: {
@@ -3867,7 +3864,7 @@ export interface ActionPayloads {
   } & WithTabId;
 
   // Invoice
-  openInvoice: Exclude<ApiInputInvoice, ApiInputInvoiceStarGift> & WithTabId;
+  openInvoice: Exclude<ApiInputInvoice, ApiInputInvoiceStarGift> & { webAppKey?: string } & WithTabId;
 
   // Payment
   validatePaymentPassword: {

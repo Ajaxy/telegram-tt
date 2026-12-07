@@ -8,10 +8,10 @@ import { addActionHandler, setGlobal } from '../../index';
 import {
   clearPayment,
   updatePayment,
-  updateStarsPayment,
 } from '../../reducers';
 import { updateTabState } from '../../reducers/tabs';
 import { selectActiveGiftsCollectionId, selectTabState } from '../../selectors';
+import { notifyWebAppInvoiceClosed } from '../api/payments';
 
 const pendingPaidMessageActions = new Map<number, PaidMessageAction>();
 
@@ -21,6 +21,7 @@ addActionHandler('closePaymentModal', (global, actions, payload): ActionReturnTy
   const status = payment.status || 'cancelled';
   const starsBalanceModal = selectTabState(global, tabId).starsBalanceModal;
 
+  notifyWebAppInvoiceClosed(actions, payment, status, tabId);
   actions.processOriginStarsPayment({
     originData: starsBalanceModal,
     status,
@@ -32,14 +33,6 @@ addActionHandler('closePaymentModal', (global, actions, payload): ActionReturnTy
     status,
   }, tabId);
 
-  return global;
-});
-
-addActionHandler('resetPaymentStatus', (global, actions, payload): ActionReturnType => {
-  const { tabId = getCurrentTabId() } = payload || {};
-
-  global = updatePayment(global, { status: undefined }, tabId);
-  global = updateStarsPayment(global, { status: undefined }, tabId);
   return global;
 });
 

@@ -554,6 +554,7 @@ export type TabState = {
   isPaymentFormLoading?: boolean;
   payment: {
     inputInvoice?: ApiInputInvoice;
+    webAppKey?: string;
     step?: PaymentStep;
     status?: ApiPaymentStatus;
     shippingOptions?: ShippingOption[];
@@ -588,6 +589,7 @@ export type TabState = {
     form?: ApiPaymentFormStars;
     subscriptionInfo?: ApiChatInviteInfo;
     inputInvoice?: ApiInputInvoice;
+    webAppKey?: string;
     status?: ApiPaymentStatus;
   };
 

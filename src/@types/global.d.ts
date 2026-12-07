@@ -168,14 +168,6 @@ interface IWebpWorker extends Worker {
   requests: Map<string, (value: PromiseLike<TEncodedImage>) => void>;
 }
 
-interface Document {
-  mozFullScreenElement: HTMLElement;
-  webkitFullscreenElement: HTMLElement;
-  mozCancelFullScreen?: () => Promise<void>;
-  webkitCancelFullScreen?: () => Promise<void>;
-  webkitExitFullscreen?: () => Promise<void>;
-}
-
 interface DocumentPictureInPictureOptions {
   width?: number;
   height?: number;
@@ -200,9 +192,7 @@ interface Window {
 }
 
 interface HTMLElement {
-  mozRequestFullScreen?: () => Promise<void>;
-  webkitEnterFullscreen?: () => Promise<void>;
-  webkitRequestFullscreen?: () => Promise<void>;
+  webkitEnterFullscreen?: () => void;
 }
 
 interface Navigator {

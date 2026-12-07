@@ -39,6 +39,7 @@ function useWebAppMediaAccess(
   bot?: ApiUser,
   permissions?: BotAppPermissions,
   isModalOpen?: boolean,
+  tryOpenPopup?: (isExclusive?: boolean) => boolean,
 ) {
   const { openMediaAccessModal, showNotification } = getActions();
 
@@ -103,7 +104,7 @@ function useWebAppMediaAccess(
       const kinds = WEB_APP_MEDIA_KINDS.filter(
         (kind) => event.eventData?.[kind] && getStatus(kind) === 'not_requested',
       );
-      if (isRequestPendingRef.current || !kinds.length || !webApp || !bot) {
+      if (isRequestPendingRef.current || !kinds.length || !webApp || !bot || !tryOpenPopup?.(false)) {
         sendRequestResult();
         return;
       }

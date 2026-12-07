@@ -7,18 +7,19 @@ import { IS_IOS } from '../../util/browser/windowEnvironment';
 type ReturnType = [boolean, () => void, () => void] | [false];
 type CallbackType = (isPlayed: boolean) => void;
 
-const prop = getBrowserFullscreenElementProp();
+const IS_FULLSCREEN_SUPPORTED = 'fullscreenElement' in document;
 
 export default function useFullscreen<T extends HTMLElement>(elRef: ElementRef<T>, exitCallback?: CallbackType,
   enterCallback?: CallbackType): ReturnType {
-  const [isFullscreen, setIsFullscreen] = useState(Boolean(prop && document[prop]));
+  const [isFullscreen, setIsFullscreen] = useState(checkIfFullscreen);
 
   const setFullscreen = () => {
-    if (!elRef.current || !(prop || IS_IOS) || isFullscreen) {
+    if (!elRef.current || !(IS_FULLSCREEN_SUPPORTED || IS_IOS) || isFullscreen) {
       return;
     }
-    safeRequestFullscreen(elRef.current);
     setIsFullscreen(true);
+    // The browser refuses without a recent user gesture
+    safeRequestFullscreen(elRef.current)?.catch(() => setIsFullscreen(false));
   };
 
   const exitFullscreen = () => {
@@ -32,7 +33,7 @@ export default function useFullscreen<T extends HTMLElement>(elRef: ElementRef<T
   useLayoutEffect(() => {
     const element = elRef.current;
     const listener = () => {
-      const isEnabled = Boolean(prop && document[prop]);
+      const isEnabled = checkIfFullscreen();
       setIsFullscreen(isEnabled);
       if (isEnabled) {
         enterCallback?.(false);
@@ -54,8 +55,6 @@ export default function useFullscreen<T extends HTMLElement>(elRef: ElementRef<T
     };
 
     document.addEventListener('fullscreenchange', listener, false);
-    document.addEventListener('webkitfullscreenchange', listener, false);
-    document.addEventListener('mozfullscreenchange', listener, false);
 
     if (element) {
       element.addEventListener('webkitbeginfullscreen', listenerEnter, false);
@@ -64,8 +63,6 @@ export default function useFullscreen<T extends HTMLElement>(elRef: ElementRef<T
 
     return () => {
       document.removeEventListener('fullscreenchange', listener, false);
-      document.removeEventListener('webkitfullscreenchange', listener, false);
-      document.removeEventListener('mozfullscreenchange', listener, false);
       if (element) {
         element.removeEventListener('webkitbeginfullscreen', listenerEnter, false);
         element.removeEventListener('webkitendfullscreen', listenerExit, false);
@@ -74,7 +71,7 @@ export default function useFullscreen<T extends HTMLElement>(elRef: ElementRef<T
     // eslint-disable-next-line
   }, []);
 
-  if (!prop && !IS_IOS) {
+  if (!IS_FULLSCREEN_SUPPORTED && !IS_IOS) {
     return [false];
   }
 
@@ -105,57 +102,30 @@ export const useFullscreenStatus = () => {
     }
 
     document.addEventListener('fullscreenchange', listener, false);
-    document.addEventListener('webkitfullscreenchange', listener, false);
-    document.addEventListener('mozfullscreenchange', listener, false);
 
     return () => {
       removeTauriListener?.();
 
       document.removeEventListener('fullscreenchange', listener, false);
-      document.removeEventListener('webkitfullscreenchange', listener, false);
-      document.removeEventListener('mozfullscreenchange', listener, false);
     };
   }, []);
 
   return isFullscreen;
 };
 
-function getBrowserFullscreenElementProp() {
-  if (typeof document.fullscreenElement !== 'undefined') {
-    return 'fullscreenElement';
-  } else if (typeof document.mozFullScreenElement !== 'undefined') {
-    return 'mozFullScreenElement';
-  } else if (typeof document.webkitFullscreenElement !== 'undefined') {
-    return 'webkitFullscreenElement';
-  }
-  return '';
-}
-
 export function checkIfFullscreen() {
-  const fullscreenProp = getBrowserFullscreenElementProp();
-  return Boolean(fullscreenProp && document[fullscreenProp]);
+  return Boolean(document.fullscreenElement);
 }
 
-export function safeRequestFullscreen(element: HTMLElement) {
-  if (element.requestFullscreen) {
-    element.requestFullscreen();
-  } else if (element.webkitRequestFullscreen) {
-    element.webkitRequestFullscreen();
-  } else if (element.webkitEnterFullscreen) {
-    element.webkitEnterFullscreen();
-  } else if (element.mozRequestFullScreen) {
-    element.mozRequestFullScreen();
+export function safeRequestFullscreen(element: HTMLElement): Promise<void> | undefined {
+  // iPhone Safari has no element Fullscreen API, only native fullscreen for video
+  if (!element.requestFullscreen) {
+    element.webkitEnterFullscreen?.();
+    return undefined;
   }
+  return element.requestFullscreen();
 }
 
 export function safeExitFullscreen() {
-  if (document.exitFullscreen) {
-    document.exitFullscreen();
-  } else if (document.mozCancelFullScreen) {
-    document.mozCancelFullScreen();
-  } else if (document.webkitCancelFullScreen) {
-    document.webkitCancelFullScreen();
-  } else if (document.webkitExitFullscreen) {
-    document.webkitExitFullscreen();
-  }
+  document.exitFullscreen?.();
 }

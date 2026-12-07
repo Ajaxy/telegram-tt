@@ -3026,7 +3026,6 @@ export interface LangPair {
   'BotProfilePermissionCamera': undefined;
   'BotProfilePermissionMicrophone': undefined;
   'BotRemoveFromMenuTitle': undefined;
-  'BotWebViewStartPermission': undefined;
   'BusinessHoursDayClosed': undefined;
   'BusinessHoursDayFullOpened': undefined;
   'BusinessHoursProfile': undefined;
@@ -3568,7 +3567,6 @@ export interface LangPair {
   'VerifyCodesNotifications': undefined;
   'VideoUnsupportedDesktop': undefined;
   'VideoUnsupportedMobile': undefined;
-  'BotAllowWrite': undefined;
   'BotAllowWriteConfirm': undefined;
   'BotAllowWriteTitle': undefined;
   'BotCloseWarning': undefined;
@@ -4084,6 +4082,9 @@ export interface LangPairWithVariables<V = LangVariable> {
   };
   'BotSharedToOne': {
     'peer': V;
+  };
+  'BotSharePhoneDescription': {
+    'bot': V;
   };
   'NewContactPhoneHiddenText': {
     'user': V;
@@ -6332,6 +6333,9 @@ export interface LangPairWithVariables<V = LangVariable> {
   'WebBotAccountDesclaimerDesc': {
     'bot': V;
   };
+  'BotAllowWriteDescription': {
+    'bot': V;
+  };
   'CreditsSummaryOptionsAbout': {
     'link': V;
   };
@@ -7370,6 +7374,7 @@ export interface LangKeyGroups {
       | 'CreateBotUnsupported'
       | 'BotPermissionGameAlert'
       | 'BotOpenPageMessage'
+      | 'BotSharePhoneDescription'
       | 'BotAuthAllowMessagesInfo'
       | 'EphemeralOnlyVisibleToBot'
       | 'GuardProcessJoinRequestsEnableGroup'
@@ -7382,7 +7387,8 @@ export interface LangKeyGroups {
       | 'AriaMiniApp'
       | 'BotSuggestedStatus'
       | 'BotReadTextFromClipboardDescription'
-      | 'WebBotAccountDesclaimerDesc';
+      | 'WebBotAccountDesclaimerDesc'
+      | 'BotAllowWriteDescription';
     variables: 'bot';
   };
   'bot,from': {

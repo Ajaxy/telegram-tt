@@ -23,7 +23,12 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
       const { totalAmount, currency } = invoice;
       const inputInvoice = paymentState.inputInvoice;
       if (inputInvoice?.type === 'stars') {
-        actions.closeStarsBalanceModal({ tabId });
+        const {
+          originStarsPayment, originReaction, originGift, topup,
+        } = selectTabState(global, tabId).starsBalanceModal || {};
+        if (!originStarsPayment && !originReaction && !originGift && !topup) {
+          actions.closeStarsBalanceModal({ tabId });
+        }
         actions.showNotification({
           message: {
             key: 'StarsAcquiredInfo',
