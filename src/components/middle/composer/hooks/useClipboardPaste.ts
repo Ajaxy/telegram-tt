@@ -69,7 +69,7 @@ const useClipboardPaste = (
         return;
       }
 
-      let files = await getFilesFromDataTransferItems(items);
+      const files = await getFilesFromDataTransferItems(items);
       if (!files?.length) {
         return;
       }
@@ -79,8 +79,11 @@ const useClipboardPaste = (
         return;
       }
 
-      if (editedMessage) {
-        files = files.slice(0, 1);
+      if (editedMessage && files.length > 1) {
+        showNotification({
+          message: lang('MediaReplaceInvalidError', undefined, { pluralValue: files.length }),
+        });
+        return;
       }
 
       const pastedText = e.clipboardData.getData('text');
@@ -93,14 +96,6 @@ const useClipboardPaste = (
         && canReplaceMessageMedia(editedMessage, newAttachments[0])) || Boolean(hasText);
       const isUploadingDocumentSticker = isUploadingFileSticker(newAttachments[0]);
       const isInAlbum = editedMessage && editedMessage?.groupedId;
-
-      if (editedMessage && newAttachments?.length > 1) {
-        newAttachments.forEach((attachment) => revokeAttachmentUrls(attachment));
-        showNotification({
-          message: lang('MediaReplaceInvalidError', undefined, { pluralValue: newAttachments.length }),
-        });
-        return;
-      }
 
       if (editedMessage && isUploadingDocumentSticker) {
         newAttachments.forEach((attachment) => revokeAttachmentUrls(attachment));
