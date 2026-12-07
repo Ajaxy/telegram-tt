@@ -1,6 +1,6 @@
  [package]
 name = "telegram_air"
-version = "2.12.3"
+version = "2.12.4"
 description = "Telegram Air"
 authors = ["Alexander Zinchuk"]
 license = "GPLv3"
