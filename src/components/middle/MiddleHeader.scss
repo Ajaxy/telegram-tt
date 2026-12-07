@@ -233,6 +233,8 @@
 
     .status,
     .typing-status {
+      position: relative;
+      top: -0.0625rem;
       unicode-bidi: plaintext;
     }
 
