@@ -150,9 +150,11 @@ jobs:
         with:
           node-version: ${{ vars.NODE_VERSION }}
 
+      # Toolchain branches such as `stable` are rewritten upstream, so their locked commits disappear; `master` keeps them
       - name: Install Rust stable
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: stable
           targets: ${{ matrix.settings.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
 
       - name: Install Tauri dependencies (ubuntu only)
