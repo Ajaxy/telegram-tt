@@ -10,11 +10,11 @@
   $background-opacity: color.opacity($background);
 
   // calculate opacity
-  /* stylelint-disable @stylistic/max-line-length */
+  /* stylelint-disable @stylistic/scss/max-line-length */
   $bm-red: color.channel($foreground, "red") * $opacity + color.channel($background, "red") * $background-opacity * (1 - $opacity);
   $bm-green: color.channel($foreground, "green") * $opacity + color.channel($background, "green") * $background-opacity * (1 - $opacity);
   $bm-blue: color.channel($foreground, "blue") * $opacity + color.channel($background, "blue") * $background-opacity * (1 - $opacity);
-  /* stylelint-enable @stylistic/max-line-length */
+  /* stylelint-enable @stylistic/scss/max-line-length */
 
   @return rgb($bm-red, $bm-green, $bm-blue);
 }

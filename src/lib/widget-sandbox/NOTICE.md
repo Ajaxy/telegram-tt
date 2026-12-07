@@ -140,7 +140,7 @@ QuickJS licenses together as `widget-sandbox-notices.txt`.
 | domutils | 3.2.2, 4.0.2 | BSD-2-Clause |
 | entities | 4.5.0, 6.0.1, 7.0.1, 8.1.0 | BSD-2-Clause |
 | nth-check | 3.0.1 | BSD-2-Clause |
-| source-map-js | 1.2.2 | BSD-3-Clause |
+| source-map-js | 1.2.4 | BSD-3-Clause |
 | uhyphen | 0.2.0 | ISC |
 
 Build-only esbuild and CSS type declarations are covered by their installed

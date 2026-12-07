@@ -69,6 +69,7 @@ export default defineConfig(
         tuples: 'always-multiline',
         generics: 'ignore',
       }],
+      '@stylistic/list-style': 'off',
       '@stylistic/multiline-ternary': 'off',
       '@stylistic/operator-linebreak': 'off',
       '@stylistic/max-len': ['error', {

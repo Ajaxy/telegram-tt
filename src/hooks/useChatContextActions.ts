@@ -202,10 +202,10 @@ const useChatContextActions = ({
       chatReadState?.unreadCount || chatReadState?.hasUnreadMark
       || Object.values(topicsReadStates || {}).some((readState) => readState?.unreadCount)
     ) ? {
-      title: lang('ChatListContextMarkAsRead'),
-      icon: 'readchats',
-      handler: () => markChatMessagesRead({ id: chat.id }),
-    } satisfies MenuItemContextAction
+        title: lang('ChatListContextMarkAsRead'),
+        icon: 'readchats',
+        handler: () => markChatMessagesRead({ id: chat.id }),
+      } satisfies MenuItemContextAction
       : undefined;
     const actionMarkAsUnread = !(chatReadState?.unreadCount || chatReadState?.hasUnreadMark) && !chat.isForum
       ? {

@@ -5,6 +5,7 @@ import {
   TableCell as TableCellExtension,
   TableRow as TableRowExtension,
   TableView,
+  updateColumns,
 } from '@tiptap/extension-table';
 import { Fragment, type Node as ProseMirrorNode, Slice } from '@tiptap/pm/model';
 import type { Selection } from '@tiptap/pm/state';
@@ -288,10 +289,14 @@ class RichEditorTableView extends TableView {
   }
 
   update(node: ProseMirrorNode) {
-    if (!super.update(node)) {
+    // `TableView` rejects any attribute change, but style toggles only need new classes
+    const { isBordered, isStriped, isCompact } = node.attrs;
+    if (!node.hasMarkup(this.node.type, { ...this.node.attrs, isBordered, isStriped, isCompact }, this.node.marks)) {
       return false;
     }
 
+    this.node = node;
+    updateColumns(node, this.colgroup, this.table, this.cellMinWidth);
     this.updateTableClassName(node);
     this.refresh();
     return true;

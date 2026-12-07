@@ -94,7 +94,7 @@
   }
 
   @media (min-width: 1276px) {
-    /* stylelint-disable-next-line @stylistic/max-line-length */
+    /* stylelint-disable-next-line @stylistic/scss/max-line-length */
     width: calc(100% - var(--right-column-width) - var(--middle-panel-inline-padding) * 2);
 
     :global(#Main.right-column-open) & {
@@ -184,7 +184,7 @@
   .mobile & {
     // Detached card hanging under the floating search island, like the desktop dropdown.
     position: absolute;
-    /* stylelint-disable-next-line @stylistic/max-line-length */
+    /* stylelint-disable-next-line @stylistic/scss/max-line-length */
     top: calc(var(--middle-panel-inline-padding) + var(--middle-header-player-height, 0px) + var(--middle-header-height) + var(--middle-header-gap));
     right: 0;
     bottom: auto;

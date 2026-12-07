@@ -23,7 +23,7 @@
   :global(.Avatar.with-story-solid) {
     @include mixins.with-glass {
       &::before {
-        /* stylelint-disable-next-line @stylistic/max-line-length */
+        /* stylelint-disable-next-line @stylistic/scss/max-line-length */
         mask-image: radial-gradient(closest-side, transparent calc(100% - 0.125rem), black calc(100% - 0.125rem + 0.5px));
       }
 

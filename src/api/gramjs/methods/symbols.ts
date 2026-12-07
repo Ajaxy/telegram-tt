@@ -184,7 +184,7 @@ export function clearRecentStickers() {
 
 export async function fetchStickers(
   { stickerSetInfo }:
-  { stickerSetInfo: ApiStickerSetInfo },
+    { stickerSetInfo: ApiStickerSetInfo },
 ) {
   if ('isMissing' in stickerSetInfo) return undefined;
   const inputStickerSet = 'id' in stickerSetInfo
