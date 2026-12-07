@@ -10,6 +10,7 @@ type TauriApi = {
   checkUpdate: () => Promise<Update | null>;
   getCurrentWindow: () => Promise<TauriWindow>;
   setWindowTitle: (title: string) => Promise<void>;
+  takePendingDeepLinks: () => Promise<string[]>;
 };
 
 declare global {

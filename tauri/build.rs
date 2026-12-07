@@ -7,6 +7,7 @@ fn main() {
       "open_new_window_cmd",
       "save_current_url",
       "set_menu_translations",
+      "take_pending_deep_links",
     ]),
   ))
   .expect("Failed to build Tauri application")

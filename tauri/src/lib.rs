@@ -169,6 +169,10 @@ pub fn run() {
     _ => {}
   });
 
+  let app = app.on_page_load(|webview, payload| {
+    deeplink::handle_page_load(webview.app_handle(), payload.event());
+  });
+
   let app = app.setup(|app| {
     // Manage app state
     app.manage(AppState::new(AppStateStruct::default()));
@@ -198,7 +202,8 @@ pub fn run() {
     set_window_title,
     open_new_window_cmd,
     save_current_url,
-    set_menu_translations
+    set_menu_translations,
+    deeplink::take_pending_deep_links
   ]);
 
   app

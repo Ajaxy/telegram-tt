@@ -475,20 +475,16 @@ const Main = ({
       delete parsedInitialLocationHash.tgaddr;
       processDeepLink(link, { type: 'inner' });
     }
+
+    if (IS_TAURI) {
+      // Links that arrive before the page loads, such as the one that launched the app, cannot come as events
+      void takePendingTauriDeepLinks().then(processTauriDeepLinks);
+    }
   }, [isSynced]);
 
   useTauriEvent<string[]>('deeplink', (event) => {
-    event.payload.forEach((url) => {
-      try {
-        const decodedUrl = decodeURIComponent(url);
-        processDeepLink(decodedUrl, { type: 'inner' });
-      } catch (e) {
-        if (DEBUG) {
-          // eslint-disable-next-line no-console
-          console.error('Failed to process deep link', e);
-        }
-      }
-    });
+    // A newer link replaces the ones still waiting, such as the launch link clicked again while the app syncs
+    void takePendingTauriDeepLinks().then(() => processTauriDeepLinks(event.payload));
   });
 
   useEffect(() => {
@@ -725,6 +721,25 @@ const Main = ({
     </Wallpaper>
   );
 };
+
+function takePendingTauriDeepLinks() {
+  // Older app versions have no such command
+  return window.tauri.takePendingDeepLinks().catch((): string[] => []);
+}
+
+function processTauriDeepLinks(urls: string[]) {
+  urls.forEach((url) => {
+    try {
+      const decodedUrl = decodeURIComponent(url);
+      processDeepLink(decodedUrl, { type: 'inner' });
+    } catch (e) {
+      if (DEBUG) {
+        // eslint-disable-next-line no-console
+        console.error('Failed to process deep link', e);
+      }
+    }
+  });
+}
 
 export default memo(withGlobal<OwnProps>(
   (global, { isMobile }): Complete<StateProps> => {
