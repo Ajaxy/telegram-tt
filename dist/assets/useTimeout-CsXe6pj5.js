@@ -1,2 +1,0 @@
-import{x as e}from"./teact-_7FFU68I.js";import{i as t}from"./useBackgroundMode-BYIjdBxG.js";function n(n,r){let i=t(n);e(()=>{if(typeof r!=`number`)return;let e=setTimeout(()=>i(),r);return()=>clearTimeout(e)},[r])}export{n as t};
-//# sourceMappingURL=useTimeout-CsXe6pj5.js.map

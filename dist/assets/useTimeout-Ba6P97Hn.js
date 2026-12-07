@@ -1,0 +1,2 @@
+import{ES as e,jD as t}from"./index-rWKIZn0L.js";function n(n,r){let i=e(n);t(()=>{if(typeof r!=`number`)return;let e=setTimeout(()=>i(),r);return()=>clearTimeout(e)},[r])}export{n as t};
+//# sourceMappingURL=useTimeout-Ba6P97Hn.js.map
