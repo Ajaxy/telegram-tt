@@ -56,7 +56,13 @@ const RetroButton = ({
       aria-label={!children ? title : undefined}
       disabled={disabled}
       className={buildClassName(
-        styles.root, styles[variant], styles[size], isActive && styles.active, className,
+        styles.root,
+        styles[variant],
+        // The default size has no class of its own; `styles.default` is the default variant, whose hover fill would
+        // cover the primary and danger keys
+        size !== 'default' && styles[size],
+        isActive && styles.active,
+        className,
       )}
       onClick={onClick}
     >

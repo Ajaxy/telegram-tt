@@ -15,6 +15,7 @@ import useLastCallback from '../../../hooks/useLastCallback';
 
 import RetroIcon from '../RetroIcon';
 import RetroLcd from '../RetroLcd';
+import RetroLogo from '../RetroLogo';
 import RetroNotice from '../RetroNotice';
 
 import styles from './RetroAuth.module.scss';
@@ -108,7 +109,7 @@ const RetroAuthQr = ({ qrCode: authQrCode, passkeyOption, connectionState }: Sta
             <div ref={qrCodeRef} className={styles.qrCanvas} style={`width: ${QR_SIZE}px; height: ${QR_SIZE}px`} />
             {isQrMounted ? (
               <span className={styles.qrLogo}>
-                <RetroIcon name="send" size={16} />
+                <RetroLogo size={30} />
               </span>
             ) : (
               <span className={styles.qrLoading}>

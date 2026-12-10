@@ -57,11 +57,6 @@
 
   width: 1rem;
   height: 1rem;
-  border-radius: 50%;
-
-  color: var(--retro-accent);
-
-  background: #FFFFFF;
 }
 
 .dialogTitle {
@@ -117,12 +112,6 @@
 
   width: 2.25rem;
   height: 2.25rem;
-  border: 1px solid var(--retro-accent-dark);
-  border-radius: 50%;
-
-  color: #FFFFFF;
-
-  background: var(--retro-accent);
 }
 
 .brandText {
@@ -413,9 +402,7 @@
   border: 3px solid #FFFFFF;
   border-radius: 50%;
 
-  color: #FFFFFF;
-
-  background: var(--retro-accent);
+  background: #FFFFFF;
 }
 
 .qrLoading {

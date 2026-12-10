@@ -15,6 +15,7 @@ import useMultiaccountInfo from '../../../hooks/useMultiaccountInfo';
 
 import RetroButton from '../RetroButton';
 import RetroIcon from '../RetroIcon';
+import RetroLogo from '../RetroLogo';
 import RetroAuthCode from './RetroAuthCode';
 import RetroAuthPassword from './RetroAuthPassword';
 import RetroAuthPhone from './RetroAuthPhone';
@@ -111,7 +112,7 @@ const RetroAuth = ({ authState, isLoading, isLoadingQrCode }: StateProps) => {
       <div className={styles.wizard} role="dialog" aria-labelledby="retro-auth-title">
         <header className={styles.dialogTitleBar}>
           <span className={styles.dialogIcon}>
-            <RetroIcon name="send" size={9} strokeWidth={2.5} />
+            <RetroLogo size={16} />
           </span>
           <h2 id="retro-auth-title" className={styles.dialogTitle}>
             Sign in to Telegram — Step
@@ -127,7 +128,7 @@ const RetroAuth = ({ authState, isLoading, isLoadingQrCode }: StateProps) => {
           <aside className={styles.sidePanel}>
             <div className={styles.brand}>
               <span className={styles.brandIcon}>
-                <RetroIcon name="send" size={18} />
+                <RetroLogo size={36} />
               </span>
               <div className={styles.brandText}>
                 <span className={styles.brandName}>Telegram</span>

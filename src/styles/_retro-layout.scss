@@ -1262,7 +1262,7 @@ html body .Modal {
       height: 1rem;
       border-radius: 50%;
 
-      background: #FFFFFF $retro-app-icon center / 0.5625rem no-repeat;
+      background: #FFFFFF $retro-app-icon center / 100% no-repeat;
     }
 
     > .Button:first-child:not(:has(.state-back)) {
@@ -1303,7 +1303,7 @@ html body .Modal {
       height: 1.875rem;
 
       background:
-        $retro-app-icon 0.875rem center / 0.5625rem no-repeat,
+        $retro-app-icon 0.625rem center / 1rem no-repeat,
         radial-gradient(circle at 1.125rem 50%, #FFFFFF 0.5rem, transparent calc(0.5rem + 0.5px)),
         var(--retro-titlebar);
     }
