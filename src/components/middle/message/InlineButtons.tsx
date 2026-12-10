@@ -88,13 +88,14 @@ const InlineButtons = ({ className, inlineButtons, isEphemeral, isReceipt, onCli
   }, [lang, inlineButtons, isReceipt]);
 
   return (
-    <div className={buildClassName(styles.root, className)}>
+    <div className={buildClassName(styles.root, 'InlineButtons', className)}>
       {inlineButtons.map((row, i) => (
-        <div className={styles.row}>
+        <div className={buildClassName(styles.row, 'inline-buttons-row')}>
           {row.map((button, j) => (
             <Button
               className={buildClassName(
-                styles.button, button.style?.type && styles[`${button.style.type}Tint`],
+                styles.button, 'inline-button', button.style?.type && styles[`${button.style.type}Tint`],
+                button.style?.type && `keyboard-button-${button.style.type}`,
               )}
               size="tiny"
               ripple

@@ -14,6 +14,7 @@ import {
   selectGiftStickerForStars,
   selectGiftStickerForTon,
 } from '../../../../global/selectors';
+import buildClassName from '../../../../util/buildClassName';
 import { formatCountdownDays } from '../../../../util/dates/duration';
 import { formatTonAsIcon } from '../../../../util/localization/format';
 import { renderTextWithEntities } from '../../../common/helpers/renderTextWithEntities';
@@ -62,7 +63,12 @@ const GiftAction = ({
   };
 
   return (
-    <div className={styles.contentBox} tabIndex={0} role="button" onClick={onClick}>
+    <div
+      className={buildClassName(styles.contentBox, 'action-message-box')}
+      tabIndex={0}
+      role="button"
+      onClick={onClick}
+    >
       <div
         ref={stickerRef}
         className={styles.stickerWrapper}
@@ -95,7 +101,7 @@ const GiftAction = ({
                 ? 'ActionGiftPremiumText' : 'ActionGiftStarsText'))}
         </div>
       </div>
-      <div className={styles.actionButton}>
+      <div className={buildClassName(styles.actionButton, 'action-message-button')}>
         <Sparkles preset="button" />
         {lang('ActionViewButton')}
       </div>

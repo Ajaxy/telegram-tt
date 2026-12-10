@@ -1,0 +1,632 @@
+// Telegram Retro theme: message content beyond text and media (service messages, inline and keyboard buttons,
+// round videos, stickers, locations, contacts, checklists, giveaways, games, invoices, spoilers, translation) and the
+// composer extras (bot menu, send-as, scheduled keys, command and inline-bot tooltips).
+// No `.pen` frames exist for these; they reuse the Button, Badge, Input and Popover language of the Components sheet.
+// Components with CSS-module styles carry global hook classes, as module class names are hashed in production.
+
+@use "retro-mixins" as *;
+
+// Beveled key used by message buttons
+@mixin retro-message-key {
+  height: 2rem;
+  margin: 0.125rem;
+  border: 1px solid var(--retro-bevel-border);
+  border-radius: 4px;
+
+  font-size: 0.8125rem;
+  font-weight: var(--font-weight-semibold);
+  color: var(--retro-text) !important;
+
+  opacity: 1 !important;
+  background: var(--retro-bevel) !important;
+  backdrop-filter: none;
+  box-shadow: var(--retro-shadow-button);
+
+  &:hover:not(:disabled) {
+    background: linear-gradient(180deg, var(--retro-bevel-top), var(--retro-surface-2)) !important;
+  }
+
+  &:active:not(:disabled) {
+    box-shadow: var(--retro-shadow-inset);
+  }
+
+  &:disabled {
+    opacity: 0.5 !important;
+  }
+
+  .ripple-container {
+    display: none;
+  }
+
+  &.keyboard-button-primary {
+    border-color: var(--retro-primary-border);
+    color: #FFFFFF !important;
+    background: var(--retro-bevel-primary) !important;
+  }
+
+  &.keyboard-button-success {
+    border-color: #23692F;
+    color: #FFFFFF !important;
+    background: linear-gradient(180deg, #3FA351, #2E8B3E) !important;
+  }
+
+  &.keyboard-button-destructive {
+    border-color: var(--retro-danger-edge);
+    color: #FFFFFF !important;
+    background: var(--retro-bevel-danger) !important;
+  }
+
+  &:is(.keyboard-button-primary, .keyboard-button-success, .keyboard-button-destructive):hover:not(:disabled) {
+    filter: brightness(1.06);
+  }
+}
+
+// Message log
+
+html body #{$retro-message-log} {
+  --message-service-background: var(--retro-surface-2);
+  --message-service-text: var(--retro-text-2);
+
+  // Service notices keep their italic line; their cards (gifts, suggested photos, birthdays) become sheets
+  .action-message-text {
+    padding: 0;
+
+    font-size: 0.75rem;
+    font-style: italic;
+    color: var(--retro-text-3);
+
+    background: none;
+  }
+
+  .action-message-box {
+    padding: 0.75rem;
+    border: 1px solid var(--retro-border-strong);
+    border-radius: 4px;
+
+    color: var(--retro-text);
+
+    background: var(--retro-surface);
+    box-shadow: var(--retro-shadow-menu);
+  }
+
+  .action-message-button {
+    @include retro-message-key;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    height: 1.75rem;
+    padding: 0 0.875rem;
+  }
+
+  // Inline buttons under a message: a grid of beveled keys
+  .InlineButtons {
+    max-width: 26rem;
+    margin-top: 0.25rem;
+  }
+
+  .inline-button {
+    @include retro-message-key;
+  }
+
+  // Sponsored message: a sheet like the link preview with a mono AD caption
+  .SponsoredMessage {
+    .message-content {
+      max-width: 26rem;
+      padding: 0.5rem 0.75rem;
+      border: 1px solid var(--retro-border-strong);
+      border-radius: 3px;
+
+      background: #FFFFFF;
+      box-shadow: var(--retro-shadow-inset);
+    }
+
+    .message-type {
+      font-family: var(--font-family-monospace);
+      font-size: 0.6875rem;
+      font-weight: var(--font-weight-semibold);
+      color: var(--retro-text-3);
+      text-transform: uppercase;
+      letter-spacing: 0.0625rem;
+    }
+
+    .ad-about {
+      color: var(--retro-accent);
+    }
+
+    .SponsoredMessage__button {
+      @include retro-message-key;
+
+      width: 100%;
+      margin: 0.5rem 0 0;
+    }
+  }
+
+  // Round videos keep their circle inside a sunken ring; their side keys become window keys
+  .RoundVideo {
+    .video-wrapper,
+    .thumbnail {
+      border: 2px solid var(--retro-border-strong);
+      box-shadow: var(--retro-shadow-inset);
+    }
+
+    .progress-circle {
+      stroke: var(--retro-accent);
+    }
+
+    .transcribe-button,
+    .upscale-button {
+      @include retro-window-key;
+
+      border-radius: 3px;
+      background: var(--retro-bevel) !important;
+    }
+  }
+
+  // Stickers and dice float on the log without a backing
+  .message-content.sticker,
+  .message-content.dice {
+    background: none;
+    box-shadow: none;
+  }
+
+  // Location: the map in a thin frame, the venue caption as mono meta
+  .Location {
+    overflow: hidden;
+    border: 1px solid var(--retro-border-strong);
+    border-radius: 3px;
+
+    .map {
+      border-radius: 0;
+    }
+
+    .location-info-title {
+      font-size: 0.8125rem;
+      font-weight: var(--font-weight-semibold);
+      color: var(--retro-text);
+    }
+
+    .location-info-subtitle,
+    .geo-countdown-text {
+      font-family: var(--font-family-monospace);
+      font-size: 0.6875rem;
+      color: var(--retro-text-3);
+    }
+
+    .geo-countdown-progress {
+      color: var(--retro-accent);
+    }
+  }
+
+  // Shared contact: a white card with the actions as a row of keys
+  .Contact {
+    --accent-color: var(--retro-accent);
+    --accent-background-color: #FFFFFF;
+    --peer-color-wrapper-bar-color: var(--retro-accent);
+
+    width: fit-content;
+    min-width: 15rem;
+    padding: 0.375rem 0.5rem;
+    border: 1px solid var(--retro-border-strong);
+    border-radius: 3px;
+
+    background: #FFFFFF;
+    box-shadow: var(--retro-shadow-inset);
+
+    .Avatar {
+      --_size: 2.25rem !important;
+    }
+  }
+
+  .contact-name {
+    font-size: 0.8125rem;
+    font-weight: var(--font-weight-semibold);
+    color: var(--retro-text);
+  }
+
+  .contact-phone {
+    font-family: var(--font-family-monospace);
+    font-size: 0.75rem;
+    color: var(--retro-text-2);
+  }
+
+  .contact-buttons {
+    gap: 0.25rem;
+    padding-top: 0.375rem;
+    border-top: 1px solid var(--retro-border);
+  }
+
+  .contact-button {
+    @include retro-message-key;
+
+    flex: 1;
+
+    height: 1.625rem;
+    margin: 0;
+
+    font-size: 0.75rem;
+    text-transform: none;
+  }
+
+  // Checklist: the caption strip of a code block, square check cells
+  .todo-list {
+    max-width: 26rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--retro-border-strong);
+    border-radius: 3px;
+
+    background: #FFFFFF;
+    box-shadow: var(--retro-shadow-inset);
+
+    .todo-list-title {
+      font-size: 0.8125rem;
+      font-weight: var(--font-weight-semibold);
+    }
+
+    .list-type,
+    .completed-tasks-count {
+      font-family: var(--font-family-monospace);
+      font-size: 0.6875rem;
+      color: var(--retro-text-3);
+    }
+
+    .todo-readonly-item-checkbox {
+      border: 1px solid var(--retro-border-strong);
+      border-radius: 2px;
+
+      font-size: 0.6875rem;
+      color: var(--retro-accent);
+
+      background: #FFFFFF;
+      box-shadow: var(--retro-shadow-inset);
+    }
+
+    .todo-item-bullet-point {
+      border-radius: 0;
+      background-color: var(--retro-text-3);
+    }
+  }
+
+  // Giveaway: a sheet with mono section captions, the prize count as an accent badge
+  .Giveaway {
+    max-width: 22rem;
+    padding: 0.75rem;
+    border: 1px solid var(--retro-border-strong);
+    border-radius: 4px;
+
+    background: var(--retro-surface);
+    box-shadow: var(--retro-shadow-menu);
+
+    .giveaway-count {
+      padding: 0 0.375rem;
+      border: none;
+      border-radius: 9px;
+
+      font-family: var(--font-family-monospace);
+      font-size: 0.6875rem;
+      font-weight: var(--font-weight-semibold);
+
+      background: var(--retro-accent);
+    }
+  }
+
+  .giveaway-title {
+    font-family: var(--font-family-monospace);
+    font-size: 0.6875rem;
+    color: var(--retro-text-3);
+    text-transform: uppercase;
+    letter-spacing: 0.0625rem;
+  }
+
+  .giveaway-button {
+    @include retro-message-key;
+
+    width: 100%;
+    margin: 0.5rem 0 0;
+  }
+
+  // Games and invoices: the picture framed, the title semibold, the description secondary
+  .Game,
+  .Invoice {
+    max-width: 26rem;
+
+    .title {
+      font-size: 0.8125rem;
+      font-weight: var(--font-weight-semibold);
+      color: var(--retro-text);
+    }
+
+    .description,
+    .description-text {
+      font-size: 0.75rem;
+      color: var(--retro-text-2);
+    }
+
+    .preview,
+    .invoice-image,
+    .invoice-image-placeholder {
+      overflow: hidden;
+      border: 1px solid var(--retro-border-strong);
+      border-radius: 2px !important;
+    }
+  }
+
+  .Invoice .info {
+    font-family: var(--font-family-monospace);
+    font-size: 0.75rem;
+    font-weight: var(--font-weight-semibold);
+    color: var(--retro-accent);
+  }
+
+  // Translated messages: the language mark in the meta
+  .message-translated {
+    font-size: 0.75rem;
+    color: var(--retro-accent);
+  }
+}
+
+// Spoilers: a hatched block in place of the dots (GPU particles, where drawn, still play over it)
+
+html body .spoiler-concealed {
+  border-radius: 2px;
+  background-image:
+    repeating-linear-gradient(
+      -45deg,
+      var(--retro-border) 0 2px,
+      var(--retro-surface-2) 2px 5px
+    ) !important;
+  background-size: auto !important;
+  box-shadow: inset 0 0 0 1px var(--retro-border);
+}
+
+// Composer. The stock composer sets the bot keys' size, shape and fill with `!important` under
+// `.message-input-wrapper .composer-action-button`, so these rules are scoped deeper and restate the fills.
+
+@media (min-width: 601px) {
+  html body #MiddleColumn .Composer.is-chat-composer .message-input-wrapper {
+    // Leading keys (bot commands, bot menu, send-as) sit on the first line of the input instead of under it
+    .bot-commands,
+    .bot-menu,
+    .send-as-button {
+      flex-shrink: 0;
+      align-self: flex-start;
+      margin: 0.125rem 0.5rem 0 0;
+    }
+  }
+}
+
+html body #MiddleColumn .Composer .message-input-wrapper {
+  // Mini app button of bots: a primary key with the app name, still widening to fit it on open
+  .composer-action-button.bot-menu {
+    --height: 1.625rem;
+    --icon-width: 1rem;
+    --icon-gap: 0.25rem;
+    --padding-sides: 0.4375rem;
+
+    border: 1px solid var(--retro-primary-border);
+    border-radius: 3px;
+
+    color: #FFFFFF !important;
+
+    background: var(--retro-bevel-primary) !important;
+    box-shadow: var(--retro-shadow-button);
+
+    &:hover {
+      filter: brightness(1.06);
+    }
+
+    .bot-menu-text {
+      font-size: 0.75rem;
+      font-weight: var(--font-weight-semibold);
+    }
+
+    .ripple-container {
+      display: none;
+    }
+  }
+
+  // Bot command list: a beveled key with the list icon, pressed while the list is open
+  .composer-action-button.bot-commands {
+    width: 1.875rem;
+    height: 1.625rem;
+    padding: 0;
+    border: 1px solid var(--retro-bevel-border);
+    border-radius: 3px;
+
+    color: var(--retro-text) !important;
+
+    background: var(--retro-bevel) !important;
+    box-shadow: var(--retro-shadow-button);
+
+    &:hover {
+      background: linear-gradient(180deg, var(--retro-bevel-top), var(--retro-surface-2)) !important;
+    }
+
+    &.activated {
+      color: var(--retro-accent) !important;
+      box-shadow: var(--retro-shadow-inset);
+    }
+
+    .icon {
+      font-size: 1rem;
+    }
+
+    .ripple-container {
+      display: none;
+    }
+  }
+
+  .composer-action-button.send-as-button {
+    width: 1.875rem;
+    height: 1.625rem;
+    padding: 0;
+    border: 1px solid var(--retro-bevel-border);
+    border-radius: 3px;
+
+    background: var(--retro-bevel) !important;
+    box-shadow: var(--retro-shadow-button);
+
+    .Avatar {
+      --_size: 1.125rem !important;
+    }
+
+    .ripple-container {
+      display: none;
+    }
+  }
+}
+
+// Scheduled, silent posting and other icon keys beside the input
+html body #MiddleColumn .Composer :is(.composer-action-buttons-container .composer-action-button, .scheduled-button) {
+  @include retro-window-key;
+
+  width: 1.875rem;
+  height: 1.625rem;
+  margin: 0.125rem 0.125rem 0;
+}
+
+// Bot command list: a menu sheet just above the composer, one line per command, `/command` in mono accent and the
+// description muted after it
+html body .BotCommandMenu {
+  .menu-container {
+    max-width: 24rem;
+    margin: 0 0 0.375rem 0.5rem;
+    padding: 0.25rem;
+  }
+
+  .BotCommand .multiline-item {
+    padding: 0;
+  }
+
+  .BotCommand:not(.with-avatar) .content-inner {
+    display: flex;
+    gap: 0.75rem;
+    align-items: baseline;
+    min-width: 0;
+
+    .title {
+      flex-shrink: 0;
+    }
+
+    .subtitle {
+      overflow: hidden;
+
+      padding: 0;
+
+      color: var(--retro-text-3);
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+}
+
+// Reply keyboard of bots: a chrome tray of beveled keys above the composer
+html body .bot-keyboard-island {
+  padding: 0.375rem;
+  border: 1px solid var(--retro-border-strong);
+  border-radius: 4px;
+
+  background: var(--retro-chrome);
+  backdrop-filter: none;
+  box-shadow: var(--retro-shadow-menu);
+
+  &::before,
+  &::after {
+    display: none;
+  }
+}
+
+html body .bot-keyboard-button {
+  @include retro-message-key;
+}
+
+// Command, quick reply and send-as rows: the 44px row, commands in mono accent
+html body :is(.composer-tooltip, .BotCommandMenu, .SendAsMenu) {
+  .BotCommand,
+  .SendAsItem {
+    .title {
+      font-size: 0.8125rem;
+      font-weight: var(--font-weight-semibold);
+      color: var(--retro-text);
+    }
+
+    .subtitle {
+      font-size: 0.6875rem;
+      color: var(--retro-text-2);
+    }
+  }
+
+  .BotCommand:not(.with-avatar) .title {
+    font-family: var(--font-family-monospace);
+    color: var(--retro-accent);
+  }
+
+  .ListItem.chat-item-clickable .ListItem-button {
+    min-height: 2.25rem;
+    padding: 0.25rem 0.5rem;
+    border-radius: 3px;
+  }
+
+  .ListItem.chat-item-clickable.selected .ListItem-button,
+  .ListItem.chat-item-clickable .ListItem-button:hover {
+    background: var(--retro-accent-soft);
+  }
+}
+
+// Inline bot results: article rows with framed thumbnails, media results as a tight grid of framed cells
+html body .composer-tooltip {
+  .BaseResult {
+    .thumb {
+      border: 1px solid var(--retro-border-strong);
+      border-radius: 2px;
+    }
+
+    .title {
+      font-size: 0.8125rem;
+      font-weight: var(--font-weight-semibold);
+    }
+
+    .description {
+      font-size: 0.75rem;
+      color: var(--retro-text-2);
+    }
+  }
+
+  .MediaResult {
+    border-radius: 2px;
+    box-shadow: inset 0 0 0 1px var(--retro-border);
+  }
+}
+
+// Attach menu: mini-app badges as `.pen` › Badge / Accent
+html body .AttachMenu--menu .menu-item-badge {
+  padding: 0.0625rem 0.375rem;
+  border-radius: 9px;
+
+  font-family: var(--font-family-monospace);
+  font-size: 0.6875rem;
+  font-weight: var(--font-weight-semibold);
+  color: #FFFFFF;
+
+  background: var(--retro-accent);
+}
+
+// Chat list: the mini app Open pill becomes a small primary key, the same as in search
+html body .chat-miniapp-button {
+  height: 1.375rem !important;
+  padding: 0 0.5rem !important;
+  border: 1px solid var(--retro-primary-border);
+  border-radius: 3px !important;
+
+  font-size: 0.6875rem !important;
+  font-weight: var(--font-weight-semibold);
+  color: #FFFFFF !important;
+
+  background: var(--retro-bevel-primary) !important;
+  box-shadow: var(--retro-shadow-button);
+
+  .ripple-container {
+    display: none;
+  }
+}

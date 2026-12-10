@@ -54,9 +54,13 @@ const CodeOverlay = ({
     onWordWrapToggle?.(!isWordWrap);
   }, [isWordWrap, onWordWrapToggle]);
 
-  const contentClass = buildClassName(styles.content, !withWordWrapButton && noCopy && styles.hidden);
+  const contentClass = buildClassName(
+    styles.content, 'code-overlay-content', !withWordWrapButton && noCopy && styles.hidden,
+  );
   const overlayClass = buildClassName(styles.overlay, className);
-  const wrapClass = buildClassName(styles.wrap, isWordWrap && styles.wrapOn);
+  const wrapClass = buildClassName(
+    styles.wrap, 'code-overlay-key', isWordWrap && styles.wrapOn, isWordWrap && 'active',
+  );
 
   return (
     <div className={overlayClass} ref={ref}>
@@ -67,7 +71,7 @@ const CodeOverlay = ({
           </div>
         )}
         {!noCopy && (
-          <div className={styles.copy} onClick={handleCopy} title={lang('Copy')}>
+          <div className={buildClassName(styles.copy, 'code-overlay-key')} onClick={handleCopy} title={lang('Copy')}>
             <Icon name="copy" />
           </div>
         )}

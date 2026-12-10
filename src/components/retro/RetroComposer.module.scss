@@ -15,6 +15,21 @@
   background: var(--retro-surface-2);
 }
 
+// The AI editor key closes the bar on the right
+.aiButton {
+  height: 1.5rem;
+  margin-inline-start: auto;
+
+  font-family: var(--font-family-monospace);
+  font-size: 0.75rem;
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.05em;
+
+  &:disabled {
+    opacity: 0.45;
+  }
+}
+
 .hintRow {
   display: flex;
   align-items: center;

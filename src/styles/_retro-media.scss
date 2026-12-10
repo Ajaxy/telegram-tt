@@ -382,3 +382,208 @@ html body #MediaViewer {
     min-width: 5rem;
   }
 }
+
+// Playlist (opened from the header player): the playing track on an LCD like the header player, a sunken seek bar
+// with a square thumb, beveled transport keys with Play as the primary key, and the queue as compact audio rows.
+// The components carry global `playlist-*` hook classes, as their module classes are hashed in production.
+
+html body .AudioPlaylistModal {
+  .playlist-controls {
+    gap: 0.5rem;
+    padding: 0.625rem;
+  }
+
+  .playlist-now-playing {
+    gap: 0.625rem;
+
+    padding: 0.5rem;
+    border: 1px solid #000000;
+    border-radius: 3px;
+
+    background: var(--retro-lcd);
+    box-shadow: inset 0 0 8px #00000080;
+  }
+
+  .playlist-cover {
+    width: 2.5rem;
+    height: 2.5rem;
+    border: 1px solid #000000;
+    border-radius: 2px;
+
+    color: var(--retro-lcd-green);
+
+    background-color: #16271C;
+  }
+
+  .playlist-title {
+    font-family: var(--font-family-monospace);
+    font-size: 0.8125rem;
+    font-weight: var(--font-weight-semibold);
+    line-height: 1.25rem;
+    color: var(--retro-lcd-green);
+    text-shadow: 0 0 6px #56E37A66;
+  }
+
+  .playlist-subtitle {
+    font-family: var(--font-family-monospace);
+    font-size: 0.6875rem;
+    line-height: 1rem;
+    color: #56E37AA6;
+  }
+
+  .playlist-seek {
+    height: 1rem;
+    margin-top: 0.25rem;
+  }
+
+  .player-seekline-line {
+    height: 0.5rem;
+    border-radius: 2px;
+  }
+
+  .player-seekline-clip {
+    border: 1px solid var(--retro-border-strong);
+    border-radius: 2px;
+    box-shadow: var(--retro-shadow-inset);
+  }
+
+  .player-seekline-track {
+    opacity: 1;
+    background-color: var(--retro-surface-2);
+  }
+
+  .player-seekline-fill {
+    background-color: var(--retro-accent);
+  }
+
+  .player-seekline-thumb {
+    width: 0.625rem;
+    height: 0.875rem;
+    border: 1px solid var(--retro-bevel-border);
+    border-radius: 2px;
+
+    background: var(--retro-bevel);
+    box-shadow: var(--retro-shadow-button);
+  }
+
+  .playlist-times {
+    font-family: var(--font-family-monospace);
+    font-size: 0.6875rem;
+    font-weight: var(--font-weight-normal);
+    color: var(--retro-text-3);
+  }
+
+  .playlist-buttons {
+    max-width: none;
+    margin-top: 0.25rem;
+  }
+
+  .playlist-key,
+  .playlist-side-key {
+    width: 2.25rem !important;
+    height: 2rem !important;
+    padding: 0;
+    border: 1px solid var(--retro-bevel-border);
+    border-radius: 4px;
+
+    color: var(--retro-text) !important;
+
+    background: var(--retro-bevel) !important;
+    box-shadow: var(--retro-shadow-button);
+
+    .icon {
+      font-size: 1.125rem;
+      opacity: 1 !important;
+    }
+
+    &:hover:not(:disabled) {
+      background: linear-gradient(180deg, var(--retro-bevel-top), var(--retro-surface-2)) !important;
+    }
+
+    &:active:not(:disabled),
+    &.active {
+      box-shadow: var(--retro-shadow-inset);
+    }
+
+    &:disabled {
+      opacity: 0.45;
+    }
+
+    .ripple-container {
+      display: none;
+    }
+  }
+
+  .playlist-side-key.active {
+    color: var(--retro-accent) !important;
+  }
+
+  .playlist-play-key {
+    width: 3rem !important;
+    border-color: var(--retro-primary-border);
+    color: #FFFFFF !important;
+    background: var(--retro-bevel-primary) !important;
+
+    &:hover:not(:disabled) {
+      background: var(--retro-bevel-primary) !important;
+      filter: brightness(1.05);
+    }
+  }
+
+  .playlist-profile-button {
+    height: 2rem;
+    margin-top: 0.625rem;
+    border: 1px solid var(--retro-primary-border);
+    border-radius: 4px;
+
+    font-size: 0.8125rem;
+    font-weight: var(--font-weight-semibold);
+    color: #FFFFFF;
+
+    background: var(--retro-bevel-primary);
+    box-shadow: var(--retro-shadow-button);
+
+    &:hover:not(:disabled) {
+      filter: brightness(1.05);
+    }
+
+    .icon {
+      font-size: 1rem;
+    }
+
+    .ripple-container {
+      display: none;
+    }
+  }
+
+  // Queue
+  .playlist-queue-title {
+    font-family: var(--font-family-monospace);
+    font-size: 0.6875rem;
+    font-weight: var(--font-weight-semibold);
+    color: var(--retro-text-3);
+    text-transform: uppercase;
+    letter-spacing: 0.0625rem;
+  }
+
+  .playlist-track {
+    height: 2.5rem;
+
+    & + .playlist-track {
+      margin-top: 0.5rem;
+    }
+
+    &.active .title {
+      color: var(--retro-accent);
+    }
+  }
+
+  .playlist-drag-handle {
+    border-radius: 3px;
+    color: var(--retro-text-3);
+
+    .icon {
+      font-size: 1.125rem;
+    }
+  }
+}

@@ -172,7 +172,9 @@ const PlaylistControls = ({
       color="translucent"
       className={buildClassName(
         styles.sideButton,
+        'playlist-side-key',
         (orderMode !== 'default' || repeatMode !== 'none' || isOpen) && styles.sideButtonActive,
+        (orderMode !== 'default' || repeatMode !== 'none' || isOpen) && 'active',
       )}
       ariaLabel={lang('AudioPlaybackOrder')}
       onClick={onTrigger}
@@ -192,7 +194,9 @@ const PlaylistControls = ({
     <Button
       round
       color="translucent"
-      className={buildClassName(styles.sideButton, isOpen && styles.sideButtonActive)}
+      className={buildClassName(
+        styles.sideButton, 'playlist-side-key', isOpen && styles.sideButtonActive, isOpen && 'active',
+      )}
       ariaLabel={lang('AccDescrMoreOptions')}
       iconName="more"
       onClick={onTrigger}
@@ -205,9 +209,9 @@ const PlaylistControls = ({
 
   return (
     <>
-      <Island className={styles.controls}>
-        <div className={styles.nowPlaying}>
-          <div className={styles.nowPlayingCover}>
+      <Island className={buildClassName(styles.controls, 'playlist-controls')}>
+        <div className={buildClassName(styles.nowPlaying, 'playlist-now-playing')}>
+          <div className={buildClassName(styles.nowPlayingCover, 'playlist-cover')}>
             {coverBlobUrl ? (
               <img src={coverBlobUrl} alt="" className={styles.trackCoverImage} draggable={false} />
             ) : (
@@ -215,12 +219,18 @@ const PlaylistControls = ({
             )}
           </div>
           <div className={styles.nowPlayingInfo}>
-            <div className={styles.nowPlayingTitle} dir="auto">{renderText(title || lang('AttachAudio'))}</div>
-            {subtitle && <div className={styles.nowPlayingSubtitle} dir="auto">{renderText(subtitle)}</div>}
+            <div className={buildClassName(styles.nowPlayingTitle, 'playlist-title')} dir="auto">
+              {renderText(title || lang('AttachAudio'))}
+            </div>
+            {subtitle && (
+              <div className={buildClassName(styles.nowPlayingSubtitle, 'playlist-subtitle')} dir="auto">
+                {renderText(subtitle)}
+              </div>
+            )}
           </div>
         </div>
 
-        <div className={styles.seekWrapper}>
+        <div className={buildClassName(styles.seekWrapper, 'playlist-seek')}>
           <PlayerSeekLine
             duration={totalDuration}
             withThumb
@@ -230,12 +240,12 @@ const PlaylistControls = ({
           />
         </div>
 
-        <div className={styles.times}>
+        <div className={buildClassName(styles.times, 'playlist-times')}>
           <PlayerTime duration={totalDuration} getProgress={getProgressSignal()} />
           <span>{formatMediaDuration(totalDuration)}</span>
         </div>
 
-        <div className={styles.buttonsRow}>
+        <div className={buildClassName(styles.buttonsRow, 'playlist-buttons')}>
           <DropdownMenu
             className={buildClassName(styles.orderMenu, 'with-menu-transitions')}
             withPortal
@@ -277,7 +287,7 @@ const PlaylistControls = ({
           <Button
             round
             color="translucent"
-            className={styles.transportButton}
+            className={buildClassName(styles.transportButton, 'playlist-key')}
             disabled={!canGoPrev}
             onClick={handlePlayPrevious}
             ariaLabel={lang('AudioPlayerPrevious')}
@@ -286,7 +296,7 @@ const PlaylistControls = ({
           <Button
             round
             color="translucent"
-            className={buildClassName(styles.transportButton, styles.playButton)}
+            className={buildClassName(styles.transportButton, styles.playButton, 'playlist-key', 'playlist-play-key')}
             autoFocus={isPictureInPicture}
             onClick={onPlayPause}
             ariaLabel={lang(isPlaying ? 'AudioPause' : 'AudioPlay')}
@@ -296,7 +306,7 @@ const PlaylistControls = ({
           <Button
             round
             color="translucent"
-            className={styles.transportButton}
+            className={buildClassName(styles.transportButton, 'playlist-key')}
             disabled={!canGoNext}
             onClick={handlePlayNext}
             ariaLabel={lang('AudioPlayerNext')}
@@ -331,7 +341,7 @@ const PlaylistControls = ({
       </Island>
       {canSaveToProfile && !isPictureInPicture && (
         <Button
-          className={styles.profileButton}
+          className={buildClassName(styles.profileButton, 'playlist-profile-button')}
           disabled={isSavedMusicLoading}
           onClick={handleToggleMusicInProfile}
         >

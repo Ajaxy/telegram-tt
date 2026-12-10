@@ -203,7 +203,7 @@ const ChatBadge = ({
     const miniAppButton = hasMiniApp && (
       <Button
         color={isSelected ? 'secondary' : 'primary'}
-        className={buildClassName(baseClassName, styles.miniapp)}
+        className={buildClassName(baseClassName, styles.miniapp, 'chat-miniapp-button')}
         pill
         size="tiny"
         onClick={handleOpenApp}

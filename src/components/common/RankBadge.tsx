@@ -44,8 +44,12 @@ const RankBadge = ({
   return (
     <BadgeButton
       className={buildClassName(
+        'rank-badge',
         hasCustomColor && getPeerColorClass(isOwner ? OWNER_PEER_COLOR : ADMIN_PEER_COLOR),
+        isOwner && 'rank-badge-owner',
+        isAdmin && !isOwner && 'rank-badge-admin',
         isPlain && 'admin-title-plain',
+        isClickable && 'rank-badge-clickable',
         className,
       )}
       isPlain={isPlain}

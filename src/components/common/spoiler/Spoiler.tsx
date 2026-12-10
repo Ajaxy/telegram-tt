@@ -122,6 +122,8 @@ const Spoiler = ({
   return (
     <span
       className={buildClassName(
+        'spoiler',
+        !isRevealed && 'spoiler-concealed',
         !isRevealed && styles.concealed,
         !isRevealed && Boolean(containerId) && styles.animated,
         withGpuCanvas && styles.gpu,

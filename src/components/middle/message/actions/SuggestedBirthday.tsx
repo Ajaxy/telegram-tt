@@ -6,6 +6,7 @@ import type { ApiMessageActionSuggestBirthday } from '../../../../api/types/mess
 
 import { getPeerTitle } from '../../../../global/helpers/peers';
 import { selectPeer } from '../../../../global/selectors';
+import buildClassName from '../../../../util/buildClassName';
 import { LOCAL_TGS_URLS } from '../../../common/helpers/animatedAssets';
 import { renderPeerLink, translateWithYou } from '../helpers/messageActions';
 
@@ -58,7 +59,7 @@ const SuggestedBirthday = ({ message, action, peer }: OwnProps & StateProps) => 
   });
 
   return (
-    <div className={styles.contentBox}>
+    <div className={buildClassName(styles.contentBox, 'action-message-box')}>
       <AnimatedIconWithPreview
         tgsUrl={LOCAL_TGS_URLS.DuckCake}
         size={STICKER_SIZE}
@@ -84,7 +85,7 @@ const SuggestedBirthday = ({ message, action, peer }: OwnProps & StateProps) => 
       </div>
       {!isOutgoing && (
         <div
-          className={styles.actionButton}
+          className={buildClassName(styles.actionButton, 'action-message-button')}
           tabIndex={0}
           role="button"
           onClick={handleView}

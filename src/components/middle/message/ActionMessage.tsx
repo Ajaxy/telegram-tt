@@ -580,7 +580,7 @@ const ActionMessage = ({
       case 'setChatWallpaper': {
         if (action.isSame || !action.wallpaper?.document || action.wallpaper.isPattern) return undefined;
         return (
-          <div className={styles.contentBox}>
+          <div className={buildClassName(styles.contentBox, 'action-message-box')}>
             <WallpaperPreview
               wallpaper={action.wallpaper}
               observeIntersection={observeIntersectionForLoading}
@@ -820,7 +820,7 @@ const ActionMessage = ({
           )}
           >
             <span
-              className={styles.textContent}
+              className={buildClassName(styles.textContent, 'action-message-text')}
               role="button"
               tabIndex={0}
               onClick={handleClick}

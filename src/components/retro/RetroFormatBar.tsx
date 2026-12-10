@@ -1,18 +1,20 @@
+import type { Editor } from '@tiptap/core';
 import { memo } from '../../lib/teact/teact';
 
-import type { Editor } from '@tiptap/core';
 import type { RetroIconName } from './retroIcons';
-
-import { openRichEditorFormatterControl } from '../common/tooltips/extensions/RichEditorTooltips';
 
 import useLastCallback from '../../hooks/useLastCallback';
 
+import { openRichEditorFormatterControl } from '../common/tooltips/extensions/RichEditorTooltips';
 import RetroButton from './RetroButton';
 
 import styles from './RetroComposer.module.scss';
 
 type OwnProps = {
   editor?: Editor;
+  aiEditorLabel?: string;
+  canOpenAiEditor?: boolean;
+  onOpenAiEditor?: NoneToVoidFunction;
 };
 
 type Format = {
@@ -37,7 +39,9 @@ const FORMATS: Format[] = [
   { icon: 'eye-off', title: 'Spoiler', run: (editor) => editor.chain().focus().toggleMark('spoiler').run() },
 ];
 
-const RetroFormatBar = ({ editor }: OwnProps) => {
+const RetroFormatBar = ({
+  editor, aiEditorLabel, canOpenAiEditor, onOpenAiEditor,
+}: OwnProps) => {
   const handleMouseDown = useLastCallback((e: React.MouseEvent) => {
     // Keeps the editor selection while a format button is pressed
     e.preventDefault();
@@ -56,6 +60,20 @@ const RetroFormatBar = ({ editor }: OwnProps) => {
           onClick={() => editor && run(editor)}
         />
       ))}
+      {onOpenAiEditor && (
+        // Takes the place of the stock AI key, which the Retro composer hides as it overlaps the bar
+        <RetroButton
+          className={styles.aiButton}
+          variant="ghost"
+          size="small"
+          icon="sparkles"
+          title={aiEditorLabel}
+          disabled={!canOpenAiEditor}
+          onClick={onOpenAiEditor}
+        >
+          AI
+        </RetroButton>
+      )}
     </div>
   );
 };

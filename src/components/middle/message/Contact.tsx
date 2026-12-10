@@ -4,6 +4,7 @@ import type { ApiContact, ApiCountryCode, ApiUser } from '../../../api/types';
 
 import { getCanAddContact, getUserFullName } from '../../../global/helpers';
 import { selectUser } from '../../../global/selectors';
+import buildClassName from '../../../util/buildClassName';
 import { copyTextToClipboard } from '../../../util/clipboard';
 import { formatPhoneNumberWithCode } from '../../../util/phoneNumber';
 
@@ -67,15 +68,15 @@ const Contact = ({
       noUserColors={noUserColors}
       peer={user}
       emojiIconClassName={styles.emojiIconBackground}
-      className={styles.root}
+      className={buildClassName(styles.root, 'Contact')}
     >
       <div className={styles.infoContainer} onClick={handleClick}>
         <Avatar size="medium" peer={user} text={getContactName(contact)} />
         <div className={styles.info}>
-          <div className={styles.name}>
+          <div className={buildClassName(styles.name, 'contact-name')}>
             {user ? getUserFullName(lang, user) : getContactName(contact)}
           </div>
-          <div className={styles.phone}>
+          <div className={buildClassName(styles.phone, 'contact-phone')}>
             {formatPhoneNumberWithCode(phoneCodeList, phoneNumber)}
           </div>
         </div>
@@ -83,14 +84,14 @@ const Contact = ({
       {isRegistered && (
         <>
           <div className={styles.divider} />
-          <div className={styles.buttons}>
+          <div className={buildClassName(styles.buttons, 'contact-buttons')}>
             <Button
               isText
               color="translucent"
               ripple
               size="tiny"
               onClick={handleOpenChat}
-              className={styles.button}
+              className={buildClassName(styles.button, 'contact-button')}
             >
               {lang('Message')}
             </Button>
@@ -101,7 +102,7 @@ const Contact = ({
                 ripple
                 size="tiny"
                 onClick={handleAddContact}
-                className={styles.button}
+                className={buildClassName(styles.button, 'contact-button')}
               >
                 {lang('Add')}
               </Button>

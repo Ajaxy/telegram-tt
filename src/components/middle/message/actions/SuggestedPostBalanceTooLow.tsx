@@ -55,7 +55,7 @@ const SuggestedPostBalanceTooLow = ({
 
   return (
     <div
-      className={buildClassName(styles.contentBox, styles.suggestedPostBalanceTooLowBox)}
+      className={buildClassName(styles.contentBox, 'action-message-box', styles.suggestedPostBalanceTooLowBox)}
       onClick={onClick}
     >
       <div className={styles.suggestedPostBalanceTooLowTitle}>
@@ -66,7 +66,7 @@ const SuggestedPostBalanceTooLow = ({
       </div>
 
       {!message.isOutgoing && (
-        <div className={styles.actionButton} onClick={handleGetMoreStars}>
+        <div className={buildClassName(styles.actionButton, 'action-message-button')} onClick={handleGetMoreStars}>
           <Sparkles preset="button" />
           {buyButtonText}
         </div>

@@ -568,6 +568,7 @@ const AudioPlayer = ({
         styles.root,
         styles.fullWidthPlayer,
         isIsland && styles.islandPlayer,
+        isIsland && 'island-player',
         !isOpen && styles.islandPlayerClosing,
         className,
       )}

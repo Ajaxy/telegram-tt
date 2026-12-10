@@ -88,7 +88,9 @@ const StarGiftAction = ({
 
   return (
     <div
-      className={buildClassName('interactive-gift', styles.contentBox, styles.starGift, styles.uniqueGift)}
+      className={buildClassName(
+        'interactive-gift', 'action-message-box', styles.contentBox, styles.starGift, styles.uniqueGift,
+      )}
       tabIndex={0}
       role="button"
       onClick={onClick}
@@ -157,7 +159,7 @@ const StarGiftAction = ({
         )}
       </div>
       <div
-        className={styles.actionButton}
+        className={buildClassName(styles.actionButton, 'action-message-button')}
         style={buildStyle(adaptedPatternColor && `background-color: ${adaptedPatternColor}`)}
       >
         <Sparkles preset="button" />

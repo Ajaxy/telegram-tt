@@ -131,7 +131,7 @@ const StarGiftAction = ({
   return (
     <div
       ref={ref}
-      className={buildClassName('interactive-gift', styles.contentBox, styles.starGift)}
+      className={buildClassName('interactive-gift', 'action-message-box', styles.contentBox, styles.starGift)}
       tabIndex={0}
       role="button"
       onClick={onClick}
@@ -184,7 +184,7 @@ const StarGiftAction = ({
           {!action.message && giftDescription}
         </div>
       </div>
-      <div className={styles.actionButton}>
+      <div className={buildClassName(styles.actionButton, 'action-message-button')}>
         <Sparkles preset="button" />
         {action.alreadyPaidUpgradeStars && !action.isUpgraded && !isOutgoing
           ? lang('ActionStarGiftUnpack') : lang('ActionViewButton')}

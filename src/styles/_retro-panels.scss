@@ -1917,48 +1917,148 @@ html body :is(#LeftColumn, #RightColumn, .Modal, [class~="Modal-module__dialog"]
   }
 }
 
-// Shared media in chat info: links, files and music as compact rows with small square thumbnails
+// Member roles in member lists and the message log: the type of `.pen` › Badge (mono 11px semibold) on a squared tag.
+// The owner sits on the primary key, admins on the soft accent of Reaction / Mine, custom titles of plain members
+// are muted mono text. `:is()` keeps the message log's `.admin-title-badge` padding from winning.
 
-html body #RightColumn {
+html body :is(.rank-badge) {
+  display: inline-block;
+
+  padding: 0 0.375rem;
+  border: 1px solid transparent;
+  border-radius: 3px;
+
+  font-family: var(--font-family-monospace);
+  font-size: 0.6875rem;
+  font-weight: var(--font-weight-semibold);
+  line-height: 1rem;
+  white-space: nowrap;
+
+  filter: none;
+
+  &.rank-badge-owner {
+    border-color: var(--retro-primary-border);
+    color: #FFFFFF;
+    background: var(--retro-bevel-primary);
+    box-shadow: var(--retro-shadow-button);
+  }
+
+  &.rank-badge-admin {
+    border-color: #9DBCE0;
+    color: var(--retro-accent-dark);
+    background: var(--retro-accent-soft);
+  }
+
+  &.admin-title-plain {
+    padding-inline: 0;
+    font-weight: var(--font-weight-normal);
+    color: var(--retro-text-3);
+    background: none;
+  }
+
+  &.rank-badge-clickable:hover {
+    filter: brightness(1.05);
+  }
+}
+
+// Shared media in chat info, the search tabs (Links, Music, Voice) and the playlist queue: compact rows in the language
+// of the file rows, a 36px key or thumbnail, a semibold title, mono meta and date
+// (`.pen` › Media Components › Audio / File Message)
+
+html body :is(#RightColumn, .LeftSearch, .AudioPlaylistModal) {
   .WebLink {
     min-height: 2.25rem;
-    padding: 0.125rem 0 0 2.875rem;
+    padding: 0 0 0 3rem;
     font-size: 0.8125rem;
     line-height: 1.35;
 
     & + .WebLink {
-      margin-top: 0.875rem;
+      margin-top: 0.75rem;
     }
 
-    &.without-media::before,
+    &.has-menu-open {
+      border-radius: 4px;
+      background-color: #0000000A;
+      box-shadow: 0 0 0 0.375rem #0000000A;
+    }
+
+    // The initial of a link without a preview sits on a primary key
+    &.without-media::before {
+      width: 2.25rem;
+      height: 2.25rem;
+      border: 1px solid var(--retro-primary-border);
+      border-radius: 4px;
+
+      font-family: var(--font-family-monospace);
+      font-size: 0.9375rem;
+      font-weight: var(--font-weight-bold);
+
+      background: var(--retro-bevel-primary);
+      box-shadow: var(--retro-shadow-button);
+    }
+
     .Media {
       width: 2.25rem;
       height: 2.25rem;
+      border: 1px solid var(--retro-border-strong);
       border-radius: 4px !important;
     }
 
-    &.without-media::before {
-      font-size: 1rem;
-      background-color: var(--retro-accent);
+    &[dir="rtl"] {
+      padding: 0 3rem 0 0;
     }
 
     .site-title {
+      margin-bottom: 0;
+
+      font-size: 0.8125rem;
       font-weight: var(--font-weight-semibold);
+      line-height: 1.3;
       color: var(--retro-text);
     }
 
-    .site-description,
-    .sender-name {
+    .site-description {
+      max-height: 2rem;
       font-size: 0.75rem;
+      line-height: 1rem;
       color: var(--retro-text-2);
+
+      .emoji {
+        width: 0.875rem !important;
+        height: 0.875rem !important;
+      }
     }
 
     .site-name {
-      font-size: 0.75rem;
+      font-family: var(--font-family-monospace);
+      font-size: 0.6875rem;
+      line-height: 1.45;
       color: var(--retro-accent);
     }
 
-    .message-date .date {
+    .sender-name {
+      -webkit-line-clamp: 1;
+
+      max-height: none;
+      margin-top: 0.125rem;
+
+      font-family: var(--font-family-monospace);
+      font-size: 0.6875rem;
+      line-height: 1.45;
+      color: var(--retro-text-3);
+      white-space: nowrap;
+
+      .emoji {
+        width: 0.75rem !important;
+        height: 0.75rem !important;
+      }
+    }
+  }
+
+  .message-date {
+    padding-inline-start: 0.5rem;
+
+    .date {
       font-family: var(--font-family-monospace);
       font-size: 0.6875rem;
       color: var(--retro-text-3);
@@ -1981,15 +2081,28 @@ html body #RightColumn {
     .toggle-play {
       width: 2.25rem;
       height: 2.25rem;
+      margin: 0;
       border: 1px solid var(--retro-primary-border);
       border-radius: 4px;
 
       background: var(--retro-bevel-primary);
       box-shadow: var(--retro-shadow-button);
 
+      &:hover {
+        filter: brightness(1.05);
+      }
+
       &.is-playing {
         background: var(--retro-accent-dark);
         box-shadow: inset 0 1px 3px #00000040;
+      }
+
+      // Cover art and round video frames: a square thumbnail, the inline image stays on top of the fill
+      &.with-image {
+        border-color: var(--retro-border-strong);
+        background-color: var(--retro-surface-2);
+        background-position: center;
+        background-size: cover;
       }
 
       .play-pause-morph {
@@ -2001,27 +2114,102 @@ html body #RightColumn {
       }
     }
 
+    .toogle-play-wrapper.loading .play-pause-morph {
+      transform: scale(0.5);
+    }
+
     .PlayingRing,
     [class*="PlayingRing"] {
       display: none;
     }
 
+    .content-row {
+      align-items: baseline;
+    }
+
     .title {
       font-size: 0.8125rem;
       font-weight: var(--font-weight-semibold);
+      line-height: 1.3;
+      color: var(--retro-text);
     }
 
+    .meta,
     .performer,
     .duration,
     .date {
+      font-family: var(--font-family-monospace);
       font-size: 0.6875rem;
+      line-height: 1.45;
       color: var(--retro-text-3);
     }
 
-    .date,
-    .duration {
-      font-family: var(--font-family-monospace);
+    .meta {
+      height: auto;
+      margin-top: 0.125rem;
+
+      .bullet {
+        margin: 0 0.375rem;
+      }
     }
+  }
+}
+
+// Search tabs: the list rows sit on the panel well without the stock 8px row inset
+
+html body .LeftSearch .documents-list {
+  .ListItem {
+    padding-inline: 0.25rem;
+  }
+
+  .ListItem + .ListItem {
+    padding-block: 0.375rem;
+  }
+}
+
+// Mini app results: the Open pill becomes a small primary key
+html body .LeftSearch .ListItem.search-result .search-result-miniapp-button {
+  width: auto;
+  height: 1.5rem !important;
+  padding: 0 0.625rem !important;
+  border: 1px solid var(--retro-primary-border);
+  border-radius: 3px;
+
+  font-size: 0.75rem !important;
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.375rem;
+  color: #FFFFFF;
+
+  background: var(--retro-bevel-primary);
+  box-shadow: var(--retro-shadow-button);
+
+  &:hover {
+    filter: brightness(1.05);
+  }
+
+  &:active {
+    box-shadow: inset 0 1px 3px #00000040;
+  }
+
+  .ripple-container {
+    display: none;
+  }
+}
+
+// Mini app rows: the user count reads as mono meta, like the file and audio rows
+html body .LeftSearch .ListItem.search-result:has(.search-result-miniapp-button) {
+  .ListItem-button {
+    gap: 0.5rem;
+  }
+
+  .user-status {
+    font-family: var(--font-family-monospace);
+    font-size: 0.6875rem;
+    color: var(--retro-text-3);
+  }
+
+  &.selected .user-status {
+    color: #FFFFFF;
   }
 }
 
@@ -2337,5 +2525,231 @@ html body .ChatOrUserPicker {
 
     background: var(--retro-bevel-primary);
     box-shadow: var(--retro-shadow-button);
+  }
+}
+
+// AI editor: the mode tabs as the sunken tab strip, the editor as a white sheet with the style presets on a tool strip
+// across its top, mono captions, and a footer row with Apply and a Send key (no `.pen` frame; follows Dialog)
+
+html body .AiEditorModal {
+  .modal-dialog {
+    --modal-surface-color: var(--retro-surface);
+  }
+
+  .ai-editor-help {
+    @include retro-window-key;
+
+    z-index: 3;
+    top: 0.25rem;
+    right: 2rem;
+  }
+
+  .ai-editor-tabs {
+    margin: 0.625rem 0.75rem 0;
+    background: var(--retro-surface-2);
+    backdrop-filter: none;
+  }
+
+  .ai-editor-tab-content {
+    padding-inline: 0.75rem;
+  }
+
+  .ai-editor-block {
+    padding: 0.625rem 0.75rem 2.5rem;
+    border: 1px solid var(--retro-border-strong);
+    border-radius: 4px;
+
+    background: #FFFFFF;
+    box-shadow: none;
+  }
+
+  // Style presets: a tool strip flush with the sheet's top, the chosen preset as an accent key
+  .ai-editor-style-tabs,
+  .ai-editor-style-tabs > [aria-hidden] {
+    padding: 0.25rem 0.75rem;
+  }
+
+  .ai-editor-style-tabs {
+    --tab-radius: 3px;
+
+    margin: 0 -0.75rem;
+    border: none;
+    border-radius: 0 !important;
+
+    background: var(--retro-surface-2);
+    box-shadow: none;
+
+    [class~="TabList-module__tab"] {
+      padding: 0.25rem 0.5rem;
+      font-size: 0.6875rem;
+    }
+  }
+
+  .ai-editor-separator {
+    height: 1px;
+    margin: 0.625rem -0.75rem;
+    opacity: 1;
+    background: var(--retro-border);
+  }
+
+  .ai-editor-block:has(.ai-editor-style-tabs) > .ai-editor-separator {
+    margin-top: 0;
+    background: var(--retro-border-strong);
+  }
+
+  .ai-editor-label {
+    font-family: var(--font-family-monospace);
+    font-size: 0.6875rem;
+    font-weight: var(--font-weight-semibold);
+    color: var(--retro-text-3);
+    text-transform: uppercase;
+    letter-spacing: 0.0625rem;
+  }
+
+  .ai-editor-copy {
+    @include retro-window-key;
+
+    right: 0.5rem;
+    bottom: 0.5rem;
+  }
+
+  .ai-editor-language-items {
+    border: 1px solid var(--retro-border-strong);
+    border-radius: 4px;
+
+    background: var(--retro-surface);
+    backdrop-filter: none;
+    box-shadow: var(--retro-shadow-menu);
+  }
+
+  .ai-editor-always-use > * {
+    border: 1px solid var(--retro-border-strong);
+    border-radius: 4px;
+    background: var(--retro-surface);
+    box-shadow: none;
+  }
+
+  // Footer: the dialog's button row, Apply as the primary key and Send as a beveled key beside it
+  .ai-editor-footer {
+    gap: 0.5rem;
+    align-items: center;
+
+    padding: 0.625rem 0.75rem;
+    border-top: 1px solid var(--retro-border);
+
+    background: var(--retro-surface-2);
+  }
+
+  .ai-editor-apply {
+    margin: 0;
+    border-radius: 4px;
+  }
+
+  .ai-editor-send {
+    width: 2.75rem;
+    height: 2rem;
+    padding: 0;
+    border: 1px solid var(--retro-bevel-border);
+    border-radius: 4px;
+
+    color: var(--retro-accent);
+
+    background: var(--retro-bevel);
+    box-shadow: var(--retro-shadow-button);
+
+    &:hover:not(:disabled) {
+      color: var(--retro-accent);
+      background: linear-gradient(180deg, var(--retro-bevel-top), var(--retro-surface-2));
+    }
+
+    &:disabled {
+      color: var(--retro-text-3);
+      opacity: 0.6;
+    }
+
+    .icon {
+      font-size: 1.25rem;
+    }
+
+    .ripple-container {
+      display: none;
+    }
+  }
+}
+
+// New / edit contact dialog: the person as a sunken property-sheet header (avatar, mono phone, status), the name
+// fields beside the avatar for a new contact, and muted help text (no `.pen` frame; follows Dialog and Field)
+
+html body .NewContactModal {
+  .modal-dialog {
+    max-width: 26rem;
+  }
+
+  .NewContactModal__profile,
+  .NewContactModal__new-contact {
+    gap: 0.75rem;
+
+    margin-bottom: 0.875rem;
+    padding: 0.625rem;
+    border: 1px solid var(--retro-border);
+    border-radius: 4px;
+
+    background: var(--retro-surface-2);
+    box-shadow: var(--retro-shadow-inset);
+
+    .Avatar {
+      --_size: 3.5rem !important;
+
+      flex-shrink: 0;
+      font-size: 1.25rem;
+    }
+  }
+
+  .NewContactModal__new-contact {
+    align-items: flex-start;
+  }
+
+  .NewContactModal__profile-info,
+  .NewContactModal__new-contact-fieldset {
+    margin-inline-start: 0;
+  }
+
+  .NewContactModal__new-contact-fieldset {
+    .input-group:last-child {
+      margin-bottom: 0;
+    }
+  }
+
+  .NewContactModal__phone-number {
+    font-family: var(--font-family-monospace);
+    font-size: 1rem;
+    font-weight: var(--font-weight-semibold);
+    color: var(--retro-text);
+  }
+
+  .NewContactModal__user-status {
+    font-family: var(--font-family-monospace);
+    font-size: 0.6875rem;
+    color: var(--retro-text-3);
+  }
+
+  .input-group {
+    margin-bottom: 0.75rem;
+  }
+
+  .NewContactModal__help-text,
+  .NewContactModal__note-description {
+    margin-bottom: 0.75rem;
+    font-size: 0.75rem;
+    line-height: 1.4;
+    color: var(--retro-text-3);
+  }
+
+  .NewContactModal__help-text__edit {
+    margin-top: -0.375rem;
+  }
+
+  .dialog-checkbox {
+    margin-bottom: 0.25rem;
   }
 }

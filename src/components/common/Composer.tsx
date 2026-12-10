@@ -3395,7 +3395,14 @@ const Composer = ({
           isRichInputExpansionActive && 'rich-input-expanded',
         )}
       >
-        {isInMessageList && <RetroFormatBar editor={richEditor.editor} />}
+        {isInMessageList && (
+          <RetroFormatBar
+            editor={richEditor.editor}
+            aiEditorLabel={lang('AiMessageEditor')}
+            canOpenAiEditor={shouldShowAiButton}
+            onOpenAiEditor={handleOpenAiEditor}
+          />
+        )}
         <div
           className={buildClassName(
             'message-input-wrapper',

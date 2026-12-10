@@ -116,7 +116,7 @@ const Giveaway = ({
     return (
       <>
         <div className={styles.section}>
-          <strong className={styles.title}>
+          <strong className={buildClassName(styles.title, 'giveaway-title')}>
             {lang('BoostingGiveawayPrizes', undefined, { withNodes: true, withMarkdown: true })}
           </strong>
           {prizeDescription && (
@@ -156,7 +156,7 @@ const Giveaway = ({
           </p>
         </div>
         <div className={styles.section}>
-          <strong className={styles.title}>
+          <strong className={buildClassName(styles.title, 'giveaway-title')}>
             {lang('BoostingGiveawayMsgParticipants', undefined, { withNodes: true, withMarkdown: true })}
           </strong>
           <p className={styles.description}>
@@ -181,7 +181,7 @@ const Giveaway = ({
           )}
         </div>
         <div className={styles.section}>
-          <strong className={styles.title}>
+          <strong className={buildClassName(styles.title, 'giveaway-title')}>
             {lang('BoostingWinnersDate', undefined, { withNodes: true, withMarkdown: true })}
           </strong>
           <p className={styles.description}>
@@ -197,7 +197,7 @@ const Giveaway = ({
     return (
       <>
         <div className={styles.section}>
-          <strong className={styles.title}>
+          <strong className={buildClassName(styles.title, 'giveaway-title')}>
             {lang('BoostingGiveawayResultsMsgWinnersSelected', undefined, { withNodes: true, withMarkdown: true })}
           </strong>
           <p className={styles.description}>
@@ -205,7 +205,7 @@ const Giveaway = ({
               pluralValue: winnerIds.length, withNodes: true, withMarkdown: true,
             })}
           </p>
-          <strong className={styles.title}>
+          <strong className={buildClassName(styles.title, 'giveaway-title')}>
             {lang('PrizesResultsWinners')}
           </strong>
           <div className={styles.peers}>
@@ -356,7 +356,7 @@ const Giveaway = ({
   }
 
   return (
-    <div className={styles.root}>
+    <div className={buildClassName(styles.root, 'Giveaway')}>
       <div className={buildClassName(styles.sticker, isResults && styles.resultSticker)}>
         {isResults ? (
           <AnimatedIconWithPreview
@@ -374,13 +374,13 @@ const Giveaway = ({
             size={GIFT_STICKER_SIZE}
           />
         )}
-        <span className={styles.count}>
+        <span className={buildClassName(styles.count, 'giveaway-count')}>
           {`x${quantity}`}
         </span>
       </div>
       {isResults ? renderGiveawayResultsDescription(giveawayResults) : renderGiveawayDescription(giveaway!)}
       <Button
-        className={styles.button}
+        className={buildClassName(styles.button, 'giveaway-button')}
         color="adaptive"
         onClick={handleShowInfoClick}
       >

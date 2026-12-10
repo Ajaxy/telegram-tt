@@ -144,13 +144,13 @@ const PlayerSeekLine = ({
   }, [handleCapture, handleDrag, handleRelease, handleCancelSeek, targetWindow]);
 
   return (
-    <div className={buildClassName(styles.root, isCentered && styles.centered, className)}>
-      <div className={styles.line} ref={containerRef}>
-        <div className={styles.clip}>
-          <div className={styles.track} />
-          <div className={styles.fill} ref={fillRef} />
+    <div className={buildClassName(styles.root, 'player-seekline', isCentered && styles.centered, className)}>
+      <div className={buildClassName(styles.line, 'player-seekline-line')} ref={containerRef}>
+        <div className={buildClassName(styles.clip, 'player-seekline-clip')}>
+          <div className={buildClassName(styles.track, 'player-seekline-track')} />
+          <div className={buildClassName(styles.fill, 'player-seekline-fill')} ref={fillRef} />
         </div>
-        {withThumb && <div className={styles.thumb} ref={thumbRef} />}
+        {withThumb && <div className={buildClassName(styles.thumb, 'player-seekline-thumb')} ref={thumbRef} />}
       </div>
     </div>
   );
