@@ -808,7 +808,10 @@ const ActionMessage = ({
               isNarrowMessage && styles.narrowWrapper,
             )}
             >
-              <span className={styles.fluidBackground} style={fluidBackgroundStyle}>
+              <span
+                className={buildClassName(styles.fluidBackground, 'action-message-fluid')}
+                style={fluidBackgroundStyle}
+              >
                 <ActionMessageText message={message} isInsideTopic={isInsideTopic} />
               </span>
             </div>

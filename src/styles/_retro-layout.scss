@@ -363,10 +363,15 @@ html body #{$retro-message-log} {
     color: var(--retro-accent);
   }
 
+  // The content is as wide as its text, so the time and checks can follow it, and no wider than Telegram's message
+  // column, so long lines stay readable; dividers and service notices still span the whole log
   .message-content-wrapper {
     flex: none;
+    align-self: flex-start;
+
+    width: fit-content;
     min-width: 0;
-    max-width: none;
+    max-width: min(calc(100% - 5.5rem), var(--messages-container-width));
     margin: 0;
   }
 
@@ -405,7 +410,10 @@ html body #{$retro-message-log} {
     display: none;
   }
 
+  // Not clipped, as the time and checks hang past its right edge
   .text-content {
+    overflow: visible;
+
     padding-top: 0.125rem;
     padding-right: 2rem;
 
@@ -418,10 +426,12 @@ html body #{$retro-message-log} {
     display: none;
   }
 
+  // Time and checks sit just after the message, on its first line
   .MessageMeta {
     position: absolute;
     top: 0.0625rem;
-    right: 0.75rem;
+    right: auto;
+    left: calc(100% + 0.75rem);
 
     margin: 0;
     padding: 0;
@@ -440,14 +450,16 @@ html body #{$retro-message-log} {
     }
   }
 
-  // Code blocks span the row, so they stop short of the meta pinned to its right edge: only the checks on the first
-  // message of a group, the time and checks on the rest
-  .text-content > .CodeBlock {
-    margin-inline-end: 4.5rem;
+  // Files: the stock document-group padding (`!important`) indented them past the text column, and the stock meta
+  // hangs under the last file; both follow the text rows instead
+  .Message.is-in-document-group .message-content.document {
+    padding: 0 !important;
   }
 
-  .Message.first-in-group .text-content > .CodeBlock {
-    margin-inline-end: 2.25rem;
+  .message-content.document > .MessageMeta {
+    top: 0.0625rem !important;
+    bottom: auto !important;
+    margin: 0;
   }
 
   // Reply quotes

@@ -78,6 +78,11 @@ html body #{$retro-message-log} {
     background: none;
   }
 
+  // Multi-line notices draw a fluid blob behind the text through an SVG filter; the retro notice is plain text
+  .action-message-fluid {
+    visibility: hidden;
+  }
+
   .action-message-box {
     padding: 0.75rem;
     border: 1px solid var(--retro-border-strong);
