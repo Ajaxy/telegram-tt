@@ -142,7 +142,7 @@ const RetroChatListPanel = ({
       {currentUser && (
         <div className={styles.account}>
           {isCollapsed ? (
-            <MainMenuDropdown trigger={AccountAvatarTrigger} className={styles.accountMenu} />
+            <MainMenuDropdown trigger={AccountAvatarTrigger} className={styles.accountAvatarMenu} />
           ) : (
             <>
               <Avatar peer={currentUser} size={32} className={styles.accountAvatar} />

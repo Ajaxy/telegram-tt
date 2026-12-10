@@ -6,8 +6,10 @@ import { getMainUsername, getPeerColorKey } from '../../global/helpers';
 import { getPeerTitle, isApiPeerUser } from '../../global/helpers/peers';
 import buildClassName from '../../util/buildClassName';
 import { formatDateTime, secondsToDate } from '../../util/localization/dateFormat';
+import { openRetroProfile } from './retroProfile';
 
 import useLang from '../../hooks/useLang';
+import useLastCallback from '../../hooks/useLastCallback';
 import { getPeerColorClass } from '../../hooks/usePeerColor';
 
 type OwnProps = {
@@ -23,6 +25,12 @@ const RetroMessageGutter = ({
 }: OwnProps) => {
   const lang = useLang();
 
+  // The nick opens the sender's profile dialog, without the click reaching the message (selection, menus)
+  const handleNickClick = useLastCallback((e: React.MouseEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
+    if (sender) openRetroProfile(sender.id);
+  });
+
   if (!isFirstInGroup) return undefined;
 
   const time = formatDateTime(lang, secondsToDate(message.date), { time: 'short' });
@@ -36,21 +44,22 @@ const RetroMessageGutter = ({
     return isApiPeerUser(sender!) ? title.split(' ')[0] : title;
   }
 
-
   return (
-    <div className="retro-gutter no-selection" aria-hidden>
+    <div className="retro-gutter no-selection">
       {nick && (
-        <span
+        <button
+          type="button"
           className={buildClassName(
             'retro-gutter-nick',
             isOwn ? 'retro-gutter-nick-own' : getPeerColorClass(getPeerColorKey(sender) ?? 0),
           )}
           title={nick}
+          onClick={handleNickClick}
         >
-          &lt;{nick}&gt;
-        </span>
+          {`<${nick}>`}
+        </button>
       )}
-      <span className="retro-gutter-time">{time}</span>
+      <span className="retro-gutter-time" aria-hidden>{time}</span>
     </div>
   );
 };

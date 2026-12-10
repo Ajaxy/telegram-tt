@@ -420,7 +420,11 @@ html body #{$retro-message-log} {
   }
 
   // Header line of a sender group: `<nick>  HH:MM`
+  // Above the message's full-row `::before` hit area, which would otherwise take the nick's clicks
   .retro-gutter {
+    position: relative;
+    z-index: 1;
+
     display: flex;
     gap: 0.625rem;
     align-items: baseline;
@@ -438,14 +442,33 @@ html body #{$retro-message-log} {
     color: var(--retro-text-3);
   }
 
+  // A key that opens the sender's profile dialog, drawn as the plain nick
   .retro-gutter-nick {
+    cursor: pointer;
+
     overflow: hidden;
 
+    padding: 0;
+    border: none;
+
+    font-family: inherit;
     font-size: 0.8125rem;
     font-weight: var(--font-weight-semibold);
+    line-height: inherit;
     color: var(--accent-color, var(--retro-accent));
     text-overflow: ellipsis;
     white-space: nowrap;
+
+    background: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+
+    &:focus-visible {
+      outline: 2px solid #2C6DB059;
+      outline-offset: 1px;
+    }
   }
 
   .retro-gutter-nick-own {

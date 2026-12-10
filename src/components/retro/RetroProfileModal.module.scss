@@ -1,0 +1,144 @@
+// `.pen` › Telegram Retro — Profile Dialog
+
+.root:global(.Modal) {
+  :global(.modal-dialog) {
+    max-width: 25rem;
+  }
+
+  :global(.modal-dialog) :global(.modal-content) {
+    padding: 0;
+  }
+}
+
+.header {
+  display: flex;
+  gap: 0.875rem;
+  align-items: center;
+
+  padding: 1.125rem 1.125rem 1rem;
+  border-bottom: 1px solid var(--retro-border);
+}
+
+.avatar {
+  flex-shrink: 0;
+  box-shadow: 0 0 0 1px var(--retro-border-strong);
+}
+
+.identity {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1875rem;
+  min-width: 0;
+}
+
+.name {
+  overflow: hidden;
+
+  font-size: 1rem;
+  font-weight: var(--font-weight-semibold);
+  color: var(--retro-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.presence {
+  display: flex;
+  gap: 0.375rem;
+  align-items: center;
+
+  font-size: 0.75rem;
+  color: var(--retro-text-3);
+}
+
+.dot {
+  flex-shrink: 0;
+
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border-radius: 50%;
+
+  background: var(--retro-border-strong);
+}
+
+.dotOnline {
+  background: #2E9B48;
+}
+
+.nick {
+  overflow: hidden;
+
+  font-family: var(--font-family-monospace);
+  font-size: 0.75rem;
+  font-weight: var(--font-weight-semibold);
+  color: var(--accent-color, var(--retro-accent));
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  padding: 0.875rem 1.125rem 1.125rem;
+}
+
+.caption {
+  font-family: var(--font-family-monospace);
+  font-size: 0.625rem;
+  font-weight: var(--font-weight-semibold);
+  color: var(--retro-text-3);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+// A white property sheet, one field per row
+.sheet {
+  margin: 0;
+  border: 1px solid var(--retro-border-strong);
+  border-radius: 3px;
+  background: #FFFFFF;
+}
+
+.row {
+  display: flex;
+  gap: 0.75rem;
+  padding: 0.4375rem 0.625rem;
+
+  & + & {
+    border-top: 1px solid var(--retro-border);
+  }
+}
+
+.key {
+  flex-shrink: 0;
+  width: 4.5rem;
+  font-size: 0.75rem;
+  color: var(--retro-text-3);
+}
+
+.value {
+  min-width: 0;
+  margin: 0;
+
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--retro-text);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.valueMono {
+  font-family: var(--font-family-monospace);
+  font-size: 0.75rem;
+}
+
+.footer {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: flex-end;
+
+  padding: 0.625rem 0.875rem;
+  border-top: 1px solid var(--retro-border);
+
+  background: var(--retro-surface-2);
+}

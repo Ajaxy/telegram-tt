@@ -79,6 +79,7 @@ import FloatingRoundVideo from '../middle/panes/FloatingRoundVideo';
 import ModalContainer from '../modals/ModalContainer';
 import PaymentModal from '../payment/PaymentModal.async';
 import ReceiptModal from '../payment/ReceiptModal.async';
+import RetroProfileModal from '../retro/RetroProfileModal';
 import RightColumn from '../right/RightColumn';
 import StoryDraftsModal from '../story/publish/StoryDraftsModal.async';
 import StoryPublisher from '../story/publish/StoryPublisher.async';
@@ -675,6 +676,7 @@ const Main = ({
       <AudioPlayer noUi />
       <FloatingRoundVideo />
       <ModalContainer />
+      <RetroProfileModal />
       <HistoryCalendar isOpen={isHistoryCalendarOpen} />
       <StickerSetModal
         isOpen={Boolean(openedStickerSetShortName)}

@@ -247,6 +247,11 @@
   }
 }
 
+// Not `.accountMenu`, whose bevel key size would shrink the trigger under the avatar and pull the dot inside it
+.accountAvatarMenu {
+  display: flex;
+}
+
 .accountAvatarTrigger {
   cursor: pointer;
 
