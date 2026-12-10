@@ -180,6 +180,85 @@ html body {
   }
 }
 
+// Collapsed sidebar: a rail of avatars (`.pen` › Telegram Retro — Desktop · Collapsed Sidebar). `html` carries
+// `.retro-sidebar-collapsed` from the first paint (`public/retroLayout.js`), and the column narrows while the chat list
+// or the archive is the screen shown or coming in, so it keeps the rail width through the slide between them, while
+// search, settings and the other screens open at full width. The lists themselves get `.retro-rail` from
+// `RetroChatListPanel` and `ArchivedChats`.
+
+$retro-slide-shown: ":is(.Transition_slide-active, .Transition_slide-to)";
+$retro-rail-main-list: "#LeftColumn-main#{$retro-slide-shown} > .Transition > .ChatFolders#{$retro-slide-shown}";
+$retro-rail-lists: "> #{$retro-rail-main-list} .retro-rail, > #{$retro-slide-shown} > .ArchivedChats.retro-rail";
+$retro-rail-column: "html.retro-sidebar-collapsed body #LeftColumn:has(#{$retro-rail-lists})";
+
+@media (min-width: 926px) {
+  #{$retro-rail-column} {
+    --left-column-min-width: 3.75rem;
+
+    // The left column resize sets an inline width
+    width: 3.75rem !important;
+  }
+
+  #{$retro-rail-column} ~ #MiddleColumn .resize-handle {
+    display: none;
+  }
+}
+
+html body #LeftColumn .retro-rail {
+  // A scrollbar would take a sixth of the rail; the wheel still scrolls it
+  .chat-list {
+    scrollbar-width: none;
+  }
+
+  .Chat .ListItem-button {
+    justify-content: center;
+    width: 2.75rem;
+    margin-inline: auto;
+    padding: 0;
+  }
+
+  .Chat .info,
+  .Chat .avatar-community-chevron {
+    display: none;
+  }
+
+  // The archive header keeps only its back key
+  &.ArchivedChats .left-header {
+    justify-content: center;
+    padding: 0;
+
+    > :not(.Button) {
+      display: none;
+    }
+  }
+
+  // The unread count sits on the avatar's corner, ringed with the rail
+  .chat-avatar-badge {
+    --outline-color: var(--retro-surface);
+
+    top: -0.3125rem;
+    right: -0.5rem;
+  }
+
+  .Chat.selected .chat-avatar-badge {
+    --outline-color: var(--retro-accent);
+  }
+
+  .chat-avatar-badge > * {
+    min-width: 0.875rem;
+    height: 0.875rem;
+    padding: 0 0.25rem;
+
+    font-size: 0.5625rem;
+    line-height: 0.875rem;
+  }
+}
+
+// Other chat lists (the archive) keep the count in the row
+html body #LeftColumn:has(.retro-rail) .chat-avatar-badge:not(.retro-rail *) {
+  display: none;
+}
+
 // Chat panel: header and messages in one bordered panel, composer below it
 
 html body {
@@ -191,6 +270,8 @@ html body {
     --middle-header-height: 3.25rem;
     --middle-header-gap: 0px;
     --middle-panel-inline-padding: 0px;
+    // The composer ends on the sidebar's bottom line: no gap under it, also kept by the empty bot keyboard slot
+    --composer-bottom-gap: 0px;
 
     background: var(--retro-chrome);
   }
@@ -300,7 +381,7 @@ html body #{$retro-message-log} {
     justify-content: flex-start;
 
     margin: 0;
-    padding: 0.125rem 0.75rem;
+    padding: 0.25rem 0.75rem;
 
     font-size: 0.875rem;
 
@@ -311,6 +392,14 @@ html body #{$retro-message-log} {
 
     &.first-in-group {
       padding-top: 0.5rem;
+    }
+
+    // Follow-up rows of a sender group have no header line, so a dotted rule across the text column marks where each
+    // message starts; hover and selection paint over it
+    &:not(.first-in-group) {
+      background:
+        repeating-linear-gradient(to right, var(--retro-border) 0 2px, transparent 2px 4px)
+        0.75rem 0 / calc(100% - 1.5rem) 1px no-repeat;
     }
 
     &:hover {
@@ -834,6 +923,19 @@ $retro-send-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/s
     .form-control {
       font-size: 0.875rem;
       line-height: 1.4;
+    }
+
+    // The stock input centres one line in the 2.5rem pill; in the text area the line starts at the top instead, 10px
+    // down as in the design (the wrapper's top padding plus the scroller's pill padding)
+    #message-input-text {
+      --composer-input-padding-block: 0px;
+    }
+
+    // A fixed three-line text area that scrolls, like a classic chat client: the composer keeps its 8.25rem, so its
+    // top stays level with the Emoji key of the button column (the script grows the scroller inline up to 160px)
+    .composer-wrapper:not(.rich-input-expanded) #message-input-text .input-scroller:not(.clone) {
+      overflow-y: auto;
+      height: 3.75rem !important;
     }
 
     .AttachMenu {

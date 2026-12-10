@@ -18,7 +18,7 @@
   align-items: center;
   justify-content: space-between;
 
-  height: 2.625rem;
+  height: var(--column-header-height);
   padding: 0 0.75rem;
   border-bottom: 1px solid var(--retro-border);
 
@@ -201,4 +201,83 @@
     background: var(--retro-bevel);
     box-shadow: var(--retro-shadow-button);
   }
+}
+
+// Collapsed: the avatar rail (`.pen` › Telegram Retro — Desktop · Collapsed Sidebar). The chat rows are styled in
+// `_retro-layout.scss`, as they belong to the chat list.
+
+.collapsed {
+  .header {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .list {
+    padding-inline: 0;
+  }
+
+  .row {
+    position: relative;
+    justify-content: center;
+    height: 2.25rem;
+    padding: 0;
+  }
+
+  .rowTitle {
+    display: none;
+  }
+
+  .badge {
+    position: absolute;
+    top: 0.1875rem;
+    left: calc(50% + 0.1875rem);
+
+    min-width: 0.875rem;
+    padding: 0 0.25rem;
+
+    font-size: 0.5625rem;
+    line-height: 0.875rem;
+
+    box-shadow: 0 0 0 2px var(--retro-surface);
+  }
+
+  .account {
+    justify-content: center;
+    padding: 0;
+  }
+}
+
+.accountAvatarTrigger {
+  cursor: pointer;
+
+  position: relative;
+
+  display: flex;
+
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+
+  background: none;
+
+  &:focus-visible {
+    outline: 2px solid #2C6DB059;
+    outline-offset: 2px;
+  }
+}
+
+.accountAvatarTriggerActive {
+  box-shadow: 0 0 0 2px var(--retro-accent);
+}
+
+.presenceDotOnAvatar {
+  position: absolute;
+  z-index: 1;
+  right: -1px;
+  bottom: -1px;
+
+  width: 0.625rem;
+  height: 0.625rem;
+
+  box-shadow: 0 0 0 2px var(--retro-surface-2);
 }

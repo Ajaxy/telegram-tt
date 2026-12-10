@@ -32,8 +32,8 @@ import useLastCallback from '../../../hooks/useLastCallback';
 import usePreviousDeprecated from '../../../hooks/usePreviousDeprecated';
 import useOrderDiff from './hooks/useOrderDiff';
 
+import RetroChatListSkeleton from '../../retro/RetroChatListSkeleton';
 import InfiniteScroll from '../../ui/InfiniteScroll';
-import Loading from '../../ui/Loading';
 import Archive from './Archive';
 import Chat from './Chat';
 import EmptyFolder from './EmptyFolder';
@@ -265,7 +265,7 @@ const ChatList = ({
           />
         )
       ) : (
-        <Loading key="loading" />
+        <RetroChatListSkeleton key="loading" />
       )}
     </InfiniteScroll>
   );

@@ -7,7 +7,9 @@
 // Side panel screens: a header strip like the folder tree's, then property-sheet cards on the chrome
 
 html body {
-  --column-header-height: 2.625rem;
+  // The side panels' header strips end on the chat header's bottom line (`--middle-header-height` in
+  // `_retro-layout.scss`); the columns' 1px border sits above them, the chat header's own border is inside it
+  --column-header-height: calc(3.25rem - 1px);
 
   .left-header,
   .RightHeader {

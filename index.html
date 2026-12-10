@@ -47,6 +47,7 @@
   <!-- The Retro theme has no wallpaper or glass islands, so the cached wallpaper and islands snapshots are not linked -->
   <script vite-ignore src="./redirect.js"></script>
   <script vite-ignore src="./initialChat.js"></script>
+  <script vite-ignore src="./retroLayout.js"></script>
   <style>
     @layer reset, variables, ui, components;
     @layer ui {
@@ -87,8 +88,8 @@
       flex-shrink: 0;
       width: 300px;
       background:
-        linear-gradient(#F3F1EC, #F3F1EC) top / 100% 41px no-repeat,
-        linear-gradient(#C8C2B6, #C8C2B6) 0 41px / 100% 1px no-repeat,
+        linear-gradient(#F3F1EC, #F3F1EC) top / 100% 50px no-repeat,
+        linear-gradient(#C8C2B6, #C8C2B6) 0 50px / 100% 1px no-repeat,
         linear-gradient(#C8C2B6, #C8C2B6) bottom 52px left 0 / 100% 1px no-repeat,
         linear-gradient(#F3F1EC, #F3F1EC) bottom / 100% 52px no-repeat,
         #FCFBF8;
@@ -97,7 +98,7 @@
     .retro-skeleton-panel {
       flex: 1;
       background:
-        linear-gradient(#C8C2B6, #C8C2B6) 0 51px / 100% 1px no-repeat,
+        linear-gradient(#C8C2B6, #C8C2B6) 0 50px / 100% 1px no-repeat,
         #FCFBF8;
     }
 
@@ -117,6 +118,13 @@
           linear-gradient(#C8C2B6, #C8C2B6) 0 67px / 100% 1px no-repeat,
           linear-gradient(#C8C2B6, #C8C2B6) bottom 27px left 0 / 100% 1px no-repeat,
           #E8E5DE;
+      }
+    }
+
+    /* The collapsed sidebar's avatar rail, set early by `retroLayout.js` */
+    @media (min-width: 926px) {
+      html.retro-sidebar-collapsed .retro-skeleton-sidebar {
+        width: 60px;
       }
     }
 

@@ -6,6 +6,10 @@ import type { RetroIconName } from './retroIcons';
 import { LeftColumnContent, SettingsScreens } from '../../types';
 
 import { selectCurrentMessageList, selectTabState } from '../../global/selectors';
+import { getIsRetroSidebarCollapsed, toggleRetroSidebar } from './retroSidebar';
+
+import useAppLayout from '../../hooks/useAppLayout';
+import useDerivedState from '../../hooks/useDerivedState';
 
 import DropdownMenu from '../ui/DropdownMenu';
 import MenuItem from '../ui/MenuItem';
@@ -43,6 +47,9 @@ const RetroMenuBar = ({
     openLeftColumnContent, openSettingsScreen, openChat, toggleChatInfo, openMiddleSearch, openUrl,
     openSettingsConfirmation, toggleLeftColumn, setGlobalSearchQuery,
   } = getActions();
+
+  const { isDesktop } = useAppLayout();
+  const isSidebarCollapsed = useDerivedState(getIsRetroSidebarCollapsed);
 
   // Opens the sidebar search, whose header holds the input; a second click closes it
   const handleSearchClick = () => {
@@ -99,7 +106,12 @@ const RetroMenuBar = ({
       ['View', isAuth ? [
         { label: 'Full screen', icon: 'square', shortcut: 'F11', onClick: toggleFullscreen },
       ] : [
-        { label: 'Toggle sidebar', icon: 'panel-right', onClick: () => toggleLeftColumn() },
+        // Desktop windows collapse the sidebar to its avatar rail, narrower ones show and hide it
+        isDesktop ? {
+          label: isSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar',
+          icon: isSidebarCollapsed ? 'panel-left-open' : 'panel-left-close',
+          onClick: toggleRetroSidebar,
+        } : { label: 'Toggle sidebar', icon: 'panel-right', onClick: () => toggleLeftColumn() },
         { label: 'Chat info', icon: 'info', isDisabled: !hasChat, onClick: () => toggleChatInfo() },
         'separator',
         { label: 'Full screen', icon: 'square', shortcut: 'F11', onClick: toggleFullscreen },
@@ -131,7 +143,7 @@ const RetroMenuBar = ({
         { label: `About Telegram Retro (${APP_VERSION})`, icon: 'send', isDisabled: true },
       ]],
     ];
-  }, [isAuth, chatId, currentUserId]);
+  }, [isAuth, chatId, currentUserId, isDesktop, isSidebarCollapsed]);
 
   return (
     <nav className={styles.menuBar}>
