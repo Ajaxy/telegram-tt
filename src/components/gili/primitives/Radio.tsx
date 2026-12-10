@@ -70,6 +70,7 @@ const Radio = ({
       checked={checked}
       disabled={isDisabled}
       className={buildClassName(
+        'ui-radio',
         styles.root,
         control?.inputClassName,
         isNonInteractive && styles.nonInteractive,

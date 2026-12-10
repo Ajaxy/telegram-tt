@@ -81,6 +81,9 @@ import ChatTags from './ChatTags';
 
 import './Chat.scss';
 
+// Retro chat rows are 44px tall with a 28px avatar
+const RETRO_AVATAR_SIZE = 28;
+
 type OwnProps = {
   chatId: string;
   folderId?: number;
@@ -482,7 +485,7 @@ const Chat = ({
             peer={avatarPeer}
             isSavedMessages={user?.isSelf}
             isSavedDialog={isSavedDialog}
-            size={isPreview ? 'medium' : 'large'}
+            size={isPreview ? 'medium' : RETRO_AVATAR_SIZE}
             asMessageBubble={isMonoforum}
             withStory={!user?.isSelf && !isMonoforum}
             withStoryGap={isAvatarOnlineShown || Boolean(chat.subscriptionUntil) || shouldShowAutoDeleteBadge}

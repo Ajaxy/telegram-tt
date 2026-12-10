@@ -1,0 +1,123 @@
+.root {
+  cursor: pointer;
+
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: center;
+
+  height: 1.875rem;
+  padding: 0 0.75rem;
+  border: 1px solid transparent;
+  border-radius: 4px;
+
+  font-family: var(--font-family);
+  font-size: 0.8125rem;
+  font-weight: var(--font-weight-normal);
+  line-height: 1;
+  color: var(--retro-text);
+  white-space: nowrap;
+
+  background: none;
+  outline: none;
+
+  &:focus-visible {
+    box-shadow: 0 0 0 3px #2C6DB059;
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.5;
+  }
+
+  &:not(:disabled):active {
+    transform: translateY(1px);
+  }
+}
+
+.default {
+  border-color: var(--retro-bevel-border);
+  background: var(--retro-bevel);
+  box-shadow: var(--retro-shadow-button);
+
+  &:not(:disabled):hover {
+    background: linear-gradient(180deg, var(--retro-bevel-top), var(--retro-surface-2));
+  }
+
+  &:not(:disabled):active,
+  &.active {
+    background: var(--retro-surface-2);
+    box-shadow: none;
+  }
+}
+
+.primary,
+.danger {
+  font-weight: var(--font-weight-semibold);
+  color: #FFFFFF;
+  box-shadow: var(--retro-shadow-button);
+
+  &:not(:disabled):hover {
+    filter: brightness(1.05);
+  }
+
+  &:not(:disabled):active {
+    box-shadow: none;
+  }
+}
+
+.primary {
+  border-color: var(--retro-primary-border);
+  background: var(--retro-bevel-primary);
+}
+
+.danger {
+  border-color: var(--retro-danger-edge);
+  background: var(--retro-bevel-danger);
+}
+
+.ghost {
+  &:not(:disabled):hover,
+  &.active {
+    background: #0000000D;
+  }
+}
+
+.window {
+  width: 1.625rem;
+  height: 1.375rem;
+  padding: 0;
+  border-color: var(--retro-bevel-border);
+  border-radius: 3px;
+
+  background: var(--retro-bevel);
+  box-shadow: var(--retro-shadow-button);
+}
+
+.small {
+  gap: 0.375rem;
+  height: 1.625rem;
+  padding: 0 0.625rem;
+}
+
+.tool {
+  gap: 0.375rem;
+
+  height: 1.75rem;
+  padding: 0 0.5rem;
+
+  font-size: 0.75rem;
+}
+
+.icon {
+  width: 2rem;
+  padding: 0;
+}
+
+.iconSmall {
+  width: 1.375rem;
+  height: 1.375rem;
+  padding: 0;
+  border-radius: 3px;
+}

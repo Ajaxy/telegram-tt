@@ -1,0 +1,2341 @@
+// Telegram Retro theme: side panels (search, settings, contacts, profile) and popovers, in the language of the
+// `.pen` › Telegram Retro — Components sheet: sidebar header, search field, inputs, checkboxes, popovers, alerts.
+// Selectors start with `html body` to outrank the component styles they restyle.
+
+@use "retro-mixins" as *;
+
+// Side panel screens: a header strip like the folder tree's, then property-sheet cards on the chrome
+
+html body {
+  --column-header-height: 2.625rem;
+
+  .left-header,
+  .RightHeader {
+    gap: 0.25rem;
+    padding: 0 0.375rem 0 0.5rem;
+    border-bottom: 1px solid var(--retro-border);
+    background: var(--retro-surface-2);
+
+    h3,
+    .title {
+      margin-inline-start: 0.375rem;
+
+      font-family: var(--font-family-monospace);
+      font-size: 0.6875rem;
+      font-weight: var(--font-weight-semibold);
+      line-height: 1;
+      color: var(--retro-text-2);
+      text-transform: uppercase;
+      letter-spacing: 0.0625rem;
+    }
+
+    .header .title {
+      font-size: 0.6875rem;
+    }
+
+    .header .subtitle {
+      font-size: 0.6875rem;
+      color: var(--retro-text-3);
+    }
+
+    .Button.round,
+    .Button.smaller {
+      width: 1.625rem;
+      height: 1.625rem;
+      padding: 0;
+      border-radius: 3px;
+
+      color: var(--retro-text-2);
+
+      .icon {
+        font-size: 1rem;
+      }
+
+      &:hover,
+      &.active {
+        background: #0000000D;
+      }
+    }
+
+    .SearchInput {
+      margin-inline-start: 0.25rem;
+    }
+  }
+
+  #Settings .left-header {
+    &:not(.secondary),
+    &:has(~ .scrolled),
+    &:has(~ .settings-fab-wrapper .scrolled) {
+      background: var(--retro-surface-2);
+    }
+  }
+
+  .RightHeader.secondary {
+    background: var(--retro-surface-2);
+  }
+
+  // Cards: group boxes with a mono caption
+  [class*="Island-module__island"],
+  .settings-item,
+  .settings-item-simple {
+    border: 1px solid var(--retro-border);
+    border-radius: 4px;
+    background: var(--retro-surface);
+    box-shadow: none;
+  }
+
+  .settings-item,
+  .settings-item-simple {
+    margin-bottom: 0.5rem;
+    background-clip: border-box;
+
+    &:last-child {
+      border-bottom: 1px solid var(--retro-border);
+    }
+  }
+
+  [class*="Island-module__title"],
+  .settings-item-header,
+  .section-heading {
+    font-family: var(--font-family-monospace);
+    font-size: 0.6875rem;
+    font-weight: var(--font-weight-semibold);
+    color: var(--retro-text-2);
+    text-transform: uppercase;
+    letter-spacing: 0.0625rem;
+  }
+
+  [class*="Island-module__description"],
+  .settings-item-description {
+    font-size: 0.75rem;
+    line-height: 1.45;
+    color: var(--retro-text-3);
+  }
+
+  .settings-content {
+    padding: 0.5rem;
+    background: var(--retro-chrome);
+  }
+
+  // List rows: compact, flat highlight
+  #LeftColumn,
+  #RightColumn,
+  .Modal {
+    .ListItem .ListItem-button {
+      min-height: 2.25rem;
+      padding-block: 0.375rem;
+      border-radius: 3px;
+      font-size: 0.8125rem;
+
+      > .ListItem-main-icon,
+      > .ListItem-main-icon-slot > .ListItem-main-icon {
+        margin-inline-end: 0.625rem;
+        font-size: 1.125rem;
+        color: var(--retro-text-2);
+      }
+
+      .subtitle,
+      .multiline-item .subtitle {
+        font-size: 0.75rem;
+        color: var(--retro-text-3);
+      }
+    }
+
+    .ListItem.destructive .ListItem-button {
+      color: var(--retro-danger);
+
+      .ListItem-main-icon {
+        color: var(--retro-danger);
+      }
+    }
+
+    .ripple-container {
+      display: none;
+    }
+  }
+}
+
+// Search: the toolbar field opens it; the panel lists results like the folder tree's chat rows
+
+html body {
+  .SearchInput,
+  .SearchInput.island {
+    height: 1.875rem;
+    padding-inline-end: 0;
+    border: 1px solid var(--retro-border-strong);
+    border-radius: 4px;
+
+    color: var(--retro-text-3);
+
+    background: #FFFFFF;
+    box-shadow: var(--retro-shadow-inset);
+
+    &.has-focus {
+      border-color: var(--retro-accent);
+      background: #FFFFFF;
+      box-shadow: 0 0 0 2px #2C6DB033;
+
+      .search-icon {
+        color: var(--retro-accent);
+      }
+    }
+
+    input {
+      height: 1.75rem;
+      padding: 0 0.375rem;
+      border-radius: 0;
+
+      font-family: var(--font-family);
+      font-size: 0.8125rem;
+      color: var(--retro-text);
+
+      &::placeholder {
+        color: var(--retro-text-3);
+      }
+    }
+
+    .icon-container-left {
+      width: 1rem;
+      margin-inline-start: 0.5rem;
+    }
+
+    .icon-container-right {
+      width: 1.75rem;
+      margin-inline-start: 0;
+    }
+
+    .search-icon,
+    .back-icon {
+      font-size: 1rem;
+    }
+
+    .Loading {
+      width: 1.75rem;
+      height: 1.75rem;
+
+      .Spinner {
+        --spinner-size: 1rem;
+      }
+    }
+
+    .Button.round {
+      width: 1.5rem;
+      height: 1.5rem;
+      border-radius: 3px;
+
+      .icon {
+        font-size: 0.875rem;
+      }
+    }
+  }
+
+  .LeftSearch {
+    --left-search-inset: 0.5rem;
+
+    background: var(--retro-chrome);
+
+    .search-content,
+    .LeftSearch--content.custom-scroll,
+    .RecentContacts {
+      padding-top: 0.5rem;
+    }
+
+    .search-island {
+      margin-bottom: 0.5rem;
+      padding: 0.25rem;
+    }
+
+    .section-heading {
+      margin: 0.25rem 0.5rem 0.375rem;
+
+      .Link {
+        font-family: var(--font-family);
+        font-size: 0.75rem;
+        font-weight: var(--font-weight-normal);
+        text-transform: none;
+        letter-spacing: 0;
+      }
+    }
+  }
+
+  // Search results reuse the chat row layout of the folder tree
+  .LeftSearch .ListItem.chat-item-clickable,
+  .composer-tooltip .ListItem.chat-item-clickable {
+    margin: 0;
+
+    .ListItem-button {
+      gap: 0.5625rem;
+      align-items: center;
+
+      min-height: 2.75rem;
+      padding: 0.375rem 0.5rem;
+      border-radius: 4px;
+
+      &:hover {
+        background: #0000000A;
+      }
+    }
+
+    &.selected .ListItem-button,
+    .ListItem-button.active {
+      color: #FFFFFF;
+      background: var(--retro-accent);
+
+      .fullName,
+      .title,
+      .subtitle,
+      .status,
+      .handle,
+      .message,
+      .date,
+      .sender-name {
+        color: #FFFFFF;
+      }
+    }
+
+    .ChatInfo .Avatar,
+    > .ListItem-button > .Avatar {
+      width: 1.75rem;
+      height: 1.75rem;
+      margin-inline-end: 0;
+      font-size: 0.75rem;
+    }
+
+    .ChatInfo .info {
+      margin-inline-start: 0.5625rem;
+    }
+
+    .fullName,
+    .title h3 {
+      font-size: 0.8125rem;
+      font-weight: var(--font-weight-semibold);
+      line-height: 1.3;
+    }
+
+    .status,
+    .handle,
+    .subtitle,
+    .message {
+      font-size: 0.6875rem;
+      line-height: 1.3;
+      color: var(--retro-text-2);
+    }
+
+    .date {
+      font-family: var(--font-family-monospace);
+      font-size: 0.6875rem;
+      color: var(--retro-text-3);
+    }
+  }
+
+  .RecentContacts .top-peers {
+    padding: 0.25rem 0.25rem 0.5rem;
+
+    .top-peer-item {
+      border-radius: 4px;
+    }
+
+    .Avatar {
+      width: 2.5rem;
+      height: 2.5rem;
+    }
+
+    .top-peer-name {
+      font-size: 0.6875rem;
+    }
+  }
+}
+
+// Tabs: a sunken strip with the active tab as an accent key (`.pen` › Menu Item / Highlighted)
+
+html body {
+  [class*="TabList-module__container"],
+  [class*="TabList-module__activeIndicator"] {
+    padding: 0.1875rem;
+  }
+
+  [class*="TabList-module__container"] {
+    --tab-radius: 3px;
+
+    border: 1px solid var(--retro-border);
+    border-radius: 4px;
+    background: var(--retro-surface-2);
+    box-shadow: var(--retro-shadow-inset);
+  }
+
+  [class*="TabList-module__activeIndicator"] {
+    background: var(--retro-accent);
+  }
+
+  [class~="TabList-module__tab"] {
+    padding: 0.25rem 0.625rem;
+    font-size: 0.75rem;
+    font-weight: var(--font-weight-medium);
+    color: var(--retro-text-2);
+  }
+
+  [class*="TabList-module__activeIndicator"] [class~="TabList-module__tab"] {
+    color: #FFFFFF;
+  }
+
+  .left-search-tab-list {
+    margin: 0.5rem var(--left-search-inset) 0;
+  }
+}
+
+// Right column: a panel docked in the window body like the sidebar
+
+@media (min-width: 601px) {
+  html body {
+    // Redeclared together, as the width resolves its padding where it is declared
+    --right-column-padding: 0.5rem;
+    --right-column-content-width: calc(var(--right-column-width) - var(--right-column-padding));
+
+    #RightColumn {
+      top: 0.5rem;
+      bottom: 0.5rem;
+
+      border: 1px solid var(--retro-border-strong);
+      border-radius: 4px;
+
+      background: var(--retro-chrome);
+      box-shadow: var(--retro-shadow-menu);
+
+      &::before,
+      &::after {
+        display: none;
+      }
+
+      > .Transition {
+        --slide-background-color: var(--retro-chrome);
+      }
+    }
+  }
+}
+
+// Below the wide layout the column overlays the chat inside the window instead of the whole viewport
+@media (min-width: 601px) and (max-width: 1275px) {
+  html body #RightColumn-wrapper {
+    position: absolute;
+  }
+}
+
+// Forms: inputs like `.pen` › Input / Input · Focus, buttons like Button / Primary · Default · Danger
+
+html body {
+  .form-control {
+    height: 2.375rem;
+    padding: 0.5rem 0.625rem;
+    border: 1px solid var(--retro-border-strong);
+    border-radius: 4px;
+
+    font-size: 0.8125rem;
+
+    background: #FFFFFF;
+    box-shadow: var(--retro-shadow-inset);
+
+    &:hover {
+      border-color: var(--retro-border-strong);
+
+      & + label {
+        color: var(--color-placeholders);
+      }
+    }
+
+    &:focus,
+    &.focus {
+      border-color: var(--retro-accent);
+      box-shadow: 0 0 0 2px #2C6DB033;
+    }
+  }
+
+  textarea.form-control {
+    height: auto;
+  }
+
+  .input-group {
+    label {
+      top: 0.5625rem;
+      left: 0.375rem;
+
+      padding: 0 0.25rem;
+      border-radius: 2px;
+
+      font-size: 0.8125rem;
+
+      background: #FFFFFF;
+    }
+
+    &.touched label,
+    &.error label,
+    &.success label,
+    .form-control:focus + label,
+    .form-control.focus + label {
+      transform: scale(0.85) translate(0, -1.625rem);
+      font-weight: var(--font-weight-semibold);
+    }
+  }
+
+  #LeftColumn,
+  #RightColumn,
+  .Modal {
+    .Button:not(.round):not(.text):not(.pill):not(.badge):not(.translucent):not(.translucent-primary) {
+      &.primary,
+      &.secondary,
+      &.danger,
+      &.gray {
+        height: 2rem;
+        padding: 0 0.875rem;
+        border: 1px solid var(--retro-bevel-border);
+        border-radius: 4px;
+
+        font-size: 0.8125rem;
+        font-weight: var(--font-weight-medium);
+        color: var(--retro-text);
+        text-transform: none;
+
+        background: var(--retro-bevel);
+        box-shadow: var(--retro-shadow-button);
+
+        &:hover:not(:disabled):not(.disabled) {
+          filter: brightness(0.97);
+        }
+
+        &:active:not(:disabled):not(.disabled) {
+          box-shadow: var(--retro-shadow-inset);
+        }
+      }
+
+      &.primary {
+        border-color: var(--retro-primary-border);
+        color: #FFFFFF;
+        background: var(--retro-bevel-primary);
+      }
+
+      &.danger {
+        border-color: var(--retro-danger-edge);
+        color: #FFFFFF;
+        background: var(--retro-bevel-danger);
+      }
+    }
+  }
+
+  // The round action button becomes a square primary key
+  .FloatingActionButton {
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 1px solid var(--retro-primary-border);
+    border-radius: 4px;
+
+    background: var(--retro-bevel-primary);
+    box-shadow: var(--retro-shadow-menu);
+
+    .icon {
+      font-size: 1.25rem;
+    }
+  }
+
+  // Checkbox and radio: 16px boxes with a 1px edge (`.pen` › Checkbox)
+  .Checkbox .Checkbox-main {
+    &::before,
+    &::after {
+      width: 1rem;
+      height: 1rem;
+    }
+
+    &::before {
+      border: 1px solid var(--retro-border-strong);
+      border-radius: 3px;
+      background-color: #FFFFFF;
+      box-shadow: var(--retro-shadow-inset);
+    }
+
+    &::after {
+      font-size: 0.875rem;
+      line-height: 1rem;
+      text-align: center;
+    }
+  }
+
+  .Checkbox input:checked + .Checkbox-main::before {
+    border-color: var(--retro-accent-dark);
+    background-color: var(--retro-accent);
+  }
+
+  .Checkbox.round .Checkbox-main::before {
+    border-radius: 50%;
+  }
+
+  .Radio .Radio-main::before {
+    border-width: 1px;
+    box-shadow: var(--retro-shadow-inset);
+  }
+
+  // Newer check box and radio primitives (polls, pickers, settings): the same 16px boxes
+  .ui-checkbox,
+  .ui-radio {
+    width: 1rem;
+    height: 1rem;
+    border: 1px solid var(--retro-border-strong);
+
+    background-color: #FFFFFF;
+    box-shadow: var(--retro-shadow-inset);
+
+    transition: none;
+
+    &:checked {
+      border-color: var(--retro-accent-dark);
+    }
+
+    &:focus-visible {
+      outline: none;
+      box-shadow: var(--retro-shadow-inset), 0 0 0 3px #2C6DB059;
+    }
+  }
+
+  .ui-checkbox {
+    border-radius: 3px;
+
+    &::before {
+      transition: none;
+    }
+
+    &:checked,
+    &:indeterminate {
+      background-color: var(--retro-accent);
+      box-shadow: none;
+    }
+
+    &:checked::before {
+      transform: rotate(45deg) translate(-0.0625rem, -0.0625rem);
+
+      width: 0.3125rem;
+      height: 0.5625rem;
+      border-color: #FFFFFF;
+      border-width: 0 2px 2px 0;
+    }
+
+    &:indeterminate::before {
+      width: 0.5rem;
+      height: 2px;
+      border-radius: 0;
+      background-color: #FFFFFF;
+    }
+  }
+
+  .ui-radio {
+    border-radius: 50%;
+    background-image: radial-gradient(circle, var(--retro-accent) 0 55%, transparent 60%);
+
+    &:checked {
+      background-size: 0.5rem 0.5rem;
+    }
+  }
+
+  // Switch: a sunken rectangular slot marked O / I and a square beveled knob with grip lines
+  // (`.pen` › Media Components › Switch)
+  .Switcher {
+    .widget {
+      width: 2.125rem;
+      height: 1.125rem;
+      border: 1px solid var(--retro-border-strong);
+      border-radius: 3px;
+
+      background: var(--retro-surface-2);
+      box-shadow: var(--retro-shadow-inset);
+
+      transition: background-color 120ms steps(2), border-color 120ms steps(2);
+
+      // The O / I mark on the free side of the slot
+      &::before {
+        content: "";
+
+        position: absolute;
+        top: 0.25rem;
+        right: 0.25rem;
+
+        box-sizing: border-box;
+        width: 0.5rem;
+        height: 0.5rem;
+        border: 2px solid var(--retro-text-3);
+        border-radius: 50%;
+      }
+    }
+
+    .widget::after {
+      top: 0;
+      left: 0;
+
+      box-sizing: border-box;
+      width: 1rem;
+      height: 1rem;
+      border: 1px solid var(--retro-bevel-border);
+      border-radius: 2px;
+
+      background:
+        linear-gradient(var(--retro-border-strong), var(--retro-border-strong)) calc(50% - 3px) 50% / 1px 6px no-repeat,
+        linear-gradient(var(--retro-border-strong), var(--retro-border-strong)) 50% 50% / 1px 6px no-repeat,
+        linear-gradient(var(--retro-border-strong), var(--retro-border-strong)) calc(50% + 3px) 50% / 1px 6px no-repeat,
+        var(--retro-bevel);
+      box-shadow: 0 1px 1px #00000026;
+
+      transition: transform 120ms steps(3);
+    }
+
+    .widget:active::after {
+      width: 1rem;
+    }
+
+    input:checked + .widget {
+      border-color: var(--retro-primary-border);
+      background: var(--retro-accent);
+
+      &::before {
+        right: auto;
+        left: 0.4375rem;
+
+        width: 2px;
+        border: none;
+        border-radius: 0;
+
+        background: #FFFFFF;
+      }
+    }
+
+    input:checked + .widget::after {
+      transform: translateX(1rem);
+      border-color: var(--retro-primary-border);
+    }
+
+    input:focus-visible + .widget {
+      box-shadow: var(--retro-shadow-inset), 0 0 0 3px #2C6DB059;
+    }
+  }
+
+  // Newer switch primitive (profile notifications, admin rights, settings): the same slot and knob as `.Switcher`. The
+  // track keeps `--switch-track-color`, so permission switches stay red / green.
+  .Switch {
+    width: 2.125rem;
+    height: 1.125rem;
+
+    > [role="switch"] + span {
+      position: relative;
+
+      box-sizing: border-box;
+      border: 1px solid var(--switch-track-color);
+      border-radius: 3px;
+
+      background: var(--retro-surface-2);
+      box-shadow: var(--retro-shadow-inset);
+
+      transition: background-color 120ms steps(2), border-color 120ms steps(2);
+
+      &::before {
+        content: "";
+
+        position: absolute;
+        top: 0.25rem;
+        right: 0.25rem;
+
+        box-sizing: border-box;
+        width: 0.5rem;
+        height: 0.5rem;
+        border: 2px solid var(--retro-text-3);
+        border-radius: 50%;
+      }
+
+      > span {
+
+        --_grip: linear-gradient(var(--retro-border-strong), var(--retro-border-strong));
+
+        transform: none;
+
+        box-sizing: border-box;
+        width: 1rem;
+        height: 1rem;
+        border: 1px solid var(--retro-bevel-border);
+        border-radius: 2px;
+
+        color: var(--retro-text-2);
+
+        background:
+          var(--_grip) calc(50% - 3px) 50% / 1px 6px no-repeat,
+          var(--_grip) 50% 50% / 1px 6px no-repeat,
+          var(--_grip) calc(50% + 3px) 50% / 1px 6px no-repeat,
+          var(--retro-bevel);
+        box-shadow: 0 1px 1px #00000026;
+
+        transition: transform 120ms steps(3);
+      }
+    }
+
+    > [role="switch"]:checked + span {
+      background: var(--switch-track-color);
+
+      &::before {
+        right: auto;
+        left: 0.4375rem;
+
+        width: 2px;
+        border: none;
+        border-radius: 0;
+
+        background: #FFFFFF;
+      }
+
+      > span {
+        transform: translateX(1rem);
+        border-color: var(--switch-track-color);
+      }
+    }
+
+    > [role="switch"]:focus-visible + span {
+      outline: none;
+      box-shadow: var(--retro-shadow-inset), 0 0 0 3px #2C6DB059;
+    }
+  }
+
+  // Animation level slider in the main menu: a sunken groove and a square knob
+  .Toggle {
+    --widget-height: 0.5rem;
+    --thumb-size: 1rem;
+
+    > i:first-child {
+      border: 1px solid var(--retro-border-strong);
+      border-radius: 2px;
+      background: var(--retro-surface-2);
+      box-shadow: var(--retro-shadow-inset);
+
+      &::after {
+        border-radius: 0;
+        background: var(--retro-accent);
+      }
+    }
+
+    > i:last-child::after {
+      border: 1px solid var(--retro-bevel-border);
+      border-radius: 2px;
+      background: var(--retro-bevel);
+      box-shadow: 0 1px 1px #00000026;
+    }
+  }
+}
+
+// Popovers: every bubble is a white sheet with a strong edge; plain menus also get the compact padding
+
+html body {
+  .Menu .bubble,
+  .composer-tooltip {
+    border: 1px solid var(--retro-border-strong);
+    border-radius: 4px;
+
+    background: #FFFFFF;
+    backdrop-filter: none;
+    box-shadow: var(--retro-shadow-menu);
+  }
+
+  // Pickers lay out their own content edge to edge
+  .SymbolMenu .bubble,
+  .ReactionPicker .bubble {
+    min-width: 0;
+    padding: 0;
+  }
+
+  .composer-tooltip {
+    padding: 0.25rem;
+  }
+}
+
+// Emoji, sticker and GIF picker: set bar and tab bar as chrome strips, a search field, mono set captions
+
+html body {
+  .SymbolMenu .bubble {
+    overflow: hidden;
+  }
+
+  .EmojiPicker-header,
+  [class*="StickerPicker-module__header"] {
+    border-bottom: 1px solid var(--retro-border);
+    background: var(--retro-surface-2);
+    box-shadow: none;
+
+    .symbol-set-button,
+    [class*="StickerPicker-module__stickerCover"] {
+      border-radius: 3px !important;
+    }
+
+    .EmojiPicker-header-items > .symbol-set-button.activated,
+    [class*="StickerPicker-module__stickerCover"][class*="StickerPicker-module__activated"] {
+      background: var(--retro-accent-soft);
+      box-shadow: inset 0 0 0 1px var(--retro-info-border);
+    }
+  }
+
+  .SymbolMenu-footer {
+    border-top: 1px solid var(--retro-border);
+    background: var(--retro-surface-2);
+    box-shadow: none;
+
+    .Button {
+      width: 2rem !important;
+      height: 1.75rem;
+      border-radius: 3px;
+      color: var(--retro-text-2);
+
+      .icon {
+        font-size: 1.125rem;
+      }
+
+      &:hover {
+        background: #0000000D;
+      }
+
+      &.activated {
+        color: #FFFFFF;
+        background: var(--retro-accent);
+      }
+    }
+  }
+
+  [class*="EmojiSearch-module__root"] {
+    height: 1.875rem;
+    margin-block: 0.5rem;
+    padding-inline-start: 0.5rem;
+    border: 1px solid var(--retro-border-strong);
+    border-radius: 4px;
+
+    background: #FFFFFF;
+    box-shadow: var(--retro-shadow-inset);
+
+    &:focus-within {
+      border-color: var(--retro-accent);
+      box-shadow: 0 0 0 2px #2C6DB033;
+    }
+  }
+
+  [class*="EmojiSearch-module__iconContainer"] {
+    width: 1rem;
+    height: 1rem;
+  }
+
+  [class*="EmojiSearch-module__leadingIcon"] {
+    font-size: 1rem;
+    color: var(--retro-text-3);
+  }
+
+  [class*="EmojiSearch-module__input"] {
+    font-family: var(--font-family);
+    font-size: 0.8125rem;
+  }
+
+  .symbol-set-title {
+    padding-inline: 0.125rem;
+    line-height: 1.5rem;
+  }
+
+  .symbol-set-name {
+    font-family: var(--font-family-monospace);
+    font-size: 0.6875rem;
+    font-weight: var(--font-weight-semibold);
+    color: var(--retro-text-2);
+    text-transform: uppercase;
+    letter-spacing: 0.0625rem;
+  }
+
+  .symbol-set-amount {
+    font-family: var(--font-family-monospace);
+    font-size: 0.6875rem;
+    color: var(--retro-text-3);
+  }
+
+  .EmojiButton,
+  .StickerButton {
+    border-radius: 3px;
+  }
+}
+
+// Message context menu: the reaction bar and the item list as two separate sheets, without speech-bubble tails
+
+html body {
+  .MessageContextMenu {
+    font-size: 0.8125rem;
+
+    .MessageContextMenu_items {
+      padding: 0.25rem;
+    }
+
+    &.with-reactions .bubble {
+      border: none;
+    }
+
+    &.with-reactions .MessageContextMenu_items {
+      border: 1px solid var(--retro-border-strong);
+      border-radius: 4px;
+
+      background: #FFFFFF;
+      backdrop-filter: none;
+      box-shadow: var(--retro-shadow-menu);
+    }
+
+    .MessageContextMenu--seen-by-label {
+      font-size: 0.8125rem;
+    }
+  }
+
+  .ReactionSelector__items-wrapper {
+    border: 1px solid var(--retro-border-strong);
+    border-radius: 4px;
+
+    background: #FFFFFF;
+    backdrop-filter: none;
+    box-shadow: var(--retro-shadow-menu);
+  }
+
+  .ReactionSelector__bubble-big,
+  .ReactionSelector__bubble-small {
+    display: none;
+  }
+
+  .ReactionSelector__reactions {
+    height: 2.5rem;
+    padding: 0 0.375rem;
+  }
+
+  .ReactionSelector__hint {
+    border-bottom: 1px solid var(--retro-border);
+    font-size: 0.6875rem;
+    color: var(--retro-text-3);
+  }
+
+  .ReactionSelector__show-more {
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 3px;
+
+    font-size: 1.125rem;
+    color: var(--retro-text-2);
+
+    &:hover {
+      background: var(--retro-surface-2);
+    }
+  }
+
+  [class*="ReactionSelectorReaction-module__root"] {
+    border-radius: 3px;
+
+    &:hover {
+      background: var(--retro-surface-2);
+    }
+  }
+
+  [class*="ReactionSelectorReaction-module__chosen"]::before {
+    border-radius: 3px;
+    background: var(--retro-accent-soft);
+    box-shadow: inset 0 0 0 1px var(--retro-info-border);
+  }
+}
+
+// Attach menu: the standard menu sheet, kept within the window height
+
+html body .AttachMenu--menu .bubble {
+  min-width: 12.5rem;
+}
+
+// Toasts: `.pen` › Alert / Info, an accent-edged sheet instead of the dark glass
+
+html body .Notification {
+  --color-toast-action: var(--retro-accent);
+
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--retro-info-border);
+  border-left: 3px solid var(--retro-accent);
+  border-radius: 4px;
+
+  font-size: 0.8125rem;
+  color: var(--retro-text);
+
+  background: var(--retro-accent-soft);
+  backdrop-filter: none;
+  box-shadow: var(--retro-shadow-menu);
+
+  &::before,
+  &::after {
+    display: none;
+  }
+
+  .text-entity-link,
+  .text-entity-link:hover,
+  .text-entity-link:active {
+    color: var(--retro-accent) !important;
+  }
+
+  .content {
+    font-size: 0.8125rem;
+    line-height: 1.45;
+  }
+
+  .notification-title {
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .notification-icon {
+    font-size: 1.25rem;
+    color: var(--retro-accent);
+  }
+
+  .notification-timer {
+    color: var(--retro-accent);
+  }
+}
+
+// Floating bars: the glass capsules over the chat become flat panels of the chat panel (`.pen` › Chat Header,
+// Pinned Bar), and their round icon buttons become beveled keys like the header's
+
+// Chat search: takes the place of the chat header, the results hang under the field as a menu sheet
+html body [class*="MiddleSearch-module__root"] {
+  [class*="MiddleSearch-module__header"] {
+    gap: 0.5rem;
+
+    width: auto;
+    max-width: none;
+    margin: 0;
+    padding: 0 0.625rem 0 0.75rem;
+    border-radius: 4px 4px 0 0;
+
+    box-shadow: none;
+
+    // The panel fill stays on the pseudo-element, which fades in and out with the search
+    &::before {
+      border: 1px solid var(--retro-border-strong);
+      border-bottom-color: var(--retro-border);
+
+      background-color: var(--retro-surface);
+      backdrop-filter: none;
+      box-shadow: none;
+    }
+  }
+
+  [class*="MiddleSearch-module__avatar"] {
+    width: 2rem !important;
+    height: 2rem !important;
+    margin-right: 0.25rem;
+  }
+
+  [class*="MiddleSearch-module__input"] {
+    margin: 0;
+
+    &::before {
+      display: none;
+    }
+  }
+
+  .SearchInput[class*="MiddleSearch-module__adaptSearchBorders"] {
+    border-bottom-right-radius: 0;
+    border-bottom-left-radius: 0;
+  }
+
+  [class*="MiddleSearch-module__icons"] {
+    gap: 0.375rem;
+
+    .Button {
+      @include retro-bevel-key;
+    }
+  }
+
+  [class*="MiddleSearch-module__dropdown"] {
+    right: -1px;
+    left: -1px;
+
+    max-height: min(24rem, 70vh);
+    border: 1px solid var(--retro-border-strong);
+    border-top-color: var(--retro-border);
+    border-radius: 0 0 4px 4px;
+
+    background: #FFFFFF;
+    clip-path: inset(0 -1rem -1rem);
+    backdrop-filter: none;
+    box-shadow: var(--retro-shadow-menu);
+  }
+
+  [class*="MiddleSearch-module__separator"] {
+    display: none;
+  }
+
+  [class*="MiddleSearch-module__savedTags"],
+  [class*="MiddleSearch-module__searchTypes"] {
+    gap: 0.25rem;
+
+    margin-inline: 0;
+    padding: 0.375rem 0.5rem;
+    border-bottom: 1px solid var(--retro-border);
+
+    background: var(--retro-surface-2);
+  }
+
+  [class~="MiddleSearch-module__searchType"] {
+    height: 1.5rem;
+    padding: 0 0.625rem;
+    border: 1px solid var(--retro-border);
+    border-radius: 3px;
+
+    font-size: 0.75rem;
+    color: var(--retro-text-2);
+
+    background: #FFFFFF;
+  }
+
+  [class*="MiddleSearch-module__selectedType"] {
+    border-color: var(--retro-accent-dark);
+    color: #FFFFFF !important;
+    background: var(--retro-accent);
+
+    &:hover {
+      background: var(--retro-accent-dark);
+    }
+  }
+
+  [class*="MiddleSearch-module__results"] {
+    padding: 0.25rem;
+  }
+
+  [class*="MiddleSearch-module__placeholder"] {
+    font-size: 0.8125rem;
+    color: var(--retro-text-3);
+  }
+
+  [class*="MiddleSearch-module__fromTag"] {
+    font-size: 0.8125rem;
+  }
+}
+
+@media (min-width: 601px) {
+  html body [class*="MiddleSearch-module__root"] [class*="MiddleSearch-module__header"] {
+    top: calc(0.5rem + var(--middle-header-player-height, 0px));
+    right: 0.5rem;
+    left: 0.5rem;
+  }
+}
+
+// Pinned message and other header panes: the light-blue strip under the chat header
+html body [class*="MiddleHeaderPanesIsland-module__root"] {
+  border-radius: 0;
+  background: var(--retro-accent-soft);
+  backdrop-filter: none;
+  box-shadow:
+    inset 1px 0 var(--retro-border-strong),
+    inset -1px 0 var(--retro-border-strong),
+    inset 0 -1px var(--retro-info-border);
+
+  > * {
+    background-color: var(--retro-accent-soft);
+  }
+
+  > [data-is-panel-open] ~ [data-is-panel-open] {
+    box-shadow: inset 0 1px var(--retro-info-border);
+  }
+
+  [class*="HeaderPinnedMessage-module__title"] {
+    font-size: 0.75rem;
+    font-weight: var(--font-weight-semibold);
+    color: var(--retro-accent-dark);
+  }
+
+  [class*="HeaderPinnedMessage-module__summary"],
+  [class*="HeaderPinnedMessage-module__messageText"] {
+    font-size: 0.75rem;
+    color: var(--retro-text-2);
+  }
+
+  .Button.round {
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 3px;
+    color: var(--retro-accent);
+
+    .icon {
+      font-size: 1rem;
+    }
+  }
+}
+
+// Sidebar panes over the folder tree (archive hint, sessions, player): a flat strip with a rule under it
+html body [class*="ChatListPanes-module__root"] {
+  border-radius: 0;
+  background: var(--retro-surface-2);
+  box-shadow: inset 0 -1px var(--retro-border);
+
+  > * {
+    background-color: var(--retro-surface-2);
+  }
+
+  > [data-is-panel-open] ~ [data-is-panel-open] {
+    box-shadow: inset 0 1px var(--retro-border);
+  }
+}
+
+// Bars that replace the composer (Join, Unmute, Unblock) and the selection toolbar: a panel on the chrome
+html body {
+  [class*="FooterActionBar-module__plate"],
+  .MessageSelectToolbar-inner {
+    min-height: 0;
+    padding: 0.375rem;
+    border: 1px solid var(--retro-border-strong);
+    border-radius: 4px;
+
+    background: var(--retro-surface);
+    backdrop-filter: none;
+    box-shadow: none;
+  }
+
+  [class*="FooterActionBar-module__centerButton"] {
+    height: 1.875rem;
+    border: 1px solid var(--retro-bevel-border);
+    border-radius: 4px;
+
+    font-size: 0.8125rem;
+    font-weight: var(--font-weight-semibold);
+    color: var(--retro-text);
+    text-transform: none;
+
+    background: var(--retro-bevel);
+    box-shadow: var(--retro-shadow-button);
+
+    &:hover {
+      background: linear-gradient(180deg, var(--retro-bevel-top), var(--retro-surface-2));
+    }
+  }
+
+  [class*="FooterActionBar-module__sideButton"],
+  .MessageSelectToolbar-inner .Button.round {
+    @include retro-bevel-key;
+  }
+
+  .MessageSelectToolbar-count {
+    font-size: 0.8125rem;
+    color: var(--retro-text-2);
+  }
+
+  .MessageSelectToolbar-actions {
+    gap: 0.375rem;
+  }
+}
+
+// Scroll-to-bottom and mention jump buttons: square keys with a mono counter
+html body [class*="ScrollDownButton-module__button"] {
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 1px solid var(--retro-bevel-border);
+  border-radius: 4px;
+
+  color: var(--retro-text);
+
+  background: var(--retro-bevel);
+  backdrop-filter: none;
+  box-shadow: var(--retro-shadow-menu);
+
+  &:hover {
+    background: linear-gradient(180deg, var(--retro-bevel-top), var(--retro-surface-2));
+  }
+}
+
+html body [class*="ScrollDownButton-module__icon"] {
+  font-size: 1.25rem;
+}
+
+html body [class*="ScrollDownButton-module__unread-count"] {
+  font-family: var(--font-family-monospace);
+  font-size: 0.6875rem;
+  background: var(--retro-accent);
+}
+
+// Bot keyboard: a white sheet of beveled keys
+html body [class*="BotKeyboard-module__island"] {
+  border: 1px solid var(--retro-border-strong);
+  border-radius: 4px;
+
+  background: var(--retro-surface-2);
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
+html body [class~="BotKeyboard-module__button"] {
+  border: 1px solid var(--retro-bevel-border);
+  border-radius: 4px;
+
+  font-size: 0.8125rem;
+  color: var(--retro-text);
+
+  background: var(--retro-bevel);
+  box-shadow: var(--retro-shadow-button);
+}
+
+// Calendar (`Jump to date`, schedule, mute until): a date grid on a white well, the footer as the dialog's button row
+
+html body .CalendarModal {
+  .modal-dialog {
+    max-width: 20.5rem;
+  }
+
+  .modal-dialog .modal-content {
+    padding: 0.75rem 0.875rem 0;
+  }
+
+  .container {
+    margin: 0;
+  }
+
+  .month-selector {
+    gap: 0.25rem;
+
+    h4 {
+      margin: 0 0 0 0.125rem;
+      font-size: 0.875rem;
+      font-weight: var(--font-weight-semibold);
+      color: var(--retro-text);
+
+      & ~ .Button {
+        @include retro-window-key;
+      }
+    }
+  }
+
+  .calendar-wrapper {
+    min-height: 0;
+    margin: 0.5rem 0 0.75rem;
+    padding: 0.25rem;
+    border: 1px solid var(--retro-border-strong);
+    border-radius: 4px;
+
+    background: #FFFFFF;
+    box-shadow: var(--retro-shadow-inset);
+  }
+
+  .calendar-grid {
+    grid-auto-rows: 1.875rem;
+    row-gap: 0.125rem;
+  }
+
+  .day-button.weekday {
+    height: 1.5rem;
+
+    font-family: var(--font-family-monospace);
+    font-size: 0.625rem;
+    font-weight: var(--font-weight-semibold);
+    color: var(--retro-text-3);
+    text-transform: uppercase;
+    letter-spacing: 0.0625rem;
+  }
+
+  .calendar-grid .Button {
+    width: 2.25rem;
+    height: 1.75rem;
+    border: 1px solid transparent;
+    border-radius: 3px;
+
+    font-family: var(--font-family-monospace);
+    font-size: 0.75rem;
+    font-weight: var(--font-weight-normal);
+    color: var(--retro-text);
+
+    background: none;
+
+    &:not(:disabled):hover {
+      background: var(--retro-surface-2);
+    }
+
+    &:disabled {
+      color: var(--retro-text-3);
+      opacity: 0.5;
+    }
+
+    &.selected,
+    &.selected:hover {
+      border-color: var(--retro-accent-dark);
+      color: #FFFFFF;
+      background: var(--retro-accent);
+    }
+  }
+
+  .timepicker {
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+
+    .form-control {
+      max-width: 4.5rem;
+      margin: 0 !important;
+      font-family: var(--font-family-monospace);
+    }
+  }
+
+  // The outer footer is the button row, the inner one lines the buttons up on the right
+  .modal-content > .footer {
+    margin: 0 -0.875rem;
+    padding: 0.625rem 0.875rem;
+    border-top: 1px solid var(--retro-border);
+    background: var(--retro-surface-2);
+
+    .description {
+      min-height: 0;
+      margin: 0 0 0.5rem;
+      font-size: 0.75rem;
+      color: var(--retro-text-3);
+    }
+
+    .footer {
+      flex-direction: row-reverse;
+      gap: 0.5rem;
+      justify-content: flex-start;
+    }
+
+    .Button {
+      width: auto;
+
+      + .Button {
+        margin-top: 0;
+      }
+    }
+  }
+}
+
+// Send media, files and GIFs: preview well, caption field and a primary Send key
+
+html body [class*="AttachmentModal-module__root"] {
+  .modal-dialog {
+    --modal-surface-color: var(--retro-surface);
+  }
+
+  [class*="AttachmentModal-module__attachments"] {
+    margin: 0.75rem 0.75rem 0;
+    border: 1px solid var(--retro-border);
+    border-radius: 4px;
+    background: var(--retro-surface-2);
+  }
+
+  [class*="AttachmentModal-module__gifSeparateHint"] {
+    margin: 0.5rem 0.75rem 0;
+    font-size: 0.75rem;
+    color: var(--retro-text-3);
+  }
+
+  [class*="AttachmentModal-module__caption-wrapper"] {
+    margin: 0.75rem;
+    padding: 0.125rem 0.25rem 0.125rem 0.5rem;
+    border: 1px solid var(--retro-border-strong);
+    border-radius: 4px;
+
+    background: #FFFFFF;
+    box-shadow: var(--retro-shadow-inset);
+
+    &:focus-within {
+      border-color: var(--retro-accent);
+      box-shadow: 0 0 0 2px #2C6DB033;
+    }
+
+    .form-control {
+      font-size: 0.8125rem;
+    }
+  }
+
+  .symbol-menu-button {
+    color: var(--retro-text-2);
+  }
+
+  [class~="AttachmentModal-module__send"] {
+    gap: 0.375rem;
+
+    height: 1.875rem;
+    padding: 0 0.75rem !important;
+    border: 1px solid var(--retro-primary-border);
+    border-radius: 4px;
+
+    font-size: 0.8125rem;
+    font-weight: var(--font-weight-semibold);
+    color: #FFFFFF;
+    text-transform: none;
+
+    background: var(--retro-bevel-primary);
+    box-shadow: var(--retro-shadow-button);
+  }
+
+  [class*="AttachmentModal-module__sendIcon"] {
+    font-size: 1rem;
+  }
+
+  .modal-header-condensed-wide .DropdownMenu .Button {
+    @include retro-window-key;
+  }
+}
+
+// Settings: a property sheet, with the profile block as the first card and mono values on the right
+
+html body {
+  .settings-main-scroll {
+    background: var(--retro-chrome);
+
+    [class*="SettingsMain-module__selfProfile"],
+    [class*="SettingsMain-module__menuSection"] {
+      padding: 0.5rem;
+    }
+
+    [class*="SettingsMain-module__selfProfile"] .ProfileInfo {
+      overflow: hidden;
+      margin: 0 0 0.5rem;
+      border: 1px solid var(--retro-border-strong);
+      border-radius: 4px;
+    }
+
+    [class*="Island-module__island"] + [class*="Island-module__island"] {
+      margin-top: 0.5rem;
+    }
+  }
+
+  .settings-item__current-value {
+    font-family: var(--font-family-monospace);
+    font-size: 0.75rem;
+    color: var(--retro-text-3);
+  }
+
+  #Settings {
+    .settings-item-header {
+      margin-bottom: 0.375rem;
+      padding-inline-start: 0.5rem;
+    }
+
+    .settings-item-description,
+    .settings-item-description-larger {
+      margin: 0.25rem 0.5rem 0;
+      font-size: 0.75rem;
+      color: var(--retro-text-3);
+    }
+
+    .RangeSlider .slider-main,
+    .RangeSlider input[type="range"] {
+      accent-color: var(--retro-accent);
+    }
+
+    .settings-fab-wrapper .FloatingActionButton {
+      right: 0.75rem;
+      bottom: 0.75rem;
+    }
+  }
+}
+
+// Forums and communities in the chat list: name plus the latest message like every other row, as the topic chips
+// line would need a third line the 44px rows don't have
+
+html body #LeftColumn .Chat {
+  [class*="ChatGroupedLastMessage-module__root"] {
+    margin-inline-end: 0;
+  }
+
+  [class*="ChatGroupedLastMessage-module__title-row"],
+  [class*="ChatGroupedLastMessage-module__after-wrapper"] {
+    display: none;
+  }
+
+  [class*="ChatGroupedLastMessage-module__last-message"] {
+    padding: 0;
+    border-radius: 0;
+    background: none;
+
+    .last-message {
+      line-height: 1.3 !important;
+    }
+  }
+}
+
+// Topic list of an open forum: a sheet over the chat list that leaves the avatar column visible
+html body [class*="ForumPanel-module__root"] {
+  left: 2.75rem;
+
+  border-left: 1px solid var(--retro-border-strong);
+
+  background: var(--retro-surface);
+  backdrop-filter: none;
+  box-shadow: -2px 0 6px #0000001A;
+
+  &::before,
+  &::after {
+    display: none;
+  }
+
+  .Chat [class*="Topic-module__topicIcon"] {
+    --custom-emoji-size: 1.25rem;
+
+    width: 1.75rem;
+    height: 1.75rem;
+    margin-inline-end: 0.5625rem;
+  }
+}
+
+// Newer dialogs (`gili` modal: Open Link and others): the same window as the classic dialogs, a gradient title bar
+// with the title on the left and Close on the right, and a row of beveled buttons. Exact class tokens keep other
+// `*Modal-module__*` classes out.
+
+html body [class~="Modal-module__dialog"] {
+  --modal-header-height: 1.875rem;
+  --modal-border-radius: 6px;
+  --modal-background-color: var(--retro-surface);
+  --modal-glass-tint: 100%;
+
+  &::backdrop {
+    background-color: #1E21268C;
+  }
+
+  [class~="Modal-module__panel"] {
+    border: 1px solid var(--retro-window-border);
+    box-shadow: var(--retro-shadow-window);
+
+    &::before {
+      backdrop-filter: none;
+      box-shadow: none;
+    }
+  }
+
+  [class~="Modal-module__header"] {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+
+    min-height: var(--modal-header-height);
+    padding: 0 0.25rem 0 0.625rem;
+
+    color: #FFFFFF;
+
+    background: var(--retro-titlebar);
+
+    mask-image: none;
+
+    &::before {
+      content: "";
+
+      flex-shrink: 0;
+      order: -1;
+
+      width: 1rem;
+      height: 1rem;
+      border-radius: 50%;
+
+      background: #FFFFFF $retro-app-icon center / 0.5625rem no-repeat;
+    }
+  }
+
+  [class~="Modal-module__title"] {
+    overflow: hidden;
+    flex: 1;
+
+    font-size: 0.75rem;
+    font-weight: var(--font-weight-semibold);
+    color: #FFFFFF;
+    text-align: start;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  [class~="Modal-module__subtitle"] {
+    font-size: 0.6875rem;
+    color: #FFFFFFA6;
+    text-align: start;
+  }
+
+  [class~="Modal-module__headerAction"] {
+    order: 1;
+
+    .Button {
+      @include retro-window-key;
+
+      color: var(--retro-text);
+    }
+  }
+
+  [class~="Modal-module__closeButton"] {
+    @include retro-window-key;
+
+    order: 2;
+  }
+
+  [class~="Modal-module__closeButtonAbsolute"] {
+    inset-inline: auto 0.25rem;
+    top: 0.25rem;
+  }
+
+  .Button .animated-close-icon:not(.state-back) {
+    transform: rotate(-45deg) scale(0.6);
+  }
+
+  [class~="Modal-module__body"] {
+    font-size: 0.8125rem;
+    line-height: 1.45;
+  }
+
+  // Footer buttons: beveled keys on the right, the last one being the confirming action
+  [class~="Modal-module__footerActions"] {
+    gap: 0.5rem;
+    justify-content: flex-end;
+
+    margin-top: 0.875rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--retro-border);
+
+    .Button {
+      flex: 0 0 auto;
+
+      width: auto;
+      height: 1.875rem;
+      padding: 0 0.875rem;
+      border: 1px solid var(--retro-bevel-border);
+      border-radius: 4px;
+
+      font-size: 0.8125rem;
+      font-weight: var(--font-weight-medium);
+      color: var(--retro-text);
+      text-transform: none;
+
+      background: var(--retro-bevel);
+      box-shadow: var(--retro-shadow-button);
+
+      &:hover:not(:disabled) {
+        background: linear-gradient(180deg, var(--retro-bevel-top), var(--retro-surface-2));
+      }
+
+      &:last-child {
+        border-color: var(--retro-primary-border);
+        color: #FFFFFF;
+        background: var(--retro-bevel-primary);
+      }
+
+      &.danger:last-child {
+        border-color: var(--retro-danger-edge);
+        background: var(--retro-bevel-danger);
+      }
+    }
+  }
+
+  [class~="Modal-module__footerActionsVertical"] .Button {
+    width: 100%;
+  }
+}
+
+// Header audio player: every key the same size, the profile-music key with its two stacked state icons, the volume
+// slider on a menu sheet, and the active playback mode in accent
+
+html body #MiddleColumn [class*="AudioPlayer-module__islandPlayer"] {
+  [class*="AudioPlayer-module__profileMusicButtonWrapper"],
+  [class*="AudioPlayer-module__volumeButtonWrapper"],
+  [class*="AudioPlayer-module__playbackWrapper"],
+  [class*="AudioPlayer-module__orderWrapper"] {
+    flex-shrink: 0;
+    width: auto;
+    height: auto;
+    margin: 0;
+  }
+
+  [class*="AudioPlayer-module__playerButton"] [class*="AudioPlayer-module__profileMusicStateIcon"] {
+    position: absolute;
+  }
+
+  [class*="AudioPlayer-module__playerButton"][class*="AudioPlayer-module__applied"],
+  [class*="AudioPlayer-module__playbackButton"][class*="AudioPlayer-module__applied"] {
+    border-color: var(--retro-info-border);
+    background: var(--retro-accent-soft);
+
+    .icon,
+    [class*="AudioPlayer-module__playbackButtonInner"] {
+      color: var(--retro-accent);
+    }
+  }
+
+  [class*="AudioPlayer-module__playerButton"]:disabled {
+    opacity: 0.5;
+  }
+
+  [class~="AudioPlayer-module__volumeSlider"] {
+    border: 1px solid var(--retro-border-strong);
+    border-radius: 4px;
+
+    background: #FFFFFF;
+    backdrop-filter: none;
+    box-shadow: var(--retro-shadow-menu);
+  }
+}
+
+// Person and chat rows outside the chat list (contacts, group members, common chats, pickers, search results):
+// the 44px folder-tree row with a 28px avatar
+
+html body :is(#LeftColumn, #RightColumn, .Modal, [class~="Modal-module__dialog"]) {
+  .ListItem.chat-item-clickable:not(.Chat) {
+    margin: 0;
+
+    .ListItem-button {
+      gap: 0.5625rem;
+      align-items: center;
+
+      min-height: 2.75rem;
+      padding: 0.375rem 0.5rem;
+      border-radius: 4px;
+
+      &:hover {
+        background: #0000000A;
+      }
+    }
+
+    .Avatar {
+      --_size: 1.75rem !important;
+    }
+
+    .ChatInfo {
+      gap: 0;
+      align-items: center;
+
+      .Avatar {
+        margin-inline-end: 0.5625rem;
+      }
+    }
+
+    .fullName,
+    .title h3 {
+      font-size: 0.8125rem;
+      font-weight: var(--font-weight-semibold);
+      line-height: 1.3;
+    }
+
+    .status,
+    .user-status,
+    .group-status,
+    .handle,
+    .subtitle {
+      margin: 0;
+      font-size: 0.6875rem;
+      line-height: 1.3;
+      color: var(--retro-text-2);
+    }
+
+    .status.online,
+    .user-status.online {
+      color: var(--retro-success);
+    }
+  }
+}
+
+// Shared media in chat info: links, files and music as compact rows with small square thumbnails
+
+html body #RightColumn {
+  .WebLink {
+    min-height: 2.25rem;
+    padding: 0.125rem 0 0 2.875rem;
+    font-size: 0.8125rem;
+    line-height: 1.35;
+
+    & + .WebLink {
+      margin-top: 0.875rem;
+    }
+
+    &.without-media::before,
+    .Media {
+      width: 2.25rem;
+      height: 2.25rem;
+      border-radius: 4px !important;
+    }
+
+    &.without-media::before {
+      font-size: 1rem;
+      background-color: var(--retro-accent);
+    }
+
+    .site-title {
+      font-weight: var(--font-weight-semibold);
+      color: var(--retro-text);
+    }
+
+    .site-description,
+    .sender-name {
+      font-size: 0.75rem;
+      color: var(--retro-text-2);
+    }
+
+    .site-name {
+      font-size: 0.75rem;
+      color: var(--retro-accent);
+    }
+
+    .message-date .date {
+      font-family: var(--font-family-monospace);
+      font-size: 0.6875rem;
+      color: var(--retro-text-3);
+    }
+  }
+
+  // File rows: see `.File` in _retro-layout.scss
+
+  .Audio {
+    gap: 0.625rem;
+    align-items: center;
+
+    .toogle-play-wrapper {
+      flex-shrink: 0;
+      width: 2.25rem;
+      height: 2.25rem;
+      margin: 0;
+    }
+
+    .toggle-play {
+      width: 2.25rem;
+      height: 2.25rem;
+      border: 1px solid var(--retro-primary-border);
+      border-radius: 4px;
+
+      background: var(--retro-bevel-primary);
+      box-shadow: var(--retro-shadow-button);
+
+      &.is-playing {
+        background: var(--retro-accent-dark);
+        box-shadow: inset 0 1px 3px #00000040;
+      }
+
+      .play-pause-morph {
+        transform: scale(0.8);
+      }
+
+      .ripple-container {
+        display: none;
+      }
+    }
+
+    .PlayingRing,
+    [class*="PlayingRing"] {
+      display: none;
+    }
+
+    .title {
+      font-size: 0.8125rem;
+      font-weight: var(--font-weight-semibold);
+    }
+
+    .performer,
+    .duration,
+    .date {
+      font-size: 0.6875rem;
+      color: var(--retro-text-3);
+    }
+
+    .date,
+    .duration {
+      font-family: var(--font-family-monospace);
+    }
+  }
+}
+
+// Confirm dialogs (delete chat, delete messages, leave group): the title bar keeps only the app icon, and the button
+// column becomes the dialog's footer row with the actions on the right (`.pen` › Alert Dialog)
+
+html body .Modal {
+  .modal-header > .Avatar {
+    display: none;
+  }
+
+  .modal-content:has(> .dialog-buttons, > .dialog-buttons-column) {
+    padding-bottom: 0.625rem;
+  }
+
+  .dialog-buttons,
+  .dialog-buttons-column {
+    flex-direction: row-reverse;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+    justify-content: flex-start;
+
+    margin: 1rem 0 0;
+    padding: 0.625rem 0 0;
+
+    // The strip and its top rule reach the dialog edges as shadows, which unlike negative margins
+    // never make the scrolling content overflow
+    background: var(--retro-surface-2);
+    clip-path: inset(-1px -100vmax -100vmax);
+    box-shadow:
+      0 0 0 100vmax var(--retro-surface-2),
+      0 -1px 0 100vmax var(--retro-border);
+
+    .confirm-dialog-button {
+      width: auto;
+      margin: 0;
+    }
+  }
+}
+
+// Pickers (Share with, forward, add members): a mono-captioned dialog on the chrome with a sunken search field, a
+// strip of top peers, the chat list in a white well of 44px rows with square check boxes, and a primary footer key
+// (`.pen` › Media Components › Share Dialog)
+
+html body {
+  .PickerSearchField {
+    gap: 0.375rem;
+
+    height: 2rem;
+    padding: 0 0.5rem;
+    border: 1px solid var(--retro-border-strong);
+    border-radius: 3px;
+
+    background: #FFFFFF;
+    box-shadow: var(--retro-shadow-inset);
+
+    &:focus-within {
+      border-color: var(--retro-accent);
+      box-shadow: var(--retro-shadow-inset), 0 0 0 3px #2C6DB033;
+    }
+
+    .icon-search {
+      margin: 0;
+      font-size: 1rem;
+      color: var(--retro-text-3);
+      opacity: 1;
+    }
+  }
+
+  .PickerSearchField-input {
+    font-size: 0.8125rem;
+    color: var(--retro-text);
+
+    &::placeholder {
+      color: var(--retro-text-3);
+    }
+  }
+
+  .picker-top-peers {
+    margin-block: 0.625rem 0;
+    padding: 0;
+    border: 1px solid var(--retro-border);
+    border-radius: 4px;
+
+    background: #FFFFFF;
+    box-shadow: none;
+  }
+
+  .ListTopPeers {
+    gap: 0.125rem;
+    padding: 0.375rem;
+  }
+
+  .ListTopPeers-item {
+    min-width: 4rem;
+    padding: 0.375rem 0.25rem 0.25rem;
+    border: 1px solid transparent;
+    border-radius: 3px;
+
+    &:hover {
+      background: var(--retro-surface-2);
+    }
+
+    &.selected {
+      border-color: var(--retro-info-border);
+      background: var(--retro-accent-soft);
+    }
+  }
+
+  .ListTopPeers-avatar {
+    margin-bottom: 0.25rem;
+
+    .Avatar {
+      --_size: 2.25rem !important;
+    }
+  }
+
+  // The selection mark: a small square check key on the avatar's corner
+  .ListTopPeers-check {
+    width: 0.875rem;
+    height: 0.875rem;
+    border: 1px solid var(--retro-primary-border);
+    border-radius: 2px;
+
+    font-size: 0.625rem;
+
+    background: var(--retro-accent);
+  }
+
+  .ListTopPeers-name {
+    font-size: 0.6875rem;
+    color: var(--retro-text-2);
+
+    .selected & {
+      font-weight: var(--font-weight-semibold);
+      color: var(--retro-accent-dark);
+    }
+  }
+}
+
+html body .ChatOrUserPicker {
+  .modal-dialog {
+    --modal-surface-color: var(--retro-chrome);
+
+    background: var(--retro-chrome);
+  }
+
+  .modal-content {
+    padding-inline: 0.75rem !important;
+  }
+
+  .picker-header {
+    padding-top: 0.75rem;
+  }
+
+  .modal-content .picker-list {
+    margin-block: 0.625rem;
+    padding: 0.25rem;
+    border: 1px solid var(--retro-border-strong);
+    border-radius: 3px;
+
+    background: #FFFFFF;
+    box-shadow: var(--retro-shadow-inset);
+  }
+
+  &:has(.picker-footer) .picker-list {
+    margin-bottom: 3.125rem;
+    border-radius: 3px;
+  }
+
+  .ChatOrUserPicker-item {
+    height: 2.75rem;
+    min-height: 0;
+    padding: 0 0.5rem;
+    border-radius: 3px;
+
+    &:hover {
+      background: var(--retro-surface-2);
+    }
+
+    .ripple-container {
+      display: none;
+    }
+
+    .Avatar {
+      --_size: 1.75rem !important;
+    }
+
+    .item-title,
+    .fullName {
+      font-size: 0.8125rem;
+      font-weight: var(--font-weight-semibold);
+      line-height: 1.125rem;
+    }
+  }
+
+  // Avatar, check box and subtitle cells: the module classes are hashed, so the cells are reached by their content
+  .ChatOrUserPicker-item > div:has(> .picker-avatar-wrapper) {
+    margin-inline-end: 0.5625rem;
+  }
+
+  .ChatOrUserPicker-item > div:has(> .picker-checkbox) {
+    margin-inline-start: 0.5rem;
+    padding-inline: 0.25rem;
+  }
+
+  .ChatOrUserPicker-item > div:last-child:not(:has(.title-wrapper, .picker-checkbox, .picker-avatar-wrapper)) {
+    padding-bottom: 0.25rem;
+    font-size: 0.6875rem;
+    line-height: 1rem;
+    color: var(--retro-text-3);
+  }
+
+  .forum-badge {
+    width: 0.75rem;
+    height: 0.75rem;
+    border-radius: 2px;
+    font-size: 0.5rem;
+  }
+
+  // Check boxes like `.pen` › Checkbox, with a mono topic count tag
+  .picker-checkbox {
+    width: 1rem;
+    height: 1rem;
+    border: 1px solid var(--retro-border-strong);
+    border-radius: 2px;
+
+    font-size: 0.75rem;
+    color: #FFFFFF;
+
+    background: #FFFFFF;
+    box-shadow: var(--retro-shadow-inset);
+
+    transition: none;
+
+    &.selected {
+      border-color: var(--retro-primary-border);
+      background: var(--retro-accent);
+      box-shadow: none;
+    }
+  }
+
+  .picker-checkbox-count {
+    right: -0.5rem;
+    bottom: -0.5rem;
+
+    min-width: 0.875rem;
+    height: 0.875rem;
+    padding: 0 0.125rem;
+    border: 1px solid #FFFFFF;
+    border-radius: 2px;
+
+    font-family: var(--font-family-monospace);
+    font-size: 0.5625rem;
+  }
+
+  .picker-footer {
+    right: 0.75rem;
+    bottom: 0.75rem;
+    left: 0.75rem;
+
+    padding-top: 0;
+
+    background: none;
+  }
+
+  .picker-footer-button {
+    height: 2rem;
+    border: 1px solid var(--retro-primary-border);
+    border-radius: 4px;
+
+    font-size: 0.8125rem;
+    text-transform: none;
+
+    background: var(--retro-bevel-primary);
+    box-shadow: var(--retro-shadow-button);
+
+    &:disabled {
+      opacity: 0.5;
+    }
+  }
+
+  .picker-caption-wrapper {
+    gap: 0.375rem;
+
+    padding: 0.1875rem;
+    padding-inline-start: 0.625rem;
+    border: 1px solid var(--retro-border-strong);
+    border-radius: 3px;
+
+    background: #FFFFFF;
+    box-shadow: var(--retro-shadow-inset);
+
+    &:focus-within {
+      border-color: var(--retro-accent);
+    }
+  }
+
+  .picker-caption-input {
+    height: 1.625rem;
+    font-size: 0.8125rem;
+    line-height: 1.625rem;
+  }
+
+  .picker-send-button {
+    height: 1.625rem;
+    padding: 0 0.625rem !important;
+    border: 1px solid var(--retro-primary-border);
+    border-radius: 3px;
+
+    font-size: 1.125rem;
+
+    background: var(--retro-bevel-primary);
+    box-shadow: var(--retro-shadow-button);
+  }
+}

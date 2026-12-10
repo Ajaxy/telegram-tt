@@ -9,8 +9,6 @@ export function applyPerformanceSettings(performanceType: PerformanceType) {
     mediaViewerAnimations,
     messageComposerAnimations,
     contextMenuAnimations,
-    contextMenuBlur,
-    glassEffect,
     rightColumnAnimations,
   } = performanceType;
 
@@ -21,8 +19,9 @@ export function applyPerformanceSettings(performanceType: PerformanceType) {
   root.classList.toggle('no-media-viewer-animations', !mediaViewerAnimations);
   root.classList.toggle('no-message-composer-animations', !messageComposerAnimations);
   root.classList.toggle('no-context-menu-animations', !contextMenuAnimations);
-  root.classList.toggle('no-menu-blur', !contextMenuBlur);
-  root.classList.toggle('no-glass-effect', !glassEffect);
+  // The Retro theme draws flat, opaque surfaces
+  root.classList.toggle('no-menu-blur', true);
+  root.classList.toggle('no-glass-effect', true);
   root.classList.toggle('no-right-column-animations', !rightColumnAnimations);
   // Without animations, spoiler particles keep a single frame
   setGpuCanvasAnimated(pageTransitions);

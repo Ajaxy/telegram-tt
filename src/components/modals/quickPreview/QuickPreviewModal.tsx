@@ -5,14 +5,18 @@ import type { TabState } from '../../../global/types';
 import { MAIN_THREAD_ID } from '../../../api/types';
 
 import { selectChatWallpaperSettings } from '../../../global/selectors';
+import buildClassName from '../../../util/buildClassName';
 import captureEscKeyListener from '../../../util/captureEscKeyListener';
 
 import useCurrentOrPrev from '../../../hooks/useCurrentOrPrev';
 import useHistoryBack from '../../../hooks/useHistoryBack';
+import useLang from '../../../hooks/useLang';
 import useLastCallback from '../../../hooks/useLastCallback';
 
 import Wallpaper from '../../common/Wallpaper';
 import MessageList from '../../middle/MessageList';
+import RetroButton from '../../retro/RetroButton';
+import RetroIcon from '../../retro/RetroIcon';
 import Modal from '../../ui/Modal';
 import QuickPreviewModalHeader from './QuickPreviewModalHeader';
 
@@ -34,6 +38,7 @@ const QuickPreviewModal = ({
   backgroundColor,
 }: OwnProps & StateProps) => {
   const { closeQuickPreview, openChat, openThread } = getActions();
+  const lang = useLang();
 
   const chatId = modal?.chatId;
   const threadId = modal?.threadId;
@@ -72,7 +77,7 @@ const QuickPreviewModal = ({
       isOpen={isOpen}
       onClose={handleClose}
       header={<QuickPreviewModalHeader chatId={renderingChatId} threadId={renderingThreadId} onClose={handleClose} />}
-      className={styles.root}
+      className={buildClassName('QuickPreviewModal', styles.root)}
       contentClassName={styles.content}
     >
       <Wallpaper className={styles.column} isStatic onClick={handleContentClick}>
@@ -89,6 +94,18 @@ const QuickPreviewModal = ({
           />
         </div>
       </Wallpaper>
+      <div className={styles.footer}>
+        <span className={styles.hint}>
+          <RetroIcon name="eye" size={13} className={styles.hintIcon} />
+          {lang('QuickPreviewHint')}
+        </span>
+        <kbd className={styles.kbd}>Esc</kbd>
+        <span className={styles.closeHint}>{lang('Close')}</span>
+        <span className={styles.separator} />
+        <RetroButton variant="primary" size="small" icon="message-square" onClick={handleContentClick}>
+          {lang('SavedOpenChat')}
+        </RetroButton>
+      </div>
     </Modal>
   );
 };

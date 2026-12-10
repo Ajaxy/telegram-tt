@@ -3158,6 +3158,7 @@
 "TitleGiftLocked" = "Gift Locked";
 "GiftLockedMessage" = "This gift is currently only available to earlier Telegram users. It will unlock for your account in about **{relativeDate}**.";
 "QuickPreview" = "Quick Preview";
+"QuickPreviewHint" = "Read-only preview · messages stay unread";
 "BotForumContinueThreadButton" = "Continue Last Thread";
 "HeaderMenuViewProfile" = "View profile";
 "HeaderMenuViewGroupInfo" = "View group info";

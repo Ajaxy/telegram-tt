@@ -87,9 +87,14 @@ export const MESSAGE_LIST_SLICE = isBigScreen ? 60 : 40;
 export const MESSAGE_LIST_VIEWPORT_LIMIT = MESSAGE_LIST_SLICE * 2;
 
 export const ARCHIVE_MINIMIZED_HEIGHT = 36;
-export const CHAT_HEIGHT_PX = 72;
-export const TOPIC_HEIGHT_PX = 65;
-export const PEER_PICKER_ITEM_HEIGHT_PX = 56;
+// Viewing or scrolling past messages does not send read receipts; sending a message or "Mark as read" still does
+export const SHOULD_MARK_READ_ON_VIEW = false;
+
+// Retro chat and topic rows: 44px tall with a 1px gap
+export const CHAT_HEIGHT_PX = 45;
+export const TOPIC_HEIGHT_PX = 45;
+// Retro picker rows: the 44px chat row
+export const PEER_PICKER_ITEM_HEIGHT_PX = 44;
 export const CHAT_LIST_SLICE = isBigScreen ? 30 : 25;
 export const CHAT_LIST_LOAD_SLICE = 100;
 export const SHARED_MEDIA_SLICE = 42;

@@ -246,6 +246,9 @@ import AnimatedCounter from './AnimatedCounter';
 import Avatar from './Avatar';
 import AutoDeleteOutlinedIcon from './icons/AutoDeleteOutlinedIcon';
 import Icon from './icons/Icon';
+import RetroButton from '../retro/RetroButton';
+import RetroComposerHint from '../retro/RetroComposerHint';
+import RetroFormatBar from '../retro/RetroFormatBar';
 import PaymentMessageConfirmDialog from './PaymentMessageConfirmDialog';
 import ReactionAnimatedEmoji from './reactions/ReactionAnimatedEmoji';
 import RemoveFormattingModal from './RemoveFormattingModal';
@@ -3392,6 +3395,7 @@ const Composer = ({
           isRichInputExpansionActive && 'rich-input-expanded',
         )}
       >
+        {isInMessageList && <RetroFormatBar editor={richEditor.editor} />}
         <div
           className={buildClassName(
             'message-input-wrapper',
@@ -3682,6 +3686,11 @@ const Composer = ({
               getPlaybackEl={renderedVideoRecording?.getPlaybackEl}
             />
           )}
+          {isInMessageList && canShowSymbolMenu && (
+            <RetroButton className="retro-stickers-button" icon="sticker" onClick={openSymbolMenu}>
+              Stickers
+            </RetroButton>
+          )}
           {canShowSymbolMenu && (
             <SymbolMenuButton
               chatId={chatId}
@@ -3748,6 +3757,7 @@ const Composer = ({
             />
           )}
         </div>
+        {isInMessageList && <RetroComposerHint editor={richEditor.editor} />}
       </div>
       <Button
         ref={mainButtonRef}

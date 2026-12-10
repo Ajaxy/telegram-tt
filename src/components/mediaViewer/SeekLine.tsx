@@ -254,7 +254,7 @@ const SeekLine = ({
   ]);
 
   return (
-    <div className={styles.container} ref={seekerRef}>
+    <div className={buildClassName(styles.container, 'video-seekline')} ref={seekerRef}>
       {storyboardInfo && (
         <ShowTransition
           isOpen
@@ -275,23 +275,23 @@ const SeekLine = ({
           </div>
         </ShowTransition>
       )}
-      <div className={styles.track}>
+      <div className={buildClassName(styles.track, 'video-seekline-track', 'video-seekline-groove')}>
         {bufferedRanges.map(({
           start,
           end,
         }) => (
           <div
             key={`${start}-${end}`}
-            className={styles.buffered}
+            className={buildClassName(styles.buffered, 'video-seekline-buffered')}
             // @ts-ignore
             style={`left: ${start * 100}%; right: ${100 - end * 100}%`}
           />
         ))}
       </div>
-      <div className={styles.track}>
+      <div className={buildClassName(styles.track, 'video-seekline-track')}>
         <div
           ref={progressRef}
-          className={buildClassName(styles.played, isSeeking && styles.seeking)}
+          className={buildClassName(styles.played, 'video-seekline-played', isSeeking && styles.seeking)}
         />
       </div>
     </div>

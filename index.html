@@ -42,10 +42,9 @@
 
   <!-- Navigation opt-in must apply before parser-blocking scripts allow the first render -->
   <link rel="stylesheet" href="./view-transitions.css">
-  <!-- The last main wallpaper, served by the service worker, so the first paint already has it -->
-  <link rel="stylesheet" href="./wallpaper-snapshot.css">
-  <!-- The last islands layout, served the same way, for the elements at the start of `body` -->
-  <link rel="stylesheet" href="./skeleton-snapshot.css">
+  <!-- Retro theme typefaces, self-hosted because the CSP only allows same-origin fonts -->
+  <link rel="stylesheet" href="./fonts/plex/plex.css">
+  <!-- The Retro theme has no wallpaper or glass islands, so the cached wallpaper and islands snapshots are not linked -->
   <script vite-ignore src="./redirect.js"></script>
   <script vite-ignore src="./initialChat.js"></script>
   <style>
@@ -54,9 +53,103 @@
       @layer tablist, spinner, button, input, layout;
     }
   </style>
+  <style>
+    /* Retro window skeleton: painted before any script runs, then reused by `UiLoader` until the UI is ready */
+    html.initial body {
+      background: #E8E5DE;
+    }
+
+    html:not(.initial) .retro-skeleton-initial {
+      display: none;
+    }
+
+    .retro-skeleton {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      gap: 8px;
+      padding: 76px 8px 36px;
+      background: #E8E5DE;
+    }
+
+    .retro-skeleton-auth {
+      padding: 0;
+    }
+
+    .retro-skeleton-sidebar,
+    .retro-skeleton-panel {
+      border: 1px solid #9C9588;
+      border-radius: 4px;
+      background: #FCFBF8;
+    }
+
+    .retro-skeleton-sidebar {
+      flex-shrink: 0;
+      width: 300px;
+      background:
+        linear-gradient(#F3F1EC, #F3F1EC) top / 100% 41px no-repeat,
+        linear-gradient(#C8C2B6, #C8C2B6) 0 41px / 100% 1px no-repeat,
+        linear-gradient(#C8C2B6, #C8C2B6) bottom 52px left 0 / 100% 1px no-repeat,
+        linear-gradient(#F3F1EC, #F3F1EC) bottom / 100% 52px no-repeat,
+        #FCFBF8;
+    }
+
+    .retro-skeleton-panel {
+      flex: 1;
+      background:
+        linear-gradient(#C8C2B6, #C8C2B6) 0 51px / 100% 1px no-repeat,
+        #FCFBF8;
+    }
+
+    @media (min-width: 601px) {
+      /* Title bar, menu bar and status bar of `RetroWindow` */
+      .retro-skeleton {
+        background:
+          linear-gradient(90deg, #1F4F86, #3A7FC2) top / 100% 38px no-repeat,
+          linear-gradient(#C8C2B6, #C8C2B6) 0 67px / 100% 1px no-repeat,
+          linear-gradient(#C8C2B6, #C8C2B6) bottom 27px left 0 / 100% 1px no-repeat,
+          #E8E5DE;
+      }
+
+      .retro-skeleton-auth {
+        background:
+          linear-gradient(90deg, #1F4F86, #3A7FC2) top / 100% 38px no-repeat,
+          linear-gradient(#C8C2B6, #C8C2B6) 0 67px / 100% 1px no-repeat,
+          linear-gradient(#C8C2B6, #C8C2B6) bottom 27px left 0 / 100% 1px no-repeat,
+          #E8E5DE;
+      }
+    }
+
+    @media (max-width: 925px) {
+      .retro-skeleton-panel {
+        display: none;
+      }
+
+      .retro-skeleton-sidebar {
+        flex: 1;
+        width: auto;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .retro-skeleton {
+        padding: 0;
+        background: #FCFBF8;
+      }
+
+      .retro-skeleton-sidebar {
+        border: none;
+        border-radius: 0;
+      }
+    }
+  </style>
 </head>
 
 <body id="root">
+  <div class="retro-skeleton retro-skeleton-initial" aria-hidden="true">
+    <div class="retro-skeleton-sidebar"></div>
+    <div class="retro-skeleton-panel"></div>
+  </div>
   <div class="initial-folders-sidebar" aria-hidden="true"></div>
   <div class="initial-left-column" aria-hidden="true"></div>
   <div class="initial-right-column" aria-hidden="true"></div>

@@ -80,6 +80,7 @@ const Checkbox = ({
       checked={checked}
       disabled={isDisabled}
       className={buildClassName(
+        'ui-checkbox',
         styles.root,
         control?.inputClassName,
         isInvalid && styles.invalid,

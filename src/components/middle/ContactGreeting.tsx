@@ -9,6 +9,7 @@ import {
   MAIN_THREAD_ID,
 } from '../../api/types';
 
+import { SHOULD_MARK_READ_ON_VIEW } from '../../config';
 import { getUserFullName } from '../../global/helpers';
 import {
   selectChat,
@@ -76,7 +77,7 @@ const ContactGreeting = ({
   }, [connectionState, loadGreetingStickers, areDefaultStickersLoaded]);
 
   useEffect(() => {
-    if (connectionState === 'connectionStateReady' && lastMessageId) {
+    if (SHOULD_MARK_READ_ON_VIEW && connectionState === 'connectionStateReady' && lastMessageId) {
       markMessageListRead({ maxId: lastMessageId });
     }
   }, [connectionState, lastMessageId]);

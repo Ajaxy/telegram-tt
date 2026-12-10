@@ -1,0 +1,34 @@
+// `.pen` › LCD Readout
+
+.root {
+  display: inline-flex;
+  gap: 0.5rem;
+  align-items: center;
+
+  height: 2rem;
+  padding: 0 0.75rem;
+  border: 1px solid #000000;
+  border-radius: 3px;
+
+  font-family: var(--font-family-monospace);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 1px;
+  white-space: nowrap;
+
+  background: var(--retro-lcd);
+}
+
+.icon {
+  color: var(--retro-lcd-green);
+}
+
+.label {
+  font-size: 0.6875rem;
+  color: #56E37AA6;
+}
+
+.value {
+  font-size: 0.875rem;
+  color: var(--retro-lcd-green);
+  text-shadow: 0 0 6px #56E37A66;
+}

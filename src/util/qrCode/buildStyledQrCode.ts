@@ -10,6 +10,7 @@ type CreateStyledQrCodeOptions = {
   color?: string;
   image?: string;
   imageSize?: number;
+  isSquare?: boolean;
 };
 
 let qrCodeStylingPromise: Promise<typeof import('qr-code-styling')> | undefined;
@@ -32,6 +33,7 @@ export async function createStyledQrCode({
   color,
   image = blankUrl,
   imageSize = QR_IMAGE_SIZE_RATIO,
+  isSquare,
 }: CreateStyledQrCodeOptions) {
   const QrCodeStyling = (await ensureQrCodeStyling()).default;
 
@@ -45,11 +47,11 @@ export async function createStyledQrCode({
     margin,
     type: 'svg',
     dotsOptions: {
-      type: 'rounded',
+      type: isSquare ? 'square' : 'rounded',
       ...colorOptions,
     },
     cornersSquareOptions: {
-      type: 'extra-rounded',
+      type: isSquare ? 'square' : 'extra-rounded',
       ...colorOptions,
     },
     imageOptions: {

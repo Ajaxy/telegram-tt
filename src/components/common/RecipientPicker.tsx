@@ -23,6 +23,7 @@ import {
   selectIsMonoforumAdmin, selectTopic, selectUser,
 } from '../../global/selectors';
 import { selectCurrentLimit } from '../../global/selectors/limits';
+import buildClassName from '../../util/buildClassName';
 import { unique } from '../../util/iteratees';
 import {
   areChatSelectionKeysEqual,
@@ -299,7 +300,7 @@ const RecipientPicker = ({
       <>
         {hasHeaderAction && headerAction}
         {hasRecentContacts && (
-          <Island className={styles.recentContacts}>
+          <Island className={buildClassName('picker-top-peers', styles.recentContacts)}>
             <ListTopPeers
               peerIds={recentContactIds}
               currentUserId={currentUserId}

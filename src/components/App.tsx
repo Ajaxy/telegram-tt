@@ -1,17 +1,13 @@
+import type { TeactNode } from '../lib/teact/teact';
 import { useEffect, useLayoutEffect } from '../lib/teact/teact';
 import { withGlobal } from '../global';
 
 import type { GlobalState } from '../global/types';
-import type { ThemeKey } from '../types';
 import type { UiLoaderPage } from './common/UiLoader';
 
-import {
-  DARK_THEME_BG_COLOR, LIGHT_THEME_BG_COLOR, PAGE_TITLE, PAGE_TITLE_TAURI,
-} from '../config';
+import { PAGE_TITLE, PAGE_TITLE_TAURI } from '../config';
 import { forceMutation } from '../lib/fasterdom/stricterdom.ts';
-import {
-  selectActionMessageBg, selectChatWallpaperSettings, selectTabState, selectTheme,
-} from '../global/selectors';
+import { selectActionMessageBg, selectTabState } from '../global/selectors';
 import { IS_TAURI } from '../util/browser/globalEnvironment';
 import { IS_INSTALL_PROMPT_SUPPORTED, IS_IOS, PLATFORM_ENV } from '../util/browser/windowEnvironment';
 import buildClassName from '../util/buildClassName';
@@ -20,7 +16,6 @@ import { ACCOUNT_SLOT, getAccountSlotUrl, getFirstLoggedInAccountSlot } from '..
 import { hasLegacyEncryptedSession } from '../util/passcode';
 import { getInitialLocationHash, getPendingWebLogin } from '../util/routing';
 import { checkSessionLocked, hasStoredSession } from '../util/sessions';
-import { getWallpaperBaseColor } from '../util/wallpaper';
 import { handoffWebLogin } from '../util/webLoginHandoff';
 import { updateSizes } from '../util/windowSize';
 
@@ -34,13 +29,14 @@ import usePrevious from '../hooks/usePrevious';
 import { useSignalEffect } from '../hooks/useSignalEffect';
 import { getIsInBackground } from '../hooks/window/useBackgroundMode';
 
-import Auth from './auth/Auth';
 import Notifications from './common/Notifications';
 import UiLoader from './common/UiLoader';
 import AppInactive from './main/AppInactive';
 import LockScreen from './main/LockScreen.async';
 import Main from './main/Main.async';
+import RetroAuth from './retro/auth/RetroAuth';
 // import Test from './test/demo/MessageTextStreamingTest';
+import RetroWindow from './retro/RetroWindow';
 import Transition from './ui/Transition';
 
 import styles from './App.module.scss';
@@ -52,8 +48,6 @@ type StateProps = {
   inactiveReason?: 'auth' | 'otherClient';
   hasWebAuthTokenFailed?: boolean;
   isTestServer?: boolean;
-  theme: ThemeKey;
-  customBackgroundColor?: string;
   actionMessageBg?: string;
 };
 
@@ -74,8 +68,6 @@ const App = ({
   inactiveReason,
   hasWebAuthTokenFailed,
   isTestServer,
-  theme,
-  customBackgroundColor,
   actionMessageBg,
 }: StateProps) => {
   const lang = useLang();
@@ -213,7 +205,7 @@ const App = ({
   function renderContent() {
     switch (activeKey) {
       case AppScreens.auth:
-        return <Auth />;
+        return <RetroAuth />;
       case AppScreens.main:
         return <Main isMobile={isMobile} />;
       case AppScreens.lock:
@@ -221,6 +213,12 @@ const App = ({
       case AppScreens.inactive:
         return <AppInactive inactiveReason={inactiveReason!} />;
     }
+  }
+
+  function renderWithRetroWindow(content: TeactNode) {
+    if (activeKey !== AppScreens.auth && activeKey !== AppScreens.main) return content;
+
+    return <RetroWindow isAuth={activeKey === AppScreens.auth}>{content}</RetroWindow>;
   }
 
   useTauriDrag();
@@ -232,13 +230,9 @@ const App = ({
   }, []);
 
   useLayoutEffect(() => {
-    // Prefer the chosen wallpaper's base color, so the pre-render base matches the
-    // actual wallpaper instead of flashing the built-in default first.
-    document.body.style.setProperty(
-      '--theme-background-color',
-      customBackgroundColor || (theme === 'dark' ? DARK_THEME_BG_COLOR : LIGHT_THEME_BG_COLOR),
-    );
-  }, [theme, customBackgroundColor]);
+    // The Retro window chrome stands behind every screen instead of the wallpaper's base color
+    document.body.style.setProperty('--theme-background-color', 'var(--retro-chrome)');
+  }, []);
 
   useLayoutEffect(() => {
     document.documentElement.style.setProperty(
@@ -263,18 +257,20 @@ const App = ({
           <div className={styles.browserColorBottom} aria-hidden />
         </>
       )}
-      <Transition
-        name="fade"
-        activeKey={activeKey}
-        shouldCleanup
-        className={buildClassName(
-          'full-height',
-          (activeKey === AppScreens.auth || prevActiveKey === AppScreens.auth) && 'is-auth',
-        )}
-        renderCount={TRANSITION_RENDER_COUNT}
-      >
-        {renderContent}
-      </Transition>
+      {renderWithRetroWindow(
+        <Transition
+          name="fade"
+          activeKey={activeKey}
+          shouldCleanup
+          className={buildClassName(
+            'full-height',
+            (activeKey === AppScreens.auth || prevActiveKey === AppScreens.auth) && 'is-auth',
+          )}
+          renderCount={TRANSITION_RENDER_COUNT}
+        >
+          {renderContent}
+        </Transition>,
+      )}
       {activeKey === AppScreens.auth && isTestServer && <div className="test-server-badge">{lang('TestServer')}</div>}
       <Notifications />
     </UiLoader>
@@ -284,8 +280,6 @@ const App = ({
 export default withGlobal(
   (global): Complete<StateProps> => {
     const { state: authState, hasWebAuthTokenFailed, hasWebAuthTokenPasswordRequired } = global.auth;
-    const theme = selectTheme(global);
-    const themeValues = selectChatWallpaperSettings(global);
 
     return {
       authState,
@@ -293,8 +287,6 @@ export default withGlobal(
       hasPasscode: global.passcode?.hasPasscode,
       inactiveReason: selectTabState(global).inactiveReason,
       hasWebAuthTokenFailed: hasWebAuthTokenFailed || hasWebAuthTokenPasswordRequired,
-      theme,
-      customBackgroundColor: getWallpaperBaseColor(theme, themeValues || {}),
       isTestServer: global.config?.isTestServer,
       actionMessageBg: selectActionMessageBg(global),
     };

@@ -1,30 +1,20 @@
-import { onFullyIdle } from '../../lib/teact/heavyAnimation';
-import { useEffect, useState } from '../../lib/teact/teact';
+import { useState } from '../../lib/teact/teact';
 import { getActions, getGlobal, withGlobal } from '../../global';
 
 import type { TabState } from '../../global/types';
-import type { IThemeSettings, ThemeKey } from '../../types';
 import { ApiMediaFormat } from '../../api/types';
 
-import { FOLDERS_POSITION_LEFT } from '../../config';
+import { SKELETON_SNAPSHOT_PATH, WALLPAPER_SNAPSHOT_PATH } from '../../config';
 import { getChatAvatarHash } from '../../global/helpers/chats'; // Direct import for better module splitting
-import {
-  selectAreFoldersPresent,
-  selectIsRightColumnShown,
-  selectPerformanceSettingsValue,
-  selectTabState,
-  selectTheme,
-  selectThemeValues,
-} from '../../global/selectors';
-import { selectSharedSettings } from '../../global/selectors/sharedState';
+import { selectTabState } from '../../global/selectors';
 import buildClassName from '../../util/buildClassName';
+import { clearCssSnapshot } from '../../util/cssSnapshot';
 import { preloadImage } from '../../util/files';
 import preloadFonts from '../../util/fonts';
 import { localizationReadyPromise } from '../../util/localization';
 import * as mediaLoader from '../../util/mediaLoader';
 import { Bundles, loadModule } from '../../util/moduleLoader';
 import { pause } from '../../util/schedulers';
-import { saveSkeletonSnapshot } from '../../util/skeletonSnapshot';
 
 import useEffectOnce from '../../hooks/useEffectOnce';
 import useFlag from '../../hooks/useFlag';
@@ -57,18 +47,10 @@ type OwnProps = {
 
 type StateProps = Pick<TabState, 'uiReadyState' | 'shouldSkipHistoryAnimations'> & {
   hasCachedChats: boolean;
-  isRightColumnShown?: boolean;
-  leftColumnWidth?: number;
-  isFoldersSidebarShown?: boolean;
-  theme: ThemeKey;
-  themeSettings?: IThemeSettings;
-  shouldUseSystemTheme?: boolean;
-  isGlassEffectEnabled?: boolean;
 };
 
 const MAX_PRELOAD_DELAY = 700;
 const SECOND_STATE_DELAY = 1000;
-const SKELETON_SAVE_DELAY = 1000;
 const AVATARS_TO_PRELOAD = 10;
 
 function loadRequiredBundle(page?: UiLoaderPage) {
@@ -130,16 +112,9 @@ const preloadTasks = {
 const UiLoader = ({
   page,
   children,
-  isRightColumnShown,
   shouldSkipHistoryAnimations,
-  leftColumnWidth,
-  isFoldersSidebarShown,
   uiReadyState,
   hasCachedChats,
-  theme,
-  themeSettings,
-  shouldUseSystemTheme,
-  isGlassEffectEnabled,
 }: OwnProps & StateProps) => {
   const { setIsUiReady } = getActions();
 
@@ -153,11 +128,10 @@ const UiLoader = ({
     !isReady || isReloading,
     undefined,
     true,
-    // The islands skeleton dissolves into the loaded ones slowly enough to be seen
+    // The window skeleton dissolves into the loaded panels slowly enough to be seen
     page === 'main' && !isReloading ? 'slow' : 'fast',
     isRevealedByTransition && page === 'main' && hasCachedChats,
   );
-  const canSaveSkeleton = page === 'main' && uiReadyState === 2;
 
   useEffectOnce(() => {
     let timeout: number | undefined;
@@ -198,56 +172,27 @@ const UiLoader = ({
     };
   });
 
-  // Remeasures the islands for the next page load whenever their layout, width or colors may change
-  useEffect(() => {
-    if (!canSaveSkeleton) return undefined;
-
-    let timeout: number | undefined;
-    let isCancelled = false;
-    const scheduleSave = () => {
-      window.clearTimeout(timeout);
-      // Waits out layout and theme transitions
-      timeout = window.setTimeout(() => onFullyIdle(() => {
-        // `onFullyIdle` cannot be cancelled, so a save still waiting at cleanup skips
-        if (isCancelled) return;
-
-        saveSkeletonSnapshot(shouldUseSystemTheme ? theme : undefined);
-      }), SKELETON_SAVE_DELAY);
-    };
-
-    scheduleSave();
-    window.addEventListener('resize', scheduleSave);
-
-    return () => {
-      isCancelled = true;
-      window.clearTimeout(timeout);
-      window.removeEventListener('resize', scheduleSave);
-    };
-  }, [
-    canSaveSkeleton, theme, themeSettings, shouldUseSystemTheme,
-    leftColumnWidth, isFoldersSidebarShown, isRightColumnShown, isGlassEffectEnabled,
-  ]);
+  // The Retro theme links neither snapshot, so the ones cached by earlier versions are dropped
+  useEffectOnce(() => {
+    void clearCssSnapshot(WALLPAPER_SNAPSHOT_PATH).catch(() => undefined);
+    void clearCssSnapshot(SKELETON_SNAPSHOT_PATH).catch(() => undefined);
+  });
 
   return (
     <>
       {children}
       {shouldRenderMask && (isReloading || !shouldSkipHistoryAnimations) && Boolean(page) && (
         <div className={buildClassName(styles.mask, isReloading && styles.outgoing, transitionClassNames)}>
-          {page === 'main' && <div className={buildClassName('wallpaper-snapshot', styles.wallpaper)} aria-hidden />}
+          {/* The Retro window skeleton from `index.html`, which the page load already painted */}
           {page === 'main' ? (
-            <div className={buildClassName(styles.main, isFoldersSidebarShown && styles.foldersSidebarVisible)}>
-              {isFoldersSidebarShown && <div className={styles.foldersSidebar} />}
-              <div
-                className={styles.left}
-                style={leftColumnWidth ? `width: ${leftColumnWidth}px` : undefined}
-              />
-              <div className={styles.middle} />
-              {isRightColumnShown && <div className={styles.right} />}
+            <div className="retro-skeleton" aria-hidden>
+              <div className="retro-skeleton-sidebar" />
+              <div className="retro-skeleton-panel" />
             </div>
           ) : (page === 'inactive' || page === 'lock') ? (
             <div className={buildClassName(styles.blank, appStyles.bg)} />
           ) : (
-            <div className={styles.blank} />
+            <div className="retro-skeleton retro-skeleton-auth" aria-hidden />
           )}
         </div>
       )}
@@ -256,23 +201,13 @@ const UiLoader = ({
 };
 
 export default withGlobal<OwnProps>(
-  (global, { isMobile }): Complete<StateProps> => {
+  (global): Complete<StateProps> => {
     const tabState = selectTabState(global);
-
-    const { foldersPosition, shouldUseSystemTheme } = selectSharedSettings(global);
-    const theme = selectTheme(global);
 
     return {
       hasCachedChats: Boolean(global.chats.listIds.active),
       shouldSkipHistoryAnimations: tabState.shouldSkipHistoryAnimations,
       uiReadyState: tabState.uiReadyState,
-      isRightColumnShown: selectIsRightColumnShown(global, isMobile),
-      leftColumnWidth: global.leftColumnWidth,
-      isFoldersSidebarShown: foldersPosition === FOLDERS_POSITION_LEFT && !isMobile && selectAreFoldersPresent(global),
-      theme,
-      themeSettings: selectThemeValues(global, theme),
-      shouldUseSystemTheme,
-      isGlassEffectEnabled: selectPerformanceSettingsValue(global, 'glassEffect'),
     };
   },
 )(UiLoader);

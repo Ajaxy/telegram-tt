@@ -4,6 +4,7 @@ import { getActions } from '../../../global';
 import type { MessageListType, ThreadId } from '../../../types';
 import type { OnIntersectPinnedMessage } from './usePinnedMessage';
 
+import { SHOULD_MARK_READ_ON_VIEW } from '../../../config';
 import { IS_ANDROID } from '../../../util/browser/windowEnvironment';
 import { unique } from '../../../util/iteratees';
 
@@ -114,15 +115,15 @@ export default function useMessageObservers({
       .sort((a, b) => a - b);
 
     if (!isQuickPreview) {
-      if (memoFirstUnreadIdRef.current && maxId && maxId >= memoFirstUnreadIdRef.current) {
+      if (SHOULD_MARK_READ_ON_VIEW && memoFirstUnreadIdRef.current && maxId && maxId >= memoFirstUnreadIdRef.current) {
         markMessageListRead({ maxId });
       }
 
-      if (mentionIds.length) {
+      if (SHOULD_MARK_READ_ON_VIEW && mentionIds.length) {
         markMentionsRead({ chatId, messageIds: mentionIds });
       }
 
-      if (pollVoteIds.length) {
+      if (SHOULD_MARK_READ_ON_VIEW && pollVoteIds.length) {
         markPollVotesRead({ chatId, messageIds: pollVoteIds });
       }
 

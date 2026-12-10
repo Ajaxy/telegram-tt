@@ -48,7 +48,7 @@ const ListTopPeers = ({
   }
 
   return (
-    <div ref={ref} className={styles.scroll} dir={lang.isRtl ? 'rtl' : undefined}>
+    <div ref={ref} className={buildClassName('ListTopPeers', styles.scroll)} dir={lang.isRtl ? 'rtl' : undefined}>
       {displayIds.map((peerId) => (
         <ListTopPeerItem
           key={peerId}
@@ -91,17 +91,19 @@ const ListTopPeerItem = memo(({
 
   return (
     <div
-      className={buildClassName(styles.item, isSelected && styles.selected)}
+      className={buildClassName(
+        'ListTopPeers-item', styles.item, isSelected && styles.selected, isSelected && 'selected',
+      )}
       aria-pressed={isSelected}
       {...clickableProps}
     >
-      <div className={styles.avatarWrapper}>
+      <div className={buildClassName('ListTopPeers-avatar', styles.avatarWrapper)}>
         <Avatar peer={peer} isSavedMessages={isSelf} size={48} />
-        <div className={styles.checkmark}>
+        <div className={buildClassName('ListTopPeers-check', styles.checkmark)}>
           <Icon name="check" />
         </div>
       </div>
-      <div className={styles.name}>{renderText(name || NBSP)}</div>
+      <div className={buildClassName('ListTopPeers-name', styles.name)}>{renderText(name || NBSP)}</div>
     </div>
   );
 });

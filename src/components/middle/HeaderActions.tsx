@@ -32,6 +32,7 @@ import {
   selectTranslationLanguage,
   selectUserFullInfo,
 } from '../../global/selectors';
+import { selectThreadReadState } from '../../global/selectors/threads';
 import { ARE_CALLS_SUPPORTED } from '../../util/browser/windowEnvironment';
 import { isUserId } from '../../util/entities/ids';
 import focusNoScroll from '../../util/focusNoScroll';
@@ -63,6 +64,8 @@ interface OwnProps {
 interface StateProps {
   noMenu?: boolean;
   isChannel?: boolean;
+  isForumChat?: boolean;
+  hasUnread?: boolean;
   isRightColumnShown?: boolean;
   canSubscribe?: boolean;
   canSearch?: boolean;
@@ -94,6 +97,8 @@ const HeaderActions = ({
   noMenu,
   isMobile,
   isChannel,
+  isForumChat,
+  hasUnread,
   canSubscribe,
   canSearch,
   canCall,
@@ -134,6 +139,8 @@ const HeaderActions = ({
     setViewForumAsMessages,
     openFrozenAccountModal,
     openCocoonModal,
+    markChatMessagesRead,
+    markTopicRead,
   } = getActions();
   const menuButtonRef = useRef<HTMLButtonElement>();
 
@@ -168,6 +175,15 @@ const HeaderActions = ({
 
   const handleJoinRequestsClick = useLastCallback(() => {
     requestNextManagementScreen({ screen: ManagementScreens.JoinRequests });
+  });
+
+  const handleMarkAsReadClick = useLastCallback(() => {
+    if (isForumChat && threadId !== MAIN_THREAD_ID) {
+      markTopicRead({ chatId, topicId: Number(threadId) });
+      return;
+    }
+
+    markChatMessagesRead({ id: chatId });
   });
 
   const handleSearchClick = useLastCallback(() => {
@@ -339,6 +355,17 @@ const HeaderActions = ({
       )}
       {!isMobile && (
         <>
+          {!noMenu && (
+            <Button
+              round
+              color="translucent"
+              size="smaller"
+              disabled={!hasUnread}
+              onClick={handleMarkAsReadClick}
+              ariaLabel={lang('ChatListContextMarkAsRead')}
+              iconName="readchats"
+            />
+          )}
           {canSearch && (
             <Button
               round
@@ -452,6 +479,8 @@ export default memo(withGlobal<OwnProps>(
     const isMainThread = messageListType === 'thread' && threadId === MAIN_THREAD_ID;
     const isDiscussionThread = messageListType === 'thread' && threadId !== MAIN_THREAD_ID;
     const isRightColumnShown = selectIsRightColumnShown(global, isMobile);
+    const readState = selectThreadReadState(global, chatId, threadId);
+    const hasUnread = Boolean(readState?.unreadCount || readState?.hasUnreadMark);
 
     const isSavedDialog = getIsSavedDialog(chatId, threadId, global.currentUserId);
 
@@ -484,6 +513,8 @@ export default memo(withGlobal<OwnProps>(
     return {
       noMenu: false,
       isChannel,
+      isForumChat: chat.isForum,
+      hasUnread,
       isRightColumnShown,
       canSubscribe,
       canSearch,

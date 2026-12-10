@@ -642,6 +642,7 @@ const Main = ({
   useBeforeUnload(handleBlur);
   usePreventPinchZoomGesture(isMediaViewerOpen || isStoryViewerOpen);
 
+  // No wallpaper snapshot: the Retro theme hides the wallpaper and paints its own window skeleton on load
   return (
     <Wallpaper
       chatId={chatId}
@@ -650,7 +651,6 @@ const Main = ({
       className={className}
       bgClassName={bgClassName}
       shouldExtendChatWallpaper={!isMobile}
-      withSnapshot
       browserColorMode={!IS_IOS || !isMobile ? undefined
         : isMiddleColumnOpen && !isLeftColumnOpen && !isRightColumnOpen ? 'wallpaper' : 'surface'}
     >

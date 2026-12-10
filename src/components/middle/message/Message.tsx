@@ -45,7 +45,7 @@ import type {
 import type { Signal } from '../../../util/signals';
 import { MAIN_THREAD_ID } from '../../../api/types';
 
-import { EMOJI_STATUS_LOOP_LIMIT, MESSAGE_APPEARANCE_DELAY } from '../../../config';
+import { EMOJI_STATUS_LOOP_LIMIT, MESSAGE_APPEARANCE_DELAY, SHOULD_MARK_READ_ON_VIEW } from '../../../config';
 import {
   areReactionsEmpty,
   extractMessageText,
@@ -185,6 +185,7 @@ import EmbeddedMessage from '../../common/embedded/EmbeddedMessage';
 import EmbeddedStory from '../../common/embedded/EmbeddedStory';
 import FakeIcon from '../../common/FakeIcon';
 import Icon from '../../common/icons/Icon';
+import RetroMessageGutter from '../../retro/RetroMessageGutter';
 import StarIcon from '../../common/icons/StarIcon';
 import MessageRichText from '../../common/MessageRichText';
 import MessageText from '../../common/MessageText';
@@ -1114,7 +1115,7 @@ const Message = ({
     const bottomMarker = bottomMarkerRef.current;
     if (!bottomMarker || !isElementInViewport(bottomMarker)) return;
 
-    if (shouldMarkTypingDraftRead) {
+    if (SHOULD_MARK_READ_ON_VIEW && shouldMarkTypingDraftRead) {
       markMessageListRead({ maxId: messageId });
     }
 
@@ -2053,6 +2054,12 @@ const Message = ({
           {isSelected && <Icon name="check" className="message-select-control-icon" />}
         </div>
       )}
+      <RetroMessageGutter
+        message={message}
+        sender={asForwarded ? sender : messageSender || sender}
+        isOwn={isOwn}
+        isFirstInGroup={isFirstInGroup && !isInDocumentGroupNotFirst}
+      />
       {isLastInDocumentGroup && (
         <div
           className={buildClassName(
