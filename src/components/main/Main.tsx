@@ -79,6 +79,7 @@ import FloatingRoundVideo from '../middle/panes/FloatingRoundVideo';
 import ModalContainer from '../modals/ModalContainer';
 import PaymentModal from '../payment/PaymentModal.async';
 import ReceiptModal from '../payment/ReceiptModal.async';
+import RetroProfileModal from '../retro/RetroProfileModal';
 import RightColumn from '../right/RightColumn';
 import StoryDraftsModal from '../story/publish/StoryDraftsModal.async';
 import StoryPublisher from '../story/publish/StoryPublisher.async';
@@ -642,6 +643,7 @@ const Main = ({
   useBeforeUnload(handleBlur);
   usePreventPinchZoomGesture(isMediaViewerOpen || isStoryViewerOpen);
 
+  // No wallpaper snapshot: the Retro theme hides the wallpaper and paints its own window skeleton on load
   return (
     <Wallpaper
       chatId={chatId}
@@ -650,7 +652,6 @@ const Main = ({
       className={className}
       bgClassName={bgClassName}
       shouldExtendChatWallpaper={!isMobile}
-      withSnapshot
       browserColorMode={!IS_IOS || !isMobile ? undefined
         : isMiddleColumnOpen && !isLeftColumnOpen && !isRightColumnOpen ? 'wallpaper' : 'surface'}
     >
@@ -675,6 +676,7 @@ const Main = ({
       <AudioPlayer noUi />
       <FloatingRoundVideo />
       <ModalContainer />
+      <RetroProfileModal />
       <HistoryCalendar isOpen={isHistoryCalendarOpen} />
       <StickerSetModal
         isOpen={Boolean(openedStickerSetShortName)}

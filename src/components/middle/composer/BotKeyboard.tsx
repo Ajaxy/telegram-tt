@@ -87,6 +87,7 @@ const BotKeyboard = ({
     <div
       className={buildClassName(
         styles.root,
+        'bot-keyboard',
         isOpen && styles.open,
         isSymbolMenuOpen && styles.symbolMenuOpen,
         renderedMessage?.isKeyboardFullHeight && styles.fullSize,
@@ -97,15 +98,17 @@ const BotKeyboard = ({
       aria-hidden={!isOpen}
     >
       {keyboardButtons && (
-        <div className={styles.island}>
+        <div className={buildClassName(styles.island, 'bot-keyboard-island')}>
           <div ref={scrollerRef} className={buildClassName(styles.scroller, 'custom-scroll')}>
             {keyboardButtons.map((row, i) => (
-              <div className={styles.row}>
+              <div className={buildClassName(styles.row, 'bot-keyboard-row')}>
                 {row.map((button, j) => (
                   <Button
                     className={buildClassName(
                       styles.button,
+                      'bot-keyboard-button',
                       button.style?.type && styles[`${button.style.type}Tint`],
+                      button.style?.type && `keyboard-button-${button.style.type}`,
                     )}
                     size="tiny"
                     ripple

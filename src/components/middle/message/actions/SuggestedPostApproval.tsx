@@ -72,7 +72,7 @@ const SuggestedPostApproval = ({
 
   return (
     <div
-      className={buildClassName(styles.contentBox, styles.suggestedPostContentBox)}
+      className={buildClassName(styles.contentBox, 'action-message-box', styles.suggestedPostContentBox)}
       onClick={onClick}
     >
       <div className={styles.suggestedPostApprovalTitle}>

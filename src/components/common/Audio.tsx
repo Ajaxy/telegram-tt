@@ -17,7 +17,7 @@ import {
   isMessageLocal,
   isOwnMessage,
 } from '../../global/helpers';
-import { selectChatThemePalette, selectWebPageFromMessage } from '../../global/selectors';
+import { selectWebPageFromMessage } from '../../global/selectors';
 import { getPlaybackCapabilities, makeMessageTrackKeyFrom } from '../../global/selectors/audioPlayer';
 import { selectMessageMediaDuration } from '../../global/selectors/media';
 import { prepareTrackSwitch } from '../../util/audioPlayback/playbackController';
@@ -27,6 +27,8 @@ import useMedia from '../../hooks/useMedia';
 import useMediaWithLoadProgress from '../../hooks/useMediaWithLoadProgress';
 
 import TrackRow from './TrackRow';
+
+const RETRO_LCD_GREEN = '#56E37A';
 
 type OwnProps = {
   theme: ThemeKey;
@@ -257,13 +259,12 @@ export default memo(withGlobal<OwnProps>(
   }): Complete<StateProps> => {
     const webPage = selectWebPageFromMessage(global, message);
     const mediaDuration = selectMessageMediaDuration(global, message);
-    const palette = selectChatThemePalette(global, message.chatId);
-    const direction = isOwnMessage(message) ? 'outgoing' : 'incoming';
 
     return {
       webPage,
       mediaDuration,
-      waveformColor: palette.variables[`--message-${direction}-accent`],
+      // Retro voice messages draw their waveform on an LCD panel
+      waveformColor: RETRO_LCD_GREEN,
     };
   },
 )(Audio));

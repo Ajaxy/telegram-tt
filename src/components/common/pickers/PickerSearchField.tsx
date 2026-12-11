@@ -143,7 +143,7 @@ const PickerSearchField = ({
 
   return (
     <div
-      className={buildClassName(styles.root, 'no-scrollbar', className)}
+      className={buildClassName('PickerSearchField', styles.root, 'no-scrollbar', className)}
       dir={lang.isRtl ? 'rtl' : undefined}
     >
       <div className={styles.chipsList}>
@@ -177,7 +177,7 @@ const PickerSearchField = ({
         <input
           ref={inputRef}
           id={inputId}
-          className={styles.input}
+          className={buildClassName(styles.input, 'PickerSearchField-input')}
           type="text"
           dir="auto"
           placeholder={placeholder}

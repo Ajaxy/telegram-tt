@@ -199,7 +199,9 @@ export const AiEditorCopyButton = memo(({
 
   return (
     <Button
-      className={buildClassName(styles.copyButton, (isHidden || !copyContent?.plainText) && styles.hidden, className)}
+      className={buildClassName(
+        styles.copyButton, 'ai-editor-copy', (isHidden || !copyContent?.plainText) && styles.hidden, className,
+      )}
       round
       size="tiny"
       color="translucent-primary"

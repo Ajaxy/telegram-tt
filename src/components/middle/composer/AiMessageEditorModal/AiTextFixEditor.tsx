@@ -2,6 +2,8 @@ import { memo } from '../../../../lib/teact/teact';
 
 import type { AiEditorContent, AiEditorResult } from '../../../../global/types';
 
+import buildClassName from '../../../../util/buildClassName';
+
 import useLang from '../../../../hooks/useLang';
 
 import {
@@ -40,20 +42,20 @@ const AiTextFixEditor = ({
   }
 
   return (
-    <div className={modalStyles.editorBlock}>
+    <div className={buildClassName(modalStyles.editorBlock, 'ai-editor-block')}>
       <div className={styles.section}>
         <div className={sharedStyles.labelRow}>
-          <span className={sharedStyles.label}>
+          <span className={buildClassName(sharedStyles.label, 'ai-editor-label')}>
             {lang('AiMessageEditorOriginal')}
           </span>
         </div>
         <AiEditorPreview content={content} />
       </div>
 
-      <div className={sharedStyles.separator} />
+      <div className={buildClassName(sharedStyles.separator, 'ai-editor-separator')} />
 
       <div className={sharedStyles.labelRow}>
-        <span className={sharedStyles.label}>{lang('AiMessageEditorResult')}</span>
+        <span className={buildClassName(sharedStyles.label, 'ai-editor-label')}>{lang('AiMessageEditorResult')}</span>
       </div>
       <AiEditorResultArea isLoading={isLoading}>
         {renderResultText()}

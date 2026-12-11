@@ -1,0 +1,39 @@
+// `.pen` › Telegram Retro — Desktop · Collapsed Sidebar › Rail Tooltip
+
+.root {
+  pointer-events: none;
+
+  position: fixed;
+  z-index: var(--z-portal-menu);
+  transform: translateY(-50%);
+
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+
+  max-width: 20rem;
+  height: 1.375rem;
+  padding: 0 0.5rem;
+  border: 1px solid var(--retro-border-strong);
+  border-radius: 3px;
+
+  font-family: var(--font-family);
+  white-space: nowrap;
+
+  background: #FFFDF4;
+  box-shadow: 1px 2px 4px #0000002E;
+}
+
+.title {
+  flex-shrink: 0;
+  font-size: 0.75rem;
+  font-weight: var(--font-weight-semibold);
+  color: var(--retro-text);
+}
+
+.subtitle {
+  overflow: hidden;
+  font-size: 0.6875rem;
+  color: var(--retro-text-3);
+  text-overflow: ellipsis;
+}

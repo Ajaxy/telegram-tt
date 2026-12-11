@@ -433,7 +433,9 @@ const AudioPlaylistModal = ({
           ref={rowProps.ref}
           className={buildClassName(
             styles.trackRow,
+            'playlist-track',
             id === currentKey && styles.activeTrackRow,
+            id === currentKey && 'active',
             'scroll-item',
           )}
           style={getPlaceholderStyle(id)}
@@ -447,7 +449,7 @@ const AudioPlaylistModal = ({
             {renderSavedMusicTrack(id)}
             <div
               ref={handleProps.ref}
-              className={styles.dragHandle}
+              className={buildClassName(styles.dragHandle, 'playlist-drag-handle')}
               role={handleProps.role}
               tabIndex={handleProps.tabIndex}
               aria-label={lang('DragToSortAria')}
@@ -466,7 +468,7 @@ const AudioPlaylistModal = ({
   return (
     <Modal
       isOpen={shouldShowModal}
-      dialogClassName={styles.modal}
+      dialogClassName={buildClassName(styles.modal, 'AudioPlaylistModal')}
       contentClassName={styles.content}
       height="auto"
       noScrollable
@@ -501,10 +503,10 @@ const AudioPlaylistModal = ({
             style={`--playlist-track-count: ${viewportIds?.length || displayedIds!.length};`}
           >
             <div className={styles.queue}>
-              <IslandTitle ref={queueTitleRef} className={styles.queueTitle}>
+              <IslandTitle ref={queueTitleRef} className={buildClassName(styles.queueTitle, 'playlist-queue-title')}>
                 {queueLayout === 'next' ? lang('AudioUpNext') : title}
               </IslandTitle>
-              <Island className={styles.listIsland}>
+              <Island className={buildClassName(styles.listIsland, 'playlist-list')}>
                 <InfiniteScroll
                   ref={scrollRef}
                   items={viewportIds}
@@ -517,7 +519,9 @@ const AudioPlaylistModal = ({
                       key={trackId}
                       className={buildClassName(
                         styles.trackRow,
+                        'playlist-track',
                         trackId === currentKey && styles.activeTrackRow,
+                        trackId === currentKey && 'active',
                         'scroll-item',
                       )}
                       data-track-id={trackId}
@@ -528,7 +532,7 @@ const AudioPlaylistModal = ({
                 </InfiniteScroll>
                 {queueLayout === 'next' && nextKey !== undefined && (
                   <div className={styles.list}>
-                    <div className={styles.trackRow} data-track-id={nextKey}>
+                    <div className={buildClassName(styles.trackRow, 'playlist-track')} data-track-id={nextKey}>
                       {renderTrack(nextKey)}
                     </div>
                   </div>

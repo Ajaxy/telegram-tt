@@ -49,10 +49,12 @@ import { formatCountdown } from '../../../util/dates/duration';
 import { isUserId } from '../../../util/entities/ids';
 import { getChatFolderIds } from '../../../util/folderManager';
 import { createLocationHash } from '../../../util/routing';
+import { getIsRetroSidebarCollapsed } from '../../retro/retroSidebar';
 
 import { useSelectorSignal, useShallowSelector } from '../../../hooks/data/useSelector';
 import useAppLayout from '../../../hooks/useAppLayout';
 import useChatContextActions from '../../../hooks/useChatContextActions';
+import useDerivedSignal from '../../../hooks/useDerivedSignal';
 import useEnsureMessage from '../../../hooks/useEnsureMessage';
 import { useFastClick } from '../../../hooks/useFastClick';
 import useFlag from '../../../hooks/useFlag';
@@ -80,6 +82,9 @@ import ChatCallStatus from './ChatCallStatus';
 import ChatTags from './ChatTags';
 
 import './Chat.scss';
+
+// Retro chat rows are 44px tall with a 28px avatar
+const RETRO_AVATAR_SIZE = 28;
 
 type OwnProps = {
   chatId: string;
@@ -273,6 +278,13 @@ const Chat = ({
   });
 
   const getIsForumPanelClosed = useSelectorSignal(selectIsForumPanelClosed);
+  // The collapsed Retro sidebar shows only avatars, so the unread count moves onto them too
+  const getIsAvatarBadgeHidden = useDerivedSignal(
+    () => getIsForumPanelClosed() && !getIsRetroSidebarCollapsed(),
+    // Signals listed here are subscribed to, module-level ones included
+    // eslint-disable-next-line react-hooks-static-deps/exhaustive-deps
+    [getIsForumPanelClosed, getIsRetroSidebarCollapsed],
+  );
 
   const openChatEntry = useLastCallback(() => {
     if (!isPreview && isCommunity) {
@@ -482,7 +494,7 @@ const Chat = ({
             peer={avatarPeer}
             isSavedMessages={user?.isSelf}
             isSavedDialog={isSavedDialog}
-            size={isPreview ? 'medium' : 'large'}
+            size={isPreview ? 'medium' : RETRO_AVATAR_SIZE}
             asMessageBubble={isMonoforum}
             withStory={!user?.isSelf && !isMonoforum}
             withStoryGap={isAvatarOnlineShown || Boolean(chat.subscriptionUntil) || shouldShowAutoDeleteBadge}
@@ -513,10 +525,11 @@ const Chat = ({
             topicsReadStates={topicsReadStates}
             isMuted={isMuted}
             shouldShowOnlyMostImportant
-            forceHidden={getIsForumPanelClosed}
+            forceHidden={getIsAvatarBadgeHidden}
             forceUnreadCount={communityUnreadCount}
             isSelected={isSelected}
             isOnAvatar
+            transitionClassName="chat-avatar-badge"
           />
           {!noCommunityChevron && !hasAvatarCornerBadge && Boolean(chat.linkedCommunityId) && (
             <div

@@ -1,6 +1,11 @@
+// `.pen` › Telegram Retro — Components › Quick Preview: a 560px dialog with the chat's message log and a footer row
+
 .root {
   :global(.modal-dialog) {
     overflow: hidden;
+
+    width: 35rem;
+    max-width: calc(100vw - 2rem);
     height: 40rem;
     max-height: 90vh;
   }
@@ -9,9 +14,10 @@
 .content {
   overflow: hidden;
   display: flex;
+  flex: 1;
   flex-direction: column;
 
-  height: 100%;
+  min-height: 0;
   margin: 0 !important;
   padding: 0 !important;
 
@@ -35,10 +41,18 @@
   z-index: 1;
 
   display: flex;
+  flex: 1;
   justify-content: center;
 
   min-width: 0;
-  height: 100%;
+  min-height: 0;
+
+  // The retro log sits on the plain surface, without the chat wallpaper
+  background: var(--retro-surface);
+
+  > :not(.messagesLayout) {
+    display: none;
+  }
 }
 
 // Analogue of `.messages-layout` from MiddleColumn.module.scss
@@ -56,4 +70,60 @@
   :global(.MessageList) {
     margin-top: 0;
   }
+}
+
+.footer {
+  display: flex;
+  flex-shrink: 0;
+  gap: 0.5rem;
+  align-items: center;
+
+  padding: 0.5rem 0.625rem 0.5rem 0.75rem;
+  border-top: 1px solid var(--retro-border);
+
+  background: var(--retro-surface-2);
+}
+
+.hint {
+  overflow: hidden;
+  display: flex;
+  flex: 1;
+  gap: 0.375rem;
+  align-items: center;
+
+  min-width: 0;
+
+  font-family: var(--font-family-monospace);
+  font-size: 0.6875rem;
+  color: var(--retro-text-3);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hintIcon {
+  flex-shrink: 0;
+}
+
+.kbd {
+  padding: 0.0625rem 0.375rem;
+  border: 1px solid var(--retro-border);
+  border-radius: 3px;
+
+  font-family: var(--font-family-monospace);
+  font-size: 0.6875rem;
+  line-height: 1.2;
+  color: var(--retro-text-2);
+
+  background: var(--retro-surface-2);
+}
+
+.closeHint {
+  font-size: 0.75rem;
+  color: var(--retro-text-2);
+}
+
+.separator {
+  width: 1px;
+  height: 1.125rem;
+  background: var(--retro-border);
 }

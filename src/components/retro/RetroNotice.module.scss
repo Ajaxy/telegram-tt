@@ -1,0 +1,87 @@
+// `.pen` › Alert / Info · Success · Warning · Error
+
+.root {
+  display: flex;
+  gap: 0.625rem;
+
+  padding: 0.625rem 0.625rem 0.625rem 0.75rem;
+  border: 1px solid;
+  border-left-width: 3px;
+  border-radius: 4px;
+
+  font-size: 0.8125rem;
+  line-height: 1.3;
+}
+
+.icon {
+  margin-top: 1px;
+}
+
+.text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.title {
+  font-weight: var(--font-weight-semibold);
+  color: var(--retro-text);
+}
+
+.description {
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: var(--retro-text-2);
+}
+
+.info {
+  border-color: var(--retro-info-border);
+  border-left-color: var(--retro-accent);
+  background: var(--retro-accent-soft);
+
+  .icon {
+    color: var(--retro-accent);
+  }
+}
+
+.success {
+  border-color: var(--retro-success-border);
+  border-left-color: var(--retro-success);
+  background: var(--retro-success-soft);
+
+  .icon {
+    color: var(--retro-success);
+  }
+}
+
+.warning {
+  border-color: var(--retro-warning-border);
+  border-left-color: var(--retro-warning);
+  background: var(--retro-warning-soft);
+
+  .icon {
+    color: var(--retro-warning);
+  }
+}
+
+.error {
+  border-color: var(--retro-danger-border);
+  border-left-color: var(--retro-danger);
+  background: var(--retro-danger-soft);
+
+  .icon {
+    color: var(--retro-danger);
+  }
+}
+
+.neutral {
+  border-color: var(--retro-border);
+  border-left-width: 1px;
+  background: var(--retro-surface-2);
+
+  .icon {
+    color: var(--retro-text-2);
+  }
+}

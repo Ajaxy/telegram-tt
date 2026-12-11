@@ -244,7 +244,7 @@ const AiMessageEditorModal = ({
     switch (activeTabIndex) {
       case TAB_TRANSLATE:
         return (
-          <div className={buildClassName(styles.tabContent, 'custom-scroll')}>
+          <div className={buildClassName(styles.tabContent, 'ai-editor-tab-content', 'custom-scroll')}>
             <AiTextTranslateEditor
               content={content}
               selectedLanguage={translateTab?.selectedLanguage}
@@ -260,7 +260,7 @@ const AiMessageEditorModal = ({
         );
       case TAB_STYLE:
         return (
-          <div className={buildClassName(styles.tabContent, 'custom-scroll')}>
+          <div className={buildClassName(styles.tabContent, 'ai-editor-tab-content', 'custom-scroll')}>
             <AiTextStyleEditor
               content={content}
               customPrompt={styleTab?.customPrompt}
@@ -277,7 +277,7 @@ const AiMessageEditorModal = ({
         );
       case TAB_FIX:
         return (
-          <div className={buildClassName(styles.tabContent, 'custom-scroll')}>
+          <div className={buildClassName(styles.tabContent, 'ai-editor-tab-content', 'custom-scroll')}>
             <AiTextFixEditor
               content={content}
               isLoading={fixTab?.isLoading}
@@ -300,14 +300,14 @@ const AiMessageEditorModal = ({
       hasCloseButton
       onClose={closeAiMessageEditorModal}
       className={buildClassName(
-        styles.modal, !hasSource && styles.promptOnly, isStoryViewerOpen && 'component-theme-dark',
+        'AiEditorModal', styles.modal, !hasSource && styles.promptOnly, isStoryViewerOpen && 'component-theme-dark',
       )}
       headerClassName="modal-header-condensed-wide"
       dialogClassName={styles.modalDialog}
       contentClassName={styles.modalContent}
       headerRightToolBar={(
         <Button
-          className={styles.helpButton}
+          className={buildClassName(styles.helpButton, 'ai-editor-help')}
           round
           size="tiny"
           color="translucent"
@@ -323,7 +323,7 @@ const AiMessageEditorModal = ({
           <TabList
             tabs={tabs}
             activeTab={activeTabIndex}
-            className={styles.tabList}
+            className={buildClassName(styles.tabList, 'ai-editor-tabs')}
             tabClassName={styles.tab}
             stretched
             itemAlignment="vertical"
@@ -343,9 +343,9 @@ const AiMessageEditorModal = ({
         </Transition>
       </div>
 
-      <div className={styles.footer}>
+      <div className={buildClassName(styles.footer, 'ai-editor-footer')}>
         <Button
-          className={styles.applyButton}
+          className={buildClassName(styles.applyButton, 'ai-editor-apply')}
           isShiny={isLoading}
           disabled={isLoading || (shouldGenerate ? !styleTab?.customPrompt?.trim() : Boolean(error) || !hasContent)}
           onClick={shouldGenerate ? handleGenerate : handleApply}
@@ -355,7 +355,7 @@ const AiMessageEditorModal = ({
         {!isEditing && (
           <Button
             ref={mainButtonRef}
-            className={styles.sendButton}
+            className={buildClassName(styles.sendButton, 'ai-editor-send')}
             round
             color="primary"
             disabled={shouldGenerate || isLoading || Boolean(error) || !hasContent}

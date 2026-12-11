@@ -305,12 +305,12 @@ const VoiceRecordBar = ({
 
   function renderControl() {
     return (
-      <span className={styles.control}>
+      <span className={buildClassName('voice-record-control', styles.control)}>
         {!isPaused ? (
-          <Icon name="record-dot" className={styles.recordIndicator} />
+          <Icon name="record-dot" className={buildClassName('voice-record-dot', styles.recordIndicator)} />
         ) : canReplay && (
           <Button
-            className={styles.playButton}
+            className={buildClassName('voice-record-play', styles.playButton)}
             round
             color="primary"
             ariaLabel={lang(isPlaying ? 'AriaComposerPausePlayback' : 'AriaComposerPlayVoice')}
@@ -334,22 +334,27 @@ const VoiceRecordBar = ({
       data-testid="voice-record-bar"
     >
       <Button
-        className={styles.sideButton}
+        className={buildClassName('voice-record-key', styles.sideButton)}
         round
         color="translucent"
         ariaLabel={lang('AriaComposerCancelVoice')}
         onClick={onCancel}
       >
-        <Icon name="delete" className={styles.deleteIcon} />
+        <Icon name="delete" className={buildClassName('voice-record-delete', styles.deleteIcon)} />
       </Button>
-      <div className={styles.pill}>
+      <div className={buildClassName('voice-record-lcd', styles.pill)}>
         {renderControl()}
-        <canvas ref={canvasRef} className={styles.waveform} />
-        <span ref={timerRef} className={styles.timer} />
+        <canvas ref={canvasRef} className={buildClassName('voice-record-wave', styles.waveform)} />
+        <span ref={timerRef} className={buildClassName('voice-record-timer', styles.timer)} />
       </div>
       {canSendOneTimeMedia && (
         <Button
-          className={buildClassName(styles.sideButton, isViewOnceEnabled && styles.viewOnceActive)}
+          className={buildClassName(
+            'voice-record-key',
+            styles.sideButton,
+            isViewOnceEnabled && styles.viewOnceActive,
+            isViewOnceEnabled && 'active',
+          )}
           round
           color="translucent"
           ariaLabel={lang('ChatPlayOnceVoiceMessageTooltip')}
@@ -366,7 +371,7 @@ const VoiceRecordBar = ({
         </Button>
       )}
       <Button
-        className={styles.sideButton}
+        className={buildClassName('voice-record-key', styles.sideButton)}
         round
         color="translucent"
         ariaLabel={pauseLabel}

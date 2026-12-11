@@ -12,6 +12,7 @@ import { MediaViewerOrigin, SettingsScreens } from '../../../../types';
 import { getPhotoMediaHash, getVideoProfilePhotoStartTs } from '../../../../global/helpers';
 import { getPeerTitle } from '../../../../global/helpers/peers';
 import { selectPeer } from '../../../../global/selectors';
+import buildClassName from '../../../../util/buildClassName';
 import { fetchBlob } from '../../../../util/files';
 import * as mediaLoader from '../../../../util/mediaLoader';
 import { renderPeerLink } from '../helpers/messageActions';
@@ -105,7 +106,12 @@ const SuggestedPhotoAction = ({
   });
 
   return (
-    <div className={styles.contentBox} tabIndex={0} role="button" onClick={handleViewSuggestedAvatar}>
+    <div
+      className={buildClassName(styles.contentBox, 'action-message-box')}
+      tabIndex={0}
+      role="button"
+      onClick={handleViewSuggestedAvatar}
+    >
       <Avatar
         className={styles.suggestedAvatar}
         photo={action.photo}
@@ -117,7 +123,7 @@ const SuggestedPhotoAction = ({
       <div className={styles.suggestedText}>
         {text}
       </div>
-      <div className={styles.actionButton}>
+      <div className={buildClassName(styles.actionButton, 'action-message-button')}>
         {lang('ActionSuggestedPhotoButton')}
       </div>
       <AvatarEditor

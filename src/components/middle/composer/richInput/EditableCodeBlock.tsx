@@ -43,6 +43,7 @@ const EditableCodeBlock = ({
   const isCodeBlockEmpty = !node.textContent;
   const codeBlockClassName = buildClassName(
     styles.codeBlock,
+    'editable-code',
     typeof HTMLAttributes.class === 'string' && HTMLAttributes.class,
   );
 
@@ -157,11 +158,11 @@ const EditableCodeBlock = ({
   const getMenuLayout = useLastCallback(() => ({ withPortal: true }));
 
   return (
-    <div className={styles.root}>
+    <div className={buildClassName(styles.root, 'editable-code-block')}>
       <button
         ref={triggerRef}
         type="button"
-        className={buildClassName(styles.languageButton, 'no-selection')}
+        className={buildClassName(styles.languageButton, 'editable-code-language', 'no-selection')}
         contentEditable={false}
         tabIndex={-1}
         aria-label={lang('Language')}
@@ -171,7 +172,7 @@ const EditableCodeBlock = ({
         {languageLabel}
         <Icon name="dropdown-arrows" className={styles.languageIcon} />
       </button>
-      <div ref={handleCodeBlockWrapperRef} className={styles.codeBlockWrapper}>
+      <div ref={handleCodeBlockWrapperRef} className={buildClassName(styles.codeBlockWrapper, 'editable-code-body')}>
         {isCodeBlockEmpty && (
           <div
             className={styles.placeholder}

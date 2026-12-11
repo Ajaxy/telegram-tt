@@ -20,7 +20,8 @@ import useLastCallback from '../../../hooks/useLastCallback';
 
 import GroupChatInfo from '../../common/GroupChatInfo';
 import PrivateChatInfo from '../../common/PrivateChatInfo';
-import Button from '../../ui/Button';
+import RetroButton from '../../retro/RetroButton';
+import RetroIcon from '../../retro/RetroIcon';
 
 import styles from './QuickPreviewModalHeader.module.scss';
 
@@ -42,7 +43,7 @@ type StateProps = {
   hasUnreadMark?: boolean;
 };
 
-const EMOJI_STATUS_SIZE = 22;
+const EMOJI_STATUS_SIZE = 18;
 
 const QuickPreviewModalHeader = ({
   chatId,
@@ -82,27 +83,14 @@ const QuickPreviewModalHeader = ({
 
   return (
     <div className={styles.root}>
-      {Boolean(unreadCount || hasUnreadMark) && (
-        <Button
-          round
-          color="translucent"
-          size="smaller"
-          ariaLabel={lang('ChatListContextMarkAsRead')}
-          onClick={handleMarkAsRead}
-          className={styles.markAsReadButton}
-          iconName="readchats"
-        />
-      )}
-      <Button
-        round
-        color="translucent"
-        size="tiny"
-        ariaLabel={lang('Close')}
-        onClick={onClose}
-        className={styles.closeButton}
-        iconName="close"
-      />
-      <div className="modal-title">
+      <div className={styles.titleBar}>
+        <span className={styles.appIcon}>
+          <RetroIcon name="send" size={9} />
+        </span>
+        <div className={styles.title}>{lang('QuickPreview')}</div>
+        <RetroButton variant="window" icon="x" title={lang('Close')} onClick={onClose} />
+      </div>
+      <div className={styles.chatHeader}>
         <div className={styles.chatInfoOverride}>
           {isUserId(displayChatId) ? (
             <PrivateChatInfo
@@ -138,6 +126,12 @@ const QuickPreviewModalHeader = ({
             />
           )}
         </div>
+        {Boolean(unreadCount) && <span className={styles.unreadBadge}>{unreadCount}</span>}
+        {Boolean(unreadCount || hasUnreadMark) && (
+          <RetroButton size="small" icon="check-check" onClick={handleMarkAsRead}>
+            {lang('ChatListContextMarkAsRead')}
+          </RetroButton>
+        )}
       </div>
     </div>
   );

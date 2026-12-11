@@ -40,7 +40,7 @@ const SuggestedPostRejected = ({
 
   return (
     <div
-      className={buildClassName(styles.contentBox, styles.suggestedPostRejectedContentBox)}
+      className={buildClassName(styles.contentBox, 'action-message-box', styles.suggestedPostRejectedContentBox)}
       onClick={onClick}
     >
       <div className={styles.suggestedPostRejectedTitle}>

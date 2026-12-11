@@ -1,0 +1,52 @@
+// `.pen` › Telegram Retro — Desktop › Composer
+
+.formatBar {
+  display: flex;
+  gap: 0.25rem;
+  align-items: center;
+
+  width: 100%;
+  height: 2rem;
+  padding: 0 0.5rem;
+  border-bottom: 1px solid var(--retro-border);
+
+  color: var(--retro-text-2);
+
+  background: var(--retro-surface-2);
+}
+
+// The AI editor key closes the bar on the right
+.aiButton {
+  height: 1.5rem;
+  margin-inline-start: auto;
+
+  font-family: var(--font-family-monospace);
+  font-size: 0.75rem;
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.05em;
+
+  &:disabled {
+    opacity: 0.45;
+  }
+}
+
+.hintRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  width: 100%;
+  padding: 0 0.75rem 0.5rem;
+
+  font-size: 0.6875rem;
+  color: var(--retro-text-3);
+}
+
+.counter,
+.counterOver {
+  font-family: var(--font-family-monospace);
+}
+
+.counterOver {
+  color: var(--retro-danger);
+}

@@ -1,0 +1,160 @@
+// Telegram Retro theme: design tokens from the Retro `.pen` file, mapped onto the app's theme variables.
+// Declared on `html body` so they win over the runtime palette on `html` and the base `html, body` rules.
+
+html body {
+  // Retro tokens (1:1 with the design variables)
+  --retro-chrome: #E8E5DE;
+  --retro-surface: #FCFBF8;
+  --retro-surface-2: #F3F1EC;
+  --retro-border: #C8C2B6;
+  --retro-border-strong: #9C9588;
+  --retro-text: #1E2126;
+  --retro-text-2: #57534B;
+  --retro-text-3: #8A8478;
+  --retro-accent: #2C6DB0;
+  --retro-accent-dark: #1F4F86;
+  --retro-accent-soft: #DDE8F4;
+  --retro-lcd: #0F1C14;
+  --retro-lcd-green: #56E37A;
+  --retro-bevel-top: #FFFFFF;
+  --retro-bevel-bottom: #ECE8E0;
+  --retro-bevel-border: #B3AC9F;
+  --retro-primary-top: #3B82C9;
+  --retro-primary-bottom: #2462A3;
+  --retro-primary-border: #1B4A80;
+  --retro-danger: #B8322A;
+  --retro-danger-soft: #F7E1DD;
+  --retro-danger-border: #E2B3AB;
+  --retro-danger-top: #D24C40;
+  --retro-danger-bottom: #A72C24;
+  --retro-danger-edge: #84231C;
+  --retro-success: #2E8B3E;
+  --retro-success-soft: #E2F0DF;
+  --retro-success-border: #B3D5AC;
+  --retro-warning: #9A6410;
+  --retro-warning-soft: #F8EDD2;
+  --retro-warning-border: #E3C98B;
+  --retro-info-border: #BCD0E6;
+  --retro-window-border: #7E786C;
+  --retro-titlebar-start: #1F4F86;
+  --retro-titlebar-end: #3A7FC2;
+  --retro-overlay: #1E21268C;
+
+  --retro-bevel: linear-gradient(180deg, var(--retro-bevel-top), var(--retro-bevel-bottom));
+  --retro-bevel-primary: linear-gradient(180deg, var(--retro-primary-top), var(--retro-primary-bottom));
+  --retro-bevel-danger: linear-gradient(180deg, var(--retro-danger-top), var(--retro-danger-bottom));
+  --retro-titlebar: linear-gradient(90deg, var(--retro-titlebar-start), var(--retro-titlebar-end));
+  --retro-shadow-button: 0 1px 0 #0000001A;
+  --retro-shadow-inset: inset 0 1px 2px #00000014;
+  --retro-shadow-window: 0 8px 28px #00000038, 0 0 0 1px #00000014;
+  --retro-shadow-menu: 0 4px 14px #0000002E;
+
+  // Typography
+  --font-family: "IBM Plex Sans", -apple-system, "Segoe UI", sans-serif;
+  --font-family-monospace: "IBM Plex Mono", "Cascadia Mono", "Consolas", monospace;
+  --font-family-numbers-rounded: var(--font-family);
+  --font-family-rounded: var(--font-family);
+  --font-family-condensed: var(--font-family);
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 600;
+
+  // App theme variables
+  --color-primary: var(--retro-accent);
+  --color-primary-shade: var(--retro-accent-dark);
+  --color-primary-shade-darker: var(--retro-accent-dark);
+  --color-primary-shade-rgb: 31, 79, 134;
+  --color-primary-opacity: #2C6DB01E;
+  --color-primary-opacity-hover: #2C6DB040;
+  --color-primary-tint: var(--retro-accent-soft);
+  --color-active: var(--retro-accent);
+  --color-links: var(--retro-accent);
+  --color-own-links: var(--retro-accent);
+  --color-chat-username: var(--retro-accent);
+
+  --color-background: var(--retro-surface);
+  --color-background-secondary: var(--retro-chrome);
+  --color-background-secondary-accent: var(--retro-border);
+  --color-background-sidebar: var(--retro-chrome);
+  --color-background-selected: var(--retro-surface-2);
+  --color-background-compact-menu: #FFFFFF;
+  --color-background-compact-menu-hover: var(--retro-accent);
+  --color-background-menu-separator: var(--retro-border);
+  --color-chat-hover: var(--retro-surface-2);
+  --color-chat-active: var(--retro-accent);
+  --color-chat-active-greyed: var(--retro-accent-dark);
+  --color-item-hover: var(--retro-surface-2);
+  --color-item-active: var(--retro-accent-soft);
+  --color-interactive-element-hover: #0000000D;
+  --color-interactive-element-active: #00000017;
+  --color-interactive-element-rest: #FFFFFF;
+  --color-hover-overlay: #0000000A;
+
+  --color-text: var(--retro-text);
+  --color-text-rgb: 30, 33, 38;
+  --color-text-secondary: var(--retro-text-2);
+  --color-text-secondary-rgb: 87, 83, 75;
+  --color-text-meta: var(--retro-text-3);
+  --color-text-meta-rgb: 138, 132, 120;
+  --color-text-secondary-apple: var(--retro-text-3);
+  --color-icon-secondary: var(--retro-text-2);
+  --color-list-icon: var(--retro-text-3);
+  --color-text-own: var(--retro-text);
+  --color-text-secondary-own: var(--retro-text-3);
+  --color-message-meta-own: var(--retro-accent);
+  --color-composer-button: var(--retro-text-2);
+
+  --color-borders: var(--retro-border);
+  --color-borders-input: var(--retro-border-strong);
+  --color-dividers: var(--retro-border);
+  --color-dividers-android: var(--retro-border);
+  --color-gray: var(--retro-border-strong);
+  --color-badge-muted: var(--retro-border-strong);
+
+  --color-error: var(--retro-danger);
+  --color-error-shade: var(--retro-danger-bottom);
+  --color-error-background: var(--retro-danger);
+  --color-error-rgb: 184, 50, 42;
+  --color-green: var(--retro-success);
+  --color-green-darker: var(--retro-success);
+  --color-success: var(--retro-success);
+  --color-text-green: var(--retro-success);
+
+  --color-background-own: transparent;
+  --color-background-own-selected: var(--retro-accent-soft);
+  --color-message-reaction: #FFFFFF;
+  --color-message-reaction-hover: var(--retro-surface-2);
+  --color-message-reaction-own: #FFFFFF;
+  --color-message-reaction-hover-own: var(--retro-surface-2);
+  --color-reply-hover: var(--retro-surface-2);
+  --color-reply-own-hover: var(--retro-surface-2);
+  --color-reply-active: var(--retro-accent-soft);
+  --color-reply-own-active: var(--retro-accent-soft);
+  --color-code: var(--retro-text);
+  --color-code-own: var(--retro-text);
+  --color-code-bg: var(--retro-surface-2);
+  --color-code-own-bg: var(--retro-surface-2);
+  --color-toast-background: var(--retro-text);
+
+  // Square-ish geometry and flat surfaces
+  --border-radius-button: 4px;
+  --border-radius-button-tiny: 3px;
+  --border-radius-modal: 4px;
+  --border-radius-menu: 4px;
+  --border-radius-list-item: 4px;
+  --border-radius-island: 4px;
+  --border-radius-pane: 4px;
+  --border-radius-default: 4px;
+  --border-radius-default-small: 3px;
+  --border-radius-default-tiny: 3px;
+  --border-radius-messages: 0;
+  --border-radius-messages-small: 0;
+  --shadow-island: none;
+  --shadow-pane: none;
+  --shadow-footer: none;
+  --shadow-chat-list-panel: none;
+  --shadow-glass: var(--retro-shadow-menu);
+
+  font-family: var(--font-family);
+  color: var(--color-text);
+}

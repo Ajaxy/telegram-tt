@@ -160,10 +160,10 @@ const AiTextTranslateEditor = ({
   }
 
   return (
-    <div className={modalStyles.editorBlock}>
+    <div className={buildClassName(modalStyles.editorBlock, 'ai-editor-block')}>
       <div className={styles.section}>
         <div className={sharedStyles.labelRow}>
-          <span className={sharedStyles.label}>
+          <span className={buildClassName(sharedStyles.label, 'ai-editor-label')}>
             {lang('AiMessageEditorFrom')}
           </span>
           <span className={styles.sourceLanguage}>
@@ -173,11 +173,11 @@ const AiTextTranslateEditor = ({
         <AiEditorPreview content={content} />
       </div>
 
-      <div className={sharedStyles.separator} />
+      <div className={buildClassName(sharedStyles.separator, 'ai-editor-separator')} />
 
       <div className={sharedStyles.optionsRow}>
         <div className={sharedStyles.labelRow}>
-          <span className={sharedStyles.label}>
+          <span className={buildClassName(sharedStyles.label, 'ai-editor-label')}>
             {lang('AiMessageEditorTo')}
           </span>
           <span
@@ -204,7 +204,7 @@ const AiTextTranslateEditor = ({
               selectedTone={selectedTone}
               onSelectTone={handleToneSelect}
             />
-            <div className={buildClassName(styles.languageItems, 'custom-scroll')}>
+            <div className={buildClassName(styles.languageItems, 'ai-editor-language-items', 'custom-scroll')}>
               {languages.map(({ langCode, displayName }) => (
                 <MenuItem
                   key={langCode}

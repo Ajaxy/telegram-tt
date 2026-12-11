@@ -11,6 +11,7 @@ import {
   selectGiftStickerForDuration,
   selectGiftStickerForStars,
 } from '../../../../global/selectors';
+import buildClassName from '../../../../util/buildClassName';
 import { formatCountdownDays } from '../../../../util/dates/duration';
 import { renderPeerLink } from '../helpers/messageActions';
 
@@ -69,7 +70,12 @@ const GiveawayPrizeAction = ({
   }, [channel, sender, lang]);
 
   return (
-    <div className={styles.contentBox} tabIndex={0} role="button" onClick={onClick}>
+    <div
+      className={buildClassName(styles.contentBox, 'action-message-box')}
+      tabIndex={0}
+      role="button"
+      onClick={onClick}
+    >
       <div
         ref={stickerRef}
         className={styles.stickerWrapper}
@@ -125,7 +131,7 @@ const GiveawayPrizeAction = ({
           )}
         </div>
       </div>
-      <div className={styles.actionButton}>
+      <div className={buildClassName(styles.actionButton, 'action-message-button')}>
         <Sparkles preset="button" />
         {lang(action.type === 'giftCode' ? 'ActionOpenGiftButton' : 'ActionViewButton')}
       </div>

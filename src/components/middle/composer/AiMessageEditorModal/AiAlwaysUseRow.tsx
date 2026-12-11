@@ -32,7 +32,7 @@ const AiAlwaysUseRow = ({ isActive, styleTitle, onToggle }: OwnProps) => {
   });
 
   return (
-    <div className={styles.root}>
+    <div className={buildClassName(styles.root, 'ai-editor-always-use')}>
       <Island className={buildClassName(isRejected && styles.rejected)} onAnimationEnd={unmarkRejected}>
         <SwitchField
           label={lang('AiAlwaysUseTitle')}

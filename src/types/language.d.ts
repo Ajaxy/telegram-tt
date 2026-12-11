@@ -2311,6 +2311,7 @@ export interface LangPair {
   'ConfirmBuyGiftForGramDescription': undefined;
   'TitleGiftLocked': undefined;
   'QuickPreview': undefined;
+  'QuickPreviewHint': undefined;
   'BotForumContinueThreadButton': undefined;
   'HeaderMenuViewProfile': undefined;
   'HeaderMenuViewGroupInfo': undefined;

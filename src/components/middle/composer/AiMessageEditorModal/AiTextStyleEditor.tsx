@@ -213,7 +213,7 @@ const AiTextStyleEditor = ({
   }
 
   return (
-    <div className={buildClassName(modalStyles.editorBlock, hasSource && styles.styleBlock)}>
+    <div className={buildClassName(modalStyles.editorBlock, 'ai-editor-block', hasSource && styles.styleBlock)}>
       {hasSource && (
         <>
           <div className={styles.tabListWrapper}>
@@ -221,13 +221,13 @@ const AiTextStyleEditor = ({
               tabs={styleTabs}
               activeTab={activeStyleIndex}
               onSwitchTab={handleStyleSelect}
-              className={styles.tabList}
+              className={buildClassName(styles.tabList, 'ai-editor-style-tabs')}
               tabClassName={styles.tab}
               indicatorClassName={styles.tabListIndicator}
               itemAlignment="vertical"
             />
           </div>
-          <div className={sharedStyles.separator} />
+          <div className={buildClassName(sharedStyles.separator, 'ai-editor-separator')} />
         </>
       )}
 
@@ -251,7 +251,11 @@ const AiTextStyleEditor = ({
           className={sharedStyles.labelTransition}
           slideClassName={sharedStyles.labelSlide}
         >
-          <span className={showResultLabel ? styles.resultLabel : styles.textLabel}>{displayLabel}</span>
+          <span
+            className={buildClassName(showResultLabel ? styles.resultLabel : styles.textLabel, 'ai-editor-label')}
+          >
+            {displayLabel}
+          </span>
         </Transition>
         <CheckboxField
           className={sharedStyles.emojifyCheckbox}

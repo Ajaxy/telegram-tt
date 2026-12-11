@@ -636,7 +636,7 @@ const Poll = ({
   return (
     <>
       {attachedMediaEl}
-      <div className={styles.root} dir={lang.isRtl ? 'rtl' : undefined}>
+      <div className={buildClassName('Poll', styles.root)} dir={lang.isRtl ? 'rtl' : undefined}>
         {isExplanationOpen && canShowExplanation && (
           <PeerColorWrapper className={styles.explanation} shouldReset>
             <div className={styles.explanationHeader}>
@@ -672,7 +672,7 @@ const Poll = ({
           </div>
         )}
         <div className={styles.questionContainer}>
-          <div className={styles.question} dir="auto">
+          <div className={buildClassName('Poll-question', styles.question)} dir="auto">
             {questionText}
           </div>
           {canShowExplanation && !isExplanationOpen && (
@@ -690,7 +690,7 @@ const Poll = ({
           )}
           <div className={styles.meta}>
             <div className={styles.metaInfo}>
-              <span className={styles.metaLabel}>
+              <span className={buildClassName('Poll-meta', styles.metaLabel)}>
                 {summary.isClosed
                   ? lang('FinalResults')
                   : summary.isQuiz
@@ -743,17 +743,19 @@ const Poll = ({
           {canAppendAnswer && (
             <div
               className={buildClassName(
+                'PollOption',
+                'PollOption-add',
                 optionStyles.root,
                 optionStyles.addAnswer,
                 hasOptionMedia && optionStyles.hasMediaColumn,
               )}
             >
               <div className={optionStyles.selector}>
-                <Icon name="add" className={optionStyles.addAnswerIcon} />
+                <Icon name="add" className={buildClassName('PollOption-addIcon', optionStyles.addAnswerIcon)} />
               </div>
               <div className={buildClassName(optionStyles.answer, optionStyles.addAnswerContent)}>
                 <input
-                  className={optionStyles.addAnswerInput}
+                  className={buildClassName('PollOption-addInput', optionStyles.addAnswerInput)}
                   value={newAnswerText}
                   placeholder={lang('CreatePollAddOption')}
                   maxLength={MAX_OPTION_LENGTH}
@@ -767,7 +769,7 @@ const Poll = ({
           )}
         </div>
         {footerContent && (
-          <div className={styles.footer}>
+          <div className={buildClassName('Poll-footer', styles.footer)}>
             {footerContent}
           </div>
         )}

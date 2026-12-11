@@ -38,6 +38,7 @@ import useLastCallback from '../../hooks/useLastCallback';
 import useShowTransitionDeprecated from '../../hooks/useShowTransitionDeprecated';
 import useDevicePixelRatio from '../../hooks/window/useDevicePixelRatio';
 
+import RetroTransferProgress from '../retro/RetroTransferProgress';
 import Button from '../ui/Button';
 import Link from '../ui/Link';
 import Menu from '../ui/Menu';
@@ -415,7 +416,7 @@ const TrackRow = ({
           round
           ripple={!isMobile}
           size="smaller"
-          className="toggle-play"
+          className={buildClassName('toggle-play', isPlaying && 'is-playing')}
           testId="track-play"
           color={coverBlobUrl ? 'translucent-white' : 'primary'}
           ariaLabel={lang(isPlaying ? 'AudioPause' : 'AudioPlay')}
@@ -468,13 +469,10 @@ const TrackRow = ({
       {renderTooglePlayWrapper()}
       {shouldRenderSpinner && (
         <div className={buildClassName('media-loading', spinnerClassNames, shouldRenderCross && 'interactive')}>
-          <ProgressSpinner
+          <RetroTransferProgress
             progress={transferProgress}
-            transparent
-            withColor
-            size="m"
-            onClick={shouldRenderCross ? handleButtonClick : undefined}
-            noCross={!shouldRenderCross}
+            isCancelable={shouldRenderCross}
+            onClick={handleButtonClick}
           />
         </div>
       )}

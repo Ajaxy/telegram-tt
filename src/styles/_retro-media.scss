@@ -1,0 +1,589 @@
+// Telegram Retro theme: the media viewer (`.pen` › Telegram Retro — Media Viewer) and its video controls
+// (`.pen` › Media Components › Video Controls). A dark stage under a gradient title bar with beveled keys.
+// Selectors start with `html body #MediaViewer` to outrank the component styles they restyle.
+
+@use "retro-mixins" as *;
+
+$retro-chevron-left: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231E2126' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m15 18-6-6 6-6'/%3E%3C/svg%3E");
+$retro-chevron-right: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231E2126' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E");
+
+@mixin retro-media-key {
+  width: 1.875rem;
+  height: 1.625rem;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--retro-bevel-border);
+  border-radius: 3px;
+
+  color: var(--retro-text);
+
+  background: var(--retro-bevel);
+  box-shadow: var(--retro-shadow-button);
+
+  &:hover,
+  &:focus-visible,
+  &.active {
+    color: var(--retro-text);
+    background: linear-gradient(180deg, var(--retro-bevel-top), var(--retro-surface-2));
+  }
+
+  &:active {
+    transform: translateY(1px);
+  }
+
+  .icon {
+    font-size: 1rem;
+  }
+
+  .ripple-container {
+    display: none;
+  }
+}
+
+html body #MediaViewer {
+  font-family: var(--font-family);
+  background: #16181CF5;
+
+  // Title bar: app icon, sender, then the action keys with Close last
+  .media-viewer-head {
+    align-items: center;
+
+    min-height: 2.75rem;
+    padding: 0 0.5rem 0 0.75rem;
+    border-bottom: 1px solid #0B0C0E;
+
+    background: var(--retro-titlebar);
+
+    &::before {
+      content: "";
+
+      flex-shrink: 0;
+
+      width: 1.125rem;
+      height: 1.125rem;
+      margin-inline-end: 0.625rem;
+      border-radius: 50%;
+
+      background: #FFFFFF $retro-app-icon center / 100% no-repeat;
+    }
+
+    @media (max-width: 600px) {
+      &::before {
+        display: none;
+      }
+    }
+  }
+
+  .SenderInfo {
+    align-items: center;
+    color: #FFFFFF;
+
+    .Avatar {
+      width: 1.75rem;
+      height: 1.75rem;
+      margin-inline-end: 0.625rem;
+
+      font-size: 0.6875rem;
+
+      box-shadow: 0 0 0 1px #FFFFFF;
+    }
+
+    .title {
+      font-size: 0.8125rem;
+      font-weight: var(--font-weight-semibold);
+      line-height: 1.125rem;
+      color: #FFFFFF;
+    }
+
+    .date {
+      font-family: var(--font-family-monospace);
+      font-size: 0.6875rem;
+      line-height: 1rem;
+      color: #C9DBEF;
+    }
+  }
+
+  .MediaViewerActions {
+    gap: 0.25rem;
+    align-items: center;
+
+    .Button.round {
+      @include retro-media-key;
+    }
+
+    // Close sits apart from the other keys, after a rule
+    > .Button.round:last-of-type {
+      margin-inline-start: 0.5rem;
+
+      &::before {
+        content: "";
+
+        position: absolute;
+        top: 0.125rem;
+        bottom: 0.125rem;
+        left: -0.4375rem;
+
+        width: 1px;
+
+        background: #FFFFFF40;
+      }
+    }
+
+    // A download in progress turns its key into a primary key, so the spinner's white arc reads on it
+    .Button.round:has(.ProgressSpinner) {
+      border-color: var(--retro-primary-border);
+      background: var(--retro-bevel-primary);
+
+      .ProgressSpinner {
+        width: 1.5rem;
+        height: 1.5rem;
+        background: none;
+      }
+
+      .ProgressSpinner_canvas {
+        width: 1.5rem !important;
+        height: 1.5rem !important;
+      }
+    }
+  }
+
+  .media-viewer-close,
+  .MediaViewerActions-mobile .Button.round {
+    @include retro-media-key;
+  }
+
+  // Previous and next: tall beveled keys at the stage's edges instead of invisible halves
+  .navigation {
+    top: calc(50% - 2.25rem);
+    bottom: auto;
+
+    width: 2.25rem;
+    height: 4.5rem;
+    border: 1px solid var(--retro-bevel-border);
+    border-radius: 4px;
+
+    opacity: 0.85;
+    box-shadow: 0 2px 6px #00000059;
+
+    &:hover {
+      opacity: 1;
+    }
+
+    &.prev {
+      left: calc(1.5rem + env(safe-area-inset-left));
+      background: $retro-chevron-left center / 1.125rem no-repeat, var(--retro-bevel);
+
+      &[dir="rtl"] {
+        right: calc(1.5rem + env(safe-area-inset-right));
+        left: auto;
+      }
+    }
+
+    &.next {
+      right: calc(1.5rem + env(safe-area-inset-right));
+      background: $retro-chevron-right center / 1.125rem no-repeat, var(--retro-bevel);
+
+      &[dir="rtl"] {
+        right: auto;
+        left: calc(1.5rem + env(safe-area-inset-left));
+      }
+    }
+
+    &.inline {
+      top: calc(50% - 2.25rem);
+      height: 4.5rem;
+    }
+
+    @media (max-width: 600px) {
+      width: 2rem;
+      height: 3.5rem;
+
+      &.prev {
+        left: calc(0.5rem + env(safe-area-inset-left));
+      }
+
+      &.next {
+        right: calc(0.5rem + env(safe-area-inset-right));
+      }
+    }
+  }
+
+  // Caption: a light sheet over the stage
+  .MediaViewerFooter {
+    .media-viewer-footer-content {
+      opacity: 1;
+    }
+
+    .media-text {
+      max-width: 40rem;
+      margin: 0 auto;
+      padding: 0.625rem 0.875rem;
+      border: 1px solid var(--retro-border-strong);
+      border-radius: 4px;
+
+      font-size: 0.875rem;
+      line-height: 1.45;
+      color: var(--retro-text);
+      text-align: left;
+      letter-spacing: normal;
+
+      background: var(--retro-surface);
+      box-shadow: 0 4px 14px #00000066;
+
+      &.multiline::before {
+        display: none;
+      }
+    }
+
+    .media-viewer-button {
+      @include retro-media-key;
+
+      width: auto;
+      height: 1.875rem;
+      padding: 0 0.75rem;
+
+      font-size: 0.8125rem;
+      font-weight: var(--font-weight-semibold);
+    }
+
+    &.mobile {
+      background: none;
+    }
+  }
+
+  // Video controls: a chrome transport panel with a sunken seek bar, beveled keys and an LCD clock
+  .VideoPlayerControls {
+    right: 0.75rem;
+    bottom: 0.75rem;
+    left: 0.75rem;
+
+    width: auto;
+    padding: 1.75rem 0.625rem 0.5rem;
+    border: 1px solid var(--retro-window-border);
+    border-radius: 4px;
+
+    font-size: 0.75rem;
+    color: var(--retro-text);
+
+    background: var(--retro-chrome);
+    box-shadow: 0 4px 14px #00000066;
+
+    &.mobile {
+      position: fixed;
+      background: var(--retro-chrome);
+    }
+
+    .buttons {
+      gap: 0.375rem;
+    }
+
+    .Button.round {
+      @include retro-media-key;
+    }
+
+    .Button.round.play {
+      border-color: var(--retro-primary-border);
+      color: #FFFFFF;
+      background: var(--retro-bevel-primary);
+
+      &:hover {
+        color: #FFFFFF;
+        filter: brightness(1.05);
+      }
+    }
+
+    .playback-rate {
+      width: auto;
+      padding: 0 0.5rem;
+
+      font-family: var(--font-family-monospace);
+      font-size: 0.75rem;
+      font-weight: var(--font-weight-semibold);
+    }
+
+    .volume-slider {
+      --slider-color: var(--retro-accent);
+      --color-borders: var(--retro-border-strong);
+
+      margin-left: 0;
+    }
+
+    .player-time {
+      padding: 0 0.625rem;
+      border: 1px solid #000000;
+      border-radius: 3px;
+
+      font-family: var(--font-family-monospace);
+      font-size: 0.75rem;
+      font-weight: var(--font-weight-semibold);
+      line-height: 1.5rem;
+      color: var(--retro-lcd-green);
+      letter-spacing: 1px;
+
+      background: var(--retro-lcd);
+    }
+
+    .player-file-size {
+      font-family: var(--font-family-monospace);
+      font-size: 0.6875rem;
+      color: var(--retro-text-3);
+    }
+  }
+
+  .video-seekline {
+    top: 0.625rem;
+    right: 0.625rem;
+    left: 0.625rem;
+  }
+
+  .video-seekline-track {
+    right: 0;
+    left: 0;
+
+    height: 0.5rem;
+    border-radius: 2px;
+
+    background: none;
+  }
+
+  // The groove holds the buffered ranges, the other track the played part and the thumb
+  .video-seekline-groove {
+    border: 1px solid var(--retro-border-strong);
+    background: var(--retro-surface);
+    box-shadow: var(--retro-shadow-inset);
+  }
+
+  .video-seekline-buffered {
+    border-radius: 0;
+    background: var(--retro-border);
+  }
+
+  .video-seekline-played {
+    top: 1px;
+
+    height: calc(100% - 2px);
+    margin-left: 1px;
+    border-radius: 0;
+
+    background: var(--retro-accent);
+
+    &::after {
+      width: 0.625rem;
+      height: 0.875rem;
+      border: 1px solid var(--retro-bevel-border);
+      border-radius: 2px;
+
+      background: var(--retro-bevel);
+      box-shadow: var(--retro-shadow-button);
+    }
+  }
+
+  .playback-rate-menu .bubble {
+    min-width: 5rem;
+  }
+}
+
+// Playlist (opened from the header player): the playing track on an LCD like the header player, a sunken seek bar
+// with a square thumb, beveled transport keys with Play as the primary key, and the queue as compact audio rows.
+// The components carry global `playlist-*` hook classes, as their module classes are hashed in production.
+
+html body .AudioPlaylistModal {
+  .playlist-controls {
+    gap: 0.5rem;
+    padding: 0.625rem;
+  }
+
+  .playlist-now-playing {
+    gap: 0.625rem;
+
+    padding: 0.5rem;
+    border: 1px solid #000000;
+    border-radius: 3px;
+
+    background: var(--retro-lcd);
+    box-shadow: inset 0 0 8px #00000080;
+  }
+
+  .playlist-cover {
+    width: 2.5rem;
+    height: 2.5rem;
+    border: 1px solid #000000;
+    border-radius: 2px;
+
+    color: var(--retro-lcd-green);
+
+    background-color: #16271C;
+  }
+
+  .playlist-title {
+    font-family: var(--font-family-monospace);
+    font-size: 0.8125rem;
+    font-weight: var(--font-weight-semibold);
+    line-height: 1.25rem;
+    color: var(--retro-lcd-green);
+    text-shadow: 0 0 6px #56E37A66;
+  }
+
+  .playlist-subtitle {
+    font-family: var(--font-family-monospace);
+    font-size: 0.6875rem;
+    line-height: 1rem;
+    color: #56E37AA6;
+  }
+
+  .playlist-seek {
+    height: 1rem;
+    margin-top: 0.25rem;
+  }
+
+  .player-seekline-line {
+    height: 0.5rem;
+    border-radius: 2px;
+  }
+
+  .player-seekline-clip {
+    border: 1px solid var(--retro-border-strong);
+    border-radius: 2px;
+    box-shadow: var(--retro-shadow-inset);
+  }
+
+  .player-seekline-track {
+    opacity: 1;
+    background-color: var(--retro-surface-2);
+  }
+
+  .player-seekline-fill {
+    background-color: var(--retro-accent);
+  }
+
+  .player-seekline-thumb {
+    width: 0.625rem;
+    height: 0.875rem;
+    border: 1px solid var(--retro-bevel-border);
+    border-radius: 2px;
+
+    background: var(--retro-bevel);
+    box-shadow: var(--retro-shadow-button);
+  }
+
+  .playlist-times {
+    font-family: var(--font-family-monospace);
+    font-size: 0.6875rem;
+    font-weight: var(--font-weight-normal);
+    color: var(--retro-text-3);
+  }
+
+  .playlist-buttons {
+    max-width: none;
+    margin-top: 0.25rem;
+  }
+
+  .playlist-key,
+  .playlist-side-key {
+    width: 2.25rem !important;
+    height: 2rem !important;
+    padding: 0;
+    border: 1px solid var(--retro-bevel-border);
+    border-radius: 4px;
+
+    color: var(--retro-text) !important;
+
+    background: var(--retro-bevel) !important;
+    box-shadow: var(--retro-shadow-button);
+
+    .icon {
+      font-size: 1.125rem;
+      opacity: 1 !important;
+    }
+
+    &:hover:not(:disabled) {
+      background: linear-gradient(180deg, var(--retro-bevel-top), var(--retro-surface-2)) !important;
+    }
+
+    &:active:not(:disabled),
+    &.active {
+      box-shadow: var(--retro-shadow-inset);
+    }
+
+    &:disabled {
+      opacity: 0.45;
+    }
+
+    .ripple-container {
+      display: none;
+    }
+  }
+
+  .playlist-side-key.active {
+    color: var(--retro-accent) !important;
+  }
+
+  .playlist-play-key {
+    width: 3rem !important;
+    border-color: var(--retro-primary-border);
+    color: #FFFFFF !important;
+    background: var(--retro-bevel-primary) !important;
+
+    &:hover:not(:disabled) {
+      background: var(--retro-bevel-primary) !important;
+      filter: brightness(1.05);
+    }
+  }
+
+  .playlist-profile-button {
+    height: 2rem;
+    margin-top: 0.625rem;
+    border: 1px solid var(--retro-primary-border);
+    border-radius: 4px;
+
+    font-size: 0.8125rem;
+    font-weight: var(--font-weight-semibold);
+    color: #FFFFFF;
+
+    background: var(--retro-bevel-primary);
+    box-shadow: var(--retro-shadow-button);
+
+    &:hover:not(:disabled) {
+      filter: brightness(1.05);
+    }
+
+    .icon {
+      font-size: 1rem;
+    }
+
+    .ripple-container {
+      display: none;
+    }
+  }
+
+  // Queue
+  .playlist-queue-title {
+    font-family: var(--font-family-monospace);
+    font-size: 0.6875rem;
+    font-weight: var(--font-weight-semibold);
+    color: var(--retro-text-3);
+    text-transform: uppercase;
+    letter-spacing: 0.0625rem;
+  }
+
+  .playlist-track {
+    height: 2.5rem;
+
+    & + .playlist-track {
+      margin-top: 0.5rem;
+    }
+
+    &.active .title {
+      color: var(--retro-accent);
+    }
+  }
+
+  .playlist-drag-handle {
+    border-radius: 3px;
+    color: var(--retro-text-3);
+
+    .icon {
+      font-size: 1.125rem;
+    }
+  }
+}

@@ -214,7 +214,7 @@ const PollOption = ({
     if (hasResults && !hasMaskedResults) {
       return (
         <AnimatedCounter
-          className={buildClassName(styles.percentage, percentage === 100 && styles.fullPercent)}
+          className={buildClassName('PollOption-percent', styles.percentage, percentage === 100 && styles.fullPercent)}
           text={formatPercent(displayedPercentage, 0)}
         />
       );
@@ -252,7 +252,7 @@ const PollOption = ({
     }
 
     return (
-      <div className={buildClassName(styles.chosenMarkerIcon, isMultipleChoice && styles.square)}>
+      <div className={buildClassName('PollOption-chosen', styles.chosenMarkerIcon, isMultipleChoice && styles.square)}>
         <Icon name={!hasMaskedResults && isQuiz && !result.isCorrect ? 'close' : 'check'} />
       </div>
     );
@@ -265,7 +265,7 @@ const PollOption = ({
 
     return (
       <div className={styles.sideMeta}>
-        <span className={styles.votersCount}>{lang.number(votersCount)}</span>
+        <span className={buildClassName('PollOption-voters', styles.votersCount)}>{lang.number(votersCount)}</span>
         {Boolean(recentVoters?.length) && (
           <AvatarList
             size="micro"
@@ -366,6 +366,9 @@ const PollOption = ({
   return (
     <div
       className={buildClassName(
+        'PollOption',
+        hasResults && !hasMaskedResults && 'has-results',
+        hasResults && !hasMaskedResults && isQuiz && !result?.isCorrect && 'is-incorrect',
         styles.root,
         hasResults && !hasMaskedResults && styles.hasResults,
         shouldReserveMediaEndColumn && styles.hasMediaColumn,
@@ -384,7 +387,11 @@ const PollOption = ({
       >
         {renderSelector()}
       </Transition>
-      <div className={styles.answer} dir="auto" data-poll-option={btoa(answer.option)}>
+      <div
+        className={buildClassName('PollOption-answer', styles.answer)}
+        dir="auto"
+        data-poll-option={btoa(answer.option)}
+      >
         {answerText}
       </div>
       {renderResultsMeta()}
@@ -398,11 +405,13 @@ const PollOption = ({
       </div>
       <div className={styles.progress}>
         <div
-          className={styles.progressTrack}
+          className={buildClassName('PollOption-track', styles.progressTrack)}
           style={`--_progress: ${hasResults && !hasMaskedResults ? progressPercentage / 100 : 0}`}
         >
           <div
-            className={buildClassName(styles.progressFill, progressAnimationKey > 0 && styles.animated)}
+            className={buildClassName(
+              'PollOption-fill', styles.progressFill, progressAnimationKey > 0 && styles.animated,
+            )}
           />
         </div>
       </div>

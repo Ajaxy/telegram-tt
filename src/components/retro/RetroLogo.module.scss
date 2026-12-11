@@ -1,0 +1,12 @@
+.root {
+  display: block;
+  flex-shrink: 0;
+}
+
+.paper {
+  fill: #FFFFFF;
+}
+
+.ink {
+  fill: var(--retro-text);
+}

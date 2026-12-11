@@ -580,7 +580,7 @@ const ActionMessage = ({
       case 'setChatWallpaper': {
         if (action.isSame || !action.wallpaper?.document || action.wallpaper.isPattern) return undefined;
         return (
-          <div className={styles.contentBox}>
+          <div className={buildClassName(styles.contentBox, 'action-message-box')}>
             <WallpaperPreview
               wallpaper={action.wallpaper}
               observeIntersection={observeIntersectionForLoading}
@@ -808,7 +808,10 @@ const ActionMessage = ({
               isNarrowMessage && styles.narrowWrapper,
             )}
             >
-              <span className={styles.fluidBackground} style={fluidBackgroundStyle}>
+              <span
+                className={buildClassName(styles.fluidBackground, 'action-message-fluid')}
+                style={fluidBackgroundStyle}
+              >
                 <ActionMessageText message={message} isInsideTopic={isInsideTopic} />
               </span>
             </div>
@@ -820,7 +823,7 @@ const ActionMessage = ({
           )}
           >
             <span
-              className={styles.textContent}
+              className={buildClassName(styles.textContent, 'action-message-text')}
               role="button"
               tabIndex={0}
               onClick={handleClick}

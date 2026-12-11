@@ -19,11 +19,11 @@ import useLang from '../../hooks/useLang';
 import useLastCallback from '../../hooks/useLastCallback';
 import useShowTransitionDeprecated from '../../hooks/useShowTransitionDeprecated';
 
+import RetroTransferProgress from '../retro/RetroTransferProgress';
 import Link from '../ui/Link';
 import Menu from '../ui/Menu';
 import MenuItem from '../ui/MenuItem';
 import MenuSeparator from '../ui/MenuSeparator';
-import ProgressSpinner from '../ui/ProgressSpinner';
 import AnimatedFileSize from './AnimatedFileSize';
 import CompactMediaPreview, { canRenderCompactMediaPreview } from './CompactMediaPreview';
 import Icon from './icons/Icon';
@@ -151,11 +151,11 @@ const File = ({
         )}
         {shouldSpinnerRender && (
           <div className={buildClassName('file-progress', color, spinnerClassNames)}>
-            <ProgressSpinner
-              withColor
+            <RetroTransferProgress
               progress={transferProgress}
-              size={previewSize === 'small' ? 's' : 'm'}
-              onClick={isUploading ? onClick : undefined}
+              size="large"
+              isCancelable={isUploading}
+              onClick={onClick}
             />
           </div>
         )}
