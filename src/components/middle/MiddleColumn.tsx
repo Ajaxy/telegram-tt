@@ -691,6 +691,7 @@ function MiddleColumn({
                     canUnblock={renderingCanUnblock}
                     isChannelMuteBar={renderingIsChannelMuteBar}
                     isMuted={renderingIsMuted}
+                    isClosing={!chatId}
                     linkedMonoforumId={renderingLinkedMonoforumId}
                     areGiftsAvailable={renderingAreGiftsAvailable}
                     canUnpinAll={Boolean(isPinnedMessageList && canUnpin)}
@@ -799,10 +800,10 @@ export default memo(withGlobal<OwnProps>(
     const isChannel = Boolean(chat && isChatChannel(chat));
     const canSubscribe = Boolean(
       chat && (isMainThread || chat.isForum) && (isChannel || isChatSuperGroup(chat)) && chat.isNotJoined
-      && !chat.joinRequests && !chat.isMonoforum,
+      && !chat.isInNews && !chat.joinRequests && !chat.isMonoforum,
     );
-    const shouldJoinToSend = Boolean(chat?.isNotJoined && chat.isJoinToSend);
-    const shouldSendJoinRequest = Boolean(chat?.isNotJoined && chat.isJoinRequest);
+    const shouldJoinToSend = Boolean(chat?.isNotJoined && !chat.isInNews && chat.isJoinToSend);
+    const shouldSendJoinRequest = Boolean(chat?.isNotJoined && !chat.isInNews && chat.isJoinRequest);
     const isUserBlocked = isPrivate ? selectIsUserBlocked(global, chatId) : false;
     const canRestartBot = Boolean(bot && isUserBlocked);
     const botStartParam = pendingBotStart?.botId === chatId ? pendingBotStart.param : undefined;
@@ -842,7 +843,8 @@ export default memo(withGlobal<OwnProps>(
       : undefined;
     const linkedMonoforumId = chat?.linkedMonoforumId;
     const areGiftsAvailable = chatFullInfo?.areStarGiftsAvailable;
-    const isChannelMuteBar = Boolean(isChannel && !chat?.isNotJoined && isMainThread && !canPost);
+    const isInNews = Boolean(chat?.isInNews);
+    const isChannelMuteBar = Boolean(isChannel && (!chat?.isNotJoined || isInNews) && isMainThread && !canPost);
 
     return {
       ...state,

@@ -37,6 +37,7 @@ import {
   buildApiMessageEntity,
   buildApiPhoto, buildApiUsernames, buildPrivacyRules,
 } from '../apiBuilders/common';
+import { buildApiFeedPosition } from '../apiBuilders/feed';
 import { buildApiTopicEdit } from '../apiBuilders/forums';
 import { buildApiStarGiftAuctionUserState, buildApiTypeStarGiftAuctionState } from '../apiBuilders/gifts';
 import { omitVirtualClassFields } from '../apiBuilders/helpers';
@@ -852,6 +853,7 @@ export function updater(update: Update) {
         id: chatId,
         chat: {
           isRestricted: true,
+          isInNews: false,
         },
       });
 
@@ -1341,6 +1343,12 @@ export function updater(update: Update) {
       version: update.difference.version,
       strings,
       keysToRemove,
+    });
+  } else if (update instanceof GramJs.UpdateReadFeed) {
+    sendApiUpdate({
+      '@type': 'updateReadFeed',
+      filterId: update.filterId,
+      maxPosition: buildApiFeedPosition(update.maxPosition),
     });
   } else if (update instanceof LocalUpdatePremiumFloodWait) { // Local updates
     sendApiUpdate({

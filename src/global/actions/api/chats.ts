@@ -93,6 +93,7 @@ import {
   resetChatListLoading,
   toggleSimilarChannels,
   updateAiChatStyle,
+  updateChannelActionPending,
   updateChat,
   updateChatFullInfo,
   updateChatLastMessageId,
@@ -163,6 +164,7 @@ import {
   selectThreadReadState,
 } from '../../selectors/threads';
 import { getAiChatStyleChangeCount, getIsAiChatStyleChangedSince } from './ai';
+import { showChannelNewsNotification } from './feed';
 
 const TOP_CHAT_MESSAGES_PRELOAD_INTERVAL = 100;
 const INFINITE_LOOP_MARKER = 100;
@@ -980,7 +982,7 @@ addActionHandler('createChannel', async (global, actions, payload): Promise<void
 });
 
 addActionHandler('joinChannel', async (global, actions, payload): Promise<void> => {
-  const { chatId, tabId = getCurrentTabId() } = payload;
+  const { chatId, isForNews, tabId = getCurrentTabId() } = payload;
   const chat = selectChat(global, chatId);
   if (!chat) {
     return;
@@ -992,9 +994,14 @@ addActionHandler('joinChannel', async (global, actions, payload): Promise<void> 
     return;
   }
 
+  global = updateChannelActionPending(global, chatId, true, tabId);
+  setGlobal(global);
+
   try {
     const theme = extractCurrentThemeParams();
-    const result = await callApi('joinChannel', { channelId, accessHash, theme });
+    const result = await callApi('joinChannel', {
+      channelId, accessHash, theme, isForNews,
+    });
 
     if (result?.type === 'webView') {
       actions.openChatInviteWebView({
@@ -1017,6 +1024,15 @@ addActionHandler('joinChannel', async (global, actions, payload): Promise<void> 
         },
         tabId,
       });
+    } else if (result && isChatChannel(chat)) {
+      global = getGlobal();
+      global = updateChat(global, chatId, isForNews ? { isInNews: true } : { isNotJoined: false });
+      setGlobal(global);
+
+      showChannelNewsNotification(
+        global, chatId, isForNews ? 'ChannelAddedToNewsBulletin' : 'ChannelAddedToChatsBulletin', tabId,
+      );
+      actions.invalidateNewsFeedAdded();
     }
   } catch (error) {
     if ((error as ApiError).message === 'CHANNELS_TOO_MUCH') {
@@ -1024,6 +1040,10 @@ addActionHandler('joinChannel', async (global, actions, payload): Promise<void> 
     } else {
       actions.showDialog({ data: { type: 'error', ...(error as ApiError), hasErrorKey: true }, tabId });
     }
+  } finally {
+    global = getGlobal();
+    global = updateChannelActionPending(global, chatId, false, tabId);
+    setGlobal(global);
   }
 });
 
@@ -1090,12 +1110,13 @@ async function checkFutureCreatorAndOpenModal(
   return true;
 }
 
-function cleanupAfterLeave(chatId: string, tabId: number) {
+function cleanupAfterLeave(chatId: string, tabId: number, shouldKeepChatOpen?: boolean) {
   let global = getGlobal();
+  global = updateChat(global, chatId, { isInNews: undefined });
   global = leaveChat(global, chatId);
   setGlobal(global);
 
-  if (selectCurrentMessageList(global, tabId)?.chatId === chatId) {
+  if (!shouldKeepChatOpen && selectCurrentMessageList(global, tabId)?.chatId === chatId) {
     getActions().openChat({ id: undefined, tabId });
   }
 
@@ -1115,7 +1136,9 @@ function cleanupAfterLeave(chatId: string, tabId: number) {
 }
 
 addActionHandler('leaveChannel', async (global, actions, payload): Promise<void> => {
-  const { chatId, shouldSkipOwnershipCheck, tabId = getCurrentTabId() } = payload;
+  const {
+    chatId, shouldSkipOwnershipCheck, isFromNews, tabId = getCurrentTabId(),
+  } = payload;
   const chat = selectChat(global, chatId);
   if (!chat) {
     return;
@@ -1126,9 +1149,27 @@ addActionHandler('leaveChannel', async (global, actions, payload): Promise<void>
     return;
   }
 
-  await callApi('leaveChannel', { chat });
+  if (isFromNews) {
+    global = getGlobal();
+    global = updateChannelActionPending(global, chatId, true, tabId);
+    setGlobal(global);
+  }
 
-  cleanupAfterLeave(chatId, tabId);
+  const result = await callApi('leaveChannel', { chat });
+
+  if (isFromNews) {
+    global = getGlobal();
+    global = updateChannelActionPending(global, chatId, false, tabId);
+    setGlobal(global);
+    if (!result) return;
+  }
+
+  cleanupAfterLeave(chatId, tabId, isFromNews);
+
+  if (!isFromNews) return;
+
+  global = getGlobal();
+  showChannelNewsNotification(global, chatId, 'ChannelRemovedFromNewsBulletin', tabId);
 });
 
 addActionHandler('leaveBasicGroup', async (global, actions, payload): Promise<void> => {
@@ -1226,6 +1267,7 @@ addActionHandler('deleteChannel', (global, actions, payload): ActionReturnType =
     return;
   }
 
+  global = updateChat(global, chatId, { isInNews: undefined });
   global = leaveChat(global, chatId);
   setGlobal(global);
 
@@ -2045,6 +2087,7 @@ addActionHandler('acceptChatInvite', async (global, actions, payload): Promise<v
   }
 
   if (result?.type === 'ok' && result.chat) {
+    if (isChatChannel(result.chat)) actions.invalidateNewsFeedAdded();
     actions.openChat({ id: result.chat.id, tabId });
     return;
   }

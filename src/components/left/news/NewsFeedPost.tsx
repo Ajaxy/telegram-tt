@@ -1,0 +1,363 @@
+import type { ElementRef } from '../../../lib/teact/teact';
+import {
+  memo, useCallback, useMemo, useRef, useState,
+} from '../../../lib/teact/teact';
+import { getActions, withGlobal } from '../../../global';
+
+import type {
+  ApiChat, ApiFeedRecommendation, ApiMessage, ApiMessageEntity, ApiPeer,
+} from '../../../api/types';
+import type { GlobalState, NewsFeedPageType } from '../../../global/types';
+import type { ObserveFn } from '../../../hooks/useIntersectionObserver';
+import { ApiMessageEntityTypes } from '../../../api/types';
+
+import {
+  getChatTitle, getMessageDocument, getMessagePhoto, getMessageVideo,
+} from '../../../global/helpers';
+import { NEWS_FEED_SURFACES } from '../../../global/helpers/feed';
+import { getPeerTitle } from '../../../global/helpers/peers';
+import { buildMessagePreview, previewToPlainText } from '../../../global/helpers/preview/messagePreview';
+import {
+  selectChat, selectChatMessage, selectForwardedSender, selectFullWebPageFromMessage, selectNewsFeedMessage,
+  selectNewsFeedRecommendation,
+} from '../../../global/selectors';
+import { selectSharedSettings } from '../../../global/selectors/sharedState';
+import buildClassName from '../../../util/buildClassName';
+import buildStyle from '../../../util/buildStyle';
+import { parseSearchResultKey, type SearchResultKey } from '../../../util/keys/searchResultKey';
+import { formatDateTime, secondsToDate } from '../../../util/localization/dateFormat';
+import { formatIntegerCompact } from '../../../util/text/textFormat';
+import renderText from '../../common/helpers/renderText';
+import { renderTextWithEntities } from '../../common/helpers/renderTextWithEntities';
+
+import { useShallowSelector } from '../../../hooks/data/useSelector';
+import useClickable from '../../../hooks/useClickable';
+import useContextMenuHandlers from '../../../hooks/useContextMenuHandlers';
+import { useOnIntersect } from '../../../hooks/useIntersectionObserver';
+import useLang from '../../../hooks/useLang';
+import useLastCallback from '../../../hooks/useLastCallback';
+import useTextHighlight from '../../../hooks/useTextHighlight';
+import useMessageReadMetrics from '../../middle/message/hooks/useMessageReadMetrics';
+import useEntranceAnimation from './hooks/useEntranceAnimation';
+
+import Avatar from '../../common/Avatar';
+import Icon from '../../common/icons/Icon';
+import MessagePreview from '../../common/MessagePreview';
+import NewsFeedPostBubble from './NewsFeedPostBubble';
+import NewsFeedPostContextMenu from './NewsFeedPostContextMenu';
+import NewsFeedPostDate from './NewsFeedPostDate';
+import NewsFeedPostThumb from './NewsFeedPostThumb';
+
+import styles from './NewsFeedPost.module.scss';
+
+type OwnProps = {
+  page: NewsFeedPageType;
+  isActive: boolean;
+  containerRef: ElementRef<HTMLDivElement>;
+  messageKey: SearchResultKey;
+  groupKeys?: SearchResultKey[];
+  searchQuery?: string;
+  appearIndex?: number;
+  withFadeIn?: boolean;
+  observeIntersectionForReading?: ObserveFn;
+  observeIntersectionForMedia?: ObserveFn;
+  onNotInterested?: (page: NewsFeedPageType, chatId: string, messageId: number, groupMessageIds?: number[]) => void;
+};
+
+type StateProps = {
+  message?: ApiMessage;
+  chat?: ApiChat;
+  forwardSender?: ApiPeer;
+  recommendation?: ApiFeedRecommendation;
+  isExpanded?: boolean;
+};
+
+export const AVATAR_SIZE = 16;
+export const EXPANDED_AVATAR_SIZE = 36;
+export const INTERACTIVE_SELECTOR = 'a, button, [role="button"]';
+const MAX_THUMBS = 3;
+const MAX_DURATION_THUMBS = 2;
+const HIGHLIGHT_CUT_MIN_OFFSET = 40;
+const HIGHLIGHT_CUT_LOOKBEHIND = 20;
+const PREVIEW_ENTITY_TYPES = new Set<string>([
+  ApiMessageEntityTypes.Italic,
+  ApiMessageEntityTypes.Underline,
+  ApiMessageEntityTypes.Strike,
+  ApiMessageEntityTypes.Spoiler,
+  ApiMessageEntityTypes.CustomEmoji,
+]);
+
+const NewsFeedPost = ({
+  page,
+  isActive,
+  containerRef,
+  messageKey,
+  groupKeys,
+  searchQuery,
+  appearIndex,
+  withFadeIn,
+  observeIntersectionForReading,
+  observeIntersectionForMedia,
+  onNotInterested,
+  message,
+  chat,
+  forwardSender,
+  recommendation,
+  isExpanded,
+}: OwnProps & StateProps) => {
+  const { openNewsFeedPost, focusMessage } = getActions();
+  const lang = useLang();
+  const ref = useRef<HTMLDivElement>();
+  const entrance = useEntranceAnimation({ appearIndex, withFadeIn });
+
+  const isShown = Boolean(message && chat);
+  useOnIntersect(ref, isShown ? observeIntersectionForReading : undefined);
+
+  const [isTextExpanded, setIsTextExpanded] = useState(false);
+  const [isCut, setIsCut] = useState(false);
+  useMessageReadMetrics({
+    messageRef: ref,
+    containerRef,
+    chatId: message?.chatId || '',
+    messageId: message?.id || 0,
+    isEnabled: isShown,
+    isMessageListActive: isActive,
+    feedSurface: NEWS_FEED_SURFACES[page],
+    feedAttribution: { recommendation, role: !isExpanded ? 'card' : isCut ? 'cut' : 'whole' },
+  });
+
+  const thumbKeysSelector = useCallback((global: GlobalState) => (
+    (groupKeys || [messageKey]).filter((key) => hasPostThumbnail(global, key)).slice(0, MAX_THUMBS)
+  ), [groupKeys, messageKey]);
+  const thumbKeys = useShallowSelector(thumbKeysSelector);
+
+  const text = useMemo(() => {
+    const formattedText = message?.content.text;
+    if (!formattedText?.text) return undefined;
+
+    const entities = formattedText.entities?.filter(({ type }) => PREVIEW_ENTITY_TYPES.has(type));
+    return cutTextToHighlight(formattedText.text.replace(/\n/g, ' '), entities, searchQuery);
+  }, [message, searchQuery]);
+
+  const titleRef = useRef<HTMLSpanElement>();
+  const textRef = useRef<HTMLDivElement>();
+  const highlightQuery = isShown ? searchQuery : undefined;
+  useTextHighlight(titleRef, { search: highlightQuery });
+  useTextHighlight(textRef, { search: text ? highlightQuery : undefined });
+
+  const {
+    isContextMenuOpen, contextMenuAnchor,
+    handleBeforeContextMenu, handleContextMenu,
+    handleContextMenuClose, handleContextMenuHide,
+  } = useContextMenuHandlers(ref);
+
+  const getTriggerElement = useLastCallback(() => ref.current);
+
+  const groupMessageIds = useMemo(() => groupKeys?.map((key) => parseSearchResultKey(key)[1]), [groupKeys]);
+
+  const handleOpen = useLastCallback((e: React.MouseEvent<HTMLDivElement>) => {
+    if (isContextMenuOpen) return;
+
+    if (isExpanded) {
+      const target = e.target as HTMLElement;
+      // The bubble's media, files, polls and links handle their own clicks
+      const isInBubbleControls = target.closest('.message-content') && !target.closest('.text-content');
+      if (isInBubbleControls || target.closest(INTERACTIVE_SELECTOR)) return;
+      if (window.getSelection()?.toString()) return;
+
+      if (isCut) {
+        setIsTextExpanded(true);
+        return;
+      }
+    }
+
+    openPost(e);
+  });
+
+  const openPost = useLastCallback((e: React.MouseEvent<HTMLElement>) => {
+    const { chatId, id: messageId } = message!;
+
+    if (e.altKey) {
+      e.preventDefault();
+      focusMessage({
+        chatId, messageId, isQuickPreview: true, newsFeedPost: { page, messageId, groupMessageIds },
+      });
+      return;
+    }
+
+    openNewsFeedPost({
+      page, chatId, messageId, groupMessageIds,
+    });
+  });
+
+  const clickableProps = useClickable<HTMLDivElement>(handleOpen, { withA11y: !isExpanded });
+  // Expanded posts hold interactive bubbles, so the title is their keyboard stop instead of the card
+  const titleClickableProps = useClickable<HTMLSpanElement>(isExpanded ? openPost : undefined);
+
+  if (!message || !chat) return undefined;
+
+  const title = getChatTitle(lang, chat);
+  const date = formatDateTime(lang, secondsToDate(message.date), { date: 'short', time: 'short' });
+  const ariaLabel = [
+    title, date, previewToPlainText(buildMessagePreview(message, { lang, thumbs: 'external' }), lang),
+  ].filter(Boolean).join(', ');
+  const thumbsCount = thumbKeys.length;
+  const [, lastMessageId] = parseSearchResultKey(groupKeys?.[groupKeys.length - 1] || messageKey);
+
+  const forwardTitle = message.forwardInfo && (
+    forwardSender ? getPeerTitle(lang, forwardSender) : message.forwardInfo.hiddenUserName
+  );
+
+  return (
+    <div
+      ref={ref}
+      className={buildClassName(styles.post, isExpanded && styles.postExpanded, entrance.className)}
+      style={buildStyle(entrance.style, buildVtnNames(messageKey))}
+      data-feed-date={message.date}
+      data-feed-chat-id={message.chatId}
+      data-feed-message-id={lastMessageId}
+      aria-label={!isExpanded ? ariaLabel : undefined}
+      {...clickableProps}
+      onMouseDown={handleBeforeContextMenu}
+      onContextMenu={handleContextMenu}
+      onAnimationEnd={entrance.handleAnimationEnd}
+    >
+      {isExpanded && <Avatar className={styles.avatar} peer={chat} size={EXPANDED_AVATAR_SIZE} />}
+      <div className={styles.content}>
+        <div className={buildClassName(styles.header, isExpanded && styles.headerExpanded)}>
+          {!isExpanded && <Avatar className={styles.avatar} peer={chat} size={AVATAR_SIZE} />}
+          <span
+            ref={titleRef}
+            className={styles.title}
+            dir="auto"
+            aria-label={isExpanded ? ariaLabel : undefined}
+            {...titleClickableProps}
+          >
+            {renderText(title)}
+          </span>
+          {isExpanded && message.viewsCount !== undefined && (
+            <span className={styles.views}>
+              <Icon name="eye" className={buildClassName(styles.viewsIcon, 'in-text-icon')} />
+              {formatIntegerCompact(lang, message.viewsCount)}
+            </span>
+          )}
+          <NewsFeedPostDate date={message.date} />
+        </div>
+        {isExpanded ? (
+          <NewsFeedPostBubble
+            page={page}
+            messageKeys={groupKeys || [messageKey]}
+            isTextExpanded={isTextExpanded}
+            isCut={isCut}
+            observeIntersectionForMedia={observeIntersectionForMedia}
+            onCutChange={setIsCut}
+          />
+        ) : (
+          <div ref={textRef} className={buildClassName(styles.text, !text && styles.textEmpty)} dir="auto">
+            {forwardTitle && (
+              <span className={styles.forwardFrom}>
+                <Icon name="share-filled" className={styles.forwardIcon} />
+                {renderText(forwardTitle)}
+                {': '}
+              </span>
+            )}
+            {text ? renderTextWithEntities({
+              text: text.text,
+              entities: text.entities,
+              asPreview: true,
+              observeIntersectionForLoading: observeIntersectionForMedia,
+              observeIntersectionForPlaying: observeIntersectionForMedia,
+            }) : <MessagePreview message={message} thumbs="external" />}
+          </div>
+        )}
+      </div>
+      {!isExpanded && thumbsCount > 0 && (
+        <div className={buildClassName(styles.thumbs, styles[`thumbs${thumbsCount}`])}>
+          {thumbKeys.map((key, index) => (
+            <NewsFeedPostThumb
+              key={key}
+              messageKey={key}
+              className={thumbsCount === MAX_THUMBS && index === 0 ? styles.thumbTall : undefined}
+              withDuration={thumbsCount <= MAX_DURATION_THUMBS}
+              observeIntersection={observeIntersectionForMedia}
+            />
+          ))}
+        </div>
+      )}
+      {contextMenuAnchor && (
+        <NewsFeedPostContextMenu
+          isOpen={isContextMenuOpen}
+          anchor={contextMenuAnchor}
+          page={page}
+          chatId={message.chatId}
+          messageId={message.id}
+          groupMessageIds={groupMessageIds}
+          getTriggerElement={getTriggerElement}
+          onNotInterested={onNotInterested}
+          onClose={handleContextMenuClose}
+          onCloseAnimationEnd={handleContextMenuHide}
+        />
+      )}
+    </div>
+  );
+};
+
+function hasPostThumbnail(global: GlobalState, key: SearchResultKey) {
+  const message = selectNewsFeedMessage(global, key);
+  if (!message) return false;
+
+  return Boolean(
+    getMessagePhoto(message)
+    || getMessageVideo(message)
+    || getMessageDocument(message)?.thumbnail
+    || selectFullWebPageFromMessage(global, message)?.photo,
+  );
+}
+
+function cutTextToHighlight(text: string, entities?: ApiMessageEntity[], query?: string) {
+  const matchIndex = query ? text.toLowerCase().indexOf(query.toLowerCase()) : -1;
+  if (matchIndex <= HIGHLIGHT_CUT_MIN_OFFSET) return { text, entities };
+
+  const lookbehindStart = matchIndex - HIGHLIGHT_CUT_LOOKBEHIND;
+  const spaceIndex = text.slice(lookbehindStart, matchIndex).search(/\s/);
+  if (spaceIndex === -1) return { text, entities };
+
+  const cut = lookbehindStart + spaceIndex + 1;
+  const shiftedEntities = entities
+    ?.filter(({ offset, length }) => offset + length > cut)
+    .map((entity) => ({
+      ...entity,
+      offset: Math.max(entity.offset - cut, 0) + 1,
+      length: entity.length - Math.max(cut - entity.offset, 0),
+    }));
+
+  return { text: `…${text.slice(cut)}`, entities: shiftedEntities };
+}
+
+// An album holds up to ten items
+const MAX_ALBUM_ITEMS = 10;
+const VTN_PARTS = [
+  'post', 'avatar', 'title', 'text', ...Array.from({ length: MAX_ALBUM_ITEMS }, (_, index) => `media-${index + 1}`),
+];
+
+// The display mode's view transition names each part through these, see `NewsFeedPost.module.scss`
+export function buildVtnNames(key: string) {
+  const id = key.replace(/[^\w-]/g, '_');
+  return VTN_PARTS.map((part) => `--vtn-${part}: news-${part}-${id}`).join('; ');
+}
+
+export default memo(withGlobal<OwnProps>(
+  (global, { page, messageKey }): Complete<StateProps> => {
+    const [chatId, messageId] = parseSearchResultKey(messageKey);
+
+    const message = selectChatMessage(global, chatId, messageId);
+
+    return {
+      message,
+      chat: selectChat(global, chatId),
+      forwardSender: message && selectForwardedSender(global, message),
+      recommendation: selectNewsFeedRecommendation(global, page, messageKey),
+      isExpanded: selectSharedSettings(global).isNewsFeedExpanded,
+    };
+  },
+)(NewsFeedPost));

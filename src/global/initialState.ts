@@ -387,6 +387,12 @@ export const INITIAL_TAB_STATE: TabState = {
 
   globalSearch: {},
 
+  newsFeed: {
+    forYou: { items: [], refreshCount: 0 },
+    added: { items: [], refreshCount: 0 },
+    search: { items: [], refreshCount: 0, query: '' },
+  },
+
   leftColumn: {
     contentKey: LeftColumnContent.ChatList,
     settingsScreen: SettingsScreens.Main,

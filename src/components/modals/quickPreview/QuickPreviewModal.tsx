@@ -33,7 +33,9 @@ const QuickPreviewModal = ({
   customBackground,
   backgroundColor,
 }: OwnProps & StateProps) => {
-  const { closeQuickPreview, openChat, openThread } = getActions();
+  const {
+    closeQuickPreview, openChat, openThread, openNewsFeedPost,
+  } = getActions();
 
   const chatId = modal?.chatId;
   const threadId = modal?.threadId;
@@ -45,7 +47,9 @@ const QuickPreviewModal = ({
 
   const handleContentClick = useLastCallback(() => {
     if (chatId) {
-      if (threadId) {
+      if (modal?.newsFeedPost) {
+        openNewsFeedPost({ chatId, ...modal.newsFeedPost });
+      } else if (threadId) {
         openThread({ chatId, threadId, shouldReplaceHistory: true });
       } else {
         openChat({ id: chatId, shouldReplaceHistory: true });

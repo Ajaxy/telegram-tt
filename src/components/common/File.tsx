@@ -42,6 +42,7 @@ type OwnProps = {
   sender?: string;
   previewMedia?: MediaContent;
   previewAttachment?: ApiAttachment;
+  isPreviewSpoiler?: boolean;
   observeIntersection?: ObserveFn;
   className?: string;
   previewSize?: FileSize;
@@ -67,6 +68,7 @@ const File = ({
   sender,
   previewMedia,
   previewAttachment,
+  isPreviewSpoiler,
   className,
   previewSize = 'medium',
   isTransferring,
@@ -140,6 +142,7 @@ const File = ({
             media={previewMedia}
             attachment={previewAttachment}
             size={width}
+            isSpoiler={isPreviewSpoiler || undefined}
             observeIntersectionForLoading={observeIntersection}
           />
         ) : (

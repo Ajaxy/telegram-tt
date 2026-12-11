@@ -17,22 +17,23 @@ import './MessageContextMenu.scss';
 type OwnProps = {
   isOpen: boolean;
   anchor: IAnchorPosition;
-  sponsorInfo?: string;
   canReport?: boolean;
+  isNews?: boolean;
   triggerRef: ElementRef<HTMLElement>;
   shouldSkipAbout?: boolean;
   onClose: NoneToVoidFunction;
   onCloseAnimationEnd?: NoneToVoidFunction;
   onAboutAdsClick: NoneToVoidFunction;
-  onSponsoredHide: NoneToVoidFunction;
+  onSponsoredHide?: NoneToVoidFunction;
   onSponsorInfo?: NoneToVoidFunction;
+  onCopy?: NoneToVoidFunction;
   onSponsoredReport?: NoneToVoidFunction;
 };
 
 const SponsoredContextMenu = ({
   isOpen,
-  sponsorInfo,
   canReport,
+  isNews,
   anchor,
   triggerRef,
   shouldSkipAbout,
@@ -41,6 +42,7 @@ const SponsoredContextMenu = ({
   onAboutAdsClick,
   onSponsoredHide,
   onSponsorInfo,
+  onCopy,
   onSponsoredReport,
 }: OwnProps) => {
   const menuRef = useRef<HTMLDivElement>();
@@ -51,7 +53,7 @@ const SponsoredContextMenu = ({
   const getMenuElement = useLastCallback(() => menuRef.current);
   const getRootElement = useLastCallback(() => document.body);
 
-  const isSeparatorNeeded = sponsorInfo || !shouldSkipAbout || canReport;
+  const isSeparatorNeeded = onSponsorInfo || !shouldSkipAbout || canReport;
 
   return (
     <Menu
@@ -67,12 +69,13 @@ const SponsoredContextMenu = ({
       onClose={onClose}
       onCloseAnimationEnd={onCloseAnimationEnd}
     >
-      {sponsorInfo && onSponsorInfo && (
+      {onSponsorInfo && (
         <MenuItem icon="channel" onClick={onSponsorInfo}>{lang('SponsoredMessageSponsor')}</MenuItem>
       )}
+      {onCopy && <MenuItem icon="copy" onClick={onCopy}>{lang('Copy')}</MenuItem>}
       {!shouldSkipAbout && (
         <MenuItem icon="info" onClick={onAboutAdsClick}>
-          {lang(canReport ? 'AboutRevenueSharingAds' : 'SponsoredMessageInfo')}
+          {lang(canReport || isNews ? 'AboutRevenueSharingAds' : 'SponsoredMessageInfo')}
         </MenuItem>
       )}
       {canReport && onSponsoredReport && (
@@ -80,10 +83,14 @@ const SponsoredContextMenu = ({
           {lang('ReportAd')}
         </MenuItem>
       )}
-      {isSeparatorNeeded && <MenuSeparator />}
-      <MenuItem icon="close-circle" onClick={onSponsoredHide}>
-        {lang('HideAd')}
-      </MenuItem>
+      {onSponsoredHide && (
+        <>
+          {isSeparatorNeeded && <MenuSeparator />}
+          <MenuItem icon="close-circle" onClick={onSponsoredHide}>
+            {lang('HideAd')}
+          </MenuItem>
+        </>
+      )}
     </Menu>
   );
 };

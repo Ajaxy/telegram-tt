@@ -66,6 +66,11 @@ export function selectIsCurrentUserPremium<T extends GlobalState>(global: T) {
   return Boolean(global.users.byId[global.currentUserId].isPremium);
 }
 
+export function selectAreAdsEnabled<T extends GlobalState>(global: T) {
+  return !selectIsCurrentUserPremium(global)
+    || Boolean(selectUserFullInfo(global, global.currentUserId!)?.areAdsEnabled);
+}
+
 export function selectIsCurrentUserFrozen<T extends GlobalState>(global: T) {
   return Boolean(global.appConfig.freezeUntilDate);
 }

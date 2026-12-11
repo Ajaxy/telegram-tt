@@ -138,6 +138,7 @@ export interface GramJsAppConfig extends LimitsConfig {
   ton_usd_rate?: number;
   ton_topup_url?: string;
   wallet_available?: boolean;
+  news_feed?: string;
   wallet_transfer_min_nanos?: number;
   wallet_gasless_daily_transfers?: number;
   wallet_card_bg_gifts?: string[];
@@ -330,6 +331,7 @@ export function buildAppConfig(json: GramJs.TypeJSONValue, hash: number): ApiApp
     tonUsdRate: appConfig.ton_usd_rate,
     tonTopupUrl: appConfig.ton_topup_url,
     isWalletAvailable: appConfig.wallet_available,
+    newsFeed: appConfig.news_feed,
     walletTransferMinNanos: buildNanotons(appConfig.wallet_transfer_min_nanos),
     walletGaslessDailyTransfers: appConfig.wallet_gasless_daily_transfers,
     walletCardBackgroundCollections: appConfig.wallet_card_bg_gifts,

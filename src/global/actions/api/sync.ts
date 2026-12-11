@@ -14,7 +14,7 @@ import {
 import { isLocalMessageId } from '../../../util/keys/messageKey';
 import { finishWebLogin } from '../../../util/webLogin';
 import { callApi, reconnectApi } from '../../../api/gramjs';
-import { buildChatThreadKey, getIsSavedDialog } from '../../helpers';
+import { buildChatThreadKey, getIsSavedDialog, getNewsFeedMessageKeys } from '../../helpers';
 import {
   addActionHandler, getActions, getGlobal, setGlobal,
 } from '../../index';
@@ -40,6 +40,7 @@ import {
   selectChatMessages,
   selectCurrentMessageList,
   selectListedIds,
+  selectNewsFeedMessage,
   selectTabState,
   selectTopics,
   selectViewportIds,
@@ -520,6 +521,25 @@ function preserveThreads<T extends GlobalState>(global: T) {
           },
         },
       };
+    });
+  });
+
+  return preserveNewsFeedMessages(global, preservedByChatId);
+}
+
+function preserveNewsFeedMessages<T extends GlobalState>(
+  global: T, preservedByChatId: GlobalState['messages']['byChatId'],
+) {
+  // `byId` objects of preserved threads are fresh spreads, so they take news posts in place
+  Object.values(global.byTabId).forEach(({ newsFeed }) => {
+    getNewsFeedMessageKeys(newsFeed).forEach((key) => {
+      const message = selectNewsFeedMessage(global, key);
+      if (!message) return;
+
+      preservedByChatId[message.chatId] ??= {
+        byId: {}, ephemeralById: {}, anchoredById: {}, summaryById: {}, threadsById: {},
+      };
+      preservedByChatId[message.chatId].byId[message.id] = message;
     });
   });
 

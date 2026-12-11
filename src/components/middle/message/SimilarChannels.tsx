@@ -211,12 +211,17 @@ const SimilarChannels = ({
 };
 
 function SimilarChannel({ channel }: { channel: ApiChat }) {
-  const { openChat } = getActions();
+  const { openChat, reportFeedChannelRecommendationOpen } = getActions();
   const color = useAverageColor(channel, DEFAULT_BADGE_COLOR);
   const lang = useLang();
 
+  const handleClick = () => {
+    reportFeedChannelRecommendationOpen({ chatId: channel.id });
+    openChat({ id: channel.id });
+  };
+
   return (
-    <div className={styles.item} onClick={() => openChat({ id: channel.id })}>
+    <div className={styles.item} onClick={handleClick}>
       <Avatar className={styles.avatar} key={channel.id} size="large" peer={channel} />
       <div style={`background: ${color}`} className={styles.badge}>
         <Icon name="user-filled" className={styles.icon} />

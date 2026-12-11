@@ -1,7 +1,7 @@
 import {
   memo, useEffect, useMemo, useRef, useState,
 } from '../../lib/teact/teact';
-import { getActions } from '../../global';
+import { getActions, getGlobal } from '../../global';
 
 import type { ApiDocument, ApiMessage, MediaContent } from '../../api/types';
 import type { ObserveFn } from '../../hooks/useIntersectionObserver';
@@ -26,6 +26,7 @@ import useMediaWithLoadProgress from '../../hooks/useMediaWithLoadProgress';
 import Checkbox from '../ui/Checkbox';
 import ConfirmDialog from '../ui/ConfirmDialog';
 import File from './File';
+import SensitiveContentConfirmModal from './SensitiveContentConfirmModal';
 
 type OwnProps = {
   document: ApiDocument;
@@ -42,6 +43,7 @@ type OwnProps = {
   isDownloading?: boolean;
   noDownload?: boolean;
   shouldWarnAboutFiles?: boolean;
+  isMediaNsfw?: boolean;
   id?: string;
   mediaIndex?: number;
   onCancelUpload?: NoneToVoidFunction;
@@ -71,6 +73,7 @@ const Document = ({
   isSelected,
   isSelectable,
   shouldWarnAboutFiles,
+  isMediaNsfw,
   isDownloading,
   noDownload,
   message,
@@ -81,7 +84,9 @@ const Document = ({
   onDateClick,
   contextActions,
 }: OwnProps) => {
-  const { cancelMediaDownload, downloadMedia, setSharedSettingOption } = getActions();
+  const {
+    cancelMediaDownload, downloadMedia, setSharedSettingOption, updateContentSettings, openAgeVerificationModal,
+  } = getActions();
 
   const ref = useRef<HTMLDivElement>();
 
@@ -89,6 +94,11 @@ const Document = ({
   const [isFileIpDialogOpen, openFileIpDialog, closeFileIpDialog] = useFlag();
   const [shouldRenderFileIpDialog, markRenderFileIpDialog, unmarkRenderFileIpDialog] = useFlag();
   const [shouldNotWarnAboutFiles, setShouldNotWarnAboutFiles] = useState(false);
+  const [isNsfwRevealed, revealNsfw] = useFlag();
+  const [isNsfwModalOpen, openNsfwModal, closeNsfwModal] = useFlag();
+  const [shouldRenderNsfwModal, markRenderNsfwModal, unmarkRenderNsfwModal] = useFlag();
+  const [shouldAlwaysShowNsfw, setShouldAlwaysShowNsfw] = useState(false);
+  const isNsfwHidden = isMediaNsfw && !isNsfwRevealed;
 
   const { fileName, size, mimeType } = document;
   const extension = getDocumentExtension(document) || '';
@@ -171,6 +181,17 @@ const Document = ({
       return;
     }
 
+    // As with a sensitive photo, the first click only asks to reveal it
+    if (isNsfwHidden) {
+      if (getGlobal().appConfig.needAgeVideoVerification) {
+        openAgeVerificationModal();
+        return;
+      }
+      markRenderNsfwModal();
+      openNsfwModal();
+      return;
+    }
+
     if (withMediaViewer) {
       if (message) {
         onMediaClick?.(message.id, message.chatId, mediaIndex);
@@ -187,6 +208,15 @@ const Document = ({
     }
 
     handleDownload();
+  });
+
+  const handleNsfwConfirm = useLastCallback(() => {
+    closeNsfwModal();
+    revealNsfw();
+
+    if (shouldAlwaysShowNsfw) {
+      updateContentSettings({ isSensitiveEnabled: true });
+    }
   });
 
   const handleFileIpConfirm = useLastCallback(() => {
@@ -208,6 +238,7 @@ const Document = ({
       size={size}
       timestamp={datetime}
       previewMedia={previewMedia}
+      isPreviewSpoiler={isNsfwHidden}
       observeIntersection={observeIntersection}
       previewSize={fileSize}
       isTransferring={isTransferring}
@@ -222,6 +253,16 @@ const Document = ({
       onClick={!noDownload || withMediaViewer || (isUploading && onCancelUpload) ? handleClick : undefined}
       onDateClick={onDateClick ? handleDateClick : undefined}
     >
+      {shouldRenderNsfwModal && (
+        <SensitiveContentConfirmModal
+          isOpen={isNsfwModalOpen}
+          shouldAlwaysShow={shouldAlwaysShowNsfw}
+          onClose={closeNsfwModal}
+          onCloseAnimationEnd={unmarkRenderNsfwModal}
+          onAlwaysShowChanged={setShouldAlwaysShowNsfw}
+          confirmHandler={handleNsfwConfirm}
+        />
+      )}
       {shouldRenderFileIpDialog && (
         <ConfirmDialog
           isOpen={isFileIpDialogOpen}

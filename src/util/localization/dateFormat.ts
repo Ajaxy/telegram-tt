@@ -211,6 +211,35 @@ export function formatCompactTimestamp(lang: LangFn, date: Date, options: Format
   });
 }
 
+export function formatShortRelativeDate(lang: LangFn, date: Date, options: AnchorDateOptions = {}) {
+  const anchorDate = options.anchorDate || getAnchorDate();
+  const seconds = getPastSeconds(date, anchorDate);
+  if (seconds < MINUTE) {
+    return lang('ShortNow');
+  }
+  if (seconds < HOUR) {
+    const count = Math.floor(seconds / MINUTE);
+    return lang('ShortMinutesAgo', { count }, { pluralValue: count });
+  }
+
+  const calendarDayDiff = getCalendarDayDiff(date, anchorDate);
+  if (calendarDayDiff === 0 && seconds < RECENT_HOURS * HOUR) {
+    const count = Math.floor(seconds / HOUR);
+    return lang('ShortHoursAgo', { count }, { pluralValue: count });
+  }
+  if (calendarDayDiff === 0 || calendarDayDiff === -1) {
+    return getRelativeTimeFormatter(lang.code, 'auto').format(calendarDayDiff, 'day');
+  }
+  if (seconds < YEAR) {
+    return formatDateTime(lang, date, { date: 'short', includeYear: false });
+  }
+
+  return lang('FormatDateAtTime', {
+    date: formatDateTime(lang, date, { date: 'numeric' }),
+    time: formatDateTime(lang, date, { time: 'short' }),
+  });
+}
+
 export function formatCalendarDate(lang: LangFn, date: Date, options: FormatCalendarDateOptions = {}) {
   const anchorDate = options.anchorDate || getAnchorDate();
   const { variant = 'calendar', isShort, withTime } = options;

@@ -43,6 +43,7 @@ type OwnProps = {
   noAvatars?: boolean;
   canAutoLoadMedia?: boolean;
   isProtected?: boolean;
+  isMediaNsfw?: boolean;
   noPlaylist?: boolean;
   isScheduled?: boolean;
   canCheckListItems?: boolean;
@@ -64,6 +65,7 @@ const MessageRichText = ({
   noAvatars,
   canAutoLoadMedia,
   isProtected,
+  isMediaNsfw,
   noPlaylist,
   isScheduled,
   canCheckListItems,
@@ -165,6 +167,7 @@ const MessageRichText = ({
       noAvatars={noAvatars}
       canAutoLoadMedia={canAutoLoadMedia}
       isProtected={isProtected}
+      isMediaNsfw={isMediaNsfw}
       noPlaylist={noPlaylist}
       isAtBubbleTop={isAtBubbleTop}
       // Scheduled, ephemeral and draft messages have no media list, a translation can't be mapped to original blocks

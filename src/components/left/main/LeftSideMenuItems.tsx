@@ -23,7 +23,7 @@ import {
   INITIAL_PERFORMANCE_STATE_MIN,
 } from '../../../global/initialState';
 import {
-  selectOldWalletBotId, selectTabState, selectTheme, selectUser,
+  selectIsNewsFeedAvailable, selectOldWalletBotId, selectTabState, selectTheme, selectUser,
 } from '../../../global/selectors';
 import { selectPremiumLimit } from '../../../global/selectors/limits';
 import { selectSharedSettings } from '../../../global/selectors/sharedState';
@@ -49,6 +49,7 @@ import AccountMenuItems from './AccountMenuItems';
 type OwnProps = {
   onSelectSettings: NoneToVoidFunction;
   onSelectContacts: NoneToVoidFunction;
+  onSelectNews: NoneToVoidFunction;
   onSelectArchived: NoneToVoidFunction;
   onBotMenuOpened: NoneToVoidFunction;
   onBotMenuClosed: NoneToVoidFunction;
@@ -65,6 +66,7 @@ type StateProps = {
   accountsTotalLimit: number;
   hasPasscode?: boolean;
   isWalletAvailable?: boolean;
+  isNewsFeedAvailable?: boolean;
   oldWalletBotId?: string;
 } & Pick<GlobalState, 'currentUserId' | 'archiveSettings'>;
 
@@ -79,9 +81,11 @@ const LeftSideMenuItems = ({
   accountsTotalLimit,
   hasPasscode,
   isWalletAvailable,
+  isNewsFeedAvailable,
   oldWalletBotId,
   onSelectArchived,
   onSelectContacts,
+  onSelectNews,
   onSelectSettings,
   onBotMenuOpened,
   onBotMenuClosed,
@@ -218,13 +222,21 @@ const LeftSideMenuItems = ({
       >
         {lang('MenuContacts')}
       </MenuItem>
+      {isNewsFeedAvailable && (
+        <MenuItem
+          icon="news"
+          onClick={onSelectNews}
+        >
+          {lang('NewsTitle')}
+          <span className="menu-item-badge">{lang('New')}</span>
+        </MenuItem>
+      )}
       {isWalletAvailable && (
         <MenuItem
           icon="gram-outline"
           onClick={handleOpenWallet}
         >
           {lang('WalletMenuItem')}
-          <span className="menu-item-badge">{lang('New')}</span>
         </MenuItem>
       )}
       {bots.map((bot) => (
@@ -344,6 +356,7 @@ export default memo(withGlobal<OwnProps>(
       accountsTotalLimit: selectPremiumLimit(global, 'moreAccounts'),
       hasPasscode: global.passcode.hasPasscode,
       isWalletAvailable: Boolean(global.appConfig.isWalletAvailable),
+      isNewsFeedAvailable: selectIsNewsFeedAvailable(global),
       oldWalletBotId: selectOldWalletBotId(global),
     };
   },

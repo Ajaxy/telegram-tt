@@ -38,6 +38,7 @@ export type RichTextProps = {
   messageId?: number;
   threadId?: ThreadId;
   isProtected?: boolean;
+  isMediaNsfw?: boolean;
   observeIntersectionForLoading?: ObserveFn;
   observeIntersectionForPlaying?: ObserveFn;
 };
@@ -53,6 +54,7 @@ const RichText = ({
   messageId,
   threadId,
   isProtected,
+  isMediaNsfw,
   observeIntersectionForLoading,
   observeIntersectionForPlaying,
 }: RichTextProps): TeactNode => {
@@ -90,6 +92,7 @@ const RichText = ({
           messageId={messageId}
           threadId={threadId}
           isProtected={isProtected}
+          isMediaNsfw={isMediaNsfw}
           observeIntersectionForLoading={observeIntersectionForLoading}
           observeIntersectionForPlaying={observeIntersectionForPlaying}
         />
@@ -267,6 +270,7 @@ const RichText = ({
           document={text.document}
           width={text.width}
           height={text.height}
+          isHidden={isMediaNsfw}
         />
       );
     default:
@@ -286,6 +290,7 @@ const RichText = ({
         messageId={messageId}
         threadId={threadId}
         isProtected={isProtected}
+        isMediaNsfw={isMediaNsfw}
         observeIntersectionForLoading={observeIntersectionForLoading}
         observeIntersectionForPlaying={observeIntersectionForPlaying}
       />

@@ -11,6 +11,8 @@ type ActiveScrollContext = {
   lastDeltas: number[];
   lastAverageDelta: number;
   isStartedAtTop: boolean;
+  isMouseWheel: boolean;
+  isIdleAtTop: boolean;
   resetStartTopAt?: number;
   timeout: number | undefined;
 };
@@ -22,11 +24,17 @@ const OVERSCROLL_CONTAINER_CLASS = 'no-overscroll';
 const NO_TOUCH_CONTAINER_CLASS = 'no-touch';
 const TRANSITION_DURATION = 350;
 const DRAG_TRIGGER_DISTANCE = 75;
+const MOUSE_WHEEL_MIN_DELTA = 40;
+const PULL_RESISTANCE = 0.5;
+const PULL_RELEASE_DELAY = 600;
+const TOUCH_SLOP = 8;
 
 const initialActiveScrollContext: ActiveScrollContext = {
   lastDeltas: new Array(LAST_DELTA_COUNT).fill(0),
   lastAverageDelta: 0,
   isStartedAtTop: false,
+  isMouseWheel: false,
+  isIdleAtTop: false,
   resetStartTopAt: undefined,
   timeout: undefined,
 };
@@ -35,11 +43,18 @@ export default function useTopOverscroll({
   containerRef,
   isOverscrolled,
   isDisabled,
+  pullDistance,
+  mouseWheelNotches = 1,
+  onPull,
   onOverscroll,
   onReset,
 }: {
   containerRef: ElementRef<HTMLDivElement>;
   isOverscrolled?: boolean;
+  // Overscroll triggers once a pull covers this distance, reporting the progress to `onPull` until then
+  pullDistance?: number;
+  mouseWheelNotches?: number;
+  onPull?: (distance: number, isAnimated?: boolean) => void;
   onOverscroll?: AnyToVoidFunction;
   onReset?: AnyToVoidFunction;
   isDisabled?: boolean;
@@ -49,6 +64,9 @@ export default function useTopOverscroll({
   const activeScrollRef = useRef<ActiveScrollContext>({ ...initialActiveScrollContext });
   const transitionTimeoutRef = useRef<number | undefined>();
   const touchStartYRef = useRef<number | undefined>();
+  const touchStartXRef = useRef<number | undefined>();
+  const isTouchVerticalRef = useRef<boolean | undefined>();
+  const pullRef = useRef<{ distance: number; releaseTimeout?: number; lockedUntil?: number }>({ distance: 0 });
 
   const triggerOverscroll = useLastCallback(() => {
     clearTimeout(transitionTimeoutRef.current);
@@ -62,6 +80,28 @@ export default function useTopOverscroll({
       setState('normal');
     }, TRANSITION_DURATION);
     onReset?.();
+  });
+
+  const setPull = useLastCallback((distance: number, isAnimated?: boolean) => {
+    const pull = pullRef.current;
+    clearTimeout(pull.releaseTimeout);
+    // A pull fires once and stays in the normal state, as the caller tracks what it started
+    if (distance >= pullDistance!) {
+      pull.distance = 0;
+      onOverscroll?.();
+      return true;
+    }
+
+    distance = Math.max(0, distance);
+    if (distance === pull.distance) return false;
+
+    pull.distance = distance;
+    onPull?.(distance, isAnimated);
+    return false;
+  });
+
+  const releasePull = useLastCallback(() => {
+    setPull(0, true);
   });
 
   const scheduleResetActiveScroll = useLastCallback((timeout: number) => {
@@ -84,6 +124,13 @@ export default function useTopOverscroll({
     const activeScroll = activeScrollRef.current;
     const lastAverageDelta = activeScroll.lastAverageDelta;
 
+    // Touchpads ramp up from small deltas, while a wheel notch starts a burst with a large or line-based delta
+    if (activeScroll.lastDeltas.at(-1) === 0) {
+      activeScroll.isMouseWheel = e.deltaMode !== WheelEvent.DOM_DELTA_PIXEL
+        || Math.abs(deltaY) >= MOUSE_WHEEL_MIN_DELTA;
+      activeScroll.isIdleAtTop = scrollTop === 0;
+    }
+
     const isStarting = activeScroll.lastDeltas.at(-1) === 0
       || (activeScroll.resetStartTopAt && Date.now() >= activeScroll.resetStartTopAt);
     if (scrollTop === 0 && isStarting) {
@@ -103,6 +150,36 @@ export default function useTopOverscroll({
     const isNewInput = Math.abs(currentAverageDelta) - Math.abs(lastAverageDelta) > NEW_INPUT_DELTA_THRESHOLD;
 
     scheduleResetActiveScroll(ACTIVE_SCROLL_RESET_TIMEOUT);
+
+    if (pullDistance && state === 'normal') {
+      // Zoom and sideways scrolling don't pull
+      if (e.ctrlKey || e.metaKey || Math.abs(e.deltaX) > Math.abs(deltaY)) return;
+      // The rest of a gesture that refreshed doesn't pull, timed by events as a busy main thread delays them
+      if (e.timeStamp < (pullRef.current.lockedUntil ?? 0)) {
+        pullRef.current.lockedUntil = e.timeStamp + PULL_RELEASE_DELAY;
+        return;
+      }
+
+      const { distance } = pullRef.current;
+      // Momentum that reaches the top doesn't pull, unless new input joins it
+      const canStartPull = deltaY < 0 && scrollTop === 0
+        && (activeScroll.isIdleAtTop || (activeScroll.isStartedAtTop && isNewInput));
+      if (!distance && !canStartPull) return;
+
+      // Scrolling down collapses the pull, so the listener can stay passive
+      if (deltaY >= 0) {
+        releasePull();
+        return;
+      }
+
+      const { isMouseWheel } = activeScroll;
+      const step = isMouseWheel ? pullDistance / mouseWheelNotches : -deltaY * PULL_RESISTANCE;
+      if (setPull(distance + step, isMouseWheel)) pullRef.current.lockedUntil = e.timeStamp + PULL_RELEASE_DELAY;
+      if (pullRef.current.distance) {
+        pullRef.current.releaseTimeout = window.setTimeout(releasePull, PULL_RELEASE_DELAY);
+      }
+      return;
+    }
 
     // If we're at the top and scrolling up
     if (scrollTop === 0 && deltaY < 0 && state !== 'overscroll') {
@@ -142,6 +219,8 @@ export default function useTopOverscroll({
     // Register touch start position when at top or in overscroll state
     if (scrollTop === 0 || state === 'overscroll') {
       touchStartYRef.current = e.touches[0].clientY;
+      touchStartXRef.current = e.touches[0].clientX;
+      isTouchVerticalRef.current = undefined;
     }
   });
 
@@ -156,6 +235,23 @@ export default function useTopOverscroll({
     const deltaY = currentY - startY;
 
     if (state === 'animating') {
+      return;
+    }
+
+    if (pullDistance && state === 'normal') {
+      // The axis is settled once past the slop, and a sideways swipe belongs to the tabs, not to the pull
+      const deltaX = e.touches[0].clientX - touchStartXRef.current!;
+      if (isTouchVerticalRef.current === undefined) {
+        if (Math.max(Math.abs(deltaX), Math.abs(deltaY)) <= TOUCH_SLOP) return;
+        isTouchVerticalRef.current = Math.abs(deltaY) > Math.abs(deltaX);
+      }
+      if (!isTouchVerticalRef.current) {
+        touchStartYRef.current = undefined;
+        releasePull();
+        return;
+      }
+
+      if (setPull(scrollTop === 0 ? deltaY * PULL_RESISTANCE : 0)) touchStartYRef.current = undefined;
       return;
     }
 
@@ -176,6 +272,7 @@ export default function useTopOverscroll({
 
   const handleTouchEnd = useLastCallback(() => {
     touchStartYRef.current = undefined;
+    if (pullDistance) releasePull();
   });
 
   useEffect(() => {
@@ -217,6 +314,7 @@ export default function useTopOverscroll({
 
   useEffect(() => {
     const container = containerRef.current;
+    const pull = pullRef.current;
     if (isDisabled || !container) {
       return undefined;
     }
@@ -236,6 +334,7 @@ export default function useTopOverscroll({
 
       const activeScroll = activeScrollRef.current;
       if (activeScroll?.timeout) clearTimeout(activeScroll.timeout);
+      clearTimeout(pull.releaseTimeout);
     };
   }, [containerRef, handleWheel, handleTouchStart, handleTouchMove, handleTouchEnd, getState, isDisabled]);
 }

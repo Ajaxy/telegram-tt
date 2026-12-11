@@ -394,7 +394,7 @@ const MessageContextMenu = ({
 
   const getRootElement = useLastCallback(() => document.body);
 
-  const getMenuElement = useLastCallback(() => document.querySelector('.MessageContextMenu .bubble'));
+  const getMenuElement = useLastCallback(() => menuRef.current);
 
   const getLayout = useLastCallback(() => {
     return {

@@ -62,6 +62,7 @@ export { default as Settings } from '../components/left/settings/Settings';
 export { default as ContactList } from '../components/left/main/ContactList';
 export { default as NewChat } from '../components/left/newChat/NewChat';
 export { default as ArchivedChats } from '../components/left/ArchivedChats';
+export { default as NewsFeed } from '../components/left/news/NewsFeed';
 export { default as ChatFolderModal } from '../components/left/ChatFolderModal';
 export { default as MuteChatModal } from '../components/left/MuteChatModal';
 

@@ -1,0 +1,49 @@
+.root:global(.MessageContextMenu) :global(.MessageContextMenu_items) {
+  padding-top: 0;
+}
+
+.rate {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.5rem 0.5rem 0;
+}
+
+.rateButton {
+  cursor: var(--custom-cursor, pointer);
+
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 0.25rem;
+  align-items: center;
+
+  min-width: 6rem;
+  padding: 0.5rem;
+  border: none;
+  border-radius: 0.75rem;
+
+  font-size: 0.875rem;
+  color: var(--color-text);
+  white-space: nowrap;
+
+  background: none;
+
+  @media (hover: hover) {
+    &:hover,
+    &:focus-visible {
+      background: var(--color-interactive-element-hover);
+    }
+
+    &:active {
+      background: var(--color-interactive-element-active);
+    }
+  }
+}
+
+.rateIcon {
+  font-size: 1.5rem;
+}
+
+.separator {
+  margin-inline: 1rem;
+}

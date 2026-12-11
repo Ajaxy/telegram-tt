@@ -14,3 +14,4 @@ export * from './richMessage';
 export * from './tabs';
 export * from './wallet';
 export * from './buttons';
+export * from './feed';

@@ -58,6 +58,10 @@ const LeftSideMenuDropdown = ({
     openLeftColumnContent({ contentKey: LeftColumnContent.Contacts });
   });
 
+  const handleSelectNews = useLastCallback(() => {
+    openLeftColumnContent({ contentKey: LeftColumnContent.News });
+  });
+
   const handleSelectArchived = useLastCallback(() => {
     openLeftColumnContent({ contentKey: LeftColumnContent.Archived });
     closeForumPanel();
@@ -142,6 +146,7 @@ const LeftSideMenuDropdown = ({
       <LeftSideMenuItems
         onSelectArchived={handleSelectArchived}
         onSelectContacts={handleSelectContacts}
+        onSelectNews={handleSelectNews}
         onSelectSettings={handleSelectSettings}
         onBotMenuOpened={markBotMenuOpen}
         onBotMenuClosed={unmarkBotMenuOpen}

@@ -33,6 +33,7 @@ import {
 } from '../../global/helpers';
 import {
   selectActionMessageBg,
+  selectAreAdsEnabled,
   selectBot,
   selectCanAnimateInterface,
   selectCanTranslateChat,
@@ -50,7 +51,6 @@ import {
   selectIsChatProtected,
   selectIsChatWithSelf,
   selectIsCurrentUserFrozen,
-  selectIsCurrentUserPremium,
   selectIsInSelectMode,
   selectIsViewportNewest,
   selectMonoforumChannel,
@@ -1589,8 +1589,7 @@ export default memo(withGlobal<OwnProps>(
     const chatFullInfo = !isUserId(chatId) ? selectChatFullInfo(global, chatId) : undefined;
     const isEmptyThread = selectThreadInfo(global, chatId, threadId)?.messagesCount === 0;
 
-    const isCurrentUserPremium = selectIsCurrentUserPremium(global);
-    const areAdsEnabled = !isCurrentUserPremium || selectUserFullInfo(global, currentUserId)?.areAdsEnabled;
+    const areAdsEnabled = selectAreAdsEnabled(global);
     const isAccountFrozen = selectIsCurrentUserFrozen(global);
 
     const hasCustomGreeting = Boolean(userFullInfo?.businessIntro);

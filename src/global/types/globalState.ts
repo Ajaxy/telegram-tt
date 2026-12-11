@@ -18,6 +18,7 @@ import type {
   ApiEmojiGroup,
   ApiEmojiStatusType,
   ApiGroupCall,
+  ApiInterestCategory,
   ApiMessage,
   ApiMessagePoll,
   ApiNotifyPeerType,
@@ -598,6 +599,14 @@ export type GlobalState = {
     savedWallets?: ApiWalletSavedWallet[];
     // Present while the former wallet bot still holds money
     existingWaltBalanceUrl?: string;
+  };
+
+  newsFeed?: {
+    interestCategories?: ApiInterestCategory[];
+    selectedInterestIds?: number[];
+    isSavedInSession?: boolean;
+    hasCategoriesError?: boolean;
+    isSavingInterests?: boolean;
   };
 
   // Against USD

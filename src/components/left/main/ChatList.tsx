@@ -30,6 +30,7 @@ import { useIntersectionObserver } from '../../../hooks/useIntersectionObserver'
 import useKeyboardShortcuts from '../../../hooks/useKeyboardShortcuts';
 import useLastCallback from '../../../hooks/useLastCallback';
 import usePreviousDeprecated from '../../../hooks/usePreviousDeprecated';
+import useChatListViewReports from './hooks/useChatListViewReports';
 import useOrderDiff from './hooks/useOrderDiff';
 
 import InfiniteScroll from '../../ui/InfiniteScroll';
@@ -112,6 +113,14 @@ const ChatList = ({
   const chatsHeight = (orderedIds?.length || 0) * CHAT_HEIGHT_PX;
   const archiveHeight = shouldDisplayArchive
     ? archiveSettings?.isMinimized ? ARCHIVE_MINIMIZED_HEIGHT : CHAT_HEIGHT_PX : 0;
+
+  useChatListViewReports({
+    containerRef,
+    orderedIds,
+    rowsOffset: panesHeight + archiveHeight,
+    // Row positions are computed from absolute offsets
+    isDisabled: !isActive || isSaved || noAbsolutePositioning,
+  });
 
   const {
     orderDiffById, shiftDiff, getAnimationType, onReorderAnimationEnd: onReorderAnimationEnd,

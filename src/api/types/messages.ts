@@ -6,6 +6,7 @@ import type {
   ApiWebDocument,
 } from './bots';
 import type { ApiChatAdminRights } from './chats';
+import type { ApiFeedAttribution, ApiFeedSurface } from './feed';
 import type { ApiInstantViewPage, ApiRichText } from './instantView';
 import type { ApiMessageAction } from './messageActions';
 import type { ApiAttachment, ApiPeerNotifySettings, ApiRestrictionReason } from './misc';
@@ -32,6 +33,9 @@ export type ApiMessageReadMetric = {
   activeTimeInViewMs: number;
   heightToViewportRatioPermille: number;
   seenRangeRatioPermille: number;
+  surface?: ApiFeedSurface;
+  attribution?: ApiFeedAttribution;
+  eventTime?: number;
 };
 
 export interface ApiPhotoSize extends ApiDimensions {

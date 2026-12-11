@@ -65,6 +65,7 @@ import {
   deleteTopic,
   moveMessageWidgetStorage,
   removeChatFromChatLists,
+  removeNewsFeedPosts,
   replaceWebPage,
   updateChatLastMessageId,
   updateChatMediaLoadingState,
@@ -1712,6 +1713,10 @@ export function deleteMessages<T extends GlobalState>(
     const threadIdsToUpdate = new Set<ThreadId>();
     threadIdsToUpdate.add(MAIN_THREAD_ID);
 
+    const idsSet = new Set(ids);
+    global = removeNewsFeedPosts(
+      global, ['forYou', 'added', 'search'], (postChatId, id) => postChatId === chatId && idsSet.has(id),
+    );
     global = deleteChatMessagesWithAnimation(global, chatId, ids);
 
     ids.forEach((id) => {
@@ -1735,8 +1740,6 @@ export function deleteMessages<T extends GlobalState>(
     });
 
     actions.requestChatUpdate({ chatId });
-
-    const idsSet = new Set(ids);
 
     Object.values(global.byTabId).forEach(({ id: tabId }) => {
       const { activeItem, source } = selectTabState(global, tabId).audioPlayer;

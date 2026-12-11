@@ -28,6 +28,7 @@ type OwnProps = {
   items: CollageItem[];
   canAutoLoadMedia?: boolean;
   isProtected?: boolean;
+  isMediaNsfw?: boolean;
   noSpoilerReveal?: boolean;
   theme: ThemeKey;
   observeIntersectionForLoading?: ObserveFn;
@@ -44,6 +45,7 @@ const Collage = ({
   items,
   canAutoLoadMedia,
   isProtected,
+  isMediaNsfw,
   noSpoilerReveal,
   theme,
   observeIntersectionForLoading,
@@ -90,6 +92,7 @@ const Collage = ({
                   photo={getPageMediaBlockMedia(item)}
                   canAutoLoad={canAutoLoadMedia}
                   isProtected={isProtected}
+                  isMediaNsfw={isMediaNsfw}
                   noSpoilerReveal={noSpoilerReveal}
                   theme={theme}
                   observeIntersection={observeIntersectionForLoading}
@@ -107,6 +110,7 @@ const Collage = ({
                   canAutoLoad={canAutoLoadMedia}
                   canAutoPlay={item.isAutoplay && canAutoLoadMedia}
                   isProtected={isProtected}
+                  isMediaNsfw={isMediaNsfw}
                   noSpoilerReveal={noSpoilerReveal}
                   observeIntersectionForLoading={observeIntersectionForLoading}
                   observeIntersectionForPlaying={observeIntersectionForPlaying}

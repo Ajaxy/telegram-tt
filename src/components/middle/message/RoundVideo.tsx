@@ -100,7 +100,7 @@ const RoundVideo = ({
 }: OwnProps) => {
   const {
     cancelMediaDownload, openOneTimeMediaModal, transcribeAudio,
-    openAudioPlayer, setRoundVideoMode,
+    openAudioPlayer, setRoundVideoMode, reportFeedMessageEvent,
   } = getActions();
 
   const lang = useLang();
@@ -304,6 +304,16 @@ const RoundVideo = ({
       if (!isActivated) {
         // A circle started from the chat plays in place, even if the previous one was enlarged
         if (selectTabState(getGlobal()).audioPlayer.roundVideoMode) setRoundVideoMode({ mode: undefined });
+        if (!isScheduled) {
+          reportFeedMessageEvent({
+            chatId: message.chatId,
+            threadId,
+            messageId: message.id,
+            action: 'open_media',
+            kind: 'round',
+            isPlayback: true,
+          });
+        }
         openAudioPlayer({
           item: {
             type: 'message', chatId: message.chatId, messageId: message.id,

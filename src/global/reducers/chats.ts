@@ -403,7 +403,9 @@ export function updateChatListSecondaryInfo<T extends GlobalState>(
 }
 
 export function leaveChat<T extends GlobalState>(global: T, leftChatId: string): T {
-  global = deleteMessageWidgetStorage(global, leftChatId);
+  if (!global.chats.byId[leftChatId]?.isInNews) {
+    global = deleteMessageWidgetStorage(global, leftChatId);
+  }
   global = removeChatFromChatLists(global, leftChatId);
 
   global = updateChat(global, leftChatId, { isNotJoined: true });

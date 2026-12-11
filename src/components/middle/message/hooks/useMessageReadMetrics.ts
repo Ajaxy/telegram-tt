@@ -1,7 +1,8 @@
 import { type ElementRef, useEffect, useRef } from '../../../../lib/teact/teact';
 import { getActions } from '../../../../global';
 
-import type { ApiMessageReadMetric } from '../../../../api/types';
+import type { ApiFeedAttribution, ApiFeedSurface, ApiMessageReadMetric } from '../../../../api/types';
+import type { ThreadId } from '../../../../types';
 
 import { requestMeasure } from '../../../../lib/fasterdom/fasterdom';
 import { clamp } from '../../../../util/math';
@@ -60,23 +61,33 @@ export default function useMessageReadMetrics({
   messageRef,
   containerRef,
   chatId,
+  threadId,
   messageId,
   isEnabled,
   isMessageListActive,
+  feedSurface,
+  feedAttribution,
 }: {
   messageRef: ElementRef<HTMLDivElement>;
   containerRef?: ElementRef<HTMLDivElement>;
   chatId: string;
+  threadId?: ThreadId;
   messageId: number;
   isEnabled?: boolean;
   isMessageListActive?: boolean;
+  feedSurface?: ApiFeedSurface;
+  feedAttribution?: ApiFeedAttribution;
 }) {
   const { scheduleMessageReadMetricsReport } = getActions();
   const trackedMessageRef = useRef<TrackedMessage>();
   const trackerRef = useRef<MessageReadMetricsTracker>();
 
   const handleReport = useLastCallback((trackedMessage: TrackedMessage, metric: ApiMessageReadMetric) => {
-    scheduleMessageReadMetricsReport({ chatId: trackedMessage.chatId, metrics: [metric] });
+    scheduleMessageReadMetricsReport({
+      chatId: trackedMessage.chatId,
+      threadId,
+      metrics: [feedSurface ? { ...metric, surface: feedSurface, attribution: feedAttribution } : metric],
+    });
   });
 
   useEffect(() => {

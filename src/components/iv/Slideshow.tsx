@@ -32,6 +32,7 @@ type OwnProps = {
   items: SlideshowItem[];
   canAutoLoadMedia?: boolean;
   isProtected?: boolean;
+  isMediaNsfw?: boolean;
   noSpoilerReveal?: boolean;
   theme: ThemeKey;
   observeIntersectionForLoading?: ObserveFn;
@@ -49,6 +50,7 @@ const Slideshow = ({
   items,
   canAutoLoadMedia,
   isProtected,
+  isMediaNsfw,
   noSpoilerReveal,
   theme,
   observeIntersectionForLoading,
@@ -150,6 +152,7 @@ const Slideshow = ({
                 sourceId: index === clampedIndex ? sourceIds[index] : undefined,
                 canAutoLoadMedia,
                 isProtected,
+                isMediaNsfw,
                 noSpoilerReveal,
                 theme,
                 observeIntersectionForLoading: item.type === 'photo' && observeIntersectionForLoading
@@ -211,6 +214,7 @@ const Slideshow = ({
 type RenderItemContext = Pick<OwnProps,
   'canAutoLoadMedia'
   | 'isProtected'
+  | 'isMediaNsfw'
   | 'noSpoilerReveal'
   | 'theme'
   | 'observeIntersectionForLoading'
@@ -236,6 +240,7 @@ function renderSlideshowItem(item: SlideshowItem, context: SlideshowItemContext)
             photo={getPageMediaBlockMedia(item)}
             canAutoLoad={context.canAutoLoadMedia}
             isProtected={context.isProtected}
+            isMediaNsfw={context.isMediaNsfw}
             noSpoilerReveal={context.noSpoilerReveal}
             theme={context.theme}
             observeIntersection={context.observeIntersectionForLoading}
@@ -258,6 +263,7 @@ function renderSlideshowItem(item: SlideshowItem, context: SlideshowItemContext)
             canAutoLoad={context.canAutoLoadMedia}
             canAutoPlay={item.isAutoplay && context.canAutoLoadMedia}
             isProtected={context.isProtected}
+            isMediaNsfw={context.isMediaNsfw}
             noSpoilerReveal={context.noSpoilerReveal}
             observeIntersectionForLoading={context.observeIntersectionForLoading}
             observeIntersectionForPlaying={context.observeIntersectionForPlaying}

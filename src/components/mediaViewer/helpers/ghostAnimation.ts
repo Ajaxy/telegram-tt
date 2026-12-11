@@ -52,6 +52,11 @@ const CORNER_RADIUS_PROPERTIES = [
 const CORNER_ALIGNMENT_TOLERANCE = 1;
 const MEDIA_VIEWER_SLIDE_SELECTOR = '.MediaViewerSlide--active img, .MediaViewerSlide--active video';
 
+const POLL_MEDIA_SELECTOR = 'img.full-media, video.full-media, img.thumbnail:not(.blurred-bg), img, video';
+const INLINE_MEDIA_SELECTOR = `${MESSAGE_CONTENT_SELECTOR} :not(.embedded-thumb) > img.full-media,`
+  + `${MESSAGE_CONTENT_SELECTOR} :not(.embedded-thumb) > video.full-media,`
+  + `${MESSAGE_CONTENT_SELECTOR} :not(.embedded-thumb) > img.thumbnail:not(.blurred-bg)`;
+
 let editorGhost: EditorGhost | undefined;
 
 export function getMediaViewerMedia() {
@@ -68,8 +73,9 @@ export function animateOpening(
   message?: ApiMessage,
   mediaIndex?: number,
   sourceId?: string,
+  isNewsFeedPost?: boolean,
 ) {
-  const { mediaEl: fromImage } = getNodes(origin, message, mediaIndex, sourceId);
+  const { mediaEl: fromImage } = getNodes(origin, message, mediaIndex, sourceId, isNewsFeedPost);
   if (!fromImage) {
     return false;
   }
@@ -139,9 +145,9 @@ export function animateOpening(
 
 export function animateClosing(
   origin: MediaViewerOrigin, bestImageData: string, dimensions: ApiDimensions,
-  message?: ApiMessage, mediaIndex?: number, sourceId?: string,
+  message?: ApiMessage, mediaIndex?: number, sourceId?: string, isNewsFeedPost?: boolean,
 ) {
-  const { container, mediaEl: toImage } = getNodes(origin, message, mediaIndex, sourceId);
+  const { container, mediaEl: toImage } = getNodes(origin, message, mediaIndex, sourceId, isNewsFeedPost);
   if (!container || !toImage) {
     return;
   }
@@ -670,8 +676,16 @@ function getRenderedMediaRect(
     : rect;
 }
 
+// The image's own scroller counts, as a page block can be in News while no chat is open
 function isMessageImageFullyVisible(imageEl: HTMLElement) {
-  const messageListElement = document.querySelector<HTMLDivElement>('.Transition_slide-active > .MessageList')!;
+  const messageListElement = imageEl.closest<HTMLDivElement>('.MessageList');
+  if (!messageListElement) {
+    const scroller = imageEl.closest('.custom-scroll');
+    if (!scroller) return false;
+    const list = scroller.getBoundingClientRect();
+    const { top, bottom } = imageEl.getBoundingClientRect();
+    return top > list.top && bottom < list.bottom;
+  }
 
   const { top } = getOffsetToContainer(imageEl, messageListElement);
   const computedStyle = getComputedStyle(messageListElement);
@@ -693,9 +707,15 @@ function getTopOffset(hasFooter: boolean) {
   return topOffsetRem * REM;
 }
 
-function getNodes(origin: MediaViewerOrigin, message?: ApiMessage, index?: number, sourceId?: string) {
+function getNodes(
+  origin: MediaViewerOrigin, message?: ApiMessage, index?: number, sourceId?: string, isNewsFeedPost?: boolean,
+) {
   let containerSelector;
   let mediaSelector;
+
+  if (isNewsFeedPost && message) {
+    return getNewsFeedNodes(origin, message, index);
+  }
 
   if ((origin === MediaViewerOrigin.Inline || origin === MediaViewerOrigin.Album)
     && message && isRichMediaMessage(message)) {
@@ -724,8 +744,8 @@ function getNodes(origin: MediaViewerOrigin, message?: ApiMessage, index?: numbe
       break;
 
     case MediaViewerOrigin.PollPreview:
-      containerSelector = `#poll-media${getMessageHtmlId(message!.id, index)}`;
-      mediaSelector = 'img.full-media, video.full-media, img.thumbnail:not(.blurred-bg), img, video';
+      containerSelector = `#poll-media${getMessageHtmlId(message!.id, index)}:not([data-feed-chat-id] *)`;
+      mediaSelector = POLL_MEDIA_SELECTOR;
       break;
 
     case MediaViewerOrigin.SharedMedia:
@@ -775,9 +795,7 @@ function getNodes(origin: MediaViewerOrigin, message?: ApiMessage, index?: numbe
     case MediaViewerOrigin.Inline:
     default:
       containerSelector = `.Transition_slide-active > .MessageList #${getMessageHtmlId(message!.id, index)}`;
-      mediaSelector = `${MESSAGE_CONTENT_SELECTOR} :not(.embedded-thumb) > img.full-media,`
-        + `${MESSAGE_CONTENT_SELECTOR} :not(.embedded-thumb) > video.full-media,`
-        + `${MESSAGE_CONTENT_SELECTOR} :not(.embedded-thumb) > img.thumbnail:not(.blurred-bg)`;
+      mediaSelector = INLINE_MEDIA_SELECTOR;
   }
 
   const container = document.querySelector<HTMLElement>(containerSelector)!;
@@ -788,6 +806,31 @@ function getNodes(origin: MediaViewerOrigin, message?: ApiMessage, index?: numbe
     container,
     mediaEl: mediaEls?.[0],
   };
+}
+
+// A post can be on several News pages, so only the one on screen counts
+function getNewsFeedNodes(origin: MediaViewerOrigin, message: ApiMessage, index?: number) {
+  const isRich = isRichMediaMessage(message);
+  const htmlId = getMessageHtmlId(message.id, isRich ? undefined : index);
+  const isAlbum = origin === MediaViewerOrigin.Album && !isRich;
+  const isPollPreview = origin === MediaViewerOrigin.PollPreview;
+  const idPart = isPollPreview ? `poll-media${getMessageHtmlId(message.id, index)}`
+    : `${isAlbum ? 'album-media-' : ''}${htmlId}`;
+  const container = Array.from(document.querySelectorAll<HTMLElement>(
+    `[data-feed-chat-id="${message.chatId}"] #${idPart}`,
+  )).find((el) => !el.closest('[inert], .Transition_slide:not(.Transition_slide-active)'));
+  if (container && isRich) {
+    const block = getRichMessageMediaBlocks(message.content.richMessage!)[index || 0];
+    return getPageBlockNodes(block && isPageMediaBlock(block)
+      ? container.querySelector<HTMLElement>(`[id*="-page-media-"][id$="-${getPageMediaBlockId(block)}"]`) || undefined
+      : undefined);
+  }
+
+  const mediaEl = container?.querySelector<HTMLImageElement | HTMLVideoElement>(
+    isPollPreview ? POLL_MEDIA_SELECTOR : isAlbum ? '.full-media' : INLINE_MEDIA_SELECTOR,
+  ) || undefined;
+
+  return { container, mediaEl };
 }
 
 function getPageBlockNodes(container?: HTMLElement) {

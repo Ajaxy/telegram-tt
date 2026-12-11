@@ -28,6 +28,7 @@ import type {
 } from '../../../types';
 import type { MessageKey } from '../../../util/keys/messageKey';
 import type { RequiredGlobalActions } from '../../index';
+import type { FeedEventTarget } from '../../selectors';
 import type {
   ActionReturnType, GlobalState, ReportSection, TabArgs,
 } from '../../types';
@@ -102,6 +103,7 @@ import {
   batchMessageStoreUpdates,
   clearMessageSummary,
   deleteSponsoredMessage,
+  removeNewsFeedAd,
   removeOutlyingList,
   removeRequestedMessageTranslation,
   removeUnreadMentions,
@@ -155,6 +157,9 @@ import {
   selectCustomEmoji,
   selectEditingMessage,
   selectEphemeralMessage,
+  selectFeedPlace,
+  selectFeedPostTarget,
+  selectFeedVisitAttribution,
   selectFirstMessageId,
   selectFirstUnreadId,
   selectFocusedMessageId,
@@ -3177,9 +3182,10 @@ addActionHandler('reportSponsored', async (global, actions, payload): Promise<vo
     actions.closeReportAdModal({ tabId });
 
     global = getGlobal();
+    global = removeNewsFeedAd(global, randomId, tabId);
     if (peerId) {
       global = deleteSponsoredMessage(global, peerId);
-    } else {
+    } else if (selectTabState(global, tabId).globalSearch.sponsoredPeer?.randomId === randomId) {
       global = updateGlobalSearch(global, {
         sponsoredPeer: undefined,
       }, tabId);
@@ -3466,6 +3472,25 @@ addActionHandler('openUrl', async (global, actions, payload): Promise<void> => {
   const urlWithProtocol = ensureProtocol(url);
   const parsedUrl = new URL(urlWithProtocol);
 
+  if (linkContext?.type === 'message') {
+    const { chatId, threadId, messageId } = linkContext;
+    actions.reportFeedMessageEvent({
+      chatId,
+      threadId,
+      messageId,
+      action: tryInstant ? 'open_iv' : 'open_link',
+      kind: tryInstant ? undefined : isDeepLink(urlWithProtocol) && !ignoreDeepLinks ? 'in_app' : 'external',
+      tabId,
+    });
+  }
+
+  // A cached article opens as Instant View even under a `t.me` link
+  const localWebPage = tryInstant && previewId ? selectWebPage(global, previewId) : undefined;
+  if (localWebPage?.webpageType === 'full' && localWebPage.cachedPage) {
+    actions.openBrowserTab({ tab: { type: 'instantView', webPageId: localWebPage.id }, tabId });
+    return;
+  }
+
   if (!ignoreDeepLinks && isDeepLink(urlWithProtocol)) {
     // A transfer link hidden under other text is first shown to the user for confirmation, as in the native apps
     if (!shouldSkipModal && isWalletTransferLink(urlWithProtocol)) {
@@ -3481,12 +3506,6 @@ addActionHandler('openUrl', async (global, actions, payload): Promise<void> => {
   }
 
   if (tryInstant) {
-    const localWebPage = previewId ? selectWebPage(global, previewId) : undefined;
-    if (localWebPage?.webpageType === 'full' && localWebPage.cachedPage) {
-      actions.openBrowserTab({ tab: { type: 'instantView', webPageId: localWebPage.id }, tabId });
-      return;
-    }
-
     const webPage = await callApi('fetchWebPage', { url: urlWithProtocol });
     if (webPage) {
       actions.apiUpdate({
@@ -4178,7 +4197,7 @@ addActionHandler('loadMessageViews', async (global, actions, payload): Promise<v
 
 const SEND_READ_METRICS_TIMEOUT = 1000;
 let readMetricsReportTimeout: number | undefined;
-let readMetricsToReport: Record<string, ApiMessageReadMetric[]> = {};
+let readMetricsToReport: Record<string, FeedEventTarget & { metrics: ApiMessageReadMetric[] }> = {};
 
 function reportMessageReadMetrics() {
   if (readMetricsReportTimeout) {
@@ -4192,30 +4211,49 @@ function reportMessageReadMetrics() {
   const global = getGlobal();
   if (selectIsCurrentUserFrozen(global)) return;
 
-  Object.entries(currentReadMetricsToReport).forEach(([chatId, metrics]) => {
-    if (!metrics.length) return;
-
-    const chat = selectChat(global, chatId);
-    if (!chat) return;
-
-    void callApi('reportMessageReadMetrics', { chat, metrics });
+  Object.values(currentReadMetricsToReport).forEach(({ chat, via, metrics }) => {
+    void callApi('reportMessageReadMetrics', { chat, via, metrics });
   });
 }
 
 addActionHandler('scheduleMessageReadMetricsReport', (global, actions, payload): ActionReturnType => {
-  const { chatId, metrics } = payload;
+  const {
+    chatId, threadId = MAIN_THREAD_ID, metrics, tabId = getCurrentTabId(),
+  } = payload;
 
   if (!metrics.length) return undefined;
+
+  const eventTime = getServerTime();
+  const place = metrics.some((metric) => !metric.surface) ? selectFeedPlace(global, chatId, threadId) : undefined;
+
+  metrics.forEach((metric) => {
+    let target: FeedEventTarget | undefined;
+    let feedMetric = metric;
+    if (metric.surface) {
+      const chat = selectChat(global, chatId);
+      target = chat && { chat, messageId: metric.messageId };
+    } else if (place && place !== 'saved') {
+      target = selectFeedPostTarget(global, chatId, metric.messageId, place);
+      feedMetric = {
+        ...metric,
+        messageId: target?.messageId ?? metric.messageId,
+        surface: place,
+        attribution: place === 'channel'
+          ? selectFeedVisitAttribution(global, chatId, metric.messageId, tabId) : undefined,
+      };
+    }
+    if (!target) return;
+
+    // `inputPeerChannelFromMessage` names one message, so such reads go in separate requests
+    const via = target.chat.accessHash ? undefined : target.via;
+    const key = via ? `${target.chat.id}/${via.peer.id}_${via.messageId}` : target.chat.id;
+    readMetricsToReport[key] ??= { ...target, via, metrics: [] };
+    readMetricsToReport[key].metrics.push({ ...feedMetric, eventTime });
+  });
 
   if (!readMetricsReportTimeout) {
     readMetricsReportTimeout = window.setTimeout(reportMessageReadMetrics, SEND_READ_METRICS_TIMEOUT);
   }
-
-  if (!readMetricsToReport[chatId]) {
-    readMetricsToReport[chatId] = [];
-  }
-
-  readMetricsToReport[chatId].push(...metrics);
 
   return undefined;
 });

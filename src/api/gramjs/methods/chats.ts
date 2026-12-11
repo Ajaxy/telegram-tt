@@ -1006,11 +1006,12 @@ export async function createChannel({
 }
 
 export async function joinChannel({
-  channelId, accessHash, theme,
+  channelId, accessHash, theme, isForNews,
 }: {
-  channelId: string; accessHash: string; theme?: ApiThemeParameters;
+  channelId: string; accessHash: string; theme?: ApiThemeParameters; isForNews?: boolean;
 }): Promise<ApiChatInviteJoinWebView | { type: 'ok' } | undefined> {
   const result = await invokeRequest(new GramJs.channels.JoinChannel({
+    forNews: isForNews || undefined,
     channel: buildInputChannel(channelId, accessHash),
   }), {
     shouldThrow: true,
@@ -1025,6 +1026,15 @@ export async function joinChannel({
   }
 
   return { type: 'ok' };
+}
+
+export function editChannelNews({ chat, isInNews }: { chat: ApiChat; isInNews: boolean }) {
+  return invokeRequest(new GramJs.channels.EditChannelNews({
+    channel: buildInputChannel(chat.id, chat.accessHash),
+    news: isInNews,
+  }), {
+    shouldReturnTrue: true,
+  });
 }
 
 export function deleteChatUser({

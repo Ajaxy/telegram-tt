@@ -33,3 +33,8 @@ export const VTT_PROFILE_NOTE_EXPAND = VTT_PROFILE_NOTE.with('profileNoteExpand'
 export const VTT_PROFILE_NOTE_COLLAPSE = VTT_PROFILE_NOTE.with('profileNoteCollapse');
 
 export const VTT_CRAFT_ATTRIBUTES = new VTTypes(['craftAttributes']);
+
+export const VTT_NEWS_DISPLAY_MODE = new VTTypes(['newsDisplayMode']);
+export const VTT_NEWS_EXPAND = VTT_NEWS_DISPLAY_MODE.with('newsExpand');
+export const VTT_NEWS_COLLAPSE = VTT_NEWS_DISPLAY_MODE.with('newsCollapse');
+export const VTT_NEWS_HIDE_POST = new VTTypes(['newsHidePost']);

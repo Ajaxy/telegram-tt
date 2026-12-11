@@ -13,6 +13,7 @@ import type {
   ApiDisallowedGiftsSettings,
   ApiDocument,
   ApiEmojiStatusType,
+  ApiFeedPosition,
   ApiFormattedText,
   ApiGroupCall,
   ApiInputAiComposeTone,
@@ -1260,6 +1261,14 @@ export function buildInputProfileTab(profileTab: ApiProfileTab) {
       return _exhaustiveCheck;
     }
   }
+}
+
+export function buildInputFeedPosition(position: ApiFeedPosition) {
+  return new GramJs.FeedPosition({
+    date: position.date,
+    peer: buildPeer(position.chatId),
+    id: position.messageId,
+  });
 }
 
 export function buildInputWalletCardSticker({ address, coordinates }: ApiWalletCardSticker) {

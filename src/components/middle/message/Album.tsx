@@ -1,4 +1,4 @@
-import { memo, useMemo } from '../../../lib/teact/teact';
+import { memo, useCallback, useMemo } from '../../../lib/teact/teact';
 import { getActions, getGlobal, withGlobal } from '../../../global';
 
 import type {
@@ -17,10 +17,12 @@ import {
   selectCanAutoPlayMedia,
   selectTheme,
 } from '../../../global/selectors';
+import { selectIsMediaNsfw } from '../../../global/selectors/media';
 import { getMessageKey } from '../../../util/keys/messageKey';
 import { AlbumRectPart, calculateAlbumLayout } from './helpers/calculateAlbumLayout';
 import withSelectControl from './hocs/withSelectControl';
 
+import { useShallowSelector } from '../../../hooks/data/useSelector';
 import useLastCallback from '../../../hooks/useLastCallback';
 
 import AlbumItem from './AlbumItem';
@@ -38,6 +40,7 @@ type OwnProps = {
   hasCustomAppendix?: boolean;
   isOwn: boolean;
   isProtected?: boolean;
+  noSelectControls?: boolean;
   onMediaClick: (messageId: number, index?: number) => void;
 };
 
@@ -53,6 +56,7 @@ const Album = ({
   hasCustomAppendix,
   isOwn,
   isProtected,
+  noSelectControls,
   onMediaClick,
   uploadsByKey,
   activeDownloads,
@@ -93,6 +97,12 @@ const Album = ({
     return calculateAlbumLayout(ratios);
   }, [album]);
 
+  // Each item follows the sensitive content setting and its own restrictions
+  const nsfwFlagsSelector = useCallback((global: GlobalState) => (
+    messages.map((message) => selectIsMediaNsfw(global, message))
+  ), [messages]);
+  const nsfwFlags = useShallowSelector(nsfwFlagsSelector);
+
   function renderAlbumMessage(message: ApiMessage, index: number) {
     const renderingPaidMedia = album.isPaidMedia ? message.content.paidMedia?.extendedMedia[index] : undefined;
     const paidPhotoOrPreview = renderingPaidMedia && 'mediaType' in renderingPaidMedia
@@ -109,6 +119,7 @@ const Album = ({
 
     // Ignoring global updates is a known drawback here
     const canAutoLoad = selectCanAutoLoadMedia(getGlobal(), message);
+    const isMediaNsfw = nsfwFlags[index];
     const canAutoPlay = selectCanAutoPlayMedia(getGlobal(), message);
     let mediaElement;
 
@@ -134,7 +145,8 @@ const Album = ({
           onCancelUpload={handleCancelUpload}
           isDownloading={photo.mediaType !== 'extendedMediaPreview' && getIsDownloading(activeDownloads, photo)}
           theme={theme}
-          noSelectControls={album.isPaidMedia}
+          isMediaNsfw={isMediaNsfw}
+          noSelectControls={noSelectControls || album.isPaidMedia}
         />
       );
     } else if (video) {
@@ -152,7 +164,8 @@ const Album = ({
           onClick={album.isPaidMedia ? handlePaidMediaClick : handleAlbumMessageClick}
           onCancelUpload={handleCancelUpload}
           isDownloading={video.mediaType !== 'extendedMediaPreview' && getIsDownloading(activeDownloads, video)}
-          noSelectControls={album.isPaidMedia}
+          isMediaNsfw={isMediaNsfw}
+          noSelectControls={noSelectControls || album.isPaidMedia}
         />
       );
     }

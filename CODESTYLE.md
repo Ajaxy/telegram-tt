@@ -31,6 +31,7 @@ Follow nearby code and the repository's ESLint and Stylelint configurations; the
 - Wrap components with `memo` when their props can remain stable. Skip wrappers with frequently changing `children` and primitives such as `ListItem`, `Button`, and `MenuItem`.
 - Do not pass freshly allocated objects or arrays to memoized components. Use `useMemo` only for loops/expensive work or complex values passed to memoized children.
 - Use the shared `Icon` component; available names are in `src/types/icons/index.ts`.
+- Give icons placed inline with text the `in-text-icon` class, so they align with the text.
 
 ## Global state
 

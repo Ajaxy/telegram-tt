@@ -16,7 +16,6 @@
 
 .plate {
   display: flex;
-  gap: var(--composer-row-gap);
   align-items: center;
 
   width: 100%;
@@ -37,47 +36,178 @@
     transition: none;
   }
 
-  .centerButton {
+  .centerSlot {
+    position: relative;
+    z-index: 1;
+
+    display: flex;
     flex: 1 1 auto;
+
+    min-width: 0;
+  }
+
+  .centerButton {
+    --ripple-color: rgba(0, 0, 0, 0.08);
+
+    cursor: var(--custom-cursor, pointer);
+
+    position: relative;
+
+    overflow: hidden;
+    display: flex;
+    flex: 1 1 auto;
+
+    min-width: 0;
+    height: 2.5rem;
+    padding: 0;
+    border: none;
     border-radius: calc(var(--composer-pill-radius) - var(--composer-pill-padding));
 
-    // A filled `secondary` button would read as an opaque pill inside the glass plate
-    &:global(.secondary) {
-      @include mixins.with-glass {
-        --ripple-color: var(--color-interactive-element-hover);
-        --button-background-color: transparent;
-        --button-active-text-color: var(--color-text);
-        --button-active-background-color: var(--color-interactive-element-hover);
-        --button-no-ripple-background-color: rgba(var(--color-text-secondary-rgb), 0.16);
+    font-size: 1rem;
+    font-weight: var(--font-weight-medium);
+    line-height: 1.2;
+    color: var(--center-button-color);
+
+    background-color: var(--center-button-background);
+    outline: none;
+
+    transition:
+      background-color 200ms,
+      color 200ms;
+
+    &.active,
+    &:focus-visible {
+      color: var(--center-button-active-color);
+      background-color: var(--center-button-active-background);
+    }
+
+    &[aria-busy] {
+      cursor: var(--custom-cursor, default);
+    }
+
+    @media (hover: hover) {
+      &:hover {
+        color: var(--center-button-active-color);
+        background-color: var(--center-button-active-background);
       }
     }
   }
 
-  .sideSlot {
-    display: flex;
-    flex: 0 0 auto;
+  .primary {
+    --center-button-color: var(--color-white);
+    --center-button-background: var(--color-primary);
+    --center-button-active-color: var(--color-white);
+    --center-button-active-background: rgba(var(--color-primary-shade-rgb), 0.9);
   }
 
-  .sideButton {
-    width: 100%;
-    height: 100%;
+  .secondary {
+    --center-button-color: var(--color-text);
+    --center-button-background: var(--color-background);
+    --center-button-active-color: var(--color-white);
+    --center-button-active-background: var(--color-primary);
 
-    &.appearing {
-      animation: fade-in 0.2s ease-out;
+    // An opaque fill would read as a pill inside the glass plate
+    @include mixins.with-glass {
+      --center-button-background: transparent;
+    }
+  }
+
+  .centerContent {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 1.75rem;
+  }
+
+  .label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .icon {
+    flex-shrink: 0;
+    margin-inline-end: 0.25rem;
+    font-size: 1rem;
+  }
+
+  .plusIcon {
+    font-size: 1.5rem;
+  }
+
+  .bellIcon {
+    font-size: 1.25rem;
+  }
+
+  .menuArrow {
+    flex-shrink: 0;
+    margin-inline-start: 0.25rem;
+    font-size: 1.25rem;
+  }
+
+  .spinner {
+    --spinner-size: 1.5rem;
+  }
+
+  .menuBubble {
+    transform-origin: center bottom !important;
+    translate: -50% 0;
+  }
+
+  .sideSlot {
+    position: relative;
+
+    flex-shrink: 0;
+
+    width: 0;
+    height: 2.5rem;
+
+    opacity: 0;
+
+    /* stylelint-disable plugin/no-low-performance-animation-properties */
+    transition:
+      width 200ms ease-out,
+      opacity 200ms ease-out;
+    /* stylelint-enable plugin/no-low-performance-animation-properties */
+
+    &:not(:global(.open)) {
+      pointer-events: none;
+    }
+
+    &:global(.open) {
+      width: calc(2.5rem + var(--composer-row-gap));
+      opacity: 1;
     }
 
     :global(body.no-page-transitions) & {
-      animation: none;
+      transition: none;
     }
   }
-}
 
-@keyframes fade-in {
-  from {
-    opacity: 0;
+  .sideButton {
+    position: absolute;
+    top: 0;
+    transform: scale(0.5);
+
+    width: 2.5rem;
+    height: 2.5rem;
+
+    transition:
+      transform 200ms ease-out,
+      background-color 0.2s,
+      color 0.2s,
+      opacity 0.2s;
   }
 
-  to {
-    opacity: 1;
+  .sideSlotStart .sideButton {
+    inset-inline-start: 0;
+  }
+
+  .sideSlotEnd .sideButton {
+    inset-inline-end: 0;
+  }
+
+  .sideSlot:global(.open) .sideButton {
+    transform: none;
   }
 }

@@ -40,4 +40,5 @@ export interface SharedSettings {
   shouldWarnAboutFiles?: boolean;
   shouldSkipBrowserCloseConfirmation: boolean;
   shouldKeepLockScreenBackground: boolean;
+  isNewsFeedExpanded?: boolean;
 }

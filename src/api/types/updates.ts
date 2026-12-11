@@ -20,6 +20,7 @@ import type {
   ApiDraft,
   ApiTypingStatus,
 } from './chats';
+import type { ApiFeedPosition } from './feed';
 import type {
   ApiAiComposeStyle,
   ApiChatTopicsState,
@@ -1079,6 +1080,12 @@ export type ApiUpdateWebPage = {
   webPage: ApiWebPage;
 };
 
+export type ApiUpdateReadFeed = {
+  '@type': 'updateReadFeed';
+  filterId: number;
+  maxPosition: ApiFeedPosition;
+};
+
 export type ApiUpdate = (
   ApiUpdateReady | ApiUpdateSession | ApiUpdateWebAuthTokenFailed | ApiUpdateRequestUserUpdate |
   ApiUpdateAuthorizationState | ApiUpdateAuthorizationError | ApiUpdateConnectionState | ApiUpdateCurrentUser |
@@ -1130,6 +1137,7 @@ export type ApiUpdate = (
   | ApiUpdateAiComposeTones | ApiUpdateWalletState | ApiUpdateWalletActivity
   | ApiUpdateWalletSentTransaction | ApiUpdateWalletGaslessInfo
   | ApiUpdateWalletTonConnectSession | ApiUpdateWalletTonConnectPendingDisconnect
+  | ApiUpdateReadFeed
 );
 
 export type OnApiUpdate = (update: ApiUpdate) => void;

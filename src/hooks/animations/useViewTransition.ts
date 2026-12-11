@@ -1,3 +1,4 @@
+import type { ElementRef } from '../../lib/teact/teact';
 import {
   beginHeavyAnimation,
   useEffect,
@@ -12,23 +13,31 @@ import type { VTTypes } from '../../util/animations/viewTransitionTypes';
 import { ANIMATION_LEVEL_MED, VT_CLASS_NAME, VT_TYPE_CLASS_PREFIX } from '../../config';
 import { requestMutation, requestNextMutation } from '../../lib/fasterdom/fasterdom';
 import { selectSharedSettings } from '../../global/selectors/sharedState';
-import { IS_VIEW_TRANSITION_SUPPORTED } from '../../util/browser/windowEnvironment';
+import {
+  IS_SCOPED_VIEW_TRANSITION_SUPPORTED, IS_VIEW_TRANSITION_SUPPORTED,
+} from '../../util/browser/windowEnvironment';
 import Deferred from '../../util/Deferred';
 import useLastCallback from '../useLastCallback';
 
 type TransitionFunction = () => Promise<void> | void;
+type ReadyCallback = (transition: ViewTransition) => void;
 
 type TransitionState = 'idle' | 'capturing-old' | 'capturing-new' | 'animating' | 'skipped';
 interface ViewTransitionController {
   transitionState: TransitionState;
   startViewTransition: (
-    types: VTTypes, domUpdateCallback?: TransitionFunction, minimumAnimationLevel?: AnimationLevel,
+    types: VTTypes,
+    domUpdateCallback?: TransitionFunction,
+    minimumAnimationLevel?: AnimationLevel,
+    onReady?: ReadyCallback,
   ) => PromiseLike<void> | void;
 }
 
 type ViewTransitionParameters = {
   domUpdateCallback?: TransitionFunction;
+  onReady?: ReadyCallback;
   types?: VTTypes;
+  scope?: HTMLElement;
 };
 
 const SKIP_TIMEOUT = 1000;
@@ -38,16 +47,20 @@ export function hasActiveViewTransition(): boolean {
   return hasActiveTransition;
 }
 
-export function useViewTransition(): ViewTransitionController {
+// With `scopeRef`, the transition runs on that element: it captures only its subtree, and other transitions can run
+export function useViewTransition(scopeRef?: ElementRef<HTMLElement>): ViewTransitionController {
   const parametersRef = useRef<ViewTransitionParameters>();
   const [transitionState, setTransitionState] = useState<TransitionState>('idle');
 
   useEffect(() => {
     if (transitionState !== 'capturing-old') return;
-    const { domUpdateCallback, types } = parametersRef.current || {};
+    const {
+      domUpdateCallback, onReady, types, scope,
+    } = parametersRef.current || {};
+    const classTarget = scope || document.documentElement;
 
     const onHeavyAnimationEnd = beginHeavyAnimation();
-    const transition = document.startViewTransition(async () => {
+    const update = async () => {
       setTransitionState('capturing-new');
       if (domUpdateCallback) {
         await domUpdateCallback();
@@ -57,7 +70,8 @@ export function useViewTransition(): ViewTransitionController {
         deferred.resolve();
       });
       return deferred.promise;
-    });
+    };
+    const transition = scope ? scope.startViewTransition!(update) : document.startViewTransition(update);
 
     types?.getTypes().forEach((type) => {
       transition.types?.add(type);
@@ -67,26 +81,27 @@ export function useViewTransition(): ViewTransitionController {
       onHeavyAnimationEnd();
       setTransitionState('idle');
       requestMutation(() => {
-        cleanUp(types);
+        cleanUp(classTarget, types);
       });
 
-      hasActiveTransition = false;
+      if (!scope) hasActiveTransition = false;
     });
 
     let isReady = false;
 
     transition.ready.then(() => {
       isReady = true;
+      onReady?.(transition);
       setTransitionState('animating');
     }).catch((e: unknown) => {
       // eslint-disable-next-line no-console
       console.error('View transition error', e, types?.getTypes());
       setTransitionState('skipped');
       requestMutation(() => {
-        cleanUp(types);
+        cleanUp(classTarget, types);
       });
 
-      hasActiveTransition = false;
+      if (!scope) hasActiveTransition = false;
     });
 
     setTimeout(() => {
@@ -100,16 +115,19 @@ export function useViewTransition(): ViewTransitionController {
     types: VTTypes,
     updateCallback?: TransitionFunction,
     minimumAnimationLevel: AnimationLevel = ANIMATION_LEVEL_MED,
+    onReady?: ReadyCallback,
   ): PromiseLike<void> | void => {
     const global = getGlobal();
     const { animationLevel } = selectSharedSettings(global);
+    const scope = scopeRef?.current;
+    const isSupported = scopeRef ? IS_SCOPED_VIEW_TRANSITION_SUPPORTED && scope : IS_VIEW_TRANSITION_SUPPORTED;
     // Fallback: simply run the callback immediately if view transitions aren't supported.
-    if (!IS_VIEW_TRANSITION_SUPPORTED || animationLevel < minimumAnimationLevel) {
+    if (!isSupported || animationLevel < minimumAnimationLevel) {
       updateCallback?.();
       return;
     }
 
-    if (hasActiveTransition) {
+    if (scope ? transitionState !== 'idle' && transitionState !== 'skipped' : hasActiveTransition) {
       // eslint-disable-next-line no-console
       console.warn('VT skipped because another transition is already active', types.getTypes());
       updateCallback?.();
@@ -118,17 +136,20 @@ export function useViewTransition(): ViewTransitionController {
 
     parametersRef.current = {
       domUpdateCallback: updateCallback,
+      onReady,
       types,
+      scope,
     };
     setTransitionState('capturing-old');
+    const classTarget = scope || document.documentElement;
     requestMutation(() => {
-      document.documentElement.classList.add(VT_CLASS_NAME);
+      classTarget.classList.add(VT_CLASS_NAME);
       types.getTypes().forEach((type) => {
-        document.documentElement.classList.add(`${VT_TYPE_CLASS_PREFIX}${type}`);
+        classTarget.classList.add(`${VT_TYPE_CLASS_PREFIX}${type}`);
       });
     });
 
-    hasActiveTransition = true;
+    if (!scope) hasActiveTransition = true;
   });
 
   return {
@@ -137,9 +158,9 @@ export function useViewTransition(): ViewTransitionController {
   };
 }
 
-function cleanUp(types?: VTTypes) {
+function cleanUp(classTarget: HTMLElement, types?: VTTypes) {
   types?.getTypes().forEach((type) => {
-    document.documentElement.classList.remove(`${VT_TYPE_CLASS_PREFIX}${type}`);
+    classTarget.classList.remove(`${VT_TYPE_CLASS_PREFIX}${type}`);
   });
-  document.documentElement.classList.remove(VT_CLASS_NAME);
+  classTarget.classList.remove(VT_CLASS_NAME);
 }

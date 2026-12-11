@@ -83,7 +83,7 @@ namespace Api {
   export type TypeImportedContact = ImportedContact;
   export type TypeContactStatus = ContactStatus;
   export type TypeMessagesFilter = InputMessagesFilterEmpty | InputMessagesFilterPhotos | InputMessagesFilterVideo | InputMessagesFilterPhotoVideo | InputMessagesFilterDocument | InputMessagesFilterUrl | InputMessagesFilterGif | InputMessagesFilterVoice | InputMessagesFilterMusic | InputMessagesFilterChatPhotos | InputMessagesFilterPhoneCalls | InputMessagesFilterRoundVoice | InputMessagesFilterRoundVideo | InputMessagesFilterMyMentions | InputMessagesFilterGeo | InputMessagesFilterContacts | InputMessagesFilterPinned | InputMessagesFilterPoll;
-  export type TypeUpdate = UpdateNewMessage | UpdateMessageID | UpdateDeleteMessages | UpdateUserTyping | UpdateChatUserTyping | UpdateChatParticipants | UpdateUserStatus | UpdateUserName | UpdateNewAuthorization | UpdateNewEncryptedMessage | UpdateEncryptedChatTyping | UpdateEncryption | UpdateEncryptedMessagesRead | UpdateChatParticipantAdd | UpdateChatParticipantDelete | UpdateDcOptions | UpdateNotifySettings | UpdateServiceNotification | UpdatePrivacy | UpdateUserPhone | UpdateReadHistoryInbox | UpdateReadHistoryOutbox | UpdateWebPage | UpdateReadMessagesContents | UpdateChannelTooLong | UpdateChannel | UpdateNewChannelMessage | UpdateReadChannelInbox | UpdateDeleteChannelMessages | UpdateChannelMessageViews | UpdateChatParticipantAdmin | UpdateNewStickerSet | UpdateStickerSetsOrder | UpdateStickerSets | UpdateSavedGifs | UpdateBotInlineQuery | UpdateBotInlineSend | UpdateEditChannelMessage | UpdateBotCallbackQuery | UpdateEditMessage | UpdateInlineBotCallbackQuery | UpdateReadChannelOutbox | UpdateDraftMessage | UpdateReadFeaturedStickers | UpdateRecentStickers | UpdateConfig | UpdatePtsChanged | UpdateChannelWebPage | UpdateDialogPinned | UpdatePinnedDialogs | UpdateBotWebhookJSON | UpdateBotWebhookJSONQuery | UpdateBotShippingQuery | UpdateBotPrecheckoutQuery | UpdatePhoneCall | UpdateLangPackTooLong | UpdateLangPack | UpdateFavedStickers | UpdateChannelReadMessagesContents | UpdateContactsReset | UpdateChannelAvailableMessages | UpdateDialogUnreadMark | UpdateMessagePoll | UpdateChatDefaultBannedRights | UpdateFolderPeers | UpdatePeerSettings | UpdatePeerLocated | UpdateNewScheduledMessage | UpdateDeleteScheduledMessages | UpdateTheme | UpdateGeoLiveViewed | UpdateLoginToken | UpdateMessagePollVote | UpdateDialogFilter | UpdateDialogFilterOrder | UpdateDialogFilters | UpdatePhoneCallSignalingData | UpdateChannelMessageForwards | UpdateReadChannelDiscussionInbox | UpdateReadChannelDiscussionOutbox | UpdatePeerBlocked | UpdateChannelUserTyping | UpdatePinnedMessages | UpdatePinnedChannelMessages | UpdateChat | UpdateGroupCallParticipants | UpdateGroupCall | UpdatePeerHistoryTTL | UpdateChatParticipant | UpdateChannelParticipant | UpdateBotStopped | UpdateGroupCallConnection | UpdateBotCommands | UpdatePendingJoinRequests | UpdateBotChatInviteRequester | UpdateMessageReactions | UpdateAttachMenuBots | UpdateWebViewResultSent | UpdateBotMenuButton | UpdateSavedRingtones | UpdateTranscribedAudio | UpdateReadFeaturedEmojiStickers | UpdateUserEmojiStatus | UpdateRecentEmojiStatuses | UpdateRecentReactions | UpdateMoveStickerSetToTop | UpdateMessageExtendedMedia | UpdateUser | UpdateAutoSaveSettings | UpdateStory | UpdateReadStories | UpdateStoryID | UpdateStoriesStealthMode | UpdateSentStoryReaction | UpdateBotChatBoost | UpdateChannelViewForumAsMessages | UpdatePeerWallpaper | UpdateBotMessageReaction | UpdateBotMessageReactions | UpdateSavedDialogPinned | UpdatePinnedSavedDialogs | UpdateSavedReactionTags | UpdateSmsJob | UpdateQuickReplies | UpdateNewQuickReply | UpdateDeleteQuickReply | UpdateQuickReplyMessage | UpdateDeleteQuickReplyMessages | UpdateBotBusinessConnect | UpdateBotNewBusinessMessage | UpdateBotEditBusinessMessage | UpdateBotDeleteBusinessMessage | UpdateNewStoryReaction | UpdateStarsBalance | UpdateBusinessBotCallbackQuery | UpdateStarsRevenueStatus | UpdateBotPurchasedPaidMedia | UpdatePaidReactionPrivacy | UpdateSentPhoneCode | UpdateGroupCallChainBlocks | UpdateReadMonoForumInbox | UpdateReadMonoForumOutbox | UpdateMonoForumNoPaidException | UpdateGroupCallMessage | UpdateGroupCallEncryptedMessage | UpdatePinnedForumTopic | UpdatePinnedForumTopics | UpdateDeleteGroupCallMessages | UpdateStarGiftAuctionState | UpdateStarGiftAuctionUserState | UpdateEmojiGameInfo | UpdateStarGiftCraftFail | UpdateChatParticipantRank | UpdateManagedBot | UpdateBotGuestChatQuery | UpdateAiComposeTones | UpdateJoinChatWebViewDecision | UpdateNewBotConnection | UpdateWebBrowserSettings | UpdateWebBrowserException | UpdateNewEphemeralMessage | UpdateDeleteEphemeralMessages | UpdateEditEphemeralMessage | UpdateEphemeralBotCallbackQuery | UpdateBotStarsSubscription | UpdateWalletState | UpdateSentWalletTransaction | UpdateWalletGaslessInfo | UpdateWalletTonConnectSession | UpdateWalletTonConnectPendingDisconnect | UpdateEditForumTopic | UpdateBotWidgetQuery | UpdateInlineBotWidgetQuery | UpdateBotWidgetCopyQuery | UpdateMessageWidgetData | UpdateTranscribedAudioFile;
+  export type TypeUpdate = UpdateNewMessage | UpdateMessageID | UpdateDeleteMessages | UpdateUserTyping | UpdateChatUserTyping | UpdateChatParticipants | UpdateUserStatus | UpdateUserName | UpdateNewAuthorization | UpdateNewEncryptedMessage | UpdateEncryptedChatTyping | UpdateEncryption | UpdateEncryptedMessagesRead | UpdateChatParticipantAdd | UpdateChatParticipantDelete | UpdateDcOptions | UpdateNotifySettings | UpdateServiceNotification | UpdatePrivacy | UpdateUserPhone | UpdateReadHistoryInbox | UpdateReadHistoryOutbox | UpdateWebPage | UpdateReadMessagesContents | UpdateChannelTooLong | UpdateChannel | UpdateNewChannelMessage | UpdateReadChannelInbox | UpdateDeleteChannelMessages | UpdateChannelMessageViews | UpdateChatParticipantAdmin | UpdateNewStickerSet | UpdateStickerSetsOrder | UpdateStickerSets | UpdateSavedGifs | UpdateBotInlineQuery | UpdateBotInlineSend | UpdateEditChannelMessage | UpdateBotCallbackQuery | UpdateEditMessage | UpdateInlineBotCallbackQuery | UpdateReadChannelOutbox | UpdateDraftMessage | UpdateReadFeaturedStickers | UpdateRecentStickers | UpdateConfig | UpdatePtsChanged | UpdateChannelWebPage | UpdateDialogPinned | UpdatePinnedDialogs | UpdateBotWebhookJSON | UpdateBotWebhookJSONQuery | UpdateBotShippingQuery | UpdateBotPrecheckoutQuery | UpdatePhoneCall | UpdateLangPackTooLong | UpdateLangPack | UpdateFavedStickers | UpdateChannelReadMessagesContents | UpdateContactsReset | UpdateChannelAvailableMessages | UpdateDialogUnreadMark | UpdateMessagePoll | UpdateChatDefaultBannedRights | UpdateFolderPeers | UpdatePeerSettings | UpdatePeerLocated | UpdateNewScheduledMessage | UpdateDeleteScheduledMessages | UpdateTheme | UpdateGeoLiveViewed | UpdateLoginToken | UpdateMessagePollVote | UpdateDialogFilter | UpdateDialogFilterOrder | UpdateDialogFilters | UpdatePhoneCallSignalingData | UpdateChannelMessageForwards | UpdateReadChannelDiscussionInbox | UpdateReadChannelDiscussionOutbox | UpdatePeerBlocked | UpdateChannelUserTyping | UpdatePinnedMessages | UpdatePinnedChannelMessages | UpdateChat | UpdateGroupCallParticipants | UpdateGroupCall | UpdatePeerHistoryTTL | UpdateChatParticipant | UpdateChannelParticipant | UpdateBotStopped | UpdateGroupCallConnection | UpdateBotCommands | UpdatePendingJoinRequests | UpdateBotChatInviteRequester | UpdateMessageReactions | UpdateAttachMenuBots | UpdateWebViewResultSent | UpdateBotMenuButton | UpdateSavedRingtones | UpdateTranscribedAudio | UpdateReadFeaturedEmojiStickers | UpdateUserEmojiStatus | UpdateRecentEmojiStatuses | UpdateRecentReactions | UpdateMoveStickerSetToTop | UpdateMessageExtendedMedia | UpdateUser | UpdateAutoSaveSettings | UpdateStory | UpdateReadStories | UpdateStoryID | UpdateStoriesStealthMode | UpdateSentStoryReaction | UpdateBotChatBoost | UpdateChannelViewForumAsMessages | UpdatePeerWallpaper | UpdateBotMessageReaction | UpdateBotMessageReactions | UpdateSavedDialogPinned | UpdatePinnedSavedDialogs | UpdateSavedReactionTags | UpdateSmsJob | UpdateQuickReplies | UpdateNewQuickReply | UpdateDeleteQuickReply | UpdateQuickReplyMessage | UpdateDeleteQuickReplyMessages | UpdateBotBusinessConnect | UpdateBotNewBusinessMessage | UpdateBotEditBusinessMessage | UpdateBotDeleteBusinessMessage | UpdateNewStoryReaction | UpdateStarsBalance | UpdateBusinessBotCallbackQuery | UpdateStarsRevenueStatus | UpdateBotPurchasedPaidMedia | UpdatePaidReactionPrivacy | UpdateSentPhoneCode | UpdateGroupCallChainBlocks | UpdateReadMonoForumInbox | UpdateReadMonoForumOutbox | UpdateMonoForumNoPaidException | UpdateGroupCallMessage | UpdateGroupCallEncryptedMessage | UpdatePinnedForumTopic | UpdatePinnedForumTopics | UpdateDeleteGroupCallMessages | UpdateStarGiftAuctionState | UpdateStarGiftAuctionUserState | UpdateEmojiGameInfo | UpdateStarGiftCraftFail | UpdateChatParticipantRank | UpdateManagedBot | UpdateBotGuestChatQuery | UpdateAiComposeTones | UpdateJoinChatWebViewDecision | UpdateNewBotConnection | UpdateWebBrowserSettings | UpdateWebBrowserException | UpdateNewEphemeralMessage | UpdateDeleteEphemeralMessages | UpdateEditEphemeralMessage | UpdateEphemeralBotCallbackQuery | UpdateBotStarsSubscription | UpdateWalletState | UpdateSentWalletTransaction | UpdateWalletGaslessInfo | UpdateWalletTonConnectSession | UpdateWalletTonConnectPendingDisconnect | UpdateEditForumTopic | UpdateBotWidgetQuery | UpdateInlineBotWidgetQuery | UpdateBotWidgetCopyQuery | UpdateMessageWidgetData | UpdateTranscribedAudioFile | UpdateBotProfileWidgetQuery | UpdateBotProfileWidgetData | UpdateBotProfileWidget | UpdateReadFeed;
   export type TypeUpdates = UpdatesTooLong | UpdateShortMessage | UpdateShortChatMessage | UpdateShort | UpdatesCombined | Updates | UpdateShortSentMessage;
   export type TypeDcOption = DcOption;
   export type TypeConfig = Config;
@@ -446,7 +446,7 @@ namespace Api {
   export type TypeOnrampSession = OnrampSession;
   export type TypeWalletState = WalletStateEmpty | WalletState;
   export type TypeWalletUserAddress = WalletUserAddress;
-  export type TypeWalletTransactionPeer = WalletTransactionPeerUser | WalletTransactionPeerAddress | WalletTransactionPeerOnramp | WalletTransactionPeerUnsupported | WalletTransactionPeerChannel | WalletTransactionPeerTelegramGift | WalletTransactionPeerOnchainGift;
+  export type TypeWalletTransactionPeer = WalletTransactionPeerUser | WalletTransactionPeerAddress | WalletTransactionPeerOnramp | WalletTransactionPeerUnsupported | WalletTransactionPeerChannel | WalletTransactionPeerTelegramGift | WalletTransactionPeerOnchainGift | WalletTransactionPeerStaking;
   export type TypeWalletTransaction = WalletTransaction;
   export type TypeWalletOwnershipProof = WalletOwnershipProof;
   export type TypeInputWalletReplacement = InputWalletNew | InputWalletImported;
@@ -465,6 +465,12 @@ namespace Api {
   export type TypeWalletOnchainGiftAction = WalletOnchainGiftActionBuy | WalletOnchainGiftActionDelist | WalletOnchainGiftActionChangePrice | WalletOnchainGiftActionOfferCreate | WalletOnchainGiftActionOfferAccept | WalletOnchainGiftActionOfferCancel | WalletOnchainGiftActionOfferDecline | WalletOnchainGiftActionOfferExpire;
   export type TypeInputAiComposeStyle = InputAiComposeStyle;
   export type TypeTranscriptionModel = TranscriptionModel;
+  export type TypeBotProfileWidget = BotProfileWidget;
+  export type TypeFeedPosition = FeedPosition;
+  export type TypeFeedItem = FeedItemMessage | FeedItemMessageGroup | FeedItemInterestCategories;
+  export type TypeInputFeedEvent = InputFeedEvent;
+  export type TypeVoipModel = VoipModel;
+  export type TypeWalletStakingAction = WalletStakingActionDeposit | WalletStakingActionWithdraw | WalletStakingActionWithdrawPending;
   export type TypeResPQ = ResPQ;
   export type TypeP_Q_inner_data = PQInnerData | PQInnerDataDc | PQInnerDataTemp | PQInnerDataTempDc;
   export type TypeServer_DH_Params = ServerDHParamsFail | ServerDHParamsOk;
@@ -818,6 +824,15 @@ namespace Api {
     export type TypeNftItems = wallet.NftItems;
     export type TypeCardSticker = wallet.CardSticker;
     export type TypeCard = wallet.Card;
+    export type TypeStakingInfo = WalletStakingInfo;
+    export type TypeStakingPrepared = WalletStakingPrepared;
+  }
+
+  export namespace feed {
+    export type TypeFeedMessages = feed.FeedMessagesNotModified | feed.FeedMessages;
+    export type TypeForYouFeed = feed.ForYouFeed;
+    export type TypeInterestCategory = feed.InterestCategory;
+    export type TypeInterestCategories = feed.InterestCategoriesNotModified | feed.InterestCategories;
   }
 
   export class InputPeerEmpty extends VirtualClass<void> {
@@ -4073,6 +4088,7 @@ namespace Api {
     pinned?: true;
     unreadMark?: true;
     viewForumAsMessages?: true;
+    spam?: true;
     peer: Api.TypePeer;
     topMessage: int;
     readInboxMaxId: int;
@@ -4091,6 +4107,7 @@ namespace Api {
     pinned?: true;
     unreadMark?: true;
     viewForumAsMessages?: true;
+    spam?: true;
     peer: Api.TypePeer;
     topMessage: int;
     readInboxMaxId: int;
@@ -4417,6 +4434,7 @@ namespace Api {
     requestChatBroadcast?: true;
     businessBotPaused?: true;
     businessBotCanReply?: true;
+    spam?: true;
     geoDistance?: int;
     requestChatTitle?: string;
     requestChatDate?: int;
@@ -4442,6 +4460,7 @@ namespace Api {
     requestChatBroadcast?: true;
     businessBotPaused?: true;
     businessBotCanReply?: true;
+    spam?: true;
     geoDistance?: int;
     requestChatTitle?: string;
     requestChatDate?: int;
@@ -4639,6 +4658,7 @@ namespace Api {
     botManagerId?: long;
     walletCard?: wallet.TypeCard;
     shareTheme?: Api.TypeShareTheme;
+    botProfileWidget?: Api.TypeBotProfileWidget;
   }> {
     // flags: Api.Type;
     blocked?: true;
@@ -4702,7 +4722,8 @@ namespace Api {
     botManagerId?: long;
     walletCard?: wallet.TypeCard;
     shareTheme?: Api.TypeShareTheme;
-    CONSTRUCTOR_ID: 3104582397;
+    botProfileWidget?: Api.TypeBotProfileWidget;
+    CONSTRUCTOR_ID: 315061421;
     SUBCLASS_OF_ID: 524706233;
     className: 'UserFull';
 
@@ -7378,6 +7399,70 @@ namespace Api {
     className: 'UpdateTranscribedAudioFile';
 
     static fromReader(reader: Reader): UpdateTranscribedAudioFile;
+  }
+  export class UpdateBotProfileWidgetQuery extends VirtualClass<{
+    // flags: Api.Type;
+    queryId: long;
+    queryType: Api.TypeWidgetQueryType;
+    userId: long;
+    data: bytes;
+    walletCard?: wallet.TypeCard;
+  }> {
+    // flags: Api.Type;
+    queryId: long;
+    queryType: Api.TypeWidgetQueryType;
+    userId: long;
+    data: bytes;
+    walletCard?: wallet.TypeCard;
+    CONSTRUCTOR_ID: 2850092326;
+    SUBCLASS_OF_ID: 2676568142;
+    className: 'UpdateBotProfileWidgetQuery';
+
+    static fromReader(reader: Reader): UpdateBotProfileWidgetQuery;
+  }
+  export class UpdateBotProfileWidgetData extends VirtualClass<{
+    botId: long;
+    chatData: string;
+  }> {
+    botId: long;
+    chatData: string;
+    CONSTRUCTOR_ID: 3905297064;
+    SUBCLASS_OF_ID: 2676568142;
+    className: 'UpdateBotProfileWidgetData';
+
+    static fromReader(reader: Reader): UpdateBotProfileWidgetData;
+  }
+  export class UpdateBotProfileWidget extends VirtualClass<{
+    // flags: Api.Type;
+    botId: long;
+    widget?: Api.TypeBotProfileWidget;
+  }> {
+    // flags: Api.Type;
+    botId: long;
+    widget?: Api.TypeBotProfileWidget;
+    CONSTRUCTOR_ID: 2395732973;
+    SUBCLASS_OF_ID: 2676568142;
+    className: 'UpdateBotProfileWidget';
+
+    static fromReader(reader: Reader): UpdateBotProfileWidget;
+  }
+  export class UpdateReadFeed extends VirtualClass<{
+    // flags: Api.Type;
+    filterId: int;
+    maxPosition: Api.TypeFeedPosition;
+    unreadCount?: int;
+    unreadMutedCount?: int;
+  }> {
+    // flags: Api.Type;
+    filterId: int;
+    maxPosition: Api.TypeFeedPosition;
+    unreadCount?: int;
+    unreadMutedCount?: int;
+    CONSTRUCTOR_ID: 1951948721;
+    SUBCLASS_OF_ID: 2676568142;
+    className: 'UpdateReadFeed';
+
+    static fromReader(reader: Reader): UpdateReadFeed;
   }
   export class UpdatesTooLong extends VirtualClass<void> {
     CONSTRUCTOR_ID: 3809980286;
@@ -18835,6 +18920,7 @@ namespace Api {
     limitedPerUser?: true;
     peerColorAvailable?: true;
     auction?: true;
+    new?: true;
     id: long;
     sticker: Api.TypeDocument;
     stars: long;
@@ -18865,6 +18951,7 @@ namespace Api {
     limitedPerUser?: true;
     peerColorAvailable?: true;
     auction?: true;
+    new?: true;
     id: long;
     sticker: Api.TypeDocument;
     stars: long;
@@ -20084,6 +20171,12 @@ namespace Api {
     activeTimeInViewMs: int;
     heightToViewportRatioPermille: int;
     seenRangeRatioPermille: int;
+    // flags: Api.Type;
+    recommendationId?: long;
+    recommendationRank?: int;
+    recommendationRole?: string;
+    surface?: string;
+    eventTime?: int;
   }> {
     msgId: int;
     viewId: long;
@@ -20091,7 +20184,13 @@ namespace Api {
     activeTimeInViewMs: int;
     heightToViewportRatioPermille: int;
     seenRangeRatioPermille: int;
-    CONSTRUCTOR_ID: 1076577429;
+    // flags: Api.Type;
+    recommendationId?: long;
+    recommendationRank?: int;
+    recommendationRole?: string;
+    surface?: string;
+    eventTime?: int;
+    CONSTRUCTOR_ID: 3935290381;
     SUBCLASS_OF_ID: 3982122149;
     className: 'InputMessageReadMetric';
 
@@ -20977,6 +21076,16 @@ namespace Api {
 
     static fromReader(reader: Reader): WalletTransactionPeerOnchainGift;
   }
+  export class WalletTransactionPeerStaking extends VirtualClass<{
+    action: Api.TypeWalletStakingAction;
+  }> {
+    action: Api.TypeWalletStakingAction;
+    CONSTRUCTOR_ID: 2675409911;
+    SUBCLASS_OF_ID: 3389222725;
+    className: 'WalletTransactionPeerStaking';
+
+    static fromReader(reader: Reader): WalletTransactionPeerStaking;
+  }
   export class WalletTransaction extends VirtualClass<{
     // flags: Api.Type;
     incoming?: true;
@@ -21463,6 +21572,172 @@ namespace Api {
     className: 'TranscriptionModel';
 
     static fromReader(reader: Reader): TranscriptionModel;
+  }
+  export class BotProfileWidget extends VirtualClass<{
+    // flags: Api.Type;
+    canQuery?: true;
+    backgroundQuery?: true;
+    payload: bytes;
+    publicData?: string;
+    publicDataHash?: long;
+    chatData?: string;
+  }> {
+    // flags: Api.Type;
+    canQuery?: true;
+    backgroundQuery?: true;
+    payload: bytes;
+    publicData?: string;
+    publicDataHash?: long;
+    chatData?: string;
+    CONSTRUCTOR_ID: 2082111522;
+    SUBCLASS_OF_ID: 3819128627;
+    className: 'BotProfileWidget';
+
+    static fromReader(reader: Reader): BotProfileWidget;
+  }
+  export class FeedPosition extends VirtualClass<{
+    date: int;
+    peer: Api.TypePeer;
+    id: int;
+  }> {
+    date: int;
+    peer: Api.TypePeer;
+    id: int;
+    CONSTRUCTOR_ID: 1348066419;
+    SUBCLASS_OF_ID: 1764862035;
+    className: 'FeedPosition';
+
+    static fromReader(reader: Reader): FeedPosition;
+  }
+  export class FeedItemMessage extends VirtualClass<{
+    message: Api.TypeMessage;
+  }> {
+    message: Api.TypeMessage;
+    CONSTRUCTOR_ID: 2121511845;
+    SUBCLASS_OF_ID: 4189613337;
+    className: 'FeedItemMessage';
+
+    static fromReader(reader: Reader): FeedItemMessage;
+  }
+  export class FeedItemMessageGroup extends VirtualClass<{
+    messages: Api.TypeMessage[];
+  }> {
+    messages: Api.TypeMessage[];
+    CONSTRUCTOR_ID: 1697598577;
+    SUBCLASS_OF_ID: 4189613337;
+    className: 'FeedItemMessageGroup';
+
+    static fromReader(reader: Reader): FeedItemMessageGroup;
+  }
+  export class FeedItemInterestCategories extends VirtualClass<void> {
+    CONSTRUCTOR_ID: 1810307195;
+    SUBCLASS_OF_ID: 4189613337;
+    className: 'FeedItemInterestCategories';
+
+    static fromReader(reader: Reader): FeedItemInterestCategories;
+  }
+  export class InputFeedEvent extends VirtualClass<{
+    peer: Api.TypeInputPeer;
+    msgId: int;
+    action: string;
+    surface: string;
+    // flags: Api.Type;
+    recommendationId?: long;
+    recommendationRank?: int;
+    recommendationRole?: string;
+    kind?: string;
+    durationMs?: int;
+    eventTime?: int;
+    randomId?: long;
+  }> {
+    peer: Api.TypeInputPeer;
+    msgId: int;
+    action: string;
+    surface: string;
+    // flags: Api.Type;
+    recommendationId?: long;
+    recommendationRank?: int;
+    recommendationRole?: string;
+    kind?: string;
+    durationMs?: int;
+    eventTime?: int;
+    randomId?: long;
+    CONSTRUCTOR_ID: 1871255310;
+    SUBCLASS_OF_ID: 3724137949;
+    className: 'InputFeedEvent';
+
+    static fromReader(reader: Reader): InputFeedEvent;
+  }
+  export class VoipModel extends VirtualClass<{
+    document: Api.TypeDocument;
+    version: int;
+  }> {
+    document: Api.TypeDocument;
+    version: int;
+    CONSTRUCTOR_ID: 389459662;
+    SUBCLASS_OF_ID: 737161330;
+    className: 'VoipModel';
+
+    static fromReader(reader: Reader): VoipModel;
+  }
+  export class WalletStakingInfo extends VirtualClass<{
+    // flags: Api.Type;
+    halted?: true;
+    depositsClosed?: true;
+    apr: double;
+    staked: long;
+    available: long;
+    pendingTon: long;
+    roundClosesAt: int;
+  }> {
+    // flags: Api.Type;
+    halted?: true;
+    depositsClosed?: true;
+    apr: double;
+    staked: long;
+    available: long;
+    pendingTon: long;
+    roundClosesAt: int;
+    CONSTRUCTOR_ID: 2012441587;
+    SUBCLASS_OF_ID: 887077421;
+    className: 'WalletStakingInfo';
+
+    static fromReader(reader: Reader): WalletStakingInfo;
+  }
+  export class WalletStakingPrepared extends VirtualClass<{
+    destination: string;
+    value: long;
+    body: bytes;
+  }> {
+    destination: string;
+    value: long;
+    body: bytes;
+    CONSTRUCTOR_ID: 1050820527;
+    SUBCLASS_OF_ID: 3184871136;
+    className: 'WalletStakingPrepared';
+
+    static fromReader(reader: Reader): WalletStakingPrepared;
+  }
+  export class WalletStakingActionDeposit extends VirtualClass<void> {
+    CONSTRUCTOR_ID: 1438248251;
+    SUBCLASS_OF_ID: 2638398912;
+    className: 'WalletStakingActionDeposit';
+
+    static fromReader(reader: Reader): WalletStakingActionDeposit;
+  }
+  export class WalletStakingActionWithdraw extends VirtualClass<void> {
+    CONSTRUCTOR_ID: 253279603;
+    SUBCLASS_OF_ID: 2638398912;
+    className: 'WalletStakingActionWithdraw';
+
+    static fromReader(reader: Reader): WalletStakingActionWithdraw;
+  }
+  export class WalletStakingActionWithdrawPending extends VirtualClass<void> {
+    CONSTRUCTOR_ID: 887385256;
+    SUBCLASS_OF_ID: 2638398912;
+    className: 'WalletStakingActionWithdrawPending';
+
+    static fromReader(reader: Reader): WalletStakingActionWithdrawPending;
   }
   export class ResPQ extends VirtualClass<{
     nonce: int128;
@@ -23404,6 +23679,7 @@ namespace Api {
       postsBetween?: int;
       startDelay?: int;
       betweenDelay?: int;
+      firstAfterPosts?: int;
       messages: Api.TypeSponsoredMessage[];
       chats: Api.TypeChat[];
       users: Api.TypeUser[];
@@ -23412,10 +23688,11 @@ namespace Api {
       postsBetween?: int;
       startDelay?: int;
       betweenDelay?: int;
+      firstAfterPosts?: int;
       messages: Api.TypeSponsoredMessage[];
       chats: Api.TypeChat[];
       users: Api.TypeUser[];
-      CONSTRUCTOR_ID: 4292502893;
+      CONSTRUCTOR_ID: 2594492063;
       SUBCLASS_OF_ID: 2134993376;
       className: 'SponsoredMessages';
 
@@ -27185,6 +27462,93 @@ namespace Api {
       className: 'Card';
 
       static fromReader(reader: Reader): Card;
+    }
+  }
+
+  export namespace feed {
+    export class FeedMessagesNotModified extends VirtualClass<void> {
+      CONSTRUCTOR_ID: 3675927811;
+      SUBCLASS_OF_ID: 2092722538;
+      className: 'FeedMessagesNotModified';
+
+      static fromReader(reader: Reader): FeedMessagesNotModified;
+    }
+    export class FeedMessages extends VirtualClass<{
+      // flags: Api.Type;
+      maxPosition?: Api.TypeFeedPosition;
+      minPosition?: Api.TypeFeedPosition;
+      readMaxPosition?: Api.TypeFeedPosition;
+      messages: Api.TypeMessage[];
+      chats: Api.TypeChat[];
+      users: Api.TypeUser[];
+    }> {
+      // flags: Api.Type;
+      maxPosition?: Api.TypeFeedPosition;
+      minPosition?: Api.TypeFeedPosition;
+      readMaxPosition?: Api.TypeFeedPosition;
+      messages: Api.TypeMessage[];
+      chats: Api.TypeChat[];
+      users: Api.TypeUser[];
+      CONSTRUCTOR_ID: 3707196601;
+      SUBCLASS_OF_ID: 2092722538;
+      className: 'FeedMessages';
+
+      static fromReader(reader: Reader): FeedMessages;
+    }
+    export class ForYouFeed extends VirtualClass<{
+      // flags: Api.Type;
+      items: Api.TypeFeedItem[];
+      chats: Api.TypeChat[];
+      users: Api.TypeUser[];
+      recommendationId?: long;
+    }> {
+      // flags: Api.Type;
+      items: Api.TypeFeedItem[];
+      chats: Api.TypeChat[];
+      users: Api.TypeUser[];
+      recommendationId?: long;
+      CONSTRUCTOR_ID: 3198250685;
+      SUBCLASS_OF_ID: 1911229691;
+      className: 'ForYouFeed';
+
+      static fromReader(reader: Reader): ForYouFeed;
+    }
+    export class InterestCategory extends VirtualClass<{
+      // flags: Api.Type;
+      id: int;
+      title: string;
+      emoji?: string;
+      emojiDocumentId?: long;
+    }> {
+      // flags: Api.Type;
+      id: int;
+      title: string;
+      emoji?: string;
+      emojiDocumentId?: long;
+      CONSTRUCTOR_ID: 1816553187;
+      SUBCLASS_OF_ID: 2045810646;
+      className: 'InterestCategory';
+
+      static fromReader(reader: Reader): InterestCategory;
+    }
+    export class InterestCategoriesNotModified extends VirtualClass<void> {
+      CONSTRUCTOR_ID: 2043617685;
+      SUBCLASS_OF_ID: 896537445;
+      className: 'InterestCategoriesNotModified';
+
+      static fromReader(reader: Reader): InterestCategoriesNotModified;
+    }
+    export class InterestCategories extends VirtualClass<{
+      categories: feed.TypeInterestCategory[];
+      selected: int[];
+    }> {
+      categories: feed.TypeInterestCategory[];
+      selected: int[];
+      CONSTRUCTOR_ID: 3971362720;
+      SUBCLASS_OF_ID: 896537445;
+      className: 'InterestCategories';
+
+      static fromReader(reader: Reader): InterestCategories;
     }
   }
 
@@ -31432,6 +31796,21 @@ namespace Api {
     }, Api.TypeTranscriptionModel[]> {
       version: int;
     }
+    export class ReportFeedEvents extends Request<{
+      events: Api.TypeInputFeedEvent[];
+    }, Bool> {
+      events: Api.TypeInputFeedEvent[];
+    }
+    export class ReportNotSpam extends Request<{
+      peer: Api.TypeInputPeer;
+    }, Bool> {
+      peer: Api.TypeInputPeer;
+    }
+    export class GetVoipModels extends Request<{
+      version: int;
+    }, Api.TypeVoipModel[]> {
+      version: int;
+    }
   }
 
   export namespace updates {
@@ -31841,8 +32220,12 @@ namespace Api {
       username: string;
     }
     export class JoinChannel extends Request<{
+      // flags: Api.Type;
+      forNews?: true;
       channel: Api.TypeInputChannel;
     }, messages.TypeChatInviteJoinResult> {
+      // flags: Api.Type;
+      forNews?: true;
       channel: Api.TypeInputChannel;
     }
     export class LeaveChannel extends Request<{
@@ -32198,6 +32581,13 @@ namespace Api {
       channel: Api.TypeInputChannel;
       tab: Api.TypeProfileTab;
     }
+    export class EditChannelNews extends Request<{
+      channel: Api.TypeInputChannel;
+      news: Bool;
+    }, Api.TypeUpdates> {
+      channel: Api.TypeInputChannel;
+      news: Bool;
+    }
   }
 
   export namespace bots {
@@ -32508,6 +32898,75 @@ namespace Api {
     }, Bool> {
       bot: Api.TypeInputUser;
       username: string;
+    }
+    export class SetBotSettings extends Request<{
+      // flags: Api.Type;
+      bot?: Api.TypeInputUser;
+      inlineMode?: Bool;
+      inlinePlaceholder?: string;
+      inlineGeo?: Bool;
+      inlineFeedback?: int;
+      nochats?: Bool;
+      chatHistory?: Bool;
+      business?: Bool;
+      canManageBots?: Bool;
+      guestchat?: Bool;
+      guard?: Bool;
+      forumView?: Bool;
+      forumCanManageTopics?: Bool;
+      forumSidebar?: Bool;
+      botToBotCommunicationMode?: Bool;
+      callbackMode?: string;
+    } | void, Api.TypeUser> {
+      // flags: Api.Type;
+      bot?: Api.TypeInputUser;
+      inlineMode?: Bool;
+      inlinePlaceholder?: string;
+      inlineGeo?: Bool;
+      inlineFeedback?: int;
+      nochats?: Bool;
+      chatHistory?: Bool;
+      business?: Bool;
+      canManageBots?: Bool;
+      guestchat?: Bool;
+      guard?: Bool;
+      forumView?: Bool;
+      forumCanManageTopics?: Bool;
+      forumSidebar?: Bool;
+      botToBotCommunicationMode?: Bool;
+      callbackMode?: string;
+    }
+    export class GetProfileWidgetQueryAnswer extends Request<{
+      bot: Api.TypeInputUser;
+      queryType: Api.TypeWidgetQueryType;
+      data: bytes;
+    }, messages.TypeBotWidgetQueryAnswer> {
+      bot: Api.TypeInputUser;
+      queryType: Api.TypeWidgetQueryType;
+      data: bytes;
+    }
+    export class EditProfileWidgetData extends Request<{
+      // flags: Api.Type;
+      cacheTime?: int;
+      publicData: string;
+    }, Bool> {
+      // flags: Api.Type;
+      cacheTime?: int;
+      publicData: string;
+    }
+    export class EditProfileWidgetChatData extends Request<{
+      userId: Api.TypeInputUser;
+      chatData: string;
+    }, Bool> {
+      userId: Api.TypeInputUser;
+      chatData: string;
+    }
+    export class GetProfileWidgetPublicData extends Request<{
+      bot: Api.TypeInputUser;
+      hash: long;
+    }, messages.TypeWidgetPublicData> {
+      bot: Api.TypeInputUser;
+      hash: long;
     }
   }
 
@@ -33257,6 +33716,33 @@ namespace Api {
       offerMsgId: int;
     }, payments.TypeStarGiftOnchainOfferTx> {
       offerMsgId: int;
+    }
+    export class GetResaleStarGiftsMerged extends Request<{
+      // flags: Api.Type;
+      sortByPrice?: true;
+      sortByNum?: true;
+      sortDesc?: true;
+      starsOnly?: true;
+      tonOnly?: true;
+      attributesHash?: long;
+      giftIds: long[];
+      attributes?: Api.TypeStarGiftAttributeId[];
+      query?: string;
+      offset: string;
+      limit: int;
+    }, payments.TypeResaleStarGifts> {
+      // flags: Api.Type;
+      sortByPrice?: true;
+      sortByNum?: true;
+      sortDesc?: true;
+      starsOnly?: true;
+      tonOnly?: true;
+      attributesHash?: long;
+      giftIds: long[];
+      attributes?: Api.TypeStarGiftAttributeId[];
+      query?: string;
+      offset: string;
+      limit: int;
     }
   }
 
@@ -34887,6 +35373,98 @@ namespace Api {
       stickers: Api.TypeInputWalletCardSticker[];
       bgNftAddress?: string;
     }
+    export class GetStakingInfo extends Request<void, wallet.TypeStakingInfo> {}
+    export class Stake extends Request<{
+      // flags: Api.Type;
+      stakeAll?: true;
+      amount: long;
+    }, wallet.TypeStakingPrepared> {
+      // flags: Api.Type;
+      stakeAll?: true;
+      amount: long;
+    }
+    export class Unstake extends Request<{
+      // flags: Api.Type;
+      withdrawAll?: true;
+      amount: long;
+    }, wallet.TypeStakingPrepared> {
+      // flags: Api.Type;
+      withdrawAll?: true;
+      amount: long;
+    }
+  }
+
+  export namespace feed {
+    export class GetFeed extends Request<{
+      // flags: Api.Type;
+      offsetToMaxRead?: true;
+      filterId: int;
+      offsetPosition?: Api.TypeFeedPosition;
+      addOffset: int;
+      limit: int;
+      maxPosition?: Api.TypeFeedPosition;
+      minPosition?: Api.TypeFeedPosition;
+      hash: long;
+    }, feed.TypeFeedMessages> {
+      // flags: Api.Type;
+      offsetToMaxRead?: true;
+      filterId: int;
+      offsetPosition?: Api.TypeFeedPosition;
+      addOffset: int;
+      limit: int;
+      maxPosition?: Api.TypeFeedPosition;
+      minPosition?: Api.TypeFeedPosition;
+      hash: long;
+    }
+    export class ReadFeed extends Request<{
+      filterId: int;
+      maxPosition: Api.TypeFeedPosition;
+    }, Api.TypeUpdates> {
+      filterId: int;
+      maxPosition: Api.TypeFeedPosition;
+    }
+    export class GetForYou extends Request<{
+      // flags: Api.Type;
+      refresh?: true;
+      query?: string;
+      limit: int;
+    }, feed.TypeForYouFeed> {
+      // flags: Api.Type;
+      refresh?: true;
+      query?: string;
+      limit: int;
+    }
+    export class GetInterestCategories extends Request<{
+      hash: long;
+    }, feed.TypeInterestCategories> {
+      hash: long;
+    }
+    export class SetInterestCategories extends Request<{
+      categoryIds: int[];
+    }, Bool> {
+      categoryIds: int[];
+    }
+    export class LikePost extends Request<{
+      peer: Api.TypeInputPeer;
+      msgId: int;
+    }, Bool> {
+      peer: Api.TypeInputPeer;
+      msgId: int;
+    }
+    export class DislikePost extends Request<{
+      peer: Api.TypeInputPeer;
+      msgId: int;
+    }, Bool> {
+      peer: Api.TypeInputPeer;
+      msgId: int;
+    }
+    export class GetSponsoredMessages extends Request<{
+      // flags: Api.Type;
+      forYou?: true;
+    } | void, messages.TypeSponsoredMessages> {
+      // flags: Api.Type;
+      forYou?: true;
+    }
   }
 
   export type AnyRequest = InvokeAfterMsg | InvokeAfterMsgs | InitConnection | InvokeWithLayer | InvokeWithoutUpdates | InvokeWithMessagesRange | InvokeWithTakeout | InvokeWithBusinessConnection | InvokeWithGooglePlayIntegrity | InvokeWithApnsSecret | InvokeWithReCaptcha | ReqPq | ReqPqMulti | ReqDHParams | SetClientDHParams | DestroyAuthKey | RpcDropAnswer | GetFutureSalts | Ping | PingDelayDisconnect | DestroySession
@@ -34894,14 +35472,14 @@ namespace Api {
     | account.RegisterDevice | account.UnregisterDevice | account.UpdateNotifySettings | account.GetNotifySettings | account.ResetNotifySettings | account.UpdateProfile | account.UpdateStatus | account.GetWallPapers | account.ReportPeer | account.CheckUsername | account.UpdateUsername | account.GetPrivacy | account.SetPrivacy | account.DeleteAccount | account.GetAccountTTL | account.SetAccountTTL | account.SendChangePhoneCode | account.ChangePhone | account.UpdateDeviceLocked | account.GetAuthorizations | account.ResetAuthorization | account.GetPassword | account.GetPasswordSettings | account.UpdatePasswordSettings | account.SendConfirmPhoneCode | account.ConfirmPhone | account.GetTmpPassword | account.GetWebAuthorizations | account.ResetWebAuthorization | account.ResetWebAuthorizations | account.GetAllSecureValues | account.GetSecureValue | account.SaveSecureValue | account.DeleteSecureValue | account.GetAuthorizationForm | account.AcceptAuthorization | account.SendVerifyPhoneCode | account.VerifyPhone | account.SendVerifyEmailCode | account.VerifyEmail | account.InitTakeoutSession | account.FinishTakeoutSession | account.ConfirmPasswordEmail | account.ResendPasswordEmail | account.CancelPasswordEmail | account.GetContactSignUpNotification | account.SetContactSignUpNotification | account.GetNotifyExceptions | account.GetWallPaper | account.UploadWallPaper | account.SaveWallPaper | account.InstallWallPaper | account.ResetWallPapers | account.GetAutoDownloadSettings | account.SaveAutoDownloadSettings | account.UploadTheme | account.CreateTheme | account.UpdateTheme | account.SaveTheme | account.InstallTheme | account.GetTheme | account.GetThemes | account.SetContentSettings | account.GetContentSettings | account.GetMultiWallPapers | account.GetGlobalPrivacySettings | account.SetGlobalPrivacySettings | account.ReportProfilePhoto | account.ResetPassword | account.DeclinePasswordReset | account.GetChatThemes | account.SetAuthorizationTTL | account.ChangeAuthorizationSettings | account.GetSavedRingtones | account.SaveRingtone | account.UploadRingtone | account.UpdateEmojiStatus | account.GetDefaultEmojiStatuses | account.GetRecentEmojiStatuses | account.ClearRecentEmojiStatuses | account.ReorderUsernames | account.ToggleUsername | account.GetDefaultProfilePhotoEmojis | account.GetDefaultGroupPhotoEmojis | account.GetAutoSaveSettings | account.SaveAutoSaveSettings | account.DeleteAutoSaveExceptions | account.InvalidateSignInCodes | account.UpdateColor | account.GetDefaultBackgroundEmojis | account.GetChannelDefaultEmojiStatuses | account.GetChannelRestrictedStatusEmojis | account.UpdateBusinessWorkHours | account.UpdateBusinessLocation | account.UpdateBusinessGreetingMessage | account.UpdateBusinessAwayMessage | account.UpdateConnectedBot | account.GetConnectedBots | account.GetBotBusinessConnection | account.UpdateBusinessIntro | account.ToggleConnectedBotPaused | account.DisablePeerConnectedBot | account.UpdateBirthday | account.CreateBusinessChatLink | account.EditBusinessChatLink | account.DeleteBusinessChatLink | account.GetBusinessChatLinks | account.ResolveBusinessChatLink | account.UpdatePersonalChannel | account.ToggleSponsoredMessages | account.GetReactionsNotifySettings | account.SetReactionsNotifySettings | account.GetCollectibleEmojiStatuses | account.GetPaidMessagesRevenue | account.ToggleNoPaidMessagesException | account.SetMainProfileTab | account.SaveMusic | account.GetSavedMusicIds | account.GetUniqueGiftChatThemes | account.InitPasskeyRegistration | account.RegisterPasskey | account.GetPasskeys | account.DeletePasskey | account.ConfirmBotConnection | account.GetWebBrowserSettings | account.UpdateWebBrowserSettings | account.ToggleWebBrowserSettingsException | account.DeleteWebBrowserSettingsExceptions
     | users.GetUsers | users.GetFullUser | users.SetSecureValueErrors | users.GetRequirementsToContact | users.GetSavedMusic | users.GetSavedMusicByID | users.SuggestBirthday
     | contacts.GetContactIDs | contacts.GetStatuses | contacts.GetContacts | contacts.ImportContacts | contacts.DeleteContacts | contacts.DeleteByPhones | contacts.Block | contacts.Unblock | contacts.GetBlocked | contacts.Search | contacts.ResolveUsername | contacts.GetTopPeers | contacts.ResetTopPeerRating | contacts.ResetSaved | contacts.GetSaved | contacts.ToggleTopPeers | contacts.AddContact | contacts.AcceptContact | contacts.GetLocated | contacts.BlockFromReplies | contacts.ResolvePhone | contacts.ExportContactToken | contacts.ImportContactToken | contacts.EditCloseFriends | contacts.SetBlocked | contacts.GetBirthdays | contacts.GetSponsoredPeers | contacts.UpdateContactNote | contacts.ExportNoPaidMessagesToken | contacts.ImportNoPaidMessagesToken
-    | messages.GetMessages | messages.GetDialogs | messages.GetHistory | messages.Search | messages.ReadHistory | messages.DeleteHistory | messages.DeleteMessages | messages.ReceivedMessages | messages.SetTyping | messages.SendMessage | messages.SendMedia | messages.ForwardMessages | messages.ReportSpam | messages.GetPeerSettings | messages.Report | messages.GetChats | messages.GetFullChat | messages.EditChatTitle | messages.EditChatPhoto | messages.AddChatUser | messages.DeleteChatUser | messages.CreateChat | messages.GetDhConfig | messages.RequestEncryption | messages.AcceptEncryption | messages.DiscardEncryption | messages.SetEncryptedTyping | messages.ReadEncryptedHistory | messages.SendEncrypted | messages.SendEncryptedFile | messages.SendEncryptedService | messages.ReceivedQueue | messages.ReportEncryptedSpam | messages.ReadMessageContents | messages.GetStickers | messages.GetAllStickers | messages.GetWebPagePreview | messages.ExportChatInvite | messages.CheckChatInvite | messages.ImportChatInvite | messages.GetStickerSet | messages.InstallStickerSet | messages.UninstallStickerSet | messages.StartBot | messages.GetMessagesViews | messages.EditChatAdmin | messages.MigrateChat | messages.SearchGlobal | messages.ReorderStickerSets | messages.GetDocumentByHash | messages.GetSavedGifs | messages.SaveGif | messages.GetInlineBotResults | messages.SetInlineBotResults | messages.SendInlineBotResult | messages.GetMessageEditData | messages.EditMessage | messages.EditInlineBotMessage | messages.GetBotCallbackAnswer | messages.SetBotCallbackAnswer | messages.GetPeerDialogs | messages.SaveDraft | messages.GetAllDrafts | messages.GetFeaturedStickers | messages.ReadFeaturedStickers | messages.GetRecentStickers | messages.SaveRecentSticker | messages.ClearRecentStickers | messages.GetArchivedStickers | messages.GetMaskStickers | messages.GetAttachedStickers | messages.SetGameScore | messages.SetInlineGameScore | messages.GetGameHighScores | messages.GetInlineGameHighScores | messages.GetCommonChats | messages.GetWebPage | messages.ToggleDialogPin | messages.ReorderPinnedDialogs | messages.GetPinnedDialogs | messages.SetBotShippingResults | messages.SetBotPrecheckoutResults | messages.UploadMedia | messages.SendScreenshotNotification | messages.GetFavedStickers | messages.FaveSticker | messages.GetUnreadMentions | messages.ReadMentions | messages.GetRecentLocations | messages.SendMultiMedia | messages.UploadEncryptedFile | messages.SearchStickerSets | messages.GetSplitRanges | messages.MarkDialogUnread | messages.GetDialogUnreadMarks | messages.ClearAllDrafts | messages.UpdatePinnedMessage | messages.SendVote | messages.GetPollResults | messages.GetOnlines | messages.EditChatAbout | messages.EditChatDefaultBannedRights | messages.GetEmojiKeywords | messages.GetEmojiKeywordsDifference | messages.GetEmojiKeywordsLanguages | messages.GetEmojiURL | messages.GetSearchCounters | messages.RequestUrlAuth | messages.AcceptUrlAuth | messages.HidePeerSettingsBar | messages.GetScheduledHistory | messages.GetScheduledMessages | messages.SendScheduledMessages | messages.DeleteScheduledMessages | messages.GetPollVotes | messages.ToggleStickerSets | messages.GetDialogFilters | messages.GetSuggestedDialogFilters | messages.UpdateDialogFilter | messages.UpdateDialogFiltersOrder | messages.GetOldFeaturedStickers | messages.GetReplies | messages.GetDiscussionMessage | messages.ReadDiscussion | messages.UnpinAllMessages | messages.DeleteChat | messages.DeletePhoneCallHistory | messages.CheckHistoryImport | messages.InitHistoryImport | messages.UploadImportedMedia | messages.StartHistoryImport | messages.GetExportedChatInvites | messages.GetExportedChatInvite | messages.EditExportedChatInvite | messages.DeleteRevokedExportedChatInvites | messages.DeleteExportedChatInvite | messages.GetAdminsWithInvites | messages.GetChatInviteImporters | messages.SetHistoryTTL | messages.CheckHistoryImportPeer | messages.SetChatTheme | messages.GetMessageReadParticipants | messages.GetSearchResultsCalendar | messages.GetSearchResultsPositions | messages.HideChatJoinRequest | messages.HideAllChatJoinRequests | messages.ToggleNoForwards | messages.SaveDefaultSendAs | messages.SendReaction | messages.GetMessagesReactions | messages.GetMessageReactionsList | messages.SetChatAvailableReactions | messages.GetAvailableReactions | messages.SetDefaultReaction | messages.TranslateText | messages.GetUnreadReactions | messages.ReadReactions | messages.SearchSentMedia | messages.GetAttachMenuBots | messages.GetAttachMenuBot | messages.ToggleBotInAttachMenu | messages.RequestWebView | messages.ProlongWebView | messages.RequestSimpleWebView | messages.SendWebViewResultMessage | messages.SendWebViewData | messages.TranscribeAudio | messages.RateTranscribedAudio | messages.GetCustomEmojiDocuments | messages.GetEmojiStickers | messages.GetFeaturedEmojiStickers | messages.ReportReaction | messages.GetTopReactions | messages.GetRecentReactions | messages.ClearRecentReactions | messages.GetExtendedMedia | messages.SetDefaultHistoryTTL | messages.GetDefaultHistoryTTL | messages.SendBotRequestedPeer | messages.GetEmojiGroups | messages.GetEmojiStatusGroups | messages.GetEmojiProfilePhotoGroups | messages.SearchCustomEmoji | messages.TogglePeerTranslations | messages.GetBotApp | messages.RequestAppWebView | messages.SetChatWallPaper | messages.SearchEmojiStickerSets | messages.GetSavedDialogs | messages.GetSavedHistory | messages.DeleteSavedHistory | messages.GetPinnedSavedDialogs | messages.ToggleSavedDialogPin | messages.ReorderPinnedSavedDialogs | messages.GetSavedReactionTags | messages.UpdateSavedReactionTag | messages.GetDefaultTagReactions | messages.GetOutboxReadDate | messages.GetQuickReplies | messages.ReorderQuickReplies | messages.CheckQuickReplyShortcut | messages.EditQuickReplyShortcut | messages.DeleteQuickReplyShortcut | messages.GetQuickReplyMessages | messages.SendQuickReplyMessages | messages.DeleteQuickReplyMessages | messages.ToggleDialogFilterTags | messages.GetMyStickers | messages.GetEmojiStickerGroups | messages.GetAvailableEffects | messages.EditFactCheck | messages.DeleteFactCheck | messages.GetFactCheck | messages.RequestMainWebView | messages.SendPaidReaction | messages.TogglePaidReactionPrivacy | messages.GetPaidReactionPrivacy | messages.ViewSponsoredMessage | messages.ClickSponsoredMessage | messages.ReportSponsoredMessage | messages.GetSponsoredMessages | messages.SavePreparedInlineMessage | messages.GetPreparedInlineMessage | messages.SearchStickers | messages.ReportMessagesDelivery | messages.GetSavedDialogsByID | messages.ReadSavedHistory | messages.ToggleTodoCompleted | messages.AppendTodoList | messages.ToggleSuggestedPostApproval | messages.GetForumTopics | messages.GetForumTopicsByID | messages.EditForumTopic | messages.UpdatePinnedForumTopic | messages.ReorderPinnedForumTopics | messages.CreateForumTopic | messages.DeleteTopicHistory | messages.GetEmojiGameInfo | messages.SummarizeText | messages.EditChatCreator | messages.GetFutureChatCreatorAfterLeave | messages.EditChatParticipantRank | messages.DeclineUrlAuth | messages.CheckUrlAuthMatchCode | messages.ComposeMessageWithAI | messages.ReportReadMetrics | messages.ReportMusicListen | messages.AddPollAnswer | messages.DeletePollAnswer | messages.GetUnreadPollVotes | messages.ReadPollVotes | messages.SetBotGuestChatResult | messages.DeleteParticipantReactions | messages.DeleteParticipantReaction | messages.GetPersonalChannelHistory | messages.GetRichMessage | messages.TranslateRichMessage | messages.ComposeRichMessageWithAI | messages.RequestChatJoinWebView | messages.SetShareTheme | messages.GetShareThemeBackdrops | messages.GetBotWidgetQueryAnswer | messages.SetBotWidgetQueryAnswer | messages.EditMessageWidgetData | messages.EditInlineBotMessageWidgetData | messages.EditWidgetData | messages.GetWidgetPublicData | messages.TranscribeAudioFile | messages.GetTranscriptionLangs | messages.InviteUsersToBot | messages.GetTranscriptionModels
+    | messages.GetMessages | messages.GetDialogs | messages.GetHistory | messages.Search | messages.ReadHistory | messages.DeleteHistory | messages.DeleteMessages | messages.ReceivedMessages | messages.SetTyping | messages.SendMessage | messages.SendMedia | messages.ForwardMessages | messages.ReportSpam | messages.GetPeerSettings | messages.Report | messages.GetChats | messages.GetFullChat | messages.EditChatTitle | messages.EditChatPhoto | messages.AddChatUser | messages.DeleteChatUser | messages.CreateChat | messages.GetDhConfig | messages.RequestEncryption | messages.AcceptEncryption | messages.DiscardEncryption | messages.SetEncryptedTyping | messages.ReadEncryptedHistory | messages.SendEncrypted | messages.SendEncryptedFile | messages.SendEncryptedService | messages.ReceivedQueue | messages.ReportEncryptedSpam | messages.ReadMessageContents | messages.GetStickers | messages.GetAllStickers | messages.GetWebPagePreview | messages.ExportChatInvite | messages.CheckChatInvite | messages.ImportChatInvite | messages.GetStickerSet | messages.InstallStickerSet | messages.UninstallStickerSet | messages.StartBot | messages.GetMessagesViews | messages.EditChatAdmin | messages.MigrateChat | messages.SearchGlobal | messages.ReorderStickerSets | messages.GetDocumentByHash | messages.GetSavedGifs | messages.SaveGif | messages.GetInlineBotResults | messages.SetInlineBotResults | messages.SendInlineBotResult | messages.GetMessageEditData | messages.EditMessage | messages.EditInlineBotMessage | messages.GetBotCallbackAnswer | messages.SetBotCallbackAnswer | messages.GetPeerDialogs | messages.SaveDraft | messages.GetAllDrafts | messages.GetFeaturedStickers | messages.ReadFeaturedStickers | messages.GetRecentStickers | messages.SaveRecentSticker | messages.ClearRecentStickers | messages.GetArchivedStickers | messages.GetMaskStickers | messages.GetAttachedStickers | messages.SetGameScore | messages.SetInlineGameScore | messages.GetGameHighScores | messages.GetInlineGameHighScores | messages.GetCommonChats | messages.GetWebPage | messages.ToggleDialogPin | messages.ReorderPinnedDialogs | messages.GetPinnedDialogs | messages.SetBotShippingResults | messages.SetBotPrecheckoutResults | messages.UploadMedia | messages.SendScreenshotNotification | messages.GetFavedStickers | messages.FaveSticker | messages.GetUnreadMentions | messages.ReadMentions | messages.GetRecentLocations | messages.SendMultiMedia | messages.UploadEncryptedFile | messages.SearchStickerSets | messages.GetSplitRanges | messages.MarkDialogUnread | messages.GetDialogUnreadMarks | messages.ClearAllDrafts | messages.UpdatePinnedMessage | messages.SendVote | messages.GetPollResults | messages.GetOnlines | messages.EditChatAbout | messages.EditChatDefaultBannedRights | messages.GetEmojiKeywords | messages.GetEmojiKeywordsDifference | messages.GetEmojiKeywordsLanguages | messages.GetEmojiURL | messages.GetSearchCounters | messages.RequestUrlAuth | messages.AcceptUrlAuth | messages.HidePeerSettingsBar | messages.GetScheduledHistory | messages.GetScheduledMessages | messages.SendScheduledMessages | messages.DeleteScheduledMessages | messages.GetPollVotes | messages.ToggleStickerSets | messages.GetDialogFilters | messages.GetSuggestedDialogFilters | messages.UpdateDialogFilter | messages.UpdateDialogFiltersOrder | messages.GetOldFeaturedStickers | messages.GetReplies | messages.GetDiscussionMessage | messages.ReadDiscussion | messages.UnpinAllMessages | messages.DeleteChat | messages.DeletePhoneCallHistory | messages.CheckHistoryImport | messages.InitHistoryImport | messages.UploadImportedMedia | messages.StartHistoryImport | messages.GetExportedChatInvites | messages.GetExportedChatInvite | messages.EditExportedChatInvite | messages.DeleteRevokedExportedChatInvites | messages.DeleteExportedChatInvite | messages.GetAdminsWithInvites | messages.GetChatInviteImporters | messages.SetHistoryTTL | messages.CheckHistoryImportPeer | messages.SetChatTheme | messages.GetMessageReadParticipants | messages.GetSearchResultsCalendar | messages.GetSearchResultsPositions | messages.HideChatJoinRequest | messages.HideAllChatJoinRequests | messages.ToggleNoForwards | messages.SaveDefaultSendAs | messages.SendReaction | messages.GetMessagesReactions | messages.GetMessageReactionsList | messages.SetChatAvailableReactions | messages.GetAvailableReactions | messages.SetDefaultReaction | messages.TranslateText | messages.GetUnreadReactions | messages.ReadReactions | messages.SearchSentMedia | messages.GetAttachMenuBots | messages.GetAttachMenuBot | messages.ToggleBotInAttachMenu | messages.RequestWebView | messages.ProlongWebView | messages.RequestSimpleWebView | messages.SendWebViewResultMessage | messages.SendWebViewData | messages.TranscribeAudio | messages.RateTranscribedAudio | messages.GetCustomEmojiDocuments | messages.GetEmojiStickers | messages.GetFeaturedEmojiStickers | messages.ReportReaction | messages.GetTopReactions | messages.GetRecentReactions | messages.ClearRecentReactions | messages.GetExtendedMedia | messages.SetDefaultHistoryTTL | messages.GetDefaultHistoryTTL | messages.SendBotRequestedPeer | messages.GetEmojiGroups | messages.GetEmojiStatusGroups | messages.GetEmojiProfilePhotoGroups | messages.SearchCustomEmoji | messages.TogglePeerTranslations | messages.GetBotApp | messages.RequestAppWebView | messages.SetChatWallPaper | messages.SearchEmojiStickerSets | messages.GetSavedDialogs | messages.GetSavedHistory | messages.DeleteSavedHistory | messages.GetPinnedSavedDialogs | messages.ToggleSavedDialogPin | messages.ReorderPinnedSavedDialogs | messages.GetSavedReactionTags | messages.UpdateSavedReactionTag | messages.GetDefaultTagReactions | messages.GetOutboxReadDate | messages.GetQuickReplies | messages.ReorderQuickReplies | messages.CheckQuickReplyShortcut | messages.EditQuickReplyShortcut | messages.DeleteQuickReplyShortcut | messages.GetQuickReplyMessages | messages.SendQuickReplyMessages | messages.DeleteQuickReplyMessages | messages.ToggleDialogFilterTags | messages.GetMyStickers | messages.GetEmojiStickerGroups | messages.GetAvailableEffects | messages.EditFactCheck | messages.DeleteFactCheck | messages.GetFactCheck | messages.RequestMainWebView | messages.SendPaidReaction | messages.TogglePaidReactionPrivacy | messages.GetPaidReactionPrivacy | messages.ViewSponsoredMessage | messages.ClickSponsoredMessage | messages.ReportSponsoredMessage | messages.GetSponsoredMessages | messages.SavePreparedInlineMessage | messages.GetPreparedInlineMessage | messages.SearchStickers | messages.ReportMessagesDelivery | messages.GetSavedDialogsByID | messages.ReadSavedHistory | messages.ToggleTodoCompleted | messages.AppendTodoList | messages.ToggleSuggestedPostApproval | messages.GetForumTopics | messages.GetForumTopicsByID | messages.EditForumTopic | messages.UpdatePinnedForumTopic | messages.ReorderPinnedForumTopics | messages.CreateForumTopic | messages.DeleteTopicHistory | messages.GetEmojiGameInfo | messages.SummarizeText | messages.EditChatCreator | messages.GetFutureChatCreatorAfterLeave | messages.EditChatParticipantRank | messages.DeclineUrlAuth | messages.CheckUrlAuthMatchCode | messages.ComposeMessageWithAI | messages.ReportReadMetrics | messages.ReportMusicListen | messages.AddPollAnswer | messages.DeletePollAnswer | messages.GetUnreadPollVotes | messages.ReadPollVotes | messages.SetBotGuestChatResult | messages.DeleteParticipantReactions | messages.DeleteParticipantReaction | messages.GetPersonalChannelHistory | messages.GetRichMessage | messages.TranslateRichMessage | messages.ComposeRichMessageWithAI | messages.RequestChatJoinWebView | messages.SetShareTheme | messages.GetShareThemeBackdrops | messages.GetBotWidgetQueryAnswer | messages.SetBotWidgetQueryAnswer | messages.EditMessageWidgetData | messages.EditInlineBotMessageWidgetData | messages.EditWidgetData | messages.GetWidgetPublicData | messages.TranscribeAudioFile | messages.GetTranscriptionLangs | messages.InviteUsersToBot | messages.GetTranscriptionModels | messages.ReportFeedEvents | messages.ReportNotSpam | messages.GetVoipModels
     | updates.GetState | updates.GetDifference | updates.GetChannelDifference
     | photos.UpdateProfilePhoto | photos.UploadProfilePhoto | photos.DeletePhotos | photos.GetUserPhotos | photos.UploadContactProfilePhoto
     | upload.SaveFilePart | upload.GetFile | upload.SaveBigFilePart | upload.GetWebFile | upload.GetCdnFile | upload.ReuploadCdnFile | upload.GetCdnFileHashes | upload.GetFileHashes
     | help.GetConfig | help.GetNearestDc | help.GetAppUpdate | help.GetInviteText | help.GetSupport | help.SetBotUpdatesStatus | help.GetCdnConfig | help.GetRecentMeUrls | help.GetTermsOfServiceUpdate | help.AcceptTermsOfService | help.GetDeepLinkInfo | help.GetAppConfig | help.SaveAppLog | help.GetPassportConfig | help.GetSupportName | help.GetUserInfo | help.EditUserInfo | help.GetPromoData | help.HidePromoData | help.DismissSuggestion | help.GetCountriesList | help.GetPremiumPromo | help.GetPeerColors | help.GetPeerProfileColors | help.GetTimezonesList
-    | channels.ReadHistory | channels.DeleteMessages | channels.ReportSpam | channels.GetMessages | channels.GetParticipants | channels.GetParticipant | channels.GetChannels | channels.GetFullChannel | channels.CreateChannel | channels.EditAdmin | channels.EditTitle | channels.EditPhoto | channels.CheckUsername | channels.UpdateUsername | channels.JoinChannel | channels.LeaveChannel | channels.InviteToChannel | channels.DeleteChannel | channels.ExportMessageLink | channels.ToggleSignatures | channels.GetAdminedPublicChannels | channels.EditBanned | channels.GetAdminLog | channels.SetStickers | channels.ReadMessageContents | channels.DeleteHistory | channels.TogglePreHistoryHidden | channels.GetLeftChannels | channels.GetGroupsForDiscussion | channels.SetDiscussionGroup | channels.EditLocation | channels.ToggleSlowMode | channels.GetInactiveChannels | channels.ConvertToGigagroup | channels.GetSendAs | channels.DeleteParticipantHistory | channels.ToggleJoinToSend | channels.ToggleJoinRequest | channels.ReorderUsernames | channels.ToggleUsername | channels.DeactivateAllUsernames | channels.ToggleForum | channels.ToggleAntiSpam | channels.ReportAntiSpamFalsePositive | channels.ToggleParticipantsHidden | channels.UpdateColor | channels.ToggleViewForumAsMessages | channels.GetChannelRecommendations | channels.UpdateEmojiStatus | channels.SetBoostsToUnblockRestrictions | channels.SetEmojiStickers | channels.RestrictSponsoredMessages | channels.SearchPosts | channels.UpdatePaidMessagesPrice | channels.ToggleAutotranslation | channels.GetMessageAuthor | channels.CheckSearchPostsFlood | channels.SetMainProfileTab
-    | bots.SendCustomRequest | bots.AnswerWebhookJSONQuery | bots.SetBotCommands | bots.ResetBotCommands | bots.GetBotCommands | bots.SetBotMenuButton | bots.GetBotMenuButton | bots.SetBotBroadcastDefaultAdminRights | bots.SetBotGroupDefaultAdminRights | bots.SetBotInfo | bots.GetBotInfo | bots.ReorderUsernames | bots.ToggleUsername | bots.CanSendMessage | bots.AllowSendMessage | bots.InvokeWebViewCustomMethod | bots.GetPopularAppBots | bots.AddPreviewMedia | bots.EditPreviewMedia | bots.DeletePreviewMedia | bots.ReorderPreviewMedias | bots.GetPreviewInfo | bots.GetPreviewMedias | bots.UpdateUserEmojiStatus | bots.ToggleUserEmojiStatusPermission | bots.CheckDownloadFileParams | bots.GetAdminedBots | bots.UpdateStarRefProgram | bots.SetCustomVerification | bots.GetBotRecommendations | bots.CheckUsername | bots.CreateBot | bots.ExportBotToken | bots.RequestWebViewButton | bots.GetRequestedWebViewButton | bots.GetAccessSettings | bots.EditAccessSettings | bots.SetJoinChatResults | bots.AddUsername | bots.RemoveUsername
-    | payments.GetPaymentForm | payments.GetPaymentReceipt | payments.ValidateRequestedInfo | payments.SendPaymentForm | payments.GetSavedInfo | payments.ClearSavedInfo | payments.GetBankCardData | payments.ExportInvoice | payments.AssignAppStoreTransaction | payments.AssignPlayMarketTransaction | payments.GetPremiumGiftCodeOptions | payments.CheckGiftCode | payments.ApplyGiftCode | payments.GetGiveawayInfo | payments.LaunchPrepaidGiveaway | payments.GetStarsTopupOptions | payments.GetStarsStatus | payments.GetStarsTransactions | payments.SendStarsForm | payments.RefundStarsCharge | payments.GetStarsRevenueStats | payments.GetStarsRevenueWithdrawalUrl | payments.GetStarsRevenueAdsAccountUrl | payments.GetStarsTransactionsByID | payments.GetStarsGiftOptions | payments.GetStarsSubscriptions | payments.ChangeStarsSubscription | payments.FulfillStarsSubscription | payments.GetStarsGiveawayOptions | payments.GetStarGifts | payments.SaveStarGift | payments.ConvertStarGift | payments.BotCancelStarsSubscription | payments.GetConnectedStarRefBots | payments.GetConnectedStarRefBot | payments.GetSuggestedStarRefBots | payments.ConnectStarRefBot | payments.EditConnectedStarRefBot | payments.GetStarGiftUpgradePreview | payments.UpgradeStarGift | payments.TransferStarGift | payments.GetUniqueStarGift | payments.GetSavedStarGifts | payments.GetSavedStarGift | payments.GetStarGiftWithdrawalUrl | payments.ToggleChatStarGiftNotifications | payments.ToggleStarGiftsPinnedToTop | payments.CanPurchaseStore | payments.GetResaleStarGifts | payments.UpdateStarGiftPrice | payments.CreateStarGiftCollection | payments.UpdateStarGiftCollection | payments.ReorderStarGiftCollections | payments.DeleteStarGiftCollection | payments.GetStarGiftCollections | payments.GetUniqueStarGiftValueInfo | payments.CheckCanSendGift | payments.GetStarGiftAuctionState | payments.GetStarGiftAuctionAcquiredGifts | payments.GetStarGiftActiveAuctions | payments.ResolveStarGiftOffer | payments.SendStarGiftOffer | payments.GetStarGiftUpgradeAttributes | payments.GetCraftStarGifts | payments.CraftStarGift | payments.GetCurrencyRates | payments.GetOnrampProviders | payments.GetOnrampBaseCurrencies | payments.GetOnrampAvailability | payments.GetOnrampLimits | payments.GetOnrampQuote | payments.CreateOnrampSession | payments.WithdrawStarGift | payments.DepositStarGift | payments.DisplayStarGift | payments.DeleteStarGift | payments.WithdrawStarsRevenueToWallet | payments.BuyStarGiftOnchain | payments.UpdateStarGiftOnchainPrice | payments.CancelStarGiftOnchainSale | payments.SendStarGiftOnchainOffer | payments.AcceptStarGiftOnchainOffer | payments.DeclineStarGiftOnchainOffer | payments.CancelStarGiftOnchainOffer
+    | channels.ReadHistory | channels.DeleteMessages | channels.ReportSpam | channels.GetMessages | channels.GetParticipants | channels.GetParticipant | channels.GetChannels | channels.GetFullChannel | channels.CreateChannel | channels.EditAdmin | channels.EditTitle | channels.EditPhoto | channels.CheckUsername | channels.UpdateUsername | channels.JoinChannel | channels.LeaveChannel | channels.InviteToChannel | channels.DeleteChannel | channels.ExportMessageLink | channels.ToggleSignatures | channels.GetAdminedPublicChannels | channels.EditBanned | channels.GetAdminLog | channels.SetStickers | channels.ReadMessageContents | channels.DeleteHistory | channels.TogglePreHistoryHidden | channels.GetLeftChannels | channels.GetGroupsForDiscussion | channels.SetDiscussionGroup | channels.EditLocation | channels.ToggleSlowMode | channels.GetInactiveChannels | channels.ConvertToGigagroup | channels.GetSendAs | channels.DeleteParticipantHistory | channels.ToggleJoinToSend | channels.ToggleJoinRequest | channels.ReorderUsernames | channels.ToggleUsername | channels.DeactivateAllUsernames | channels.ToggleForum | channels.ToggleAntiSpam | channels.ReportAntiSpamFalsePositive | channels.ToggleParticipantsHidden | channels.UpdateColor | channels.ToggleViewForumAsMessages | channels.GetChannelRecommendations | channels.UpdateEmojiStatus | channels.SetBoostsToUnblockRestrictions | channels.SetEmojiStickers | channels.RestrictSponsoredMessages | channels.SearchPosts | channels.UpdatePaidMessagesPrice | channels.ToggleAutotranslation | channels.GetMessageAuthor | channels.CheckSearchPostsFlood | channels.SetMainProfileTab | channels.EditChannelNews
+    | bots.SendCustomRequest | bots.AnswerWebhookJSONQuery | bots.SetBotCommands | bots.ResetBotCommands | bots.GetBotCommands | bots.SetBotMenuButton | bots.GetBotMenuButton | bots.SetBotBroadcastDefaultAdminRights | bots.SetBotGroupDefaultAdminRights | bots.SetBotInfo | bots.GetBotInfo | bots.ReorderUsernames | bots.ToggleUsername | bots.CanSendMessage | bots.AllowSendMessage | bots.InvokeWebViewCustomMethod | bots.GetPopularAppBots | bots.AddPreviewMedia | bots.EditPreviewMedia | bots.DeletePreviewMedia | bots.ReorderPreviewMedias | bots.GetPreviewInfo | bots.GetPreviewMedias | bots.UpdateUserEmojiStatus | bots.ToggleUserEmojiStatusPermission | bots.CheckDownloadFileParams | bots.GetAdminedBots | bots.UpdateStarRefProgram | bots.SetCustomVerification | bots.GetBotRecommendations | bots.CheckUsername | bots.CreateBot | bots.ExportBotToken | bots.RequestWebViewButton | bots.GetRequestedWebViewButton | bots.GetAccessSettings | bots.EditAccessSettings | bots.SetJoinChatResults | bots.AddUsername | bots.RemoveUsername | bots.SetBotSettings | bots.GetProfileWidgetQueryAnswer | bots.EditProfileWidgetData | bots.EditProfileWidgetChatData | bots.GetProfileWidgetPublicData
+    | payments.GetPaymentForm | payments.GetPaymentReceipt | payments.ValidateRequestedInfo | payments.SendPaymentForm | payments.GetSavedInfo | payments.ClearSavedInfo | payments.GetBankCardData | payments.ExportInvoice | payments.AssignAppStoreTransaction | payments.AssignPlayMarketTransaction | payments.GetPremiumGiftCodeOptions | payments.CheckGiftCode | payments.ApplyGiftCode | payments.GetGiveawayInfo | payments.LaunchPrepaidGiveaway | payments.GetStarsTopupOptions | payments.GetStarsStatus | payments.GetStarsTransactions | payments.SendStarsForm | payments.RefundStarsCharge | payments.GetStarsRevenueStats | payments.GetStarsRevenueWithdrawalUrl | payments.GetStarsRevenueAdsAccountUrl | payments.GetStarsTransactionsByID | payments.GetStarsGiftOptions | payments.GetStarsSubscriptions | payments.ChangeStarsSubscription | payments.FulfillStarsSubscription | payments.GetStarsGiveawayOptions | payments.GetStarGifts | payments.SaveStarGift | payments.ConvertStarGift | payments.BotCancelStarsSubscription | payments.GetConnectedStarRefBots | payments.GetConnectedStarRefBot | payments.GetSuggestedStarRefBots | payments.ConnectStarRefBot | payments.EditConnectedStarRefBot | payments.GetStarGiftUpgradePreview | payments.UpgradeStarGift | payments.TransferStarGift | payments.GetUniqueStarGift | payments.GetSavedStarGifts | payments.GetSavedStarGift | payments.GetStarGiftWithdrawalUrl | payments.ToggleChatStarGiftNotifications | payments.ToggleStarGiftsPinnedToTop | payments.CanPurchaseStore | payments.GetResaleStarGifts | payments.UpdateStarGiftPrice | payments.CreateStarGiftCollection | payments.UpdateStarGiftCollection | payments.ReorderStarGiftCollections | payments.DeleteStarGiftCollection | payments.GetStarGiftCollections | payments.GetUniqueStarGiftValueInfo | payments.CheckCanSendGift | payments.GetStarGiftAuctionState | payments.GetStarGiftAuctionAcquiredGifts | payments.GetStarGiftActiveAuctions | payments.ResolveStarGiftOffer | payments.SendStarGiftOffer | payments.GetStarGiftUpgradeAttributes | payments.GetCraftStarGifts | payments.CraftStarGift | payments.GetCurrencyRates | payments.GetOnrampProviders | payments.GetOnrampBaseCurrencies | payments.GetOnrampAvailability | payments.GetOnrampLimits | payments.GetOnrampQuote | payments.CreateOnrampSession | payments.WithdrawStarGift | payments.DepositStarGift | payments.DisplayStarGift | payments.DeleteStarGift | payments.WithdrawStarsRevenueToWallet | payments.BuyStarGiftOnchain | payments.UpdateStarGiftOnchainPrice | payments.CancelStarGiftOnchainSale | payments.SendStarGiftOnchainOffer | payments.AcceptStarGiftOnchainOffer | payments.DeclineStarGiftOnchainOffer | payments.CancelStarGiftOnchainOffer | payments.GetResaleStarGiftsMerged
     | stickers.CreateStickerSet | stickers.RemoveStickerFromSet | stickers.ChangeStickerPosition | stickers.AddStickerToSet | stickers.SetStickerSetThumb | stickers.CheckShortName | stickers.SuggestShortName | stickers.ChangeSticker | stickers.RenameStickerSet | stickers.DeleteStickerSet | stickers.ReplaceSticker
     | phone.GetCallConfig | phone.RequestCall | phone.AcceptCall | phone.ConfirmCall | phone.ReceivedCall | phone.DiscardCall | phone.SetCallRating | phone.SaveCallDebug | phone.SendSignalingData | phone.CreateGroupCall | phone.JoinGroupCall | phone.LeaveGroupCall | phone.InviteToGroupCall | phone.DiscardGroupCall | phone.ToggleGroupCallSettings | phone.GetGroupCall | phone.GetGroupParticipants | phone.CheckGroupCall | phone.ToggleGroupCallRecord | phone.EditGroupCallParticipant | phone.EditGroupCallTitle | phone.GetGroupCallJoinAs | phone.ExportGroupCallInvite | phone.ToggleGroupCallStartSubscription | phone.StartScheduledGroupCall | phone.SaveDefaultGroupCallJoinAs | phone.JoinGroupCallPresentation | phone.LeaveGroupCallPresentation | phone.GetGroupCallStreamChannels | phone.GetGroupCallStreamRtmpUrl | phone.SaveCallLog | phone.CreateConferenceCall | phone.DeleteConferenceCallParticipants | phone.SendConferenceCallBroadcast | phone.InviteConferenceCallParticipant | phone.DeclineConferenceCallInvite | phone.GetGroupCallChainBlocks | phone.SendGroupCallMessage | phone.SendGroupCallEncryptedMessage | phone.DeleteGroupCallMessages | phone.DeleteGroupCallParticipantMessages | phone.GetGroupCallStars | phone.SaveDefaultSendAs
     | langpack.GetLangPack | langpack.GetStrings | langpack.GetDifference | langpack.GetLanguages | langpack.GetLanguage
@@ -34916,6 +35494,7 @@ namespace Api {
     | communities.Create | communities.TogglePeerLink | communities.GetJoinedCommunities | communities.ToggleCommunityCollapsedInDialogs | communities.GetPeerLinkRequests | communities.TogglePeerLinkRequestApproval | communities.ToggleAllPeerLinkRequestApproval | communities.ToggleParticipantBanned | communities.GetParticipantJoinedChats
     | ephemeral.SendMessage | ephemeral.DeleteMessage | ephemeral.ReportMessage | ephemeral.GetCallbackAnswer | ephemeral.EditMessage | ephemeral.DeleteWelcomeMessage | ephemeral.DeleteAllWelcomeMessages | ephemeral.GetWelcomeMessages
     | toncenter.PerformApiRequest | toncenter.GetStreamingUrl
-    | wallet.GetState | wallet.GetUserAddresses | wallet.GetTransactions | wallet.GetTransactionsByIDs | wallet.GetTransactionsByMsgHash | wallet.ExportSecretPhrase | wallet.FetchEncryptedSecretPhrasePart | wallet.ReplaceWallet | wallet.DisableBackup | wallet.GetBackupHolderDcs | wallet.EnableBackup | wallet.GetProofChallenge | wallet.SendTransfer | wallet.GetGaslessInfo | wallet.GetExistingWaltBalance | wallet.GetNfts | wallet.TonConnectCreateSession | wallet.TonConnectRegisterKey | wallet.TonConnectSubmitConnectResult | wallet.TonConnectGetPending | wallet.TonConnectClaimRequest | wallet.TonConnectSubmitResponse | wallet.TonConnectNextEventId | wallet.TonConnectCloseSession | wallet.TonConnectGetSessions | wallet.SetCardStickers;
+    | wallet.GetState | wallet.GetUserAddresses | wallet.GetTransactions | wallet.GetTransactionsByIDs | wallet.GetTransactionsByMsgHash | wallet.ExportSecretPhrase | wallet.FetchEncryptedSecretPhrasePart | wallet.ReplaceWallet | wallet.DisableBackup | wallet.GetBackupHolderDcs | wallet.EnableBackup | wallet.GetProofChallenge | wallet.SendTransfer | wallet.GetGaslessInfo | wallet.GetExistingWaltBalance | wallet.GetNfts | wallet.TonConnectCreateSession | wallet.TonConnectRegisterKey | wallet.TonConnectSubmitConnectResult | wallet.TonConnectGetPending | wallet.TonConnectClaimRequest | wallet.TonConnectSubmitResponse | wallet.TonConnectNextEventId | wallet.TonConnectCloseSession | wallet.TonConnectGetSessions | wallet.SetCardStickers | wallet.GetStakingInfo | wallet.Stake | wallet.Unstake
+    | feed.GetFeed | feed.ReadFeed | feed.GetForYou | feed.GetInterestCategories | feed.SetInterestCategories | feed.LikePost | feed.DislikePost | feed.GetSponsoredMessages;
 
 }

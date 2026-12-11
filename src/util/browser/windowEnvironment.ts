@@ -131,6 +131,8 @@ export const IS_TRANSLATION_SUPPORTED = !IS_TEST;
 export const IS_TRANSLATION_DETECTOR_SUPPORTED = 'LanguageDetector' in window;
 export const IS_VIEW_TRANSITION_SUPPORTED = CSS.supports('view-transition-class: test')
   && !IS_FIREFOX; // https://bugzilla.mozilla.org/show_bug.cgi?id=1994547
+export const IS_SCOPED_VIEW_TRANSITION_SUPPORTED = IS_VIEW_TRANSITION_SUPPORTED
+  && typeof HTMLElement.prototype.startViewTransition === 'function';
 export const IS_WEBAUTHN_SUPPORTED = navigator.credentials && window.PublicKeyCredential
   && 'parseCreationOptionsFromJSON' in PublicKeyCredential;
 export const IS_WEBAUTHN_SIGNAL_API_SUPPORTED = IS_WEBAUTHN_SUPPORTED

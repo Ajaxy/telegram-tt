@@ -63,6 +63,14 @@
         ]
       }
     ],
+    "selector-pseudo-element-no-unknown": [
+      true,
+      {
+        "ignorePseudoElements": [
+          "view-transition-group-children"
+        ]
+      }
+    ],
     "no-invalid-position-declaration": [
       true,
       { "ignoreAtRules": ["mixin"] }

@@ -129,6 +129,7 @@ function buildApiChatFieldsFromPeerEntity(
     linkedCommunityId: linkedCommunityId !== undefined
       ? buildApiPeerId(linkedCommunityId, 'channel') : undefined,
     isCollapsedInDialogs: community?.collapsedInDialogs,
+    isInNews: channel?.inNews,
     areChannelMessagesAllowed: channel?.broadcastMessagesAllowed,
     areStoriesHidden,
     maxStoryId,

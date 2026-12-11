@@ -418,6 +418,8 @@ export interface ApiAppConfig {
   tonUsdRate?: number;
   tonTopupUrl: string;
   isWalletAvailable?: boolean;
+  // `enabled`, `premium` for Premium users only, or `disabled`
+  newsFeed?: string;
   // Transfers below this are hidden from the wallet history
   walletTransferMinNanos?: bigint;
   walletGaslessDailyTransfers?: number;

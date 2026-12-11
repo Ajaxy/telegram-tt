@@ -101,6 +101,7 @@ type OwnProps = {
   noAvatars?: boolean;
   canAutoLoadMedia?: boolean;
   isProtected?: boolean;
+  isMediaNsfw?: boolean;
   noPlaylist?: boolean;
   withMediaNavigation?: boolean;
   isAtBubbleTop?: boolean;
@@ -125,6 +126,7 @@ type RichTextContext = {
   messageId?: number;
   threadId?: ThreadId;
   isProtected?: boolean;
+  isMediaNsfw?: boolean;
   observeIntersectionForLoading?: ObserveFn;
   observeIntersectionForPlaying?: ObserveFn;
 };
@@ -143,6 +145,7 @@ const RichContent = ({
   noAvatars,
   canAutoLoadMedia,
   isProtected,
+  isMediaNsfw,
   noPlaylist,
   withMediaNavigation,
   isAtBubbleTop,
@@ -221,6 +224,7 @@ const RichContent = ({
     messageId,
     threadId,
     isProtected,
+    isMediaNsfw,
     observeIntersectionForLoading,
     observeIntersectionForPlaying,
   };
@@ -293,6 +297,7 @@ const RichContent = ({
     noAvatars,
     canAutoLoadMedia,
     isProtected,
+    isMediaNsfw,
     theme,
     observeIntersectionForLoading,
     observeIntersectionForPlaying,
@@ -493,6 +498,7 @@ const RichContent = ({
               <Document
                 document={block.document}
                 noDownload={isProtected}
+                isMediaNsfw={isMediaNsfw}
                 observeIntersection={observeIntersectionForLoading}
                 shouldWarnAboutFiles={shouldWarnAboutFiles}
               />
@@ -582,6 +588,7 @@ type RenderBlockContext = {
   noAvatars?: boolean;
   canAutoLoadMedia?: boolean;
   isProtected?: boolean;
+  isMediaNsfw?: boolean;
   theme: ThemeKey;
   observeIntersectionForLoading?: ObserveFn;
   observeIntersectionForPlaying?: ObserveFn;
@@ -736,6 +743,7 @@ function renderVideoBlock(
         canAutoLoad={context.canAutoLoadMedia}
         canAutoPlay={block.isAutoplay && context.canAutoLoadMedia}
         isProtected={context.isProtected}
+        isMediaNsfw={context.isMediaNsfw}
         observeIntersectionForLoading={context.observeIntersectionForLoading}
         observeIntersectionForPlaying={context.observeIntersectionForPlaying}
         className={buildClassName(
@@ -770,6 +778,7 @@ function renderPhotoBlock(
         photo={getPageMediaBlockMedia(block)}
         canAutoLoad={context.canAutoLoadMedia}
         isProtected={context.isProtected}
+        isMediaNsfw={context.isMediaNsfw}
         theme={context.theme}
         observeIntersection={context.observeIntersectionForLoading}
         className={buildClassName(
@@ -808,6 +817,7 @@ function renderSlideshowBlock(
         sourceIds={sourceIds}
         canAutoLoadMedia={context.canAutoLoadMedia}
         isProtected={context.isProtected}
+        isMediaNsfw={context.isMediaNsfw}
         theme={context.theme}
         observeIntersectionForLoading={context.observeIntersectionForLoading}
         observeIntersectionForPlaying={context.observeIntersectionForPlaying}
@@ -844,6 +854,7 @@ function renderCollageBlock(
         sourceIds={sourceIds}
         canAutoLoadMedia={context.canAutoLoadMedia}
         isProtected={context.isProtected}
+        isMediaNsfw={context.isMediaNsfw}
         theme={context.theme}
         observeIntersectionForLoading={context.observeIntersectionForLoading}
         observeIntersectionForPlaying={context.observeIntersectionForPlaying}
@@ -911,6 +922,7 @@ function renderRelatedArticle(
           className={styles.relatedArticlePhoto}
           media={{ photo: article.photo }}
           size={RELATED_ARTICLE_PHOTO_SIZE}
+          isSpoiler={context.isMediaNsfw || undefined}
           observeIntersectionForLoading={context.observeIntersectionForLoading}
         />
       )}

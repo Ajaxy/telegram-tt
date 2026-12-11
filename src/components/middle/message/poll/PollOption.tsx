@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from '@teact';
-import { getActions } from '../../../../global';
+import { getActions, getGlobal } from '../../../../global';
 
 import type {
   ApiLocation,
@@ -17,6 +17,7 @@ import { renderTextWithEntities } from '../../../common/helpers/renderTextWithEn
 
 import useSelector from '../../../../hooks/data/useSelector';
 import useInterval from '../../../../hooks/schedulers/useInterval';
+import useFlag from '../../../../hooks/useFlag';
 import useLang from '../../../../hooks/useLang';
 import useLastCallback from '../../../../hooks/useLastCallback';
 
@@ -25,6 +26,7 @@ import AvatarList from '../../../common/AvatarList';
 import CompactMapPreview from '../../../common/CompactMapPreview';
 import CompactMediaPreview, { canRenderCompactMediaPreview } from '../../../common/CompactMediaPreview';
 import Icon from '../../../common/icons/Icon';
+import SensitiveContentConfirmModal from '../../../common/SensitiveContentConfirmModal';
 import StickerView from '../../../common/StickerView';
 import Spinner from '../../../ui/Spinner';
 import Transition from '../../../ui/Transition';
@@ -49,11 +51,14 @@ type OwnProps = {
   mediaPreviewId?: string;
   mediaPreviewIndex?: number;
   isInScheduled?: boolean;
+  // Hidden until revealed, which reveals the media of every answer
+  isMediaNsfw?: boolean;
   observeIntersectionForLoading?: ObserveFn;
   observeIntersectionForPlaying?: ObserveFn;
   onSelect: (option: string) => void;
   onOpenMedia: (previewIndex: number) => void;
   onOpenLocation: (location: ApiLocation) => void;
+  onRevealNsfw?: NoneToVoidFunction;
 };
 
 const OPTION_MEDIA_SIZE = 48;
@@ -77,17 +82,46 @@ const PollOption = ({
   mediaPreviewId,
   mediaPreviewIndex,
   isInScheduled,
+  isMediaNsfw,
   observeIntersectionForLoading,
   observeIntersectionForPlaying,
   onSelect,
   onOpenMedia,
   onOpenLocation,
+  onRevealNsfw,
 }: OwnProps) => {
-  const { openUrl } = getActions();
+  const { openUrl, updateContentSettings, openAgeVerificationModal } = getActions();
   const lang = useLang();
   const stickerRef = useRef<HTMLDivElement>();
 
   const media = answer.media;
+
+  const [isNsfwModalOpen, openNsfwModal, closeNsfwModal] = useFlag();
+  const [shouldRenderNsfwModal, markRenderNsfwModal, unmarkRenderNsfwModal] = useFlag();
+  const [shouldAlwaysShowNsfw, setShouldAlwaysShowNsfw] = useState(false);
+
+  const handleNsfwConfirm = useLastCallback(() => {
+    closeNsfwModal();
+    onRevealNsfw?.();
+
+    if (shouldAlwaysShowNsfw) {
+      updateContentSettings({ isSensitiveEnabled: true });
+    }
+  });
+
+  // As with a sensitive photo, the first click on any of the answer's media only asks to reveal it
+  const requestNsfwReveal = useLastCallback(() => {
+    if (!isMediaNsfw) return false;
+
+    if (getGlobal().appConfig.needAgeVideoVerification) {
+      openAgeVerificationModal();
+    } else {
+      markRenderNsfwModal();
+      openNsfwModal();
+    }
+    return true;
+  });
+
   const selectOptionWebPage = useCallback((global: GlobalState) => {
     if (!answer.media?.webPage?.id) {
       return undefined;
@@ -179,6 +213,8 @@ const PollOption = ({
     }
 
     e.stopPropagation();
+    if (requestNsfwReveal()) return;
+
     onOpenMedia(mediaPreviewIndex);
   });
 
@@ -194,7 +230,7 @@ const PollOption = ({
   const handleOpenWebPage = useLastCallback((e: React.MouseEvent<HTMLDivElement>) => {
     e.stopPropagation();
 
-    if (!media?.webPage || !webPage?.url) {
+    if (!media?.webPage || !webPage?.url || requestNsfwReveal()) {
       return;
     }
 
@@ -286,6 +322,7 @@ const PollOption = ({
           id={mediaPreviewId}
           className={styles.mediaPreview}
           size={OPTION_MEDIA_SIZE}
+          isSpoiler={isMediaNsfw || undefined}
           observeIntersectionForLoading={observeIntersectionForLoading}
           observeIntersectionForPlaying={observeIntersectionForPlaying}
           onClick={handleOpenPreview}
@@ -300,6 +337,7 @@ const PollOption = ({
           id={mediaPreviewId}
           className={styles.mediaPreview}
           size={OPTION_MEDIA_SIZE}
+          isSpoiler={isMediaNsfw || undefined}
           observeIntersectionForLoading={observeIntersectionForLoading}
           observeIntersectionForPlaying={observeIntersectionForPlaying}
           onClick={handleOpenPreview}
@@ -349,6 +387,7 @@ const PollOption = ({
               media={webPage}
               className={styles.webPageMedia}
               size={OPTION_MEDIA_SIZE}
+              isSpoiler={isMediaNsfw || undefined}
               observeIntersectionForLoading={observeIntersectionForLoading}
               observeIntersectionForPlaying={observeIntersectionForPlaying}
             />
@@ -406,6 +445,16 @@ const PollOption = ({
           />
         </div>
       </div>
+      {shouldRenderNsfwModal && (
+        <SensitiveContentConfirmModal
+          isOpen={isNsfwModalOpen}
+          shouldAlwaysShow={shouldAlwaysShowNsfw}
+          onClose={closeNsfwModal}
+          onCloseAnimationEnd={unmarkRenderNsfwModal}
+          onAlwaysShowChanged={setShouldAlwaysShowNsfw}
+          confirmHandler={handleNsfwConfirm}
+        />
+      )}
     </div>
   );
 };

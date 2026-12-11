@@ -1,0 +1,484 @@
+@use "../../../styles/mixins";
+
+.root {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background-color: var(--color-background);
+}
+
+// Search swaps in for the title and actions as in other column headers; the back button stays
+.headerTransition {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+}
+
+.headerContent {
+  display: flex;
+  align-items: center;
+  height: 100%;
+}
+
+.searchInput {
+  flex: 1 1 auto;
+}
+
+.refreshButton {
+  margin-inline-end: 0.25rem;
+}
+
+.body {
+  position: relative;
+
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+
+  min-height: 0;
+}
+
+.tabs {
+  --fade-mask-height: 2.625rem;
+
+  isolation: isolate;
+  position: absolute;
+  z-index: 1;
+  inset-inline: var(--chat-list-inline-inset);
+  top: 0.25rem;
+}
+
+.tabList {
+  box-shadow: var(--shadow-chat-list-panel);
+}
+
+:global(html.theme-dark) .tabList,
+:global(html.theme-dark) .pullIndicator {
+  border: 1px solid var(--color-borders);
+  box-shadow: none;
+}
+
+.pages {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  margin-top: 2rem;
+
+  .list {
+    padding-top: 1.875rem;
+  }
+
+  .pullIndicator {
+    top: 1.875rem;
+  }
+}
+
+.transition {
+  height: 100%;
+}
+
+.pages:global(:is(.active-vt-newsDisplayMode, .active-vt-newsHidePost)) {
+  // Chrome stretches the scope's snapshot into its box while rendering is paused, so nothing may paint outside it
+  overflow: clip;
+
+  &::view-transition-group-children(:global(.newsList)) {
+    overflow: clip;
+  }
+
+  // Chrome runs the UA blend mode and border animations on the main thread, restyling every pseudo-element each frame
+  &::view-transition-group-children(*) {
+    animation: none;
+  }
+
+  // Posts travel inside the list's group, so the scroller still clips them
+  .list {
+    view-transition-class: newsList;
+    view-transition-name: match-element;
+
+    view-transition-group: contain;
+  }
+}
+
+// The display mode's switch, as iOS morphs it: rows, avatars and lines travel; media keeps its picture
+.pages:global(.active-vt-newsDisplayMode) {
+  &::view-transition-group(*) {
+    animation-duration: 450ms;
+    animation-timing-function: cubic-bezier(0.25, 1, 0.5, 1);
+  }
+
+  &::view-transition-old(*) {
+    mix-blend-mode: plus-lighter;
+    animation-name: fade-out;
+  }
+
+  &::view-transition-new(*) {
+    mix-blend-mode: plus-lighter;
+    animation-name: fade-in;
+  }
+
+  // Text, rows and lines keep their natural size, so they neither stretch nor get cut; their fades barely overlap
+  &::view-transition-old(:global(.newsText)),
+  &::view-transition-new(:global(.newsText)),
+  &::view-transition-old(:global(.newsPost)),
+  &::view-transition-new(:global(.newsPost)),
+  &::view-transition-old(:global(.newsLine)),
+  &::view-transition-new(:global(.newsLine)) {
+    inline-size: auto;
+  }
+
+  &::view-transition-old(:global(.newsText)),
+  &::view-transition-old(:global(.newsPost)) {
+    animation-name: news-vt-fade-out;
+  }
+
+  &::view-transition-new(:global(.newsText)),
+  &::view-transition-new(:global(.newsPost)) {
+    animation-name: news-vt-fade-in;
+  }
+
+  &::view-transition-old(:global(.newsMedia)),
+  &::view-transition-new(:global(.newsMedia)),
+  &::view-transition-old(:global(.newsMediaAhead)),
+  &::view-transition-new(:global(.newsMediaAhead)) {
+    block-size: 100%;
+    object-fit: cover;
+    mix-blend-mode: normal;
+    animation: none;
+  }
+
+  &::view-transition-old(:global(.newsBlock)) {
+    opacity: 0;
+    animation: none;
+  }
+
+  &::view-transition-new(:global(.newsBlock)) {
+    mix-blend-mode: normal;
+    animation: none;
+  }
+}
+
+// A hidden post fades out while the posts after it close the gap
+.pages:global(.active-vt-newsHidePost) {
+  &::view-transition-group(*) {
+    animation-duration: 300ms;
+    animation-timing-function: cubic-bezier(0.25, 1, 0.5, 1);
+  }
+
+  // Posts that stay look the same before and after, so only their new state shows
+  &::view-transition-old(*) {
+    opacity: 0;
+    animation: none;
+  }
+
+  &::view-transition-new(*) {
+    animation: none;
+  }
+
+  // The fill keeps it hidden until the transition ends, which can be a frame after the fade
+  &::view-transition-old(:global(.newsHiddenPost)) {
+    opacity: 1;
+    animation: news-vt-fade-out 300ms both;
+  }
+}
+
+// Media travels as the expanded picture, as the thumbnail is too small to scale up
+.pages:global(.active-vt-newsExpand)::view-transition-old(:global(.newsMedia)),
+.pages:global(.active-vt-newsCollapse)::view-transition-new(:global(.newsMedia)),
+.pages:global(.active-vt-newsCollapse)::view-transition-old(:global(.newsMediaAhead)) {
+  opacity: 0;
+}
+
+// Posts ahead travel as the thumbnail, which fills the part of the box that ends up on screen
+.pages:global(.active-vt-newsCollapse)::view-transition-new(:global(.newsMediaAhead)) {
+  object-fit: contain;
+}
+
+@keyframes news-vt-fade-out {
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes news-vt-fade-in {
+  0%,
+  25% {
+    opacity: 0;
+  }
+}
+
+.searchResults {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  background-color: var(--color-background);
+}
+
+.list {
+  position: relative;
+
+  overflow-y: scroll;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+
+  height: 100%;
+
+  @include mixins.scrollable-padding(0.5rem, 0.5rem, 1rem);
+}
+
+.listWithNotch {
+  border-top: 1px solid transparent;
+  transition: border-color 200ms ease;
+}
+
+.listScrolled {
+  border-top-color: var(--color-borders);
+}
+
+.listWithSaveButton {
+  padding-bottom: 4.5rem;
+}
+
+.posts {
+  transform: translateY(var(--pull-offset));
+  flex-shrink: 0;
+}
+
+.pullIndicator {
+  pointer-events: none;
+
+  position: absolute;
+  top: 0.5rem;
+  left: 50%;
+  transform:
+    translate(-50%, calc(var(--pull-offset, 0px) / 2 - 50%))
+    scale(min(1, var(--pull-progress, 0)));
+
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+
+  color: var(--color-primary);
+
+  opacity: min(1, calc(var(--pull-progress, 0) * 1.5));
+  background-color: var(--color-background);
+  box-shadow: 0 0.125rem 0.5rem var(--color-default-shadow);
+}
+
+.pullIcon {
+  --pull-arc: clamp(0, calc((min(var(--pull-progress, 0), 1) - 0.4) * 5 / 3), 1);
+
+  transform: rotate(calc(var(--pull-arc) * 72deg - 45deg + max(0, var(--pull-progress, 0) - 1) * 324deg));
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.pullSpinner {
+  transform-origin: 20px 20px;
+}
+
+.pullArc {
+  fill: none;
+  stroke: currentColor;
+  stroke-dasharray: calc(var(--pull-arc) * 80) 100;
+  stroke-linecap: square;
+  stroke-width: 2.25;
+}
+
+.pullArrowRotator {
+  transform-origin: 20px 20px;
+  transform: rotate(calc(var(--pull-arc) * 288deg));
+}
+
+.pullArrow {
+  transform-origin: top;
+  transform-box: fill-box;
+  transform: scale(var(--pull-arc));
+  fill: currentColor;
+}
+
+.refreshIconSpinning,
+.listPullRefreshing .pullSpinner {
+  animation: refresh-spin 1s linear infinite;
+}
+
+.listPullAnimating {
+  .posts,
+  .empty,
+  .pullIndicator,
+  .pullIcon,
+  .pullArrowRotator,
+  .pullArrow {
+    transition:
+      transform 180ms cubic-bezier(0.37, 0, 0.63, 1),
+      opacity 180ms cubic-bezier(0.37, 0, 0.63, 1);
+  }
+
+  .pullArc {
+    transition: stroke-dasharray 180ms cubic-bezier(0.37, 0, 0.63, 1);
+  }
+}
+
+// Skeletons are gone by the time the first post starts to rise, as on iOS
+.initialSkeletons {
+  flex-shrink: 0;
+  transition: opacity 100ms ease-out;
+  animation: fade-in 200ms ease-out backwards;
+
+  &:not(:global(.open)) {
+    opacity: 0;
+  }
+
+  &:global(.closing) {
+    pointer-events: none;
+    position: absolute;
+    inset: 0 0 auto;
+    padding: inherit;
+  }
+}
+
+.fadeIn {
+  animation: fade-in 200ms ease-out both;
+}
+
+// The curve follows iOS's critically damped spring, which starts from rest instead of jumping
+.appear {
+  animation: appear 450ms cubic-bezier(0.18, 0.05, 0.22, 1) both;
+  // The first post waits two steps, so the skeletons are gone before it moves
+  animation-delay: calc(min(var(--appear-index) + 2, 8) * 45ms);
+}
+
+.empty {
+  transform: translateY(var(--pull-offset));
+
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  align-items: center;
+
+  padding: 1.5rem;
+
+  text-align: center;
+
+  animation: fade-in 200ms ease-out both;
+}
+
+.emptyFull {
+  flex-grow: 1;
+  justify-content: center;
+}
+
+.emptyClickable {
+  cursor: var(--custom-cursor, pointer);
+}
+
+.emptySticker {
+  position: relative;
+
+  width: 8.125rem;
+  height: 8.125rem;
+
+  opacity: 0;
+
+  transition: opacity 200ms ease-out;
+}
+
+.emptyStickerReady {
+  opacity: 1;
+}
+
+.emptyTitle {
+  margin: 1rem 0 0;
+
+  font-size: 1.25rem;
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.5rem;
+  color: var(--color-text);
+}
+
+.emptyRetry {
+  width: auto;
+  margin-top: 1rem;
+}
+
+.emptySubtitle {
+  margin: 0.5rem 0 0;
+  font-size: 0.875rem;
+  line-height: 1.125rem;
+  color: var(--color-text-secondary);
+}
+
+.saveButtonWrapper {
+  pointer-events: none;
+
+  position: absolute;
+  z-index: 3;
+  inset-inline: 0;
+  bottom: 0.75rem;
+  transform: translateY(0.625rem) scale(0.7);
+
+  display: flex;
+  justify-content: center;
+
+  opacity: 0;
+
+  transition:
+    opacity 320ms cubic-bezier(0.23, 1, 0.32, 1),
+    transform 320ms cubic-bezier(0.23, 1, 0.32, 1);
+
+  &:global(.open) {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+.saveButton {
+  pointer-events: auto;
+
+  gap: 0.5rem;
+
+  width: auto;
+  padding-inline: 1.25rem 0.75rem;
+
+  box-shadow: 0 0.25rem 0.75rem rgba(0, 0, 0, 0.15);
+}
+
+.saveCounter {
+  font-size: 0.8125rem;
+}
+
+@keyframes appear {
+  from {
+    transform: translateY(0.75rem);
+    opacity: 0;
+  }
+
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes refresh-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}

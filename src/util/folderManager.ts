@@ -611,7 +611,7 @@ function buildChatSummary<T extends GlobalState>(
 ): ChatSummary {
   const {
     id, type, isNotJoined, migratedTo, folderId,
-    isForum, linkedCommunityId, isCollapsedInDialogs,
+    isForum, linkedCommunityId, isCollapsedInDialogs, isInNews,
   } = chat;
 
   const isCommunity = isChatCommunity(chat);
@@ -653,7 +653,8 @@ function buildChatSummary<T extends GlobalState>(
     type,
     isListedInAll: Boolean(
       !isRestricted && !isNotJoined && !migratedTo && !shouldHideServiceChat && !isRemovedFromAll
-      && !(isCommunity && !isCollapsedInDialogs),
+      && !(isCommunity && !isCollapsedInDialogs)
+      && !isInNews,
     ),
     isListedInSaved: !isRemovedFromSaved,
     isHiddenByCollapsedCommunity,

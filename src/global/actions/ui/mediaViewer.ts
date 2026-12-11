@@ -6,19 +6,36 @@ import { MediaViewerOrigin } from '../../../types';
 
 import { getCurrentTabId } from '../../../util/establishMultitabRole';
 import { omit } from '../../../util/iteratees';
+import { getFeedMediaKind } from '../../helpers/feed';
 import { getMessageReplyInfo } from '../../helpers/replies';
 import { addActionHandler } from '../../index';
 import { updateTabState } from '../../reducers/tabs';
-import { selectChatMessageOrEphemeral, selectReplyMessage, selectTabState } from '../../selectors';
+import {
+  selectChatMessage, selectChatMessageOrEphemeral, selectFullWebPageFromMessage, selectReplyMessage, selectTabState,
+} from '../../selectors';
 import { selectTimestampableMedia } from '../../selectors/media';
 
 addActionHandler('openMediaViewer', (global, actions, payload): ActionReturnType => {
   const {
     chatId, threadId = MAIN_THREAD_ID, messageId, timestamp, mediaIndex, isAvatarView, isSponsoredMessage, origin,
-    withDynamicLoading, standaloneMedia, pageMedia, tabId = getCurrentTabId(),
+    isNewsFeedPost, withDynamicLoading, standaloneMedia, pageMedia, tabId = getCurrentTabId(),
   } = payload;
 
   const tabState = selectTabState(global, tabId);
+
+  const message = chatId && messageId && (origin === MediaViewerOrigin.Inline || origin === MediaViewerOrigin.Album)
+    ? selectChatMessage(global, chatId, messageId) : undefined;
+  const mediaKind = message && getFeedMediaKind(message, selectFullWebPageFromMessage(global, message));
+  if (message && mediaKind) {
+    actions.reportFeedMessageEvent({
+      chatId: message.chatId,
+      threadId: payload.threadId,
+      messageId: message.id,
+      action: 'open_media',
+      kind: mediaKind,
+      tabId,
+    });
+  }
 
   return updateTabState(global, {
     mediaViewer: {
@@ -29,6 +46,7 @@ addActionHandler('openMediaViewer', (global, actions, payload): ActionReturnType
       mediaIndex: mediaIndex || 0,
       isAvatarView,
       isSponsoredMessage,
+      isNewsFeedPost,
       origin,
       standaloneMedia,
       pageMedia,

@@ -255,6 +255,7 @@ type OwnProps = {
   isQuickPreview?: boolean;
   // A message not sent yet (a bot's prepared message): its widget runs as a preview
   isPreview?: boolean;
+  isNewsFeedPost?: boolean;
   memoFirstUnreadIdRef?: { current: number | undefined };
   getIsMessageListReady?: Signal<boolean>;
   containerRef?: ElementRef<HTMLDivElement>;
@@ -394,6 +395,7 @@ const Message = ({
   noComments,
   noReplies,
   isPreview,
+  isNewsFeedPost,
   appearanceOrder,
   isJustAdded,
   isFirstInGroup,
@@ -563,7 +565,7 @@ const Message = ({
     handleContextMenuHide,
   } = useContextMenuHandlers(
     ref,
-    (isTouchScreen && isInSelectMode) || isAccountFrozen,
+    (isTouchScreen && isInSelectMode) || isAccountFrozen || isNewsFeedPost,
     !IS_TAURI,
     IS_ANDROID,
     getIsMessageListReady,
@@ -611,8 +613,8 @@ const Message = ({
   const storyReplyInfo = getStoryReplyInfo(message);
   const readMetricsMessage = album?.mainMessage || message;
   const canReportReadMetrics = messageListType === 'thread'
-    && threadId === MAIN_THREAD_ID
     && !isQuickPreview
+    && !isNewsFeedPost
     && !isLocal
     && !isLocalOnly
     && readMetricsMessage.viewsCount !== undefined;
@@ -624,6 +626,7 @@ const Message = ({
     messageRef: ref,
     containerRef,
     chatId,
+    threadId,
     messageId: readMetricsMessage.id,
     isEnabled: canReportReadMetrics,
     isMessageListActive,
@@ -642,12 +645,12 @@ const Message = ({
 
   const withVoiceTranscription = Boolean(!isTranscriptionHidden && (isTranscriptionError || transcribedText));
 
-  const hasStoryReply = Boolean(storyReplyInfo);
+  const hasStoryReply = Boolean(storyReplyInfo) && !isNewsFeedPost;
   const hasThread = Boolean(repliesThreadInfo) && messageListType === 'thread';
   const isUnsupported = isMessageUnsupported(message);
   const isCustomShape = !withVoiceTranscription && getMessageCustomShape(message);
   const hasAnimatedEmoji = isCustomShape && (animatedEmoji || animatedCustomEmoji);
-  const hasReactions = reactionMessage?.reactions && !areReactionsEmpty(reactionMessage.reactions);
+  const hasReactions = !isNewsFeedPost && reactionMessage?.reactions && !areReactionsEmpty(reactionMessage.reactions);
   const hasViaSender = Boolean(viaBotId || guestChatViaId);
 
   const asForwarded = (
@@ -673,8 +676,9 @@ const Message = ({
     !(isContextMenuShown || isInSelectMode || isForwarding)
     && !isInDocumentGroupNotLast
     && !isStoryMention
+    && !isNewsFeedPost
   );
-  const canFocus = Boolean(isPinnedList
+  const canFocus = !isNewsFeedPost && Boolean(isPinnedList
     || (forwardInfo
       && (forwardInfo.isChannelPost || isChatWithSelf || isRepliesChat || isAnonymousForwards)
       && forwardInfo.fromMessageId
@@ -781,6 +785,7 @@ const Message = ({
     isRepliesChat,
     isSavedMessages: isChatWithSelf,
     lastPlaybackTimestamp,
+    isNewsFeedPost,
   });
 
   useEffect(() => {
@@ -860,7 +865,7 @@ const Message = ({
     isSelected && 'is-selected',
     isInSelectMode && 'is-in-selection-mode',
     isThreadTop && !withAvatar && 'is-thread-top',
-    Boolean(message.inlineButtons) && 'has-inline-buttons',
+    Boolean(message.inlineButtons) && !isNewsFeedPost && 'has-inline-buttons',
     isSwiped && 'is-swiped',
     isJustAdded && 'is-just-added',
     (hasActiveReactions || shouldPlayEffect) && 'has-active-effect',
@@ -1014,7 +1019,7 @@ const Message = ({
   // The time takes the widget's corner on the interface's side, whatever the direction of the message's content
   hasWidgetTimeOverlay && lang.isRtl && 'widget-time-overlay-rtl');
 
-  const withAppendix = contentClassName.includes('has-appendix');
+  const withAppendix = !isNewsFeedPost && contentClassName.includes('has-appendix');
   const emojiSize = getCustomEmojiSize(text?.emojiOnlyCount);
 
   const paidMessageStarsInMeta = !isChatWithUser
@@ -1022,7 +1027,7 @@ const Message = ({
     : undefined;
 
   let metaPosition!: MetaPosition;
-  if (phoneCall) {
+  if (phoneCall || isNewsFeedPost) {
     metaPosition = 'none';
   } else if (isInDocumentGroupNotLast) {
     metaPosition = 'none';
@@ -1189,6 +1194,7 @@ const Message = ({
           noAvatars={noAvatars}
           canAutoLoadMedia={canAutoLoadMedia}
           isProtected={isProtected}
+          isMediaNsfw={isMediaNsfw}
           noPlaylist={isScheduled}
           isScheduled={isScheduled}
           canCheckListItems={!isInSelectMode && !isPinnedList && !isQuickPreview && !isAccountFrozen}
@@ -1517,6 +1523,7 @@ const Message = ({
             onCancelUpload={handleCancelUpload}
             isDownloading={isDownloading}
             shouldWarnAboutFiles={shouldWarnAboutFiles}
+            isMediaNsfw={isMediaNsfw}
           />
         )}
         {storyData && !isStoryMention && (
@@ -1534,6 +1541,8 @@ const Message = ({
             key={poll.summary.id}
             chatId={chatId}
             messageId={messageId}
+            isNewsFeedPost={isNewsFeedPost}
+            isMediaNsfw={isMediaNsfw}
             poll={poll}
             messageText={text}
             theme={theme}
@@ -1694,6 +1703,7 @@ const Message = ({
         canAutoPlay={canAutoPlayMedia}
         isDownloading={isDownloading}
         isProtected={isProtected}
+        isMediaNsfw={isMediaNsfw}
         theme={theme}
         story={webPageStory}
         isConnected={isConnected}
@@ -1734,6 +1744,7 @@ const Message = ({
             isOwn={isOwn}
             isProtected={isProtected}
             hasCustomAppendix={hasCustomAppendix}
+            noSelectControls={isNewsFeedPost}
             onMediaClick={handleAlbumMediaClick}
           />
         )}
@@ -1785,7 +1796,7 @@ const Message = ({
 
   function shouldRenderSenderName() {
     const media = photo || video || location || paidMedia;
-    return !(isCustomShape && !hasViaSender) && (
+    return (asForwarded || !isNewsFeedPost) && !(isCustomShape && !hasViaSender) && (
       (withSenderName && !media) || asForwarded || viaBotId
       || (guestChatViaId && isFirstInGroup) || forceSenderName
     ) && !isInDocumentGroupNotFirst && !(hasMessageReply && isCustomShape);
@@ -2028,10 +2039,10 @@ const Message = ({
       data-message-id={messageId}
       data-testid="message"
       onCopy={isProtected ? stopEvent : undefined}
-      onMouseDown={handleMouseDown}
-      onClick={handleClick}
-      onContextMenu={handleContextMenu}
-      onDoubleClick={handleDoubleClick}
+      onMouseDown={!isNewsFeedPost ? handleMouseDown : undefined}
+      onClick={!isNewsFeedPost ? handleClick : undefined}
+      onContextMenu={!isNewsFeedPost ? handleContextMenu : undefined}
+      onDoubleClick={!isNewsFeedPost ? handleDoubleClick : undefined}
       onMouseEnter={isInDocumentGroupNotLast ? handleDocumentGroupMouseEnter : undefined}
       onMouseMove={withQuickReactionButton ? handleMouseMove : undefined}
       onMouseLeave={(withQuickReactionButton || isInDocumentGroupNotLast) ? handleMouseLeave : undefined}
@@ -2147,7 +2158,7 @@ const Message = ({
           {withQuickReactionButton && shouldRenderQuickReaction && quickReactionPosition === 'in-content'
             && renderQuickReactionButton()}
         </div>
-        {message.inlineButtons && (
+        {message.inlineButtons && !isNewsFeedPost && (
           <InlineButtons
             inlineButtons={message.inlineButtons}
             isReceipt={Boolean(invoice?.receiptMessageId)}
@@ -2155,7 +2166,7 @@ const Message = ({
             onClick={handleInlineButtonClick}
           />
         )}
-        {additionalInlineButtons && (
+        {additionalInlineButtons && !isNewsFeedPost && (
           <InlineButtons
             inlineButtons={additionalInlineButtons}
             isEphemeral={message.isEphemeral}
@@ -2228,7 +2239,7 @@ export default memo(withGlobal<OwnProps>(
     } = selectTabState(global);
     const {
       message, album, documentGroup, withSenderName, withAvatar, threadId, messageListType,
-      isLastInDocumentGroup, shouldIgnoreSendFocus,
+      isLastInDocumentGroup, shouldIgnoreSendFocus, isNewsFeedPost,
     } = ownProps;
     const {
       id, chatId, viaBotId, guestChatViaId, isOutgoing, forwardInfo, transcriptionId, isPinned,
@@ -2288,7 +2299,7 @@ export default memo(withGlobal<OwnProps>(
     const storySender = storyReplyPeerId ? selectPeer(global, storyReplyPeerId) : undefined;
 
     const uploadProgress = selectUploadProgress(global, message);
-    const isFocusTarget = messageListType === 'thread' && (
+    const isFocusTarget = messageListType === 'thread' && !isNewsFeedPost && (
       album
         ? album.messages.some((m) => selectIsMessageFocused(global, m, threadId))
         : selectIsMessageFocused(global, message, threadId)
@@ -2344,11 +2355,13 @@ export default memo(withGlobal<OwnProps>(
 
     const messageTopic = selectTopicFromMessage(global, message);
 
-    const requestedTranslationLanguage = selectRequestedMessageTranslationLanguage(global, chatId, message.id);
-    const requestedChatTranslationLanguage = selectRequestedChatTranslationLanguage(global, chatId);
+    const requestedTranslationLanguage = !isNewsFeedPost
+      ? selectRequestedMessageTranslationLanguage(global, chatId, message.id) : undefined;
+    const requestedChatTranslationLanguage = !isNewsFeedPost
+      ? selectRequestedChatTranslationLanguage(global, chatId) : undefined;
     const requestedTranslationTone = selectRequestedChatTranslationTone(global, chatId);
 
-    const areTranslationsEnabled = IS_TRANSLATION_SUPPORTED && global.settings.byKey.canTranslate
+    const areTranslationsEnabled = !isNewsFeedPost && IS_TRANSLATION_SUPPORTED && global.settings.byKey.canTranslate
       && !requestedChatTranslationLanguage; // Stop separate language detection if chat translation is requested
 
     // Only web page previews and paid media previews read the connection state
@@ -2399,7 +2412,7 @@ export default memo(withGlobal<OwnProps>(
       botSender,
       ephemeralBot,
       guestFromSender,
-      shouldHideReply: shouldHideReply || isReplyToTopicStart,
+      shouldHideReply: isNewsFeedPost || shouldHideReply || isReplyToTopicStart,
       replyMessage,
       replyMessageSender,
       replyMessageForwardSender,
@@ -2410,7 +2423,7 @@ export default memo(withGlobal<OwnProps>(
       isInDocumentGroup,
       isProtected: selectIsMessageProtected(global, message),
       canForward: Boolean(
-        isChannel && messageListType !== 'scheduled' && selectCanForwardMessage(global, message),
+        isChannel && messageListType !== 'scheduled' && !isNewsFeedPost && selectCanForwardMessage(global, message),
       ),
       isFocused,
       isForwarding,
@@ -2425,7 +2438,7 @@ export default memo(withGlobal<OwnProps>(
       highlight,
       animatedEmoji,
       animatedCustomEmoji,
-      isInSelectMode: !message.isEphemeral && selectIsInSelectMode(global),
+      isInSelectMode: !message.isEphemeral && !isNewsFeedPost && selectIsInSelectMode(global),
       isSelected: message.isEphemeral ? false : isSelected,
       isGroupSelected: !message.isEphemeral && (
         Boolean(message.groupedId)
@@ -2444,7 +2457,7 @@ export default memo(withGlobal<OwnProps>(
       repliesThreadInfo,
       availableReactions: global.reactions.availableReactions,
       defaultReaction: message.isEphemeral || isMessageLocal(message) || messageListType === 'scheduled'
-        ? undefined : selectDefaultReaction(global, chatId),
+        || isNewsFeedPost ? undefined : selectDefaultReaction(global, chatId),
       hasActiveReactions: message.isEphemeral ? false : hasActiveReactions,
       activeEmojiInteractions: animatedEmoji || animatedCustomEmoji ? activeEmojiInteractions : undefined,
       hasUnreadReaction,

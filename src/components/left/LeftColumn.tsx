@@ -14,7 +14,7 @@ import {
 
 import {
   selectCurrentChat, selectIsChatListPanelOpen, selectIsCurrentUserFrozen, selectIsForumPanelOpen,
-  selectPeerHasProfileBackground, selectTabState,
+  selectIsNewsFeedAvailable, selectPeerHasProfileBackground, selectTabState,
 } from '../../global/selectors';
 import { selectSharedSettings } from '../../global/selectors/sharedState';
 import { IS_TOUCH_ENV } from '../../util/browser/windowEnvironment';
@@ -35,6 +35,7 @@ import Transition from '../ui/Transition';
 import ArchivedChats from './ArchivedChats.async';
 import LeftMain from './main/LeftMain';
 import NewChat from './newChat/NewChat.async';
+import NewsFeed from './news/NewsFeed.async';
 import Settings from './settings/Settings.async';
 
 import './LeftColumn.scss';
@@ -66,6 +67,7 @@ type StateProps = {
   isArchivedStoryRibbonShown?: boolean;
   isAccountFrozen?: boolean;
   hasProfileBackground?: boolean;
+  isNewsFeedAvailable?: boolean;
 };
 
 enum ContentType {
@@ -74,6 +76,7 @@ enum ContentType {
   // eslint-disable-next-line @typescript-eslint/no-shadow
   Settings,
   Archived,
+  News,
 
   NewGroup,
 
@@ -106,6 +109,7 @@ function LeftColumn({
   isArchivedStoryRibbonShown,
   isAccountFrozen,
   hasProfileBackground,
+  isNewsFeedAvailable,
   isFoldersSidebarShown,
 }: OwnProps & StateProps) {
   const {
@@ -132,6 +136,9 @@ function LeftColumn({
   switch (contentKey) {
     case LeftColumnContent.Archived:
       contentType = ContentType.Archived;
+      break;
+    case LeftColumnContent.News:
+      contentType = ContentType.News;
       break;
     case LeftColumnContent.Settings:
       contentType = ContentType.Settings;
@@ -496,6 +503,13 @@ function LeftColumn({
     }
   }, [clearTwoFaError, loadPasswordInfo, settingsScreen]);
 
+  // The server may turn News off while it is open, so the column goes back to the chat list
+  useEffect(() => {
+    if (contentKey === LeftColumnContent.News && !isNewsFeedAvailable) {
+      openLeftColumnContent({ contentKey: undefined });
+    }
+  }, [contentKey, isNewsFeedAvailable]);
+
   useSyncEffect(() => {
     if (nextFoldersAction) {
       foldersDispatch(nextFoldersAction);
@@ -510,7 +524,7 @@ function LeftColumn({
     }
 
     return captureControlledSwipe(ref.current!, {
-      excludedClosestSelector: '.ProfileInfo, .color-picker, .hue-picker, .TabList',
+      excludedClosestSelector: '.ProfileInfo, .color-picker, .hue-picker, .TabList, .no-swipe-back',
       selectorToPreventScroll: '#Settings .custom-scroll',
       onSwipeRightStart: handleReset,
       onCancel: () => {
@@ -534,6 +548,8 @@ function LeftColumn({
             isStoryRibbonShown={isArchivedStoryRibbonShown}
           />
         );
+      case ContentType.News:
+        return <NewsFeed isActive={isActive} onReset={handleReset} />;
       case ContentType.Settings:
         return (
           <Settings
@@ -664,6 +680,7 @@ export default memo(withGlobal<OwnProps>(
       hasProfileBackground: currentUserId
         ? selectPeerHasProfileBackground(global, currentUserId) : undefined,
       contentKey: leftColumn.contentKey,
+      isNewsFeedAvailable: selectIsNewsFeedAvailable(global),
       settingsScreen: leftColumn.settingsScreen,
       settingsHighlight: leftColumn.settingsHighlight,
     };

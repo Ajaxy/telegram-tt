@@ -6,6 +6,7 @@ import { MAIN_THREAD_ID } from '../../../../api/types';
 import { MediaViewerOrigin } from '../../../../types';
 
 import { getMainUsername, getMessagePhoto, getWebPagePhoto, getWebPageVideo } from '../../../../global/helpers';
+import { getFeedMediaKind } from '../../../../global/helpers/feed';
 import { getMessageReplyInfo } from '../../../../global/helpers/replies';
 import { tryParseDeepLink } from '../../../../util/deepLinkParser';
 import { getRichQuoteText } from '../../../../util/text/richQuote';
@@ -31,6 +32,7 @@ export default function useInnerHandlers({
   isRepliesChat,
   isSavedMessages,
   lastPlaybackTimestamp,
+  isNewsFeedPost,
 }: {
   selectMessage: (e: React.MouseEvent<HTMLDivElement, MouseEvent>, groupedId?: string) => void;
   message: ApiMessage;
@@ -51,11 +53,12 @@ export default function useInnerHandlers({
   isRepliesChat?: boolean;
   isSavedMessages?: boolean;
   lastPlaybackTimestamp?: number;
+  isNewsFeedPost?: boolean;
 }) {
   const {
     openChat, openChatWithDraft, showNotification, focusMessage, openMediaViewer, openAudioPlayer,
     markMessagesRead, cancelUploadMedia, openForwardMenu,
-    openChatLanguageModal, openThread, openStoryViewer, searchChatMediaMessages,
+    openChatLanguageModal, openThread, openStoryViewer, searchChatMediaMessages, reportFeedMessageEvent,
   } = getActions();
 
   const {
@@ -76,6 +79,12 @@ export default function useInnerHandlers({
       });
 
       return;
+    }
+
+    if (asForwarded && !isScheduled) {
+      reportFeedMessageEvent({
+        chatId, threadId, messageId, action: 'open_channel',
+      });
     }
 
     if (asForwarded && forwardInfo?.channelPostId) {
@@ -152,6 +161,7 @@ export default function useInnerHandlers({
       origin: message.isEphemeral
         ? MediaViewerOrigin.Ephemeral
         : isScheduled ? MediaViewerOrigin.ScheduledInline : MediaViewerOrigin.Inline,
+      isNewsFeedPost,
     });
   });
 
@@ -177,6 +187,7 @@ export default function useInnerHandlers({
         : isScheduled ? MediaViewerOrigin.ScheduledInline : MediaViewerOrigin.Inline,
       timestamp: lastPlaybackTimestamp || videoContent?.timestamp || webpageTimestamp,
       withDynamicLoading: message.isEphemeral ? false : withDynamicLoading,
+      isNewsFeedPost,
     });
   });
   const handlePhotoMediaClick = useLastCallback((): void => {
@@ -198,6 +209,13 @@ export default function useInnerHandlers({
   });
 
   const handleAudioPlay = useLastCallback((): void => {
+    const mediaKind = !isScheduled ? getFeedMediaKind(message) : undefined;
+    if (mediaKind) {
+      reportFeedMessageEvent({
+        chatId, threadId, messageId, action: 'open_media', kind: mediaKind, isPlayback: true,
+      });
+    }
+
     openAudioPlayer({
       item: {
         type: 'message', chatId, threadId, messageId, isScheduled,
@@ -216,6 +234,7 @@ export default function useInnerHandlers({
       mediaIndex: albumIndex,
       origin: isScheduled ? MediaViewerOrigin.ScheduledAlbum : MediaViewerOrigin.Album,
       withDynamicLoading: !paidMedia,
+      isNewsFeedPost,
     });
   });
 

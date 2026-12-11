@@ -200,6 +200,10 @@ interface Navigator {
   setAppBadge?(count: number): Promise<void>;
 }
 
+interface HTMLElement {
+  startViewTransition?: (callbackOptions?: ViewTransitionUpdateCallback | StartViewTransitionOptions) => ViewTransition;
+}
+
 type Undefined<T> = {
   [K in keyof T]: undefined;
 };

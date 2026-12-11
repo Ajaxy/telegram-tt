@@ -1,0 +1,128 @@
+.root {
+  position: relative;
+  padding: 0.75rem 0.5625rem;
+
+  &:not(:last-child)::after {
+    content: "";
+
+    position: absolute;
+    inset-inline: 0.5625rem;
+    bottom: 0;
+
+    height: 1px;
+
+    background-color: var(--color-borders);
+  }
+}
+
+// The display mode's switch and a hidden post move the picker as a whole, as nothing in it changes
+:global(:is(.active-vt-newsDisplayMode, .active-vt-newsHidePost)) .root {
+  view-transition-class: newsBlock;
+  view-transition-name: news-interests;
+}
+
+// Centred in the channel name's font, as other clients show it
+.title {
+  margin: 0 0 0.5rem;
+
+  font-size: 0.8125rem;
+  font-weight: var(--font-weight-semibold);
+  line-height: 1rem;
+  color: var(--color-text);
+  text-align: center;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem 0.3125rem;
+  justify-content: center;
+}
+
+.chip {
+  --fill-origin-x: 50%;
+  --fill-origin-y: 50%;
+
+  cursor: var(--custom-cursor, pointer);
+
+  isolation: isolate;
+  position: relative;
+
+  overflow: hidden;
+  display: inline-flex;
+  gap: 0.3125rem;
+  align-items: center;
+
+  height: 1.75rem;
+  margin: 0;
+  padding: 0 0.6875rem 0 0.5rem;
+  border: none;
+  border-radius: 0.875rem;
+
+  font-size: 0.8125rem;
+  font-weight: var(--font-weight-semibold);
+  line-height: 1;
+  color: var(--color-primary);
+
+  background-color: rgba(var(--color-primary-shade-rgb), 0.1);
+  outline: none;
+
+  transition:
+    color 280ms ease-out,
+    background-color 150ms;
+
+  &::before {
+    content: "";
+
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+
+    background-color: var(--color-primary);
+    clip-path: circle(0 at var(--fill-origin-x) var(--fill-origin-y));
+
+    transition:
+      clip-path 280ms ease-out,
+      background-color 150ms;
+  }
+
+  &:focus-visible {
+    box-shadow: 0 0 0 2px rgba(var(--color-primary-shade-rgb), 0.4);
+  }
+
+  &.selected {
+    color: var(--color-white);
+
+    &::before {
+      clip-path: circle(150% at var(--fill-origin-x) var(--fill-origin-y));
+    }
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      background-color: rgba(var(--color-primary-shade-rgb), 0.16);
+    }
+
+    &.selected:hover::before {
+      background-color: var(--color-primary-shade);
+    }
+  }
+}
+
+.emoji {
+  --emoji-size: 1.1875rem;
+
+  display: inline-flex;
+  flex-shrink: 0;
+  line-height: 1;
+}
+
+.chipTitle {
+  white-space: nowrap;
+}
+
+.retry {
+  display: flex;
+  justify-content: center;
+  padding: 0.5rem;
+}

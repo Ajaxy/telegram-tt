@@ -3765,6 +3765,44 @@ export interface LangPair {
   'SettingsKeywordsLogOut': undefined;
   'SettingsKeywordsShortcuts': undefined;
   'SettingsSearchEmpty': undefined;
+  'NewsTitle': undefined;
+  'NewsForYou': undefined;
+  'NewsAdded': undefined;
+  'NewsRefresh': undefined;
+  'NewsDisplayCompact': undefined;
+  'NewsDisplayExpanded': undefined;
+  'NewsPostRated': undefined;
+  'NewsInteresting': undefined;
+  'NewsNotInterested': undefined;
+  'NewsInterests': undefined;
+  'NewsSaveInterests': undefined;
+  'NewsInterestsSaved': undefined;
+  'NewsInterestsError': undefined;
+  'NewsCaughtUpTitle': undefined;
+  'NewsCaughtUpSubtitle': undefined;
+  'NewsCaughtUpTitleScroll': undefined;
+  'NewsCaughtUpSubtitleScroll': undefined;
+  'NewsCaughtUpTitleHeadlines': undefined;
+  'NewsCaughtUpSubtitleHeadlines': undefined;
+  'NewsLoadErrorTitle': undefined;
+  'NewsLoadErrorSubtitle': undefined;
+  'ChannelAddToNews': undefined;
+  'ChannelAddedToNews': undefined;
+  'ChannelAddedToChats': undefined;
+  'ChannelAddToChats': undefined;
+  'ChannelRemoveFromNews': undefined;
+  'ChannelRemoveFromChats': undefined;
+  'ChannelNotify': undefined;
+  'ChannelDoNotNotify': undefined;
+  'ShortNow': undefined;
+  'AdsInfoNewsTitle': undefined;
+  'AdsInfoNewsPrivateTitle': undefined;
+  'AdsInfoNewsPrivateLink': undefined;
+  'AdsInfoNewsPowerfulTitle': undefined;
+  'AdsInfoNewsPowerfulText': undefined;
+  'AdsInfoNewsLaunchTitle': undefined;
+  'AdsInfoNewsLaunchText': undefined;
+  'AdsInfoNewsLaunchButton': undefined;
 }
 
 export interface LangPairWithVariables<V = LangVariable> {
@@ -6364,6 +6402,33 @@ export interface LangPairWithVariables<V = LangVariable> {
   'VoiceChatJoinConfirmChannel': {
     'chat': V;
   };
+  'ChannelAddedToNewsBulletin': {
+    'title': V;
+  };
+  'ChannelAddedToChatsBulletin': {
+    'title': V;
+  };
+  'ChannelRemovedFromNewsBulletin': {
+    'title': V;
+  };
+  'ChannelRemovedFromChatsBulletin': {
+    'title': V;
+  };
+  'ChannelNotifyBulletin': {
+    'title': V;
+  };
+  'ChannelDoNotNotifyBulletin': {
+    'title': V;
+  };
+  'ChannelArchivedBulletin': {
+    'title': V;
+  };
+  'ChannelUnarchivedBulletin': {
+    'title': V;
+  };
+  'AdsInfoNewsPrivateText': {
+    'link': V;
+  };
 }
 
 export interface LangPairPlural {
@@ -7169,6 +7234,12 @@ export interface LangPairPluralWithVariables<V = LangVariable> {
   'PageTitleNotifications': {
     'count': V;
   };
+  'ShortMinutesAgo': {
+    'count': V;
+  };
+  'ShortHoursAgo': {
+    'count': V;
+  };
 }
 
 export interface LangKeyGroups {
@@ -7902,7 +7973,8 @@ export interface LangKeyGroups {
       | 'MiniAppsDisclaimerButton'
       | 'ReportSponsoredReportedLearn'
       | 'SubscribeTagAbout'
-      | 'UsernamePurchaseAvailable';
+      | 'UsernamePurchaseAvailable'
+      | 'AdsInfoNewsPrivateText';
     variables: 'link';
   };
   'link,user': {
@@ -8098,7 +8170,15 @@ export interface LangKeyGroups {
       | 'ActionChangedTitleYou'
       | 'ActionChangedTitleChannel'
       | 'ActionCreatedChatYou'
-      | 'AiToneCreated';
+      | 'AiToneCreated'
+      | 'ChannelAddedToNewsBulletin'
+      | 'ChannelAddedToChatsBulletin'
+      | 'ChannelRemovedFromNewsBulletin'
+      | 'ChannelRemovedFromChatsBulletin'
+      | 'ChannelNotifyBulletin'
+      | 'ChannelDoNotNotifyBulletin'
+      | 'ChannelArchivedBulletin'
+      | 'ChannelUnarchivedBulletin';
     variables: 'title';
   };
   'from,text': {
@@ -9047,7 +9127,9 @@ export interface LangPluralKeyGroups {
       | 'Views'
       | 'Voice'
       | 'SeenByUsers'
-      | 'PageTitleNotifications';
+      | 'PageTitleNotifications'
+      | 'ShortMinutesAgo'
+      | 'ShortHoursAgo';
     variables: 'count';
   };
   'index': {

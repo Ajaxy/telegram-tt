@@ -4,6 +4,8 @@ import { getActions } from '../../../global';
 
 import type { IAnchorPosition } from '../../../types';
 
+import { copyTextToClipboard } from '../../../util/clipboard';
+
 import useLastCallback from '../../../hooks/useLastCallback';
 import useShowTransition from '../../../hooks/useShowTransition';
 
@@ -15,6 +17,8 @@ export type OwnProps = {
   sponsorInfo?: string;
   additionalInfo?: string;
   canReport?: boolean;
+  isNews?: boolean;
+  copyText?: string;
   anchor: IAnchorPosition;
   triggerRef: ElementRef<HTMLElement>;
   shouldSkipAbout?: boolean;
@@ -29,6 +33,8 @@ const SponsoredMessageContextMenuContainer: FC<OwnProps> = ({
   sponsorInfo,
   additionalInfo,
   canReport,
+  isNews,
+  copyText,
   anchor,
   triggerRef,
   shouldSkipAbout,
@@ -39,6 +45,7 @@ const SponsoredMessageContextMenuContainer: FC<OwnProps> = ({
   const {
     openAboutAdsModal,
     showDialog,
+    showNotification,
     reportSponsored,
     hideSponsored,
   } = getActions();
@@ -56,10 +63,17 @@ const SponsoredMessageContextMenuContainer: FC<OwnProps> = ({
   const handleAboutAdsOpen = useLastCallback(() => {
     openAboutAdsModal({
       randomId,
+      isNews,
       additionalInfo,
       canReport,
       sponsorInfo,
     });
+    handleItemClick();
+  });
+
+  const handleCopy = useLastCallback(() => {
+    copyTextToClipboard(copyText!);
+    showNotification({ message: { key: 'TextCopied' } });
     handleItemClick();
   });
 
@@ -96,13 +110,15 @@ const SponsoredMessageContextMenuContainer: FC<OwnProps> = ({
         anchor={anchor}
         triggerRef={triggerRef}
         canReport={canReport}
-        sponsorInfo={sponsorInfo}
+        isNews={isNews}
         shouldSkipAbout={shouldSkipAbout}
         onClose={onClose}
         onCloseAnimationEnd={onClose}
         onAboutAdsClick={handleAboutAdsOpen}
-        onSponsoredHide={handleSponsoredHide}
-        onSponsorInfo={handleSponsorInfo}
+        onSponsoredHide={isNews ? undefined : handleSponsoredHide}
+        // Either field alone is still a disclosure, as on iOS and Desktop
+        onSponsorInfo={sponsorInfo || additionalInfo ? handleSponsorInfo : undefined}
+        onCopy={copyText ? handleCopy : undefined}
         onSponsoredReport={handleReportSponsoredMessage}
       />
     </div>

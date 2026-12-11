@@ -18,6 +18,7 @@ import type {
   ApiEmojiStatusCollectible,
   ApiEmojiStatusType,
   ApiExportedInvite,
+  ApiFeedPosition,
   ApiFormattedText,
   ApiGeoPoint,
   ApiGlobalMessageSearchType,
@@ -157,7 +158,13 @@ import type { RegularLangFnParameters } from '../../util/localization';
 import type { DownloadableMedia } from '../helpers';
 import type { SharedState } from './sharedState';
 import type {
-  AiEditorContent, GiftWalletOperation, ReactionDeletionContext, TabState,
+  AiEditorContent,
+  GiftWalletOperation,
+  NewsFeedAdAnchor,
+  NewsFeedPageType,
+  NewsFeedQuickPreviewPost,
+  ReactionDeletionContext,
+  TabState,
 } from './tabState';
 
 export type WithTabId = { tabId?: number };
@@ -494,10 +501,12 @@ export interface ActionPayloads {
   } & WithTabId;
   joinChannel: {
     chatId: string;
+    isForNews?: boolean;
   } & WithTabId;
   leaveChannel: {
     chatId: string;
     shouldSkipOwnershipCheck?: boolean;
+    isFromNews?: boolean;
   } & WithTabId;
   leaveBasicGroup: {
     chatId: string;
@@ -544,6 +553,84 @@ export interface ActionPayloads {
   toggleSavedDialogPinned: {
     id: string;
   } & WithTabId;
+
+  // news feed
+  loadNewsFeed: {
+    page: NewsFeedPageType;
+    isRefresh?: boolean;
+    emptyBatchCount?: number;
+  } & WithTabId;
+  refreshNewsFeed: {
+    page: NewsFeedPageType;
+    isReload?: boolean;
+  } & WithTabId;
+  loadNewsFeedAds: {
+    page: 'forYou' | 'added';
+  } & WithTabId;
+  markNewsFeedAdSeen: {
+    page: 'forYou' | 'added';
+    randomId: string;
+    anchor: NewsFeedAdAnchor;
+  } & WithTabId;
+  setNewsFeedSearchQuery: {
+    query: string;
+  } & WithTabId;
+  loadNewsInterestCategories: undefined;
+  saveNewsInterests: {
+    categoryIds: number[];
+  } & WithTabId;
+  markNewsFeedRead: {
+    position: ApiFeedPosition;
+  } & WithTabId;
+  openNewsFeedPost: {
+    page: NewsFeedPageType;
+    chatId: string;
+    messageId: number;
+    groupMessageIds?: number[];
+  } & WithTabId;
+  reportNewsFeedEvent: {
+    page: NewsFeedPageType;
+    chatId: string;
+    messageId: number;
+    action: 'open_post' | 'forward';
+    // The server tracks forwards to chats itself
+    kind?: 'copy_link';
+  } & WithTabId;
+  markNewsFeedPostClick: {
+    page: NewsFeedPageType;
+    chatId: string;
+    messageId: number;
+    messageIds: number[];
+  };
+  reportFeedMessageEvent: {
+    chatId: string;
+    threadId?: ThreadId;
+    messageId: number;
+    action: 'open_link' | 'open_media' | 'open_iv' | 'open_channel';
+    kind?: string;
+    isPlayback?: boolean;
+  } & WithTabId;
+  reportFeedChannelRecommendationOpen: {
+    chatId: string;
+  };
+  reportFeedListView: {
+    chatId: string;
+    messageId: number;
+    durationMs: number;
+    eventTime: number;
+  };
+  rateNewsFeedPost: {
+    chatId: string;
+    messageId: number;
+    isLike: boolean;
+    // A dislike hides the post with its album from every page
+    groupMessageIds?: number[];
+  } & WithTabId;
+  toggleChannelNews: {
+    chatId: string;
+    isInNews: boolean;
+  } & WithTabId;
+  invalidateNewsFeedAdded: undefined;
 
   // global search
   setGlobalSearchQuery: {
@@ -734,6 +821,7 @@ export interface ActionPayloads {
   } & WithTabId;
   openAboutAdsModal: {
     randomId: string;
+    isNews?: boolean;
     canReport?: boolean;
     sponsorInfo?: string;
     additionalInfo?: string;
@@ -1226,6 +1314,8 @@ export interface ActionPayloads {
     pollOption?: string;
     scrollTargetPosition?: ScrollTargetPosition;
     timestamp?: number;
+    isQuickPreview?: boolean;
+    newsFeedPost?: NewsFeedQuickPreviewPost;
   } & WithTabId;
   scrollMessageListToBottom: WithTabId | undefined;
 
@@ -1861,8 +1951,9 @@ export interface ActionPayloads {
   };
   scheduleMessageReadMetricsReport: {
     chatId: string;
+    threadId?: ThreadId;
     metrics: ApiMessageReadMetric[];
-  };
+  } & WithTabId;
   loadFactChecks: {
     chatId: string;
     ids: number[];
@@ -2330,6 +2421,8 @@ export interface ActionPayloads {
     mediaIndex?: number;
     isAvatarView?: boolean;
     isSponsoredMessage?: boolean;
+    // Media opened from a News post, which the ghost animation starts from
+    isNewsFeedPost?: boolean;
     origin: MediaViewerOrigin;
     withDynamicLoading?: boolean;
     timestamp?: number;
@@ -3447,6 +3540,7 @@ export interface ActionPayloads {
   openQuickPreview: {
     id: string;
     threadId?: ThreadId;
+    newsFeedPost?: NewsFeedQuickPreviewPost;
   } & WithTabId;
   closeQuickPreview: WithTabId | undefined;
 

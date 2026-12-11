@@ -1,7 +1,9 @@
 import { memo, useMemo, useRef } from '../../../lib/teact/teact';
 import { getActions } from '../../../global';
 
-import type { ApiMessage, ApiMessageWebPage, ApiTypeStory, ApiWebPage, ApiWebPageFull } from '../../../api/types';
+import type {
+  ApiMessage, ApiMessageWebPage, ApiTypeStory, ApiWebPage, ApiWebPageFull, LinkContext,
+} from '../../../api/types';
 import type { ObserveFn } from '../../../hooks/useIntersectionObserver';
 import type { ThemeKey, WebPageMediaSize } from '../../../types';
 
@@ -51,6 +53,7 @@ type OwnProps = {
   canAutoPlay?: boolean;
   isDownloading?: boolean;
   isProtected?: boolean;
+  isMediaNsfw?: boolean;
   isConnected?: boolean;
   backgroundEmojiId?: string;
   theme: ThemeKey;
@@ -76,6 +79,7 @@ const WebPage = ({
   canAutoPlay,
   isDownloading = false,
   isProtected,
+  isMediaNsfw,
   isConnected,
   story,
   theme,
@@ -91,7 +95,7 @@ const WebPage = ({
   onAudioPlay,
   onCancelMediaTransfer,
 }: OwnProps) => {
-  const { openBrowserTab, openUrl, openTelegramLink } = getActions();
+  const { openUrl } = getActions();
   const stickersRef = useRef<HTMLDivElement>();
 
   const lang = useLang();
@@ -120,6 +124,10 @@ const WebPage = ({
     return parsedLink.timestamp;
   }, [webPage?.url]);
 
+  const linkContext: LinkContext | undefined = message && {
+    type: 'message', chatId: message.chatId, messageId: message.id,
+  };
+
   const handleArticleClick = useLastCallback((e: React.MouseEvent) => {
     e.stopPropagation();
     // The nested site-name `SafeLink` handles its own clicks (including modifier clicks)
@@ -130,22 +138,18 @@ const WebPage = ({
       shouldSkipModal: messageWebPage.isSafe,
       tryInstant: Boolean(cachedPage),
       previewId: webPage.id,
+      linkContext,
     });
   });
 
-  const handleOpenTelegramLink = useLastCallback(() => {
-    openTelegramLink({
+  const handleOpenLink = useLastCallback(() => {
+    openUrl({
       url: webPage.url!,
+      shouldSkipModal: true,
+      tryInstant: Boolean(cachedPage),
+      previewId: webPage.id,
+      linkContext,
     });
-  });
-
-  const handleQuickButtonClick = useLastCallback(() => {
-    if (cachedPage) {
-      openBrowserTab({ tab: { type: 'instantView', webPageId: webPage.id } });
-      return;
-    }
-
-    handleOpenTelegramLink();
   });
 
   if (webPage?.webpageType !== 'full') return undefined;
@@ -208,7 +212,7 @@ const WebPage = ({
         isRectangular
         inline
         noForcedUpperCase={!isAuction}
-        onClick={handleQuickButtonClick}
+        onClick={handleOpenLink}
       >
         {quickButtonIcon && <Icon name={quickButtonIcon} className="in-text-icon" />}
         {quickButtonTitle}
@@ -246,7 +250,7 @@ const WebPage = ({
             gift={webPage.gift!}
             observeIntersectionForLoading={observeIntersectionForLoading}
             observeIntersectionForPlaying={observeIntersectionForPlaying}
-            onClick={handleOpenTelegramLink}
+            onClick={handleOpenLink}
           />
         )}
         {isAuction && webPage.auction && (
@@ -254,7 +258,7 @@ const WebPage = ({
             auction={webPage.auction}
             observeIntersectionForLoading={observeIntersectionForLoading}
             observeIntersectionForPlaying={observeIntersectionForPlaying}
-            onClick={handleOpenTelegramLink}
+            onClick={handleOpenLink}
           />
         )}
         {isArticle && (
@@ -269,6 +273,8 @@ const WebPage = ({
               shouldSkipModal={messageWebPage.isSafe}
               tryInstantView={Boolean(cachedPage)}
               previewId={webPage.id}
+              chatId={message?.chatId}
+              messageId={message?.id}
             />
             {title && (
               <p className="site-title">{renderText(title)}</p>
@@ -287,6 +293,7 @@ const WebPage = ({
             nonInteractive={!isMediaInteractive}
             isDownloading={isDownloading}
             isProtected={isProtected}
+            isMediaNsfw={isMediaNsfw}
             theme={theme}
             onClick={isMediaInteractive ? handleMediaClick : undefined}
             onCancelUpload={onCancelMediaTransfer}
@@ -300,6 +307,7 @@ const WebPage = ({
             canAutoPlay={canAutoPlay}
             isDownloading={isDownloading}
             isProtected={isProtected}
+            isMediaNsfw={isMediaNsfw}
             lastPlaybackTimestamp={lastPlaybackTimestamp || linkTimestamp}
             onClick={isMediaInteractive ? handleMediaClick : undefined}
             onCancelUpload={onCancelMediaTransfer}
@@ -327,6 +335,7 @@ const WebPage = ({
             onCancelUpload={onCancelMediaTransfer}
             isDownloading={isDownloading}
             shouldWarnAboutFiles={shouldWarnAboutFiles}
+            isMediaNsfw={isMediaNsfw}
           />
         )}
         {stickers && (

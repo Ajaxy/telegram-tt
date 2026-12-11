@@ -36,6 +36,7 @@ import {
 } from './helpers';
 
 import useTimeout from '../../../../hooks/schedulers/useTimeout';
+import useFlag from '../../../../hooks/useFlag';
 import useLang from '../../../../hooks/useLang';
 import useLastCallback from '../../../../hooks/useLastCallback';
 
@@ -58,6 +59,8 @@ import optionStyles from './PollOption.module.scss';
 type OwnProps = {
   chatId: string;
   messageId: number;
+  isNewsFeedPost?: boolean;
+  isMediaNsfw?: boolean;
   poll: ApiMessagePoll;
   messageText?: ApiFormattedText;
   theme: ThemeKey;
@@ -82,6 +85,8 @@ const MAX_OPTION_LENGTH = 100;
 const Poll = ({
   chatId,
   messageId,
+  isNewsFeedPost,
+  isMediaNsfw,
   poll,
   messageText,
   theme,
@@ -103,6 +108,8 @@ const Poll = ({
   } = getActions();
   const { appendPollAnswer } = getPromiseActions();
   const lang = useLang();
+  // Answers share one reveal, as the media viewer moves between them
+  const [isOptionMediaRevealed, revealOptionMedia] = useFlag();
   const serverTime = getServerTime();
 
   const { summary, results, attachedMedia } = poll;
@@ -396,6 +403,7 @@ const Poll = ({
       mediaIndex: previewIndex,
       standaloneMedia,
       origin: MediaViewerOrigin.PollPreview,
+      isNewsFeedPost,
     });
   });
 
@@ -437,6 +445,7 @@ const Poll = ({
     theme,
     previewIndex: attachedPreviewIndex,
     previewId: attachedPreviewIndex !== undefined ? getPollPreviewId(messageId, attachedPreviewIndex) : undefined,
+    isMediaNsfw,
     observeIntersectionForLoading,
     observeIntersectionForPlaying,
     onOpenLocation: handleOpenLocation,
@@ -447,6 +456,7 @@ const Poll = ({
     theme,
     previewIndex: explanationPreviewIndex,
     previewId: explanationPreviewIndex !== undefined ? getPollPreviewId(messageId, explanationPreviewIndex) : undefined,
+    isMediaNsfw,
     observeIntersectionForLoading,
     observeIntersectionForPlaying,
     onOpenLocation: handleOpenLocation,
@@ -724,6 +734,8 @@ const Poll = ({
                 isSendingVote={isSendingVote}
                 isClickable={canClickVoteOptions}
                 isInScheduled={isInScheduled}
+                isMediaNsfw={isMediaNsfw && !isOptionMediaRevealed}
+                onRevealNsfw={revealOptionMedia}
                 isSelected={selectedOptionsSet.has(answer.option)}
                 isMultipleChoice={isMultipleChoice}
                 recentVoters={hasMaskedResults ? undefined : resolvePeers(optionResult?.recentVoterIds)}
@@ -803,6 +815,7 @@ function renderPollMedia({
   className,
   previewIndex,
   previewId,
+  isMediaNsfw,
   observeIntersectionForLoading,
   observeIntersectionForPlaying,
   onOpenLocation,
@@ -815,6 +828,7 @@ function renderPollMedia({
   className?: string;
   previewIndex?: number;
   previewId?: string;
+  isMediaNsfw?: boolean;
   observeIntersectionForLoading?: ObserveFn;
   observeIntersectionForPlaying?: ObserveFn;
   onOpenLocation: (location: ApiLocation) => void;
@@ -830,6 +844,7 @@ function renderPollMedia({
         theme={theme}
         className={className}
         canAutoLoad
+        isMediaNsfw={isMediaNsfw}
         observeIntersection={observeIntersectionForLoading}
         clickArg={previewIndex}
         onClick={previewIndex !== undefined ? onPreviewClick(onOpenPreview) : undefined}
@@ -844,6 +859,7 @@ function renderPollMedia({
         video={content.video}
         className={className}
         canAutoLoad
+        isMediaNsfw={isMediaNsfw}
         observeIntersectionForLoading={observeIntersectionForLoading}
         observeIntersectionForPlaying={observeIntersectionForPlaying}
         clickArg={previewIndex}
@@ -858,6 +874,7 @@ function renderPollMedia({
         id={previewId}
         document={content.document}
         className={className}
+        isMediaNsfw={isMediaNsfw}
         observeIntersection={observeIntersectionForLoading}
         onMediaClick={previewIndex !== undefined ? () => onOpenPreview(previewIndex) : undefined}
       />

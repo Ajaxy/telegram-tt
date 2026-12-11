@@ -4,6 +4,7 @@ import { getActions, withGlobal } from '../../../global';
 import type { TabState } from '../../../global/types';
 import type { TableAboutData } from '../common/TableAboutModal';
 
+import { PRIVACY_URL } from '../../../config';
 import buildClassName from '../../../util/buildClassName';
 import renderText from '../../common/helpers/renderText';
 
@@ -30,14 +31,14 @@ type StateProps = {
 };
 
 const AboutAdsModal = ({ modal, minLevelToRestrictAds }: OwnProps & StateProps) => {
-  const { closeAboutAdsModal } = getActions();
+  const { closeAboutAdsModal, openUrl } = getActions();
 
   const moreMenuRef = useRef<HTMLButtonElement>();
 
   const isOpen = Boolean(modal);
   const renderingModal = useCurrentOrPrev(modal);
   const {
-    canReport, randomId, additionalInfo, sponsorInfo,
+    canReport, randomId, additionalInfo, sponsorInfo, isNews,
   } = renderingModal || {};
   const isMonetizationSharing = canReport;
 
@@ -74,7 +75,29 @@ const AboutAdsModal = ({ modal, minLevelToRestrictAds }: OwnProps & StateProps) 
     handleContextMenuHide();
   });
 
+  const handleLaunchAd = useLastCallback(() => {
+    openUrl({ url: lang('PromoteUrl') });
+    handleClose();
+  });
+
   const modalData = useMemo(() => {
+    // Not gated on `isOpen`, so the News layout stays through the close animation
+    if (isNews) {
+      const listItemData = [
+        ['lock', lang('AdsInfoNewsPrivateTitle'), lang('AdsInfoNewsPrivateText', {
+          link: <SafeLink url={PRIVACY_URL} text={lang('AdsInfoNewsPrivateLink')} />,
+        }, { withNodes: true })],
+        ['ads-target', lang('AdsInfoNewsPowerfulTitle'), lang('AdsInfoNewsPowerfulText')],
+        ['send-outline', lang('AdsInfoNewsLaunchTitle'), lang('AdsInfoNewsLaunchText')],
+      ] satisfies TableAboutData;
+
+      return {
+        header: <h3 className={styles.title}>{lang('AdsInfoNewsTitle')}</h3>,
+        listItemData,
+        footer: undefined,
+      };
+    }
+
     if (!isOpen) return undefined;
 
     const header = (
@@ -122,9 +145,9 @@ const AboutAdsModal = ({ modal, minLevelToRestrictAds }: OwnProps & StateProps) 
       listItemData,
       footer,
     };
-  }, [isOpen, lang, handleContextMenu, minLevelToRestrictAds]);
+  }, [isOpen, isNews, lang, handleContextMenu, minLevelToRestrictAds]);
 
-  if (renderingIsNewDesign) {
+  if (isNews || renderingIsNewDesign) {
     return (
       <>
         <TableAboutModal
@@ -132,10 +155,11 @@ const AboutAdsModal = ({ modal, minLevelToRestrictAds }: OwnProps & StateProps) 
           listItemData={modalData?.listItemData}
           headerIconName="channel"
           headerIconPremiumGradient
-          withSeparator
+          withSeparator={!isNews}
           header={modalData?.header}
           footer={modalData?.footer}
-          buttonText={lang('Understood')}
+          buttonText={lang(isNews ? 'AdsInfoNewsLaunchButton' : 'Understood')}
+          onButtonClick={isNews ? handleLaunchAd : undefined}
           onClose={handleClose}
         />
         {contextMenuAnchor && randomId && (
