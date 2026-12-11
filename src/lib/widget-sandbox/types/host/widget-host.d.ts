@@ -1,9 +1,9 @@
-import { type ContentSafeArea, type ResizeAnchor, type StorageCommit, type WalletCall, type WidgetAction, type WidgetContext, type WidgetData, type WidgetRequest, type WidgetRequestAnswer, type WidgetTheme } from '../shared/sdk-policy';
+import { type ContentSafeArea, type ResizeAnchor, type SafeAreaInset, type StorageCommit, type WalletCall, type WidgetAction, type WidgetContext, type WidgetData, type WidgetRequest, type WidgetRequestAnswer, type WidgetTheme, type WidgetSurface } from '../shared/sdk-policy';
 import type { BubbleAction, Gesture, GestureClaim } from '../shared/gesture-policy';
 import type { RendererFactory } from './renderer';
 import type { WorkerPool } from './worker-pool';
 import { type SandboxPolicy, type Stats } from '../shared/protocol';
-export type { ChatType, ContentSafeArea, RequestFailure, SignDataPayload, WalletCall, WalletFailure, WalletMessage, WalletTransaction, WidgetAction, WidgetContext, WidgetData, WidgetRequest, WidgetRequestAnswer, WidgetTheme, WidgetUser, WidgetViewer, } from '../shared/sdk-policy';
+export type { ChatType, ContentSafeArea, RequestFailure, SafeAreaInset, SignDataPayload, WalletCall, WalletFailure, WalletMessage, WalletTransaction, WidgetAction, WidgetContext, WidgetData, WidgetRequest, WidgetRequestAnswer, WidgetSurface, WidgetTheme, WidgetUser, WidgetViewer, } from '../shared/sdk-policy';
 export type { BubbleAction, Gesture, GestureClaim } from '../shared/gesture-policy';
 /** A press the bubble took (`bubbleGestures`): what the bubble does with it, and where the pointer was, in widget coordinates. */
 export interface BubbleGesture {
@@ -28,9 +28,23 @@ export interface WidgetHostOptions {
      * `bottom` = the height of the band the message time is drawn in over its bottom corner and `cornerRight` (or
      * `cornerLeft` in a right-to-left interface) = the width of that corner; omitted fields and a widget with a caption below
      * are 0. Pass it here, before the first render, so the first height already has the band; later only with the
-     * bubble's layout (`setContentSafeArea`), never per frame. Out of range (insets 0–64, corners 0–200) is 0.
+     * bubble's layout (`setContentSafeArea`), never per frame. Out of range (insets 0–64, corners 0–200) is 0. On a
+     * profile page (`context.surface`): the native header over the top and the Start / Open App button over the bottom,
+     * measured inside `safeArea` (any finite value ≥ 0 on every side, no corners).
      */
     contentSafeArea?: Partial<ContentSafeArea>;
+    /**
+     * The device's edges over the widget, in CSS px (docs/sdk-v1.md §2.17): on a profile page the status bar and the
+     * cutout (`top`), the home indicator or the navigation bar (`bottom`), the sides in landscape (any finite value ≥ 0);
+     * always 0 in a bubble. Pass it before the first render; later only with the screen's layout
+     * (`setSafeArea`), never per frame.
+     */
+    safeArea?: Partial<SafeAreaInset>;
+    /**
+     * On a profile page: the widget's whole area edge to edge, in CSS px (the screen under the native header and button
+     * included): `--tg-viewport-height`, and the page is never shorter. Ignored in a bubble. Later: `setViewportHeight`.
+     */
+    viewportHeight?: number;
     /** Web Storage of this message as the client keeps it (docs/sdk-v1.md §5.4); over the quota it is dropped whole (`storage-rejected`). */
     storage?: StorageCommit;
     /** The bot's `chatData` and `publicData` as the message has them now (docs/sdk-v1.md §2.13); later edits go through `setData`. */
@@ -117,7 +131,8 @@ export interface WidgetHostOptions {
     /**
      * The bubble's height (the content's, clamped to [50, 600]) on every size report, and the edge of the bubble that
      * stays put on screen when it changes (`TelegramWidget.setResizeAnchor`, docs/sdk-v1.md §2.12 and §5.6): `top` (the
-     * default: the content below moves) or `bottom` (the content above moves).
+     * default: the content below moves) or `bottom` (the content above moves). On a profile page the page's height (the
+     * content's, at least `viewportHeight`, at most the page ceiling) and always `top`.
      */
     onResize?: (height: number, anchor: ResizeAnchor) => void;
     /**
@@ -150,6 +165,10 @@ export declare class WidgetHost {
     get watchesPublicData(): boolean;
     /** What the client draws over the widget as the widget sees it (checked: `contentSafeArea`, `setContentSafeArea`). */
     get contentSafeArea(): ContentSafeArea;
+    /** The device's edges as the widget sees them (checked against the place: always 0 in a bubble). */
+    get safeArea(): SafeAreaInset;
+    /** Where the widget is shown (`context.surface`): fixed for the host's life. */
+    get surface(): WidgetSurface;
     private worker;
     private renderer;
     private validator;
@@ -166,7 +185,12 @@ export declare class WidgetHost {
     private viewport;
     private theme;
     private widgetTheme;
-    private safeArea;
+    private contentArea;
+    private deviceArea;
+    private place;
+    private viewportHeight;
+    /** The document's height the renderer last reported, before the place's bounds (local patch, NOTICE.md). */
+    private contentHeight?;
     private visible;
     private policy;
     private gestures;
@@ -192,6 +216,14 @@ export declare class WidgetHost {
      * widget `contentSafeAreaInset` and `contentSafeAreaChanged`, from the same call; never per frame.
      */
     setContentSafeArea(area: Partial<ContentSafeArea>): void;
+    /**
+     * The device's edges over the widget changed with the screen's layout (docs/sdk-v1.md §2.17): a rotation, a window
+     * resized. The renderer gets the `--tg-safe-area-inset-*` variables and the widget `safeAreaInset` and
+     * `safeAreaChanged`, from the same call; never per frame. Always 0 in a bubble.
+     */
+    setSafeArea(area: Partial<SafeAreaInset>): void;
+    /** A profile page's viewport changed with the screen's layout: `--tg-viewport-height`, and the page's least height. Ignored in a bubble. */
+    setViewportHeight(height: number): void;
     /** Turns the renderer's bubble on or off (`WidgetHostOptions.bubbleGestures`); a preview takes no input at all. */
     setBubbleGestures(mode: boolean | {
         touch?: boolean;

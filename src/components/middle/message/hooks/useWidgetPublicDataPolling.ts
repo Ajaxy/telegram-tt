@@ -23,9 +23,9 @@ type Poller = {
 };
 
 // The server's cadence, 5–3600 s; 30 s also before the first answer and after a failure
-const DEFAULT_PERIOD = 30;
-const MIN_PERIOD = 5;
-const MAX_PERIOD = 3600;
+export const DEFAULT_PERIOD = 30;
+export const MIN_PERIOD = 5;
+export const MAX_PERIOD = 3600;
 const MS_IN_SECOND = 1000;
 
 // shortcut: entries stay for the session to keep `nextPollAt` across scrolling, a session sees few shared widgets

@@ -437,6 +437,7 @@ export interface ActionPayloads {
     timestamp: number;
   } & WithTabId;
 
+  closeBotProfileWidget: WithTabId | undefined;
   toggleChatInfo: ({ force?: boolean } & WithTabId) | undefined;
   setIsUiReady: {
     uiReadyState: 0 | 1 | 2;
@@ -1699,7 +1700,8 @@ export interface ActionPayloads {
     callId: string;
     botId: string;
     chatId: string;
-    messageId: number;
+    // Without it, the bot's profile widget calls
+    messageId?: number;
     call: ApiWidgetWalletCall;
   } & WithTabId;
   respondWidgetWalletCall: {
@@ -2567,6 +2569,16 @@ export interface ActionPayloads {
   } & WithTabId;
   reportSpam: { chatId: string } & WithTabId;
   loadFullUser: { userId: string; withPhotos?: boolean };
+  setBotProfileWidgetStorage: {
+    accountId: string;
+    botId: string;
+    values: Record<string, string>;
+  };
+  setBotProfileWidgetPublicData: {
+    botId: string;
+    publicData: string;
+    publicDataHash: string;
+  };
   openAddContactDialog: { userId?: string } & WithTabId;
   openNewContactDialog: WithTabId | undefined;
   closeNewContactDialog: WithTabId | undefined;

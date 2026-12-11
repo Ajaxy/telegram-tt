@@ -1,4 +1,5 @@
 import type {
+  ApiBotProfileWidget,
   ApiInputSavedStarGift,
   ApiMissingInvitedUser,
   ApiSavedStarGift,
@@ -235,6 +236,15 @@ export function updateUserFullInfo<T extends GlobalState>(
       },
     },
   };
+}
+
+export function updateBotProfileWidget<T extends GlobalState>(
+  global: T, botId: string, update: Partial<ApiBotProfileWidget>,
+): T {
+  const widget = global.users.fullInfoById[botId]?.botProfileWidget;
+  if (!widget) return global;
+
+  return updateUserFullInfo(global, botId, { botProfileWidget: { ...widget, ...update } });
 }
 
 export function updateUserCommonChats<T extends GlobalState>(

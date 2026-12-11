@@ -3,9 +3,25 @@ import type { ActionReturnType } from '../../types';
 import { getCurrentTabId } from '../../../util/establishMultitabRole';
 import { addTabStateResetterAction } from '../../helpers/meta';
 import { addActionHandler } from '../../index';
-import { closeNewContactDialog } from '../../reducers';
+import { closeNewContactDialog, updateBotProfileWidget } from '../../reducers';
 import { updateTabState } from '../../reducers/tabs';
 import { selectIsCurrentUserFrozen } from '../../selectors';
+
+addActionHandler('setBotProfileWidgetStorage', (global, actions, payload): ActionReturnType => {
+  const { accountId, botId, values } = payload;
+  // Checked by the widget's host (`checkStorageCommit`) before it reaches here, and again when it is loaded
+  if (accountId !== global.currentUserId || global.passcode.isScreenLocked || global.auth.isLoggingOut) {
+    return undefined;
+  }
+
+  return { ...global, botProfileWidgetStorage: { ...global.botProfileWidgetStorage, [botId]: values } };
+});
+
+addActionHandler('setBotProfileWidgetPublicData', (global, actions, payload): ActionReturnType => {
+  const { botId, publicData, publicDataHash } = payload;
+
+  return updateBotProfileWidget(global, botId, { publicData, publicDataHash });
+});
 
 addActionHandler('openAddContactDialog', (global, actions, payload): ActionReturnType => {
   const { userId, tabId = getCurrentTabId() } = payload;

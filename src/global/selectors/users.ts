@@ -5,6 +5,7 @@ import type {
 import type { BotAppPermissions } from '../../types';
 import type { GlobalState } from '../types';
 
+import { IS_WIDGET_SUPPORTED } from '../../util/browser/windowEnvironment';
 import { isDeletedUser, isUserBot } from '../helpers';
 
 export function selectUser<T extends GlobalState>(global: T, userId: string): ApiUser | undefined {
@@ -17,6 +18,12 @@ export function selectUserStatus<T extends GlobalState>(global: T, userId: strin
 
 export function selectUserFullInfo<T extends GlobalState>(global: T, userId: string): ApiUserFullInfo | undefined {
   return global.users.fullInfoById[userId];
+}
+
+// The bot's widget shown over its profile (widget-sandbox sdk-v1 §2.19), where the app can run it
+export function selectBotProfileWidget<T extends GlobalState>(global: T, userId: string) {
+  const widget = selectUserFullInfo(global, userId)?.botProfileWidget;
+  return IS_WIDGET_SUPPORTED && widget?.html && !global.appConfig.areWidgetsDisabled ? widget : undefined;
 }
 
 export function selectUserCommonChats<T extends GlobalState>(

@@ -297,6 +297,8 @@ export type TabState = {
     profileTab?: ProfileTabType;
     forceScrollProfileTab?: boolean;
     isOwnProfile?: boolean;
+    // The bot whose profile widget the user closed, shown over its profile (widget-sandbox sdk-v1 §2.19)
+    closedBotProfileWidgetId?: string;
   };
   nextFoldersAction?: ReducerAction<FoldersActions>;
   shareFolderScreen?: {
@@ -1209,7 +1211,8 @@ export type TabState = {
       callId: string;
       botId: string;
       chatId: string;
-      messageId: number;
+      // Without it, the bot's profile widget calls
+      messageId?: number;
       call: ApiWidgetWalletCall;
     };
   };

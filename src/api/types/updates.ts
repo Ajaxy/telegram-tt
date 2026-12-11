@@ -55,7 +55,7 @@ import type { ApiPrivacyKey, LangPackStringValue, PrivacyVisibility } from './se
 import type { ApiStarGiftAuctionUserState, ApiTypeCurrencyAmount, ApiTypeStarGiftAuctionState } from './stars';
 import type { ApiStealthMode, ApiStory, ApiStorySkipped } from './stories';
 import type {
-  ApiUser, ApiUserFullInfo, ApiUserStatus,
+  ApiBotProfileWidget, ApiUser, ApiUserFullInfo, ApiUserStatus,
 } from './users';
 import type { ApiTonConnectSession, ApiWalletGaslessInfo, ApiWalletStateResult, ApiWalletTransaction } from './wallet';
 
@@ -438,6 +438,18 @@ export type ApiUpdateMessageWidgetData = {
   chatData?: string;
   publicData?: string;
   publicDataHash?: string;
+};
+
+export type ApiUpdateBotProfileWidget = {
+  '@type': 'updateBotProfileWidget';
+  botId: string;
+  widget?: ApiBotProfileWidget;
+};
+
+export type ApiUpdateBotProfileWidgetData = {
+  '@type': 'updateBotProfileWidgetData';
+  botId: string;
+  chatData: string;
 };
 
 export type ApiUpdateMessagePollUnread = {
@@ -1095,7 +1107,7 @@ export type ApiUpdate = (
   ApiUpdateChatListType | ApiUpdateChatFolder | ApiUpdateChatFoldersOrder | ApiUpdateRecommendedChatFolders |
   ApiUpdateNewMessage | ApiUpdateMessage | ApiUpdateNewEphemeralMessage | ApiUpdateEphemeralMessage
   | ApiUpdateDeleteEphemeralMessages | ApiUpdateThreadInfo | ApiUpdateCommonBoxMessages | ApiUpdatePasskeyOption |
-  ApiUpdateDeleteMessages | ApiUpdateMessageWidgetData |
+  ApiUpdateDeleteMessages | ApiUpdateMessageWidgetData | ApiUpdateBotProfileWidget | ApiUpdateBotProfileWidgetData |
   ApiUpdateMessagePoll | ApiUpdateMessagePollUnread | ApiUpdateMessagePollVote |
   ApiUpdateDeleteHistory |
   ApiDeleteParticipantHistory | ApiUpdateMessageSendSucceeded | ApiUpdateMessageSendFailed |

@@ -3,14 +3,14 @@ import {
 } from '../../lib/teact/teact';
 import { getActions, withGlobal } from '../../global';
 
-import type { ApiExportedInvite } from '../../api/types';
+import type { ApiExportedInvite, ApiUser } from '../../api/types';
 import type { GiftProfileFilterOptions, ThreadId } from '../../types';
 import { MAIN_THREAD_ID } from '../../api/types';
 import { ManagementScreens, ProfileState, SettingsScreens } from '../../types';
 
 import { ANIMATION_END_DELAY, SAVED_FOLDER_ID } from '../../config';
 import {
-  getCanAddContact, getCanManageTopic, isChatChannel, isUserBot,
+  getCanAddContact, getCanManageTopic, getUserFullName, isChatChannel, isUserBot,
 } from '../../global/helpers';
 import {
   selectCanManage,
@@ -56,6 +56,7 @@ type OwnProps = {
   isMonetizationStatistics?: boolean;
   isStoryStatistics?: boolean;
   isPollResults?: boolean;
+  isBotProfileWidget?: boolean;
   isCreatingTopic?: boolean;
   isEditingTopic?: boolean;
   isAddingChatMembers?: boolean;
@@ -85,6 +86,7 @@ type StateProps = {
   canEditTopic?: boolean;
   isSavedMessages?: boolean;
   isOwnProfile?: boolean;
+  bot?: ApiUser;
 };
 
 const COLUMN_ANIMATION_DURATION = 450 + ANIMATION_END_DELAY;
@@ -128,6 +130,7 @@ enum HeaderContent {
   EditTopic,
   SavedDialogs,
   NewDiscussionGroup,
+  BotProfileWidget,
 }
 
 const RightHeader = ({
@@ -142,6 +145,7 @@ const RightHeader = ({
   isMonetizationStatistics,
   isBoostStatistics,
   isPollResults,
+  isBotProfileWidget,
   isCreatingTopic,
   isEditingTopic,
   isAddingChatMembers,
@@ -166,6 +170,7 @@ const RightHeader = ({
   canUseGiftFilter,
   canUseGiftAdminFilter,
   isOwnProfile,
+  bot,
   onClose,
   onScreenSelect,
 }: OwnProps & StateProps) => {
@@ -257,6 +262,8 @@ const RightHeader = ({
     ) : profileState === ProfileState.SavedDialogs ? (
       HeaderContent.SavedDialogs
     ) : -1 // Never reached
+  ) : isBotProfileWidget ? (
+    HeaderContent.BotProfileWidget
   ) : isPollResults ? (
     HeaderContent.PollResults
   ) : isAddingChatMembers ? (
@@ -390,6 +397,8 @@ const RightHeader = ({
     switch (renderingContentKey) {
       case HeaderContent.PollResults:
         return <h3 className="title">{lang('PollResults')}</h3>;
+      case HeaderContent.BotProfileWidget:
+        return <h3 className="title">{getUserFullName(lang, bot)}</h3>;
       case HeaderContent.AddingMembers:
         return <h3 className="title">{lang(isChannel ? 'ChannelAddSubscribers' : 'GroupAddMembers')}</h3>;
       case HeaderContent.ManageInitial:
@@ -642,7 +651,8 @@ const RightHeader = ({
     }
   }
 
-  const isBackButton = isMobile || (
+  // The bot's widget closes to its profile, the screen below it
+  const isBackButton = contentKey === HeaderContent.BotProfileWidget || isMobile || (
     !isSavedMessages && (
       contentKey === HeaderContent.SharedMedia
       || contentKey === HeaderContent.GiftList
@@ -689,7 +699,7 @@ const RightHeader = ({
 
 export default withGlobal<OwnProps>(
   (global, {
-    chatId, isProfile, isManagement, threadId,
+    chatId, isProfile, isManagement, threadId, isBotProfileWidget,
   }): Complete<StateProps> => {
     const tabState = selectTabState(global);
     const chat = chatId ? selectChat(global, chatId) : undefined;
@@ -736,6 +746,7 @@ export default withGlobal<OwnProps>(
       canUseGiftFilter,
       canUseGiftAdminFilter,
       isOwnProfile,
+      bot: isBotProfileWidget && chatId ? selectUser(global, chatId) : undefined,
     };
   },
 )(RightHeader);

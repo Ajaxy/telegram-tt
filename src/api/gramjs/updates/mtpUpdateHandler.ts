@@ -83,6 +83,7 @@ import {
 import { buildApiStealthMode, buildApiStory } from '../apiBuilders/stories';
 import { buildApiEmojiInteraction, buildStickerSet } from '../apiBuilders/symbols';
 import {
+  buildApiBotProfileWidget,
   buildApiPeerSettings,
   buildApiUserStatus,
 } from '../apiBuilders/users';
@@ -545,6 +546,18 @@ export function updater(update: Update) {
       chatData: update.chatData,
       publicData: update.publicData,
       publicDataHash: update.publicDataHash?.toString(),
+    });
+  } else if (update instanceof GramJs.UpdateBotProfileWidget) {
+    sendApiUpdate({
+      '@type': 'updateBotProfileWidget',
+      botId: buildApiPeerId(update.botId, 'user'),
+      widget: update.widget && buildApiBotProfileWidget(update.widget),
+    });
+  } else if (update instanceof GramJs.UpdateBotProfileWidgetData) {
+    sendApiUpdate({
+      '@type': 'updateBotProfileWidgetData',
+      botId: buildApiPeerId(update.botId, 'user'),
+      chatData: update.chatData,
     });
   } else if (update instanceof GramJs.UpdateMessagePoll) {
     const {

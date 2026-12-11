@@ -102,6 +102,17 @@ export interface ApiUserFullInfo {
   botManagerId?: string;
   walletCard?: ApiWalletCard;
   shareTheme?: ApiShareTheme;
+  botProfileWidget?: ApiBotProfileWidget;
+}
+
+// A bot's widget shown in place of its profile (widget-sandbox sdk-v1 §2.19)
+export interface ApiBotProfileWidget {
+  html?: string;
+  canQuery?: true;
+  canBackgroundQuery?: true;
+  chatData?: string;
+  publicData?: string;
+  publicDataHash?: string;
 }
 
 export type ApiUserType = 'userTypeBot' | 'userTypeRegular' | 'userTypeDeleted' | 'userTypeUnknown';

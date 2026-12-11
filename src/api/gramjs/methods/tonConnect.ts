@@ -728,7 +728,8 @@ type WidgetWalletParams = TonConnectCredentials & {
 
 type WidgetWalletRespondParams = WidgetWalletParams & {
   chat: ApiChat;
-  messageId: number;
+  // Without it, the bot's profile widget calls
+  messageId?: number;
   botId: string;
   previewFee?: bigint;
   // See `ApiWalletSentTransfer`

@@ -125,6 +125,8 @@ export type GlobalState = {
   isCacheApiSupported?: boolean;
   connectionState?: ApiUpdateConnectionStateType;
   currentUserId?: string;
+  // The `local` area of each bot's profile widget, by bot id, kept across Start (widget-sandbox sdk-v1 §2.19)
+  botProfileWidgetStorage: Record<string, Record<string, string>>;
   messageWidgetStorage: Record<string, Record<number, {
     senderId: string;
     threadId: ThreadId;

@@ -101,7 +101,7 @@ addActionHandler('markMessageWidgetSeen', (global, actions, payload): ActionRetu
 });
 
 addActionHandler('clearMessageWidgetStorage', (global): ActionReturnType => {
-  return { ...global, messageWidgetStorage: {} };
+  return { ...global, messageWidgetStorage: {}, botProfileWidgetStorage: {} };
 });
 
 addActionHandler('setMessageWidgetHeight', (global, actions, payload): ActionReturnType => {

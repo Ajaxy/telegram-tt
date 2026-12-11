@@ -39,12 +39,19 @@ export declare class NetworkDisabledError extends Error {
  * `themeChanged` and the legacy `onTheme` callbacks, in one task.
  */
 export declare function setTheme(theme: unknown, notify: boolean): void;
+/** The glue's place at boot (checked: `profile` exactly, anything else a message). */
+export declare function setSurface(value: unknown): void;
 /**
  * What the client draws over the widget (docs/sdk-v1.md §2.17): at boot (`notify` false) and on every change. A
  * change gives the widget a fresh frozen `contentSafeAreaInset`, then `contentSafeAreaChanged`, in one task (the
  * renderer has the root variables from the same call of the host).
  */
 export declare function setContentSafeArea(area: unknown, notify: boolean): void;
+/**
+ * The device's edges over the widget (docs/sdk-v1.md §2.17), always 0 in a bubble: at boot (`notify` false) and on
+ * every change, a fresh frozen `safeAreaInset`, then `safeAreaChanged`, in one task.
+ */
+export declare function setSafeArea(area: unknown, notify: boolean): void;
 /** Visibility changed (the caller has flipped `document.hidden`): `activated` / `deactivated`. */
 export declare function fireActivation(): void;
 /**
@@ -55,7 +62,8 @@ export declare function fireActivation(): void;
 export declare function followLink(href: unknown): void;
 /**
  * The glue's context at boot (already decided there from the server's flags: a copy never has chatData, and has no
- * chatType or viewer unless it may request); checked again, the shim trusts nothing.
+ * chatType or viewer unless it may request; a profile page has no chatType); checked again, the shim trusts nothing.
+ * After `setSurface`.
  */
 export declare function configureWidget(config: Record<string, unknown>): void;
 /** A `bridge` dispatch from the glue: the bot's data, or the answer to a request. */

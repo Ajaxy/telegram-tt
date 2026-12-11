@@ -440,6 +440,7 @@ function unsafeMigrateCache(cached: GlobalState, initialState: GlobalState) {
   delete untypedCached.push;
 
   cached.messageWidgetStorage ||= {};
+  cached.botProfileWidgetStorage ||= {};
   cached.aiChatStyleByChatId ||= {};
   Object.values(cached.chats.fullInfoById).forEach((fullInfo) => {
     fullInfo.isCache = true;
@@ -704,6 +705,7 @@ function reduceGlobal<T extends GlobalState>(global: T) {
     chats: reduceChats(global),
     messages: reduceMessages(global),
     messageWidgetStorage: reduceMessageWidgetStorage(global),
+    botProfileWidgetStorage: reduceBotProfileWidgetStorage(global),
     settings: reduceSettings(global),
     chatFolders: reduceChatFolders(global),
     groupCalls: reduceGroupCalls(global),
@@ -740,6 +742,13 @@ function reduceSharedState(sharedState: SharedState): SharedState {
     },
     isInitial: undefined,
   };
+}
+
+// A cleared local area leaves its bot's key behind
+function reduceBotProfileWidgetStorage(global: GlobalState): GlobalState['botProfileWidgetStorage'] {
+  return Object.fromEntries(
+    Object.entries(global.botProfileWidgetStorage).filter(([, local]) => Object.keys(local).length),
+  );
 }
 
 function reduceMessageWidgetStorage(global: GlobalState): GlobalState['messageWidgetStorage'] {

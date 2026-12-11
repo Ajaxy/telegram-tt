@@ -857,11 +857,12 @@ async function invokeUrlAuthRequest(
 
 export type BotWidgetQueryAnswer = { result?: string; error?: 'TIMEOUT' | 'RATE_LIMITED' | 'FAILED' };
 
+// Without `messageId`, a query of the bot's profile widget (widget-sandbox sdk-v1 §2.19)
 export function fetchBotWidgetQueryAnswer({
   chat, messageId, data, withWallet,
 }: {
   chat: ApiChat;
-  messageId: number;
+  messageId?: number;
   data: string;
   // The server attaches the wallet card of the user's profile, creating the wallet if there is none
   withWallet?: boolean;
@@ -878,20 +879,27 @@ export async function invokeBotWidgetQuery({
   chat, messageId, data, queryType,
 }: {
   chat: ApiChat;
-  messageId: number;
+  messageId?: number;
   data: string;
   queryType: GramJs.TypeWidgetQueryType;
 }): Promise<BotWidgetQueryAnswer> {
   let timeout: ReturnType<typeof setTimeout> | undefined;
+  const bytes = new TextEncoder().encode(data);
 
   try {
     const answer = await Promise.race([
-      invokeRequest(new GramJs.messages.GetBotWidgetQueryAnswer({
-        peer: buildInputPeer(chat.id, chat.accessHash),
-        msgId: messageId,
-        queryType,
-        data: new TextEncoder().encode(data),
-      }), {
+      invokeRequest(messageId === undefined
+        ? new GramJs.bots.GetProfileWidgetQueryAnswer({
+          bot: buildInputUser(chat.id, chat.accessHash),
+          queryType,
+          data: bytes,
+        })
+        : new GramJs.messages.GetBotWidgetQueryAnswer({
+          peer: buildInputPeer(chat.id, chat.accessHash),
+          msgId: messageId,
+          queryType,
+          data: bytes,
+        }), {
         shouldThrow: true,
       }),
       new Promise<'timeout'>((resolve) => {
@@ -920,8 +928,23 @@ export async function fetchWidgetPublicData({ chat, messageId, hash }: {
     msgId: messageId,
     hash: BigInt(hash || 0),
   }));
-  if (!result) return undefined;
 
+  return result && buildWidgetPublicData(result);
+}
+
+export async function fetchBotProfileWidgetPublicData({ bot, hash }: {
+  bot: ApiUser;
+  hash?: string;
+}) {
+  const result = await invokeRequest(new GramJs.bots.GetProfileWidgetPublicData({
+    bot: buildInputUser(bot.id, bot.accessHash),
+    hash: BigInt(hash || 0),
+  }));
+
+  return result && buildWidgetPublicData(result);
+}
+
+function buildWidgetPublicData(result: GramJs.messages.TypeWidgetPublicData) {
   return {
     period: result.period,
     data: result instanceof GramJs.messages.WidgetPublicData ? result.data : undefined,

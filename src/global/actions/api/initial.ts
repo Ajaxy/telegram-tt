@@ -270,7 +270,7 @@ addActionHandler('requestChannelDifference', (global, actions, payload): ActionR
 
 addActionHandler('reset', async (global, actions): Promise<void> => {
   cancelAllStoryUploads();
-  global = { ...global, messageWidgetStorage: {} };
+  global = { ...global, messageWidgetStorage: {}, botProfileWidgetStorage: {} };
   setGlobal(global);
   void cacheApi.clear(MEDIA_CACHE_NAME);
   void cacheApi.clear(MEDIA_CACHE_NAME_AVATARS);

@@ -373,6 +373,7 @@ export enum RightColumnContent {
   EditTopic,
   MonetizationStatistics,
   NewGroup,
+  BotProfileWidget,
 }
 
 export type MediaViewerMedia = ApiPhoto | ApiVideo | ApiDocument;

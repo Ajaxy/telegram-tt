@@ -2,6 +2,7 @@ import { Api as GramJs } from '../../../lib/gramjs';
 
 import type {
   ApiBirthday,
+  ApiBotProfileWidget,
   ApiPeerSettings,
   ApiStarsRating,
   ApiUser,
@@ -20,6 +21,7 @@ import {
 import { buildApiDisallowedGiftsSettings, buildApiShareTheme } from './gifts';
 import { omitVirtualClassFields } from './helpers';
 import { buildApiAudioFromDocument } from './media';
+import { decodeWidgetHtml } from './messageContent';
 import { buildApiPeerTheme, buildApiWallpaper } from './misc';
 import {
   buildApiBotVerification,
@@ -42,7 +44,7 @@ export function buildApiUserFullInfo(mtpUserFull: GramJs.users.UserFull): ApiUse
       botCanManageEmojiStatus, settings, sendPaidMessagesStars, displayGiftsButton, disallowedGifts,
       starsRating, starsMyPendingRating, starsMyPendingRatingDate, mainTab, savedMusic, note,
       noforwardsMyEnabled, noforwardsPeerEnabled, unofficialSecurityRisk, privateForwardName,
-      ttlPeriod, theme, wallpaper, botManagerId, walletCard, shareTheme,
+      ttlPeriod, theme, wallpaper, botManagerId, walletCard, shareTheme, botProfileWidget,
     },
     users,
   } = mtpUserFull;
@@ -94,6 +96,18 @@ export function buildApiUserFullInfo(mtpUserFull: GramJs.users.UserFull): ApiUse
     botManagerId: botManagerId !== undefined ? buildApiPeerId(botManagerId, 'user') : undefined,
     walletCard: walletCard && buildApiWalletCard(walletCard),
     shareTheme: shareTheme && buildApiShareTheme(shareTheme),
+    botProfileWidget: botProfileWidget && buildApiBotProfileWidget(botProfileWidget),
+  };
+}
+
+export function buildApiBotProfileWidget(widget: GramJs.TypeBotProfileWidget): ApiBotProfileWidget {
+  return {
+    html: decodeWidgetHtml(widget.payload),
+    canQuery: widget.canQuery,
+    canBackgroundQuery: widget.backgroundQuery,
+    chatData: widget.chatData,
+    publicData: widget.publicData,
+    publicDataHash: widget.publicDataHash?.toString(),
   };
 }
 

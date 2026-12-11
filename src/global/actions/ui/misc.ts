@@ -50,6 +50,14 @@ export const APP_VERSION_URL = 'version.txt';
 const FLOOD_PREMIUM_WAIT_NOTIFICATION_DURATION = 6000;
 const MAX_STORED_EMOJIS = 8 * 4; // Represents four rows of recent emojis
 
+addActionHandler('closeBotProfileWidget', (global, actions, payload): ActionReturnType => {
+  const { tabId = getCurrentTabId() } = payload || {};
+  const { chatInfo } = selectTabState(global, tabId);
+  const closedBotProfileWidgetId = selectCurrentMessageList(global, tabId)?.chatId;
+
+  return updateTabState(global, { chatInfo: { ...chatInfo, closedBotProfileWidgetId } }, tabId);
+});
+
 addActionHandler('toggleChatInfo', (global, actions, payload): ActionReturnType => {
   const { force, tabId = getCurrentTabId() } = payload || {};
   const chatInfo = selectTabState(global, tabId).chatInfo;
@@ -60,6 +68,8 @@ addActionHandler('toggleChatInfo', (global, actions, payload): ActionReturnType 
       chatInfo: {
         ...chatInfo,
         isOpen: willChatInfoBeShown,
+        // A bot's profile opens with its widget again
+        closedBotProfileWidgetId: undefined,
       },
     }, tabId);
   }

@@ -30,6 +30,7 @@ import useWindowSize from '../../hooks/window/useWindowSize';
 
 import Transition from '../ui/Transition';
 import AddChatMembers from './AddChatMembers';
+import BotProfileWidget from './BotProfileWidget';
 import CreateTopic from './CreateTopic.async';
 import EditTopic from './EditTopic.async';
 import Management from './management/Management.async';
@@ -98,6 +99,7 @@ const RightColumn: FC<OwnProps & StateProps> = ({
     closeBoostStatistics,
     setShouldCloseRightColumn,
     closeMonetizationStatistics,
+    closeBotProfileWidget,
   } = getActions();
 
   const containerRef = useRef<HTMLDivElement>();
@@ -120,6 +122,7 @@ const RightColumn: FC<OwnProps & StateProps> = ({
   const isStoryStatistics = contentKey === RightColumnContent.StoryStatistics;
   const isBoostStatistics = contentKey === RightColumnContent.BoostStatistics;
   const isMonetizationStatistics = contentKey === RightColumnContent.MonetizationStatistics;
+  const isBotProfileWidget = contentKey === RightColumnContent.BotProfileWidget;
   const isPollResults = contentKey === RightColumnContent.PollResults;
   const isAddingChatMembers = contentKey === RightColumnContent.AddingMembers;
   const isCreatingTopic = contentKey === RightColumnContent.CreateTopic;
@@ -258,12 +261,24 @@ const RightColumn: FC<OwnProps & StateProps> = ({
       case RightColumnContent.PollResults:
         closePollResults();
         break;
+      case RightColumnContent.BotProfileWidget:
+        closeBotProfileWidget();
+        break;
       case RightColumnContent.CreateTopic:
         closeCreateTopicPanel();
         break;
       case RightColumnContent.EditTopic:
         closeEditTopicPanel();
         break;
+    }
+  });
+
+  // Dismissing the whole column closes the profile under the bot's widget too
+  const closeColumn = useLastCallback(() => {
+    if (contentKey === RightColumnContent.BotProfileWidget) {
+      toggleChatInfo({ force: false }, { forceSyncOnIOs: true });
+    } else {
+      close();
     }
   });
 
@@ -287,7 +302,7 @@ const RightColumn: FC<OwnProps & StateProps> = ({
 
   useEffect(() => {
     if (shouldCloseRightColumn) {
-      close();
+      closeColumn();
       setShouldCloseRightColumn({ value: undefined });
     }
   }, [shouldCloseRightColumn]);
@@ -295,7 +310,7 @@ const RightColumn: FC<OwnProps & StateProps> = ({
   // Close Right Column when it transforms into overlayed state on screen resize
   useEffect(() => {
     if (isOpen && isOverlaying) {
-      close();
+      closeColumn();
     }
     // eslint-disable-next-line react-hooks-static-deps/exhaustive-deps
   }, [isOverlaying]);
@@ -316,7 +331,8 @@ const RightColumn: FC<OwnProps & StateProps> = ({
       || contentKey === RightColumnContent.Management
       || contentKey === RightColumnContent.AddingMembers
       || contentKey === RightColumnContent.CreateTopic
-      || contentKey === RightColumnContent.EditTopic),
+      || contentKey === RightColumnContent.EditTopic
+      || contentKey === RightColumnContent.BotProfileWidget),
     onBack: () => close(false),
   });
 
@@ -376,6 +392,8 @@ const RightColumn: FC<OwnProps & StateProps> = ({
         return <StoryStatistics chatId={chatId!} isActive={isOpen && isActive} />;
       case RightColumnContent.PollResults:
         return <PollResults onClose={close} isActive={isOpen && isActive} />;
+      case RightColumnContent.BotProfileWidget:
+        return <BotProfileWidget key={`bot_profile_widget_${chatId!}`} botId={chatId!} isActive={isOpen && isActive} />;
       case RightColumnContent.CreateTopic:
         return <CreateTopic onClose={close} isActive={isOpen && isActive} />;
       case RightColumnContent.EditTopic:
@@ -391,7 +409,7 @@ const RightColumn: FC<OwnProps & StateProps> = ({
       className={!isChatSelected ? 'is-hidden' : undefined}
     >
       {isOverlaying && (
-        <div className="overlay-backdrop" onClick={close} />
+        <div className="overlay-backdrop" onClick={closeColumn} />
       )}
       <div id="RightColumn">
         <RightHeader
@@ -407,6 +425,7 @@ const RightColumn: FC<OwnProps & StateProps> = ({
           isMessageStatistics={isMessageStatistics}
           isStoryStatistics={isStoryStatistics}
           isPollResults={isPollResults}
+          isBotProfileWidget={isBotProfileWidget}
           isCreatingTopic={isCreatingTopic}
           isEditingTopic={isEditingTopic}
           isAddingChatMembers={isAddingChatMembers}

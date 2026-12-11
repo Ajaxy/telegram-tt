@@ -29,6 +29,7 @@ import {
   selectTabState, selectUser, selectUserFullInfo, selectWidgetBotId, selectWidgetChatType,
 } from '../../../global/selectors';
 import { selectSharedSettings } from '../../../global/selectors/sharedState';
+import { IS_WIDGET_SUPPORTED } from '../../../util/browser/windowEnvironment';
 import buildClassName from '../../../util/buildClassName';
 import { copyTextToClipboard } from '../../../util/clipboard';
 import { bufferToHex } from '../../../util/encoding/buffer';
@@ -108,7 +109,7 @@ const DARK_LUMINANCE = 0.5;
 const WHITE = '#ffffff';
 const BLACK = '#000000';
 // A storage commit comes after every task that changed it; the local area is written once it settles
-const LOCAL_COMMIT_DELAY = 1000;
+export const LOCAL_COMMIT_DELAY = 1000;
 const widgetFailures = new Map<string, { hash: string; count: number }>();
 // Each runtime holds a worker and tens of megabytes; off screen only this many run, on screen every widget does
 const MAX_OFFSCREEN_RUNTIMES = 8;
@@ -120,9 +121,6 @@ function releaseRuntime(runtime: symbol) {
   runtimeSlotListeners.forEach((listener) => listener());
 }
 let failureAccountId: string | undefined;
-// The runtime's layout queries wait through JavaScript Promise Integration: no cross-origin isolation is needed
-export const IS_SUPPORTED = typeof Worker === 'function' && typeof WebAssembly === 'object'
-  && typeof (WebAssembly as { Suspending?: unknown }).Suspending === 'function';
 
 function Widget({
   message, theme, isInSelectMode, isProtected, isActive, canReply, hasHeader, hasTimeOverlay,
@@ -160,7 +158,7 @@ function Widget({
   // The height of the last run, kept with the message, so the bubble opens at its size and the list does not jump
   const cachedHeightRef = useRef(!isTransient ? selectMessageWidgetHeight(getGlobal(), chatId, messageId) : undefined);
   // A widget that cannot run keeps one line for its text, whatever size the bot gave it
-  const canRun = IS_SUPPORTED && !areWidgetsDisabled && Boolean(html);
+  const canRun = IS_WIDGET_SUPPORTED && !areWidgetsDisabled && Boolean(html);
   const naturalHeightRef = useRef(canRun ? cachedHeightRef.current?.height ?? PLACEHOLDER_HEIGHT : MIN_HEIGHT);
   const pendingLocalStorageRef = useRef<Record<string, string>>();
   const localCommitTimeoutRef = useRef<number>();
@@ -194,7 +192,7 @@ function Widget({
   // at the release), and opens the message's menu
   const isMenuClickRef = useRef(false);
   const hasRuntimeSlot = isOnScreen || Boolean(runtimeRef.current) || liveRuntimes.size < MAX_OFFSCREEN_RUNTIMES;
-  const canStart = IS_SUPPORTED && !areWidgetsDisabled && isNearViewport && hasRuntimeSlot && isActive !== false
+  const canStart = IS_WIDGET_SUPPORTED && !areWidgetsDisabled && isNearViewport && hasRuntimeSlot && isActive !== false
     && !isLocked;
   useWidgetPublicDataPolling({
     widgetId: isServerMessage ? widgetId : undefined, chatId, messageId, isVisible, isWatching: isWatchingPublicData,
@@ -692,7 +690,7 @@ function Widget({
   useEffect(updateTheme, [theme, themeSettings, messageTextSize, isInSelectMode, hasRuntime, updateTheme]);
 
   const placeholder = !html || areWidgetsDisabled ? lang('WidgetUnavailable')
-    : !IS_SUPPORTED ? lang('WidgetUnsupportedBrowser')
+    : !IS_WIDGET_SUPPORTED ? lang('WidgetUnsupportedBrowser')
       : hasFailed ? lang('WidgetStopped') : lang('Widget');
   const widgetWidth = width ? `${Math.max(MIN_WIDTH, width) / REM}rem` : 'var(--max-width)';
   const widgetHeight = (fixedHeight || naturalHeightRef.current) / REM;
@@ -765,7 +763,7 @@ function getCopyProtectionInfo(global: GlobalState, lang: LangFn, chatId: string
 }
 
 // What the widget learns of the user (`context.viewer`, only with `can_query`)
-function buildWidgetViewer(user?: ApiUser): WidgetViewer | undefined {
+export function buildWidgetViewer(user?: ApiUser): WidgetViewer | undefined {
   return user && {
     id: Number(user.id),
     firstName: user.firstName,

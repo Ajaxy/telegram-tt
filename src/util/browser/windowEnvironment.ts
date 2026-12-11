@@ -234,3 +234,7 @@ export const getGeolocationStatus = async () => {
 
   return { accessRequested: false, accessGranted: false };
 };
+
+// Widgets' layout queries wait through JavaScript Promise Integration: no cross-origin isolation is needed
+export const IS_WIDGET_SUPPORTED = typeof Worker === 'function' && typeof WebAssembly === 'object'
+  && typeof (WebAssembly as { Suspending?: unknown }).Suspending === 'function';

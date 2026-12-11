@@ -213,8 +213,11 @@ export interface WidgetContext {
      * (docs/sdk-v1.md §2.18). The widget gets `TelegramWidget.wallet` only with `canQuery` too, never in a preview.
      */
     wallet?: boolean;
-    /** The kind of chat the message is in. A copy gets none (null in the widget): the bot must not learn where its widget was forwarded. */
-    chatType?: ChatType;
+    /**
+     * The kind of chat the message is in. A copy gets none (null in the widget): the bot must not learn where its widget
+     * was forwarded. A bot's profile page is in no chat: the glue gives it none, whatever is passed.
+     */
+    chatType?: ChatType | null;
     /** The account that looks at the widget. Only a widget with `canQuery` gets it (null elsewhere, previews included). */
     viewer?: WidgetViewer;
     /**
@@ -223,6 +226,12 @@ export interface WidgetContext {
      * Storage that is never committed. The request flags are ignored.
      */
     preview?: boolean;
+    /**
+     * Where the widget is shown (docs/sdk-v1.md §2.19): `'message'` (a bubble, the default) or `'profile'` (the bot's
+     * profile page: the flags of `bot_profile_widget` as they are, none before Start, `canQuery` and `backgroundQuery`
+     * after it, and no chat type). It fixes the geometry and the chat type, not the rules.
+     */
+    surface?: WidgetSurface;
 }
 /**
  * What the client sends to the bot: `data` (1–64 bytes). Whether it came from a tap stays in the framework: the server and the bot cannot tell.
@@ -460,6 +469,22 @@ export declare const WIDGET_MESSAGE_KINDS: {
         readonly chatType: "private";
         readonly preview: true;
     };
+    /** A bot's profile page before Start (a whitelisted bot): no flags, so no requests, viewer or wallet. A page has no chat. */
+    readonly 'profile-prestart': {
+        readonly isCopy: false;
+        readonly canQuery: false;
+        readonly backgroundQuery: false;
+        readonly chatType: null;
+        readonly surface: "profile";
+    };
+    /** A bot's profile page after Start: requests on a tap and in the background, as in the private chat with the bot, but no chat. */
+    readonly profile: {
+        readonly isCopy: false;
+        readonly canQuery: true;
+        readonly backgroundQuery: true;
+        readonly chatType: null;
+        readonly surface: "profile";
+    };
 };
 export type WidgetMessageKind = keyof typeof WIDGET_MESSAGE_KINDS;
 /**
@@ -505,12 +530,96 @@ export interface WidgetTheme {
     text?: TextTokens;
 }
 /**
- * The client's chrome over the widget, in logical px (docs/sdk-v1.md §2.17): a widget with no caption below it gets the
- * message time and status drawn over its bottom corner, as on a photo. `bottom` is the height of the time's band;
- * `cornerLeft` / `cornerRight` the width of the client's corner in that band, on a physical side (right in a
- * left-to-right interface, left in a right-to-left one, the other 0); `top`, `left` and `right` are 0. All 0 with a
- * caption below it (the time is in the caption's line; a caption shown above it, `invert_media`, is as none) and on a
- * client that draws nothing over the widget.
+ * Where the widget is shown (`WidgetContext.surface`, `TelegramWidget.surface`, docs/sdk-v1.md §2.19): `message` (a
+ * bubble in a chat, the default) or `profile` (the bot's profile page: one widget the width of the screen, as tall as
+ * its document). The place fixes the geometry (`PROFILE_SURFACES`, profile.json `tables.surfaces`), never the rules.
+ */
+export declare const WIDGET_SURFACES: readonly ["message", "profile"];
+export type WidgetSurface = (typeof WIDGET_SURFACES)[number];
+export declare const DEFAULT_SURFACE: WidgetSurface;
+/** `profile` exactly; anything else is a message. */
+export declare function checkSurface(surface: unknown): WidgetSurface;
+/** The geometry of a place (profile.json `tables.surfaces`): the same on every client, never a host option. */
+export declare function surfaceGeometry(surface: unknown): {
+    readonly height: {
+        readonly min: 50;
+        readonly max: 600;
+    };
+    readonly viewport: false;
+    readonly resizeAnchor: true;
+    readonly safeArea: {
+        readonly top: 0;
+        readonly right: 0;
+        readonly bottom: 0;
+        readonly left: 0;
+    };
+    readonly contentSafeArea: {
+        readonly top: 64;
+        readonly right: 64;
+        readonly bottom: 64;
+        readonly left: 64;
+        readonly cornerLeft: 200;
+        readonly cornerRight: 200;
+    };
+} | {
+    readonly height: {
+        readonly min: 50;
+        readonly max: 4000;
+    };
+    readonly viewport: true;
+    readonly resizeAnchor: false;
+    readonly safeArea: {
+        readonly top: null;
+        readonly right: null;
+        readonly bottom: null;
+        readonly left: null;
+    };
+    readonly contentSafeArea: {
+        readonly top: null;
+        readonly right: null;
+        readonly bottom: null;
+        readonly left: null;
+        readonly cornerLeft: 0;
+        readonly cornerRight: 0;
+    };
+    readonly provisional: readonly ["height.max"];
+};
+/**
+ * The widget's height on a place, in CSS px, from the content's: a bubble's is clamped to 50–600; a profile page's is
+ * at least the viewport (`viewportHeight`, the widget's area edge to edge) and at most the page ceiling.
+ */
+export declare function surfaceHeight(surface: unknown, contentHeight: number, viewportHeight?: number): number;
+/**
+ * The client's viewport on a place (the widget's whole area edge to edge, what `--tg-viewport-height` is): on a profile
+ * page a finite number of CSS px in 1…the page ceiling, at most two decimals; anything else, and every bubble, is 0
+ * (no variable: a bubble's height is its content's).
+ */
+export declare function checkViewportHeight(surface: unknown, height: unknown): number;
+/** Whether the widget's `setResizeAnchor` moves anything on a place: a bubble keeps the anchored edge, a page never moves. */
+export declare function surfaceKeepsResizeAnchor(surface: unknown): boolean;
+/**
+ * The device's edges over the widget, in logical px (docs/sdk-v1.md §2.17): the notch or the camera cutout, the status
+ * bar, the home indicator, the Android navigation bar, the sides in landscape. Mini Apps' `safeAreaInset`. Always 0 in a
+ * bubble; on a profile page the client passes the screen's insets where the widget reaches the screen's edges.
+ */
+export interface SafeAreaInset {
+    top: number;
+    right: number;
+    bottom: number;
+    left: number;
+}
+export declare const SAFE_AREA_FIELDS: readonly ["top", "right", "bottom", "left"];
+/** No device edges over the widget: every bubble, and every host until the client passes its own. */
+export declare const NO_SAFE_AREA: Readonly<SafeAreaInset>;
+/**
+ * The client's chrome over the widget, in logical px, measured inside the device's edges (docs/sdk-v1.md §2.17), as Mini
+ * Apps' `contentSafeAreaInset`. In a bubble: a widget with no caption below it gets the message time and status drawn
+ * over its bottom corner, as on a photo; `bottom` is the height of the time's band, `cornerLeft` / `cornerRight` the
+ * width of the client's corner in that band, on a physical side (right in a left-to-right interface, left in a
+ * right-to-left one, the other 0); `top`, `left` and `right` are 0. All 0 with a caption below it (the time is in the
+ * caption's line; a caption shown above it, `invert_media`, is as none) and on a client that draws nothing over the
+ * widget. On a profile page: the native header (back, the name, the menu) over the top and the Start / Open App button
+ * over the bottom; no corners.
  */
 export interface ContentSafeArea {
     top: number;
@@ -521,21 +630,37 @@ export interface ContentSafeArea {
     cornerRight: number;
 }
 export declare const CONTENT_SAFE_AREA_FIELDS: readonly ["top", "right", "bottom", "left", "cornerLeft", "cornerRight"];
-/** The largest inset (`top`, `right`, `bottom`, `left`) and corner a client may pass; a value outside 0…max is 0. */
-export declare const MAX_SAFE_AREA_INSET = 64;
-export declare const MAX_SAFE_AREA_CORNER = 200;
+/** The largest inset (`top`, `right`, `bottom`, `left`) and corner a client may pass in a bubble; a value outside 0…max is 0. */
+export declare const MAX_SAFE_AREA_INSET: 64;
+export declare const MAX_SAFE_AREA_CORNER: 200;
 /** No chrome over the widget: what every host has until the client passes its own. */
 export declare const NO_CONTENT_SAFE_AREA: Readonly<ContentSafeArea>;
-/** Every field a finite number of logical px in its range (insets 0–64, corners 0–200), at most two decimals; anything else is 0. */
-export declare function checkContentSafeArea(area: unknown): ContentSafeArea;
 /**
- * The `env()` names the validator rewrites to the root variable the renderer sets (docs/sdk-v1.md §2.17):
- * `env(safe-area-inset-bottom, 8px)` → `var(--tg-content-safe-area-inset-bottom, 8px)`. Exact names, as in CSS.
+ * The device's edges as the widget sees them on a place (profile.json `tables.surfaces`): all 0 in a bubble; on a
+ * profile page any finite number ≥ 0 on every side, as the client passes it (the client is trusted, and a foldable or a
+ * split screen has edges no range foresees).
  */
-export declare const SAFE_AREA_ENV_VARIABLES: Readonly<Record<string, string>>;
-/** The CSS variables of a content safe area (checked; every one always set, `0px` for none). */
-export declare function contentSafeAreaVariables(area: unknown): Record<string, string>;
-/** Every variable name the renderer may set on the widget's root: the theme's and the content safe area's. */
+export declare function checkSafeArea(area: unknown, surface?: unknown): SafeAreaInset;
+/**
+ * The client's chrome as the widget sees it on a place: in a bubble insets 0–64 and corners 0–200; on a profile page
+ * any finite number ≥ 0 on every side (a header and a Start button grow with a large system font), and the corners 0.
+ */
+export declare function checkContentSafeArea(area: unknown, surface?: unknown): ContentSafeArea;
+/** The widget's whole area on a profile page, edge to edge (Mini Apps' name); not set in a bubble. */
+export declare const VIEWPORT_HEIGHT_VARIABLE = "--tg-viewport-height";
+/**
+ * The `env()` names the validator rewrites to the two layers the renderer sets (docs/sdk-v1.md §2.17), the device's and
+ * the client's: `env(safe-area-inset-bottom, 8px)` → `calc(var(--tg-safe-area-inset-bottom, 0px) +
+ * var(--tg-content-safe-area-inset-bottom, 8px))`, their sum. Exact names, as in CSS.
+ */
+export declare const SAFE_AREA_ENV_VARIABLES: Readonly<Record<string, readonly [device: string, content: string]>>;
+/** The CSS variables of the device's edges on a place (checked; every one always set, `0px` for none). */
+export declare function safeAreaVariables(area: unknown, surface?: unknown): Record<string, string>;
+/** The CSS variables of a content safe area on a place (checked; every one always set, `0px` for none). */
+export declare function contentSafeAreaVariables(area: unknown, surface?: unknown): Record<string, string>;
+/** `--tg-viewport-height` on a place: the checked viewport on a profile page, nothing in a bubble or without one. */
+export declare function viewportVariables(surface: unknown, viewportHeight: unknown): Record<string, string>;
+/** Every variable name the renderer may set on the widget's root: the theme's, both safe-area layers' and the viewport's. */
 export declare const THEME_VARIABLES: readonly string[];
 /**
  * The CSS variables of a theme (docs/sdk-v1.md §2.3, §2.4, §3.4): names from the fixed list, values that match their

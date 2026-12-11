@@ -125,6 +125,7 @@ export const INITIAL_GLOBAL_STATE: GlobalState = {
   isInited: true,
   attachMenu: { bots: {} },
   messageWidgetStorage: {},
+  botProfileWidgetStorage: {},
   aiChatStyleByChatId: {},
   passcode: {},
   twoFaSettings: {},

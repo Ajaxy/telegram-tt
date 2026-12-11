@@ -8,6 +8,7 @@ import { addActionHandler, getGlobal, setGlobal } from '../../index';
 import {
   deleteContact,
   replaceUserStatuses,
+  updateBotProfileWidget,
   updateChat,
   updateChatFullInfo,
   updatePeerFullInfo,
@@ -95,6 +96,19 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
       const { id, fullInfo } = update;
 
       return updateUserFullInfo(global, id, fullInfo);
+    }
+
+    case 'updateBotProfileWidget': {
+      const { botId, widget } = update;
+      if (!selectUserFullInfo(global, botId)) return undefined;
+
+      return updateUserFullInfo(global, botId, { botProfileWidget: widget });
+    }
+
+    case 'updateBotProfileWidgetData': {
+      const { botId, chatData } = update;
+
+      return updateBotProfileWidget(global, botId, { chatData });
     }
 
     case 'updateBotMenuButton': {

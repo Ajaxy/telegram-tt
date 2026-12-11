@@ -11,6 +11,7 @@ import type { ThemeKey } from '../../../../types';
 import { forceMutation, requestForcedReflow, requestMeasure } from '../../../../lib/fasterdom/fasterdom';
 import { selectCanAnimateInterface, selectTheme } from '../../../../global/selectors';
 import { selectSharedSettings } from '../../../../global/selectors/sharedState';
+import { IS_WIDGET_SUPPORTED } from '../../../../util/browser/windowEnvironment';
 import buildClassName from '../../../../util/buildClassName';
 import loadWidgetSandbox from '../../../../util/loadWidgetSandbox';
 import { REM } from '../../../common/helpers/mediaDimensions';
@@ -22,7 +23,7 @@ import useLastCallback from '../../../../hooks/useLastCallback';
 
 import ListItem from '../../../ui/ListItem';
 import {
-  buildWidgetTheme, FEATURES, IS_SUPPORTED, MAX_HEIGHT, MIN_HEIGHT, MIN_WIDTH, PLACEHOLDER_HEIGHT,
+  buildWidgetTheme, FEATURES, MAX_HEIGHT, MIN_HEIGHT, MIN_WIDTH, PLACEHOLDER_HEIGHT,
 } from '../../message/Widget';
 import ArticleResult from './ArticleResult';
 
@@ -61,7 +62,7 @@ const WidgetResult = ({
   const [naturalHeight, setNaturalHeight] = useState(PLACEHOLDER_HEIGHT);
   const [hasFailed, setHasFailed] = useState(false);
   const [isDocumentVisible, setIsDocumentVisible] = useState(!document.hidden);
-  const canRender = IS_SUPPORTED && !areWidgetsDisabled && Boolean(html);
+  const canRender = IS_WIDGET_SUPPORTED && !areWidgetsDisabled && Boolean(html);
   // The text fallback has no root to observe
   const isIntersecting = useIsIntersecting(rootRef, canRender && !hasFailed ? observeIntersection : undefined);
   const isVisible = isIntersecting && isDocumentVisible;
