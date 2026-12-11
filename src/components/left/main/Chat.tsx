@@ -407,7 +407,7 @@ const Chat = ({
 
   // Load the forum topics to display unread count badge
   useEffect(() => {
-    if (isIntersecting && isForum && isSynced && (!topicsInfo || topicsInfo.isCache)) {
+    if (isIntersecting && isForum && isSynced && (!topicsInfo?.listedTopicIds || topicsInfo.isCache)) {
       loadTopics({ chatId });
     }
   }, [chatId, topicsInfo, isSynced, isForum, isIntersecting]);
