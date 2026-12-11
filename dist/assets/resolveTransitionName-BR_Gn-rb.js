@@ -1,2 +1,0 @@
-import{RE as e,kE as t}from"./index-rWKIZn0L.js";function n(n,r,i=!1,a=!1){return i||r===0?`none`:r===1?`slideFade`:n===`slideOptimized`?a?`slideOptimizedRtl`:`slideOptimized`:n===`slide`?a?`slideRtl`:`slide`:t?`slideFade`:e?`slideLayers`:`pushSlide`}export{n as t};
-//# sourceMappingURL=resolveTransitionName-BR_Gn-rb.js.map

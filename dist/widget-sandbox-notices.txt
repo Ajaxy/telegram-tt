@@ -4,7 +4,8 @@
 # Widget sandbox provenance and notices
 
 This directory vendors the web runtime from `telegram-air/widget-sandbox`,
-version `0.6.5`, commit `1cde0068daba8437f53eac0b61c395d29b8f89e3`. The original third-party
+branch `bot-profile` on version `0.6.5`, commit `733594cd2fd9ada33ae04ae1867f76f2298e2264`. Its
+`shared/reference.ts` (the reference pictures' numbers) is not vendored. The original third-party
 inventory is retained in `UPSTREAM_THIRD_PARTY_NOTICES.md`; its native packages,
 demo libraries and alternative renderers are not part of this integration.
 
@@ -60,6 +61,8 @@ Paths are relative to this directory; `host/`, `renderer/`, `sandbox/` and `shar
   without a worker until a new run has loaded.
 - `WidgetHost` measures its own time on the worker's `ops`, `anim`, `listen` and `pd` and sends it back (`hostCost`),
   which the worker charges to the main-thread window; upstream's web glue only models the cost of ops.
+- `setViewportHeight` applies the profile page's least height to the last reported document height at once; upstream
+  waits for the renderer's next size report, which a document that does not follow the viewport never sends.
 
 ### Worker and CPU quota (`host/widgetSandbox.worker.ts`, `host/cpu-budget.ts`)
 

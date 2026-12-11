@@ -1,0 +1,2 @@
+import{OO as e,gC as t}from"./index-CIsmt3QM.js";function n(n,r){let i=t(n);e(()=>{if(typeof r!=`number`)return;let e=setTimeout(()=>i(),r);return()=>clearTimeout(e)},[r])}export{n as t};
+//# sourceMappingURL=useTimeout-3-3juXm1.js.map
