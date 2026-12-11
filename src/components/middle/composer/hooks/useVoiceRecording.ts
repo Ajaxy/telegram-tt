@@ -13,6 +13,8 @@ type PeakListener = (peak: number) => void;
 const useVoiceRecording = () => {
   const recordButtonRef = useRef<HTMLButtonElement>();
   const [activeVoiceRecording, setActiveVoiceRecording] = useState<voiceRecording.ActiveRecording | undefined>();
+  // Cleared at once when the recording stops, before the render, so a send or discard in progress takes it only once
+  const liveRecordingRef = useRef<voiceRecording.ActiveRecording>();
   const [isRecordingPaused, setIsRecordingPaused] = useState(false);
   const [isViewOnceEnabled, setIsViewOnceEnabled] = useState(false);
   const peakCallbacks = useRef(createCallbackManager<PeakListener>()).current;
@@ -27,6 +29,7 @@ const useVoiceRecording = () => {
     try {
       const recording = await voiceRecording.start(peakCallbacks.runCallbacks);
 
+      liveRecordingRef.current = recording;
       setIsRecordingPaused(false);
       setActiveVoiceRecording(recording);
     } catch (err) {
@@ -40,34 +43,47 @@ const useVoiceRecording = () => {
   });
 
   const pauseRecordingVoice = useLastCallback(async () => {
-    if (!activeVoiceRecording) return;
+    const recording = liveRecordingRef.current;
+    if (!recording) return;
 
     try {
-      await activeVoiceRecording.pause();
-      setIsRecordingPaused(true);
+      await recording.pause();
+      // A transcript sent at once stops the recording before the pause ends
+      if (liveRecordingRef.current === recording) setIsRecordingPaused(true);
     } catch (err) {
       // eslint-disable-next-line no-console
       console.error(err);
     }
   });
 
-  const resumeRecordingVoice = useLastCallback(() => {
+  const resumeRecordingVoice = useLastCallback(async () => {
     if (!activeVoiceRecording) return;
 
-    activeVoiceRecording.resume();
-    setIsRecordingPaused(false);
+    try {
+      await activeVoiceRecording.resume();
+      setIsRecordingPaused(false);
+    } catch (err) {
+      if (err instanceof DOMException && (err.name === 'NotAllowedError' || err.name === 'NotFoundError')) {
+        getActions().showNotification({ message: { key: 'VoiceRecordMicError' } });
+        return;
+      }
+      // eslint-disable-next-line no-console
+      console.error(err);
+    }
   });
 
   const stopRecordingVoice = useLastCallback((shouldSkipMinTime?: boolean) => {
-    if (!activeVoiceRecording) {
+    const recording = liveRecordingRef.current;
+    if (!recording) {
       return undefined;
     }
 
+    liveRecordingRef.current = undefined;
     setActiveVoiceRecording(undefined);
     setIsRecordingPaused(false);
 
     try {
-      return activeVoiceRecording.stop(shouldSkipMinTime).catch((err): undefined => {
+      return recording.stop(shouldSkipMinTime).catch((err): undefined => {
         // eslint-disable-next-line no-console
         console.error(err);
         return undefined;
@@ -82,6 +98,8 @@ const useVoiceRecording = () => {
   const cancelRecordingVoice = useLastCallback(() => {
     void stopRecordingVoice(true);
   });
+
+  const getLiveVoiceRecording = useLastCallback(() => liveRecordingRef.current);
 
   const toggleViewOnceEnabled = useLastCallback(() => {
     setIsViewOnceEnabled(!isViewOnceEnabled);
@@ -101,6 +119,7 @@ const useVoiceRecording = () => {
     resumeRecordingVoice,
     stopRecordingVoice,
     cancelRecordingVoice,
+    getLiveVoiceRecording,
     toggleViewOnceEnabled,
     subscribeToRecordingPeaks,
     activeVoiceRecording,

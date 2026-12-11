@@ -17,7 +17,9 @@ Follow nearby code and the repository's ESLint and Stylelint configurations; the
 - Use `undefined`, not `null`.
 - Compare with server dates (message dates, expiries, `validUntil`) through `getServerTime()` from `src/util/serverTime.ts`, not `Date.now()`: the device clock can be off. Use `Date.now()` or `performance.now()` only for local durations.
 - Avoid conditional object spreads: use `{ field: condition ? value : undefined }` so TypeScript checks the field against the target type.
-- Comments state non-obvious constraints that the code cannot express; omit them, including rationale, when the code makes the point apparent. Start with a capital letter, wrap code entities in backticks, and omit the trailing period for single-sentence comments; punctuate each sentence in multi-sentence comments.
+- Write no comment by default. Add one only where a reader who knows this codebase would otherwise change the code wrongly: a constraint from outside it (browser behavior, server limits, protocol), an ordering or timing requirement, or a deliberate choice that looks like a mistake. Keep it to one line where possible.
+- Do not comment what a name already says (variables, refs, state, props), what the following lines do, why a fix or review finding was needed (that goes in the PR), or behavior a test pins down.
+- Start comments with a capital letter, wrap code entities in backticks, and omit the trailing period for single-sentence comments; punctuate each sentence in multi-sentence comments.
 - Docs and comments assert current behavior in the present tense. Keep bug/change history and comparisons to prior code in Git history. Comparisons with hypothetical alternatives are fine when they explain the current design.
 
 ## Teact components

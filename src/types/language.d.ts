@@ -3744,6 +3744,7 @@ export interface LangPair {
   'SettingsKeywordsChatBackground': undefined;
   'SettingsKeywordsTheme': undefined;
   'SettingsKeywordsTextSize': undefined;
+  'SettingsKeywordsSpeech': undefined;
   'SettingsKeywordsPerformance': undefined;
   'SettingsKeywordsTimeFormat': undefined;
   'SettingsKeywordsNotifications': undefined;
@@ -3765,6 +3766,49 @@ export interface LangPair {
   'SettingsKeywordsLogOut': undefined;
   'SettingsKeywordsShortcuts': undefined;
   'SettingsSearchEmpty': undefined;
+  'SpeechToText': undefined;
+  'SpeechEngine': undefined;
+  'SpeechEngineLocal': undefined;
+  'SpeechEngineLocalInfo': undefined;
+  'SpeechEngineBrowserLocal': undefined;
+  'SpeechEngineBrowserLocalInfo': undefined;
+  'SpeechEngineBrowserRemote': undefined;
+  'SpeechEngineBrowserRemoteInfo': undefined;
+  'SpeechLanguages': undefined;
+  'SpeechAutoDetect': undefined;
+  'SpeechLanguagesEmpty': undefined;
+  'SpeechLearnMore': undefined;
+  'SpeechInfoTitle': undefined;
+  'SpeechInfoText': undefined;
+  'SpeechInfoSample': undefined;
+  'SpeechInfoPrivateTitle': undefined;
+  'SpeechInfoPrivateText': undefined;
+  'SpeechInfoModelsTitle': undefined;
+  'SpeechInfoModelsText': undefined;
+  'SpeechInfoCompactTitle': undefined;
+  'SpeechInfoCompactText': undefined;
+  'SpeechVariantLatinRussian': undefined;
+  'SpeechLanguageUpdate': undefined;
+  'SpeechDeleteModels': undefined;
+  'SpeechLiveText': undefined;
+  'SpeechLiveTextInfo': undefined;
+  'SpeechListening': undefined;
+  'SpeechDetecting': undefined;
+  'SpeechSendText': undefined;
+  'SpeechVoiceTranscription': undefined;
+  'SpeechVoiceOnDevice': undefined;
+  'SpeechVoiceCloud': undefined;
+  'SpeechParagraphs': undefined;
+  'SpeechParagraphsInfo': undefined;
+  'SpeechVoiceTranscriptionInfo': undefined;
+  'SpeechEnhance': undefined;
+  'SpeechEnhancing': undefined;
+  'SpeechEnhanceStyles': undefined;
+  'SpeechEnhanceErrorLimit': undefined;
+  'SpeechEnhanceError': undefined;
+  'SpeechErrorLanguage': undefined;
+  'SpeechErrorDownload': undefined;
+  'SpeechError': undefined;
   'NewsTitle': undefined;
   'NewsForYou': undefined;
   'NewsAdded': undefined;
@@ -6402,6 +6446,26 @@ export interface LangPairWithVariables<V = LangVariable> {
   'VoiceChatJoinConfirmChannel': {
     'chat': V;
   };
+  'SpeechPrivate': {
+    'link': V;
+  };
+  'SpeechLanguageDownload': {
+    'size': V;
+  };
+  'SpeechLanguageVariant': {
+    'language': V;
+    'variant': V;
+  };
+  'SpeechLanguageDownloading': {
+    'percent': V;
+  };
+  'SpeechLanguageDownloadedSize': {
+    'size': V;
+  };
+  'SpeechDownloadingLanguage': {
+    'language': V;
+    'percent': V;
+  };
   'ChannelAddedToNewsBulletin': {
     'title': V;
   };
@@ -7974,6 +8038,7 @@ export interface LangKeyGroups {
       | 'ReportSponsoredReportedLearn'
       | 'SubscribeTagAbout'
       | 'UsernamePurchaseAvailable'
+      | 'SpeechPrivate'
       | 'AdsInfoNewsPrivateText';
     variables: 'link';
   };
@@ -7989,7 +8054,8 @@ export interface LangKeyGroups {
       | 'GiftDiscount'
       | 'GiftCraftSuccessChance'
       | 'PaidMessageTransactionDescription'
-      | 'StarTransactionCommission';
+      | 'StarTransactionCommission'
+      | 'SpeechLanguageDownloading';
     variables: 'percent';
   };
   'receiver': {
@@ -8646,7 +8712,9 @@ export interface LangKeyGroups {
   };
   'size': {
     keys:
-      | 'EditorMutedGifTooLarge';
+      | 'EditorMutedGifTooLarge'
+      | 'SpeechLanguageDownload'
+      | 'SpeechLanguageDownloadedSize';
     variables: 'size';
   };
   'relativeDate': {
@@ -8924,6 +8992,16 @@ export interface LangKeyGroups {
     keys:
       | 'PeerPickerUnknownPeer';
     variables: 'id';
+  };
+  'language,variant': {
+    keys:
+      | 'SpeechLanguageVariant';
+    variables: 'language' | 'variant';
+  };
+  'language,percent': {
+    keys:
+      | 'SpeechDownloadingLanguage';
+    variables: 'language' | 'percent';
   };
 }
 

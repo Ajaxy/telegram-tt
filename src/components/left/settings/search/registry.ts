@@ -155,6 +155,13 @@ export const SETTINGS_SEARCH_SECTIONS: SettingsSearchSection[] = [
     titleKey: 'SetColor',
   },
   {
+    screen: SettingsScreens.Speech,
+    parent: SettingsScreens.DataStorage,
+    titleKey: 'SpeechToText',
+    keywordsKey: 'SettingsKeywordsSpeech',
+    requires: 'isSpeechToTextAvailable',
+  },
+  {
     screen: SettingsScreens.QuickReaction,
     parent: SettingsScreens.Stickers,
     titleKey: 'DoubleTapSetting',
@@ -323,6 +330,14 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
     'UploadImage', 'ThemeResetToDefaults', 'BackgroundPatternIntensity', 'BackgroundBlurred',
     'ChatBackgroundColorThemes',
   ]),
+
+  ...buildEntries(SettingsScreens.Speech, [
+    'SpeechLiveText', 'SpeechEngine', 'SpeechEngineLocal', 'SpeechEngineBrowserLocal', 'SpeechEngineBrowserRemote',
+    'SpeechLanguages', 'SpeechAutoDetect', 'SpeechDeleteModels', 'SpeechVoiceTranscription', 'SpeechVoiceOnDevice',
+    'SpeechVoiceCloud', 'SpeechParagraphs',
+  ], {
+    requires: 'isSpeechToTextAvailable',
+  }),
 
   ...buildEntries(SettingsScreens.Notifications, [
     'NotificationsWeb', 'NotificationsOffline', 'NotificationsForPrivateChats', 'MessagePreview',

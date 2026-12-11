@@ -9,6 +9,7 @@ Telegram web app using TypeScript and Teact, a custom React-like UI library. Cod
 - Make routine implementation decisions from the code and task context. Ask when ambiguity materially changes the work; continue independent, authorized work meanwhile.
 - Only write tests when directly prompted to do so.
 - Review the change for the smallest coherent design that satisfies the requirements. Fix substantive findings and repeat until none remain; avoid speculative abstractions, unused exports, and unrelated cleanup.
+- Before finishing a change, reread every comment you added and delete each one that fails the comment rules in @CODESTYLE.md.
 - Keep responses concise: summarize the result, verification, and any unresolved issue. If deeper debugging needs user involvement, provide concrete steps. Remove temporary debug code when resolved.
 - Before adding complexity for a speculative or vanishingly unlikely race or security edge case, explain the concrete failure mode, likelihood, and complexity cost to the user and get their buy-in. Do not silently expand scope for theoretical robustness.
 

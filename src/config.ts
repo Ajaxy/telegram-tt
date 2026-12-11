@@ -62,6 +62,8 @@ export const MEDIA_PROGRESSIVE_CACHE_DISABLED = false;
 export const MEDIA_PROGRESSIVE_CACHE_NAME = 'tt-media-progressive';
 export const DOWNLOAD_KEY_CACHE_NAME = 'tt-download-key';
 export const MEDIA_CACHE_MAX_BYTES = 512 * 1024; // 512 KB
+// OPFS folder for files of the current session only, cleared on startup
+export const OPFS_TEMP_DIRECTORY = 'tmp';
 export const CUSTOM_BG_CACHE_NAME = 'tt-custom-bg';
 export const ASSET_CACHE_NAME = 'tt-assets';
 // The stylesheets `index.html` links: the service worker serves them from this cache before any script runs

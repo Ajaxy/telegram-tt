@@ -245,6 +245,8 @@
     "messages.sendWebViewResultMessage",
     "messages.sendWebViewData",
     "messages.transcribeAudio",
+    "messages.getTranscriptionModels",
+    "messages.getTranscriptionLangs",
     "messages.getCustomEmojiDocuments",
     "messages.getEmojiStickers",
     "messages.getFeaturedEmojiStickers",

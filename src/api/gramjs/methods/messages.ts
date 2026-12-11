@@ -99,6 +99,7 @@ import {
   buildPreparedInlineMessage,
   incrementLocalMessageCounter,
 } from '../apiBuilders/messages';
+import { buildApiTranscriptionModel } from '../apiBuilders/misc';
 import { getApiChatIdFromMtpPeer } from '../apiBuilders/peers';
 import { buildApiUser, buildApiUserStatuses } from '../apiBuilders/users';
 import {
@@ -2887,6 +2888,19 @@ export async function transcribeAudio({
   });
 
   return result.transcriptionId.toString();
+}
+
+export async function fetchTranscriptionModels({ version }: { version: number }) {
+  const result = await invokeRequest(new GramJs.messages.GetTranscriptionModels({ version }));
+  if (!result) return undefined;
+
+  return result.map(buildApiTranscriptionModel).filter(Boolean);
+}
+
+export function fetchTranscriptionLangs({ peer }: { peer?: ApiPeer }) {
+  return invokeRequest(new GramJs.messages.GetTranscriptionLangs({
+    peer: peer && buildInputPeer(peer.id, peer.accessHash),
+  }));
 }
 
 export async function translateText(params: TranslateTextParams) {

@@ -1,0 +1,481 @@
+@use '../../../styles/mixins';
+
+// A full-width row of the wrapping composer, between the reply and the input row. It unfolds as the recording starts
+// and folds away as it ends, in `VOICE_TRANSCRIPTION_CLOSE_DURATION` of the composer.
+.root {
+  display: grid;
+  grid-template-rows: 1fr;
+  flex-basis: 100%;
+
+  min-width: 0;
+  margin-bottom: var(--composer-row-gap);
+
+  /* stylelint-disable-next-line plugin/no-low-performance-animation-properties -- Once, as the row comes or goes */
+  transition: grid-template-rows 300ms ease, margin-bottom 300ms ease, opacity 200ms ease;
+
+  &:global(.not-open) {
+    pointer-events: none;
+    grid-template-rows: 0fr;
+    margin-bottom: 0;
+    opacity: 0;
+  }
+
+  :global(body.no-message-composer-animations) & {
+    transition: none;
+  }
+}
+
+// Above the whole composer, which is the nearest positioned ancestor
+.status {
+  position: absolute;
+  z-index: 3;
+  bottom: calc(100% + 0.5rem);
+  left: 0;
+  transform-origin: left bottom;
+
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+
+  max-width: 100%;
+
+  transition: opacity 200ms ease, transform 250ms ease;
+
+  // Comes up from the field and goes back down into it
+  &:global(.not-open) {
+    pointer-events: none;
+    transform: translateY(0.5rem) scale(0.9);
+    opacity: 0;
+  }
+}
+
+.undo {
+  // The button's own color transitions, with the appearance
+  transition:
+    background-color 0.2s,
+    color 0.2s,
+    opacity 200ms ease,
+    transform 250ms ease;
+
+  // Out from behind the pill
+  &:global(.not-open) {
+    pointer-events: none;
+    transform: translateX(-1rem) scale(0.6);
+    opacity: 0;
+  }
+}
+
+.status,
+.undo {
+  :global(body.no-message-composer-animations) & {
+    transition: none;
+  }
+}
+
+.roundButton,
+.pill {
+  @include mixins.glass-fill;
+
+  color: var(--color-text);
+}
+
+.pill {
+  gap: 0.375rem;
+  min-width: 0;
+
+  &:disabled {
+    opacity: 1;
+  }
+}
+
+// As on iOS: [✦ Enhance | ⌃] in one glass pill, the chevron opening the styles
+.enhance {
+  @include mixins.glass-fill;
+
+  // Not clipped: the styles menu opens inside it
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  border-radius: 1.25rem;
+}
+
+.enhancePart {
+  gap: 0.375rem;
+  // A button is as wide as its parent by default, which would push the chevron out of the pill
+  width: auto;
+  min-width: 0;
+  border-start-start-radius: 1.25rem;
+  border-start-end-radius: 0;
+  border-end-start-radius: 1.25rem;
+  border-end-end-radius: 0;
+
+  color: var(--color-text);
+
+  &:disabled {
+    opacity: 1;
+  }
+}
+
+.stylesButton {
+  flex-shrink: 0;
+
+  padding-inline: 0.75rem;
+  border-start-start-radius: 0;
+  border-start-end-radius: 1.25rem;
+  border-end-start-radius: 0;
+  border-end-end-radius: 1.25rem;
+}
+
+// The chevron folds away while "Enhancing…" shows alone
+.stylesSlot {
+  display: grid;
+  grid-template-columns: 1fr;
+
+  /* stylelint-disable-next-line plugin/no-low-performance-animation-properties -- Once per style */
+  transition: grid-template-columns 250ms ease, opacity 200ms ease;
+}
+
+.stylesSlotHidden {
+  pointer-events: none;
+  grid-template-columns: 0fr;
+  opacity: 0;
+}
+
+.stylesSlotContent {
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.enhanceLabel {
+  animation: voice-label-in 250ms ease;
+}
+
+.stylesSlot,
+.enhanceLabel {
+  :global(body.no-message-composer-animations) & {
+    transition: none;
+    animation: none;
+  }
+}
+
+@keyframes voice-label-in {
+  from {
+    transform: translateY(0.375rem);
+    opacity: 0;
+  }
+}
+
+@keyframes voice-field-unfold {
+  from,
+  to {
+    clip-path: inset(0 round var(--composer-control-radius));
+  }
+}
+
+.enhanceSeparator {
+  flex-shrink: 0;
+  width: 0.0625rem;
+  height: 1.25rem;
+  background: color-mix(in srgb, var(--color-text) 20%, transparent);
+}
+
+// At the end of the item, over the menu's own icon spacing, as in the story viewer's sort menu
+.menuLabel {
+  flex-grow: 1;
+}
+
+.menuCheck {
+  margin-inline: auto 0 !important;
+  padding-inline-start: 1rem;
+}
+
+.toneEmoji {
+  flex-shrink: 0;
+  margin-inline: 0.5rem 1.25rem;
+}
+
+.pillIcon {
+  flex-shrink: 0;
+  font-size: 1.25rem;
+}
+
+.pillText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.field {
+  // Taller than the composer row, so the text stays centered next to the send button
+  --base-height: 3rem;
+  // The halo below stays inside the field's own layers instead of falling under the composer glass
+  isolation: isolate;
+  position: relative;
+
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+
+  // The row can fold below its content
+  min-width: 0;
+  min-height: 0;
+  border-radius: var(--composer-control-radius);
+
+  background: color-mix(in srgb, var(--color-primary) 10%, transparent);
+
+  // While the row is shorter than the text, as it folds in or out
+  :global(.not-open) > & {
+    clip-path: inset(0 round var(--composer-control-radius));
+  }
+
+  :global(.open) > & {
+    animation: voice-field-unfold 300ms;
+  }
+
+  // The input's scroller goes under the send button and its start margin, as the main input goes under the emoji
+  // button, so the scrollbar runs by the field edge
+  &:has(> .sendButton) {
+    --voice-scroller-end-gap: 2.75rem;
+  }
+
+  // Each new word rewrites the text, so a selection made while listening would not last
+  &.listening {
+    user-select: none;
+  }
+}
+
+// As on Android and iOS, the words the recognizer may still change are dimmed
+.draftWords {
+  opacity: 0.5;
+}
+
+// As on iOS: a new word fades in out of focus. The duration must match `ENTER_DURATION` in the component.
+.enteringWord {
+  animation: voice-word-enter 320ms var(--enter-delay);
+}
+
+// As on Android: the accent with a soft glow holds for the first fifth, then eases back to the text.
+// The duration must match `FRESH_DURATION` in the component.
+.freshWord {
+  animation: voice-word-settle 1500ms var(--settle-delay);
+}
+
+.enteringWord.freshWord {
+  animation:
+    voice-word-enter 320ms var(--enter-delay),
+    voice-word-settle 1500ms var(--settle-delay);
+}
+
+.enteringWord,
+.freshWord {
+  :global(body.no-message-composer-animations) & {
+    animation: none;
+  }
+}
+
+@keyframes voice-word-enter {
+  from {
+    opacity: 0;
+    filter: blur(0.4375rem);
+    animation-timing-function: ease-out;
+  }
+
+  44% {
+    filter: blur(0.1875rem);
+    animation-timing-function: ease-out;
+  }
+}
+
+@keyframes voice-word-settle {
+  0%,
+  20% {
+    color: var(--color-primary);
+    /* stylelint-disable-next-line plugin/no-low-performance-animation-properties -- A few words at a time */
+    text-shadow: 0 0 0.4375rem color-mix(in srgb, var(--color-primary) 55%, transparent);
+    animation-timing-function: ease-in-out;
+  }
+}
+
+// A crisp line of the halo colors along the edge, over the soft glow and the text scrolled under it
+.edge {
+  pointer-events: none;
+
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+
+  overflow: hidden;
+
+  padding: 0.125rem;
+  border-radius: var(--composer-control-radius);
+
+  opacity: 0;
+
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+
+  transition: opacity 300ms ease-out;
+
+  .listening > & {
+    opacity: 1;
+  }
+
+  // The glow colors are pale for a thin line on a light background
+  :global(html.theme-light) & {
+    filter: brightness(0.85) saturate(1.5);
+  }
+}
+
+// The blur comes after the ring is cut out, so the glow is soft and reaches a little into the field.
+.halo {
+  // About as far as the Android glow reaches before it fades
+  --halo-width: 0.375rem;
+
+  pointer-events: none;
+
+  position: absolute;
+  z-index: -1;
+  inset: calc(-1 * var(--halo-width));
+
+  opacity: 0;
+  filter: blur(0.3125rem);
+
+  transition: opacity 300ms ease-out;
+
+  .listening > & {
+    opacity: 1;
+  }
+}
+
+// The gradient outside the field only, so its translucent fill keeps its color
+.haloRing {
+  position: absolute;
+  inset: 0;
+
+  overflow: hidden;
+
+  padding: var(--halo-width);
+  border-radius: calc(var(--composer-control-radius) + var(--halo-width));
+
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+}
+
+.haloGradient {
+
+  --halo-glint: color-mix(in srgb, var(--color-primary) 45%, white);
+
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+
+  aspect-ratio: 1;
+
+  // A square that still covers the whole halo while it turns
+  width: 150%;
+
+  background:
+    conic-gradient(
+      var(
+        --wallpaper-gradient-colors,
+        var(--color-primary),
+        color-mix(in srgb, var(--color-primary) 35%, var(--color-background)),
+        var(--color-primary)
+      )
+    );
+
+  animation: voice-halo-turn 6s linear infinite;
+  animation-play-state: paused;
+
+  // A brighter arc goes round faster than the colors and flares up for a moment now and then
+  &::after {
+    content: '';
+
+    position: absolute;
+    inset: 0;
+
+    opacity: 0;
+    background: conic-gradient(transparent 0 68%, var(--halo-glint) 82%, transparent 96%);
+
+    animation:
+      voice-halo-glint-turn 9s linear infinite,
+      voice-halo-flare 5s ease-in-out infinite;
+    animation-play-state: paused;
+
+    // Each recording gets its own pace and starting point, so the flares do not repeat the same way every time.
+    // Interpolated, as Sass has its own `random`.
+    @supports (animation-duration: #{'random(1s, 2s)'}) {
+      animation-duration: #{'random(7s, 11s), random(3.5s, 6.5s)'};
+      animation-delay: #{'random(-11s, 0s), random(-6.5s, 0s)'};
+    }
+  }
+
+  // Lighter, more saturated hues blended in OKLCH, as the raw wallpaper colors look muddy on a light background
+  :global(html.theme-light) & {
+
+    // White would vanish on a light background
+    --halo-glint: oklch(from var(--color-primary) 0.68 0.2 h);
+
+    background:
+      conic-gradient(
+        in oklch,
+        var(
+          --wallpaper-glow-colors,
+          oklch(from var(--color-primary) 0.82 0.14 h),
+          oklch(from var(--color-primary) 0.82 0.14 calc(h - 28)),
+          oklch(from var(--color-primary) 0.82 0.14 calc(h + 24)),
+          oklch(from var(--color-primary) 0.82 0.14 h)
+        )
+      );
+  }
+
+  .listening &,
+  .listening &::after {
+    animation-play-state: running;
+  }
+
+  :global(body.no-message-composer-animations) & {
+    animation: none;
+
+    &::after {
+      display: none;
+    }
+  }
+}
+
+@keyframes voice-halo-glint-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@keyframes voice-halo-flare {
+  0%,
+  50%,
+  90%,
+  100% {
+    opacity: 0;
+  }
+
+  66% {
+    opacity: 1;
+  }
+}
+
+@keyframes voice-halo-turn {
+  to {
+    transform: translate(-50%, -50%) rotate(1turn);
+  }
+}
+
+// By the first line, centered on it as the field's base height is
+.sendButton {
+  flex-shrink: 0;
+  align-self: flex-start;
+  margin: 0.25rem;
+}

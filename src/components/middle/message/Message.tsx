@@ -105,6 +105,7 @@ import {
   selectIsMessageFocused,
   selectIsMessageProtected,
   selectIsMessageSelected,
+  selectIsVoiceTranscriptionLocal,
   selectMessageSummary,
   selectMessageTranslation,
   selectMessageTranslationCacheKey,
@@ -2376,8 +2377,9 @@ export default memo(withGlobal<OwnProps>(
 
     const chatLevel = chat?.boostLevel || 0;
     const transcribeMinLevel = global.appConfig.groupTranscribeLevelMin;
-    const canTranscribeVoice = !message.isEphemeral
-      && (isPremium || Boolean(transcribeMinLevel && chatLevel >= transcribeMinLevel));
+    const canTranscribeVoice = !message.isEphemeral && (isPremium
+      || Boolean(transcribeMinLevel && chatLevel >= transcribeMinLevel)
+      || Boolean(message.content.voice && selectIsVoiceTranscriptionLocal(global)));
 
     const viaBusinessBot = viaBusinessBotId ? selectUser(global, viaBusinessBotId) : undefined;
 

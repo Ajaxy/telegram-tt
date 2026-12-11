@@ -108,6 +108,7 @@ export const DEFAULT_APP_CONFIG: ApiAppConfig = {
   giveawayCountriesMax: 10,
   isGiveawayGiftsPurchaseAvailable: false,
   groupTranscribeLevelMin: 6,
+  speechToText: 'enabled',
   hiddenMembersMinCount: 100,
   ignoreRestrictionReasons: [],
   canLimitNewMessagesWithoutPremium: false,

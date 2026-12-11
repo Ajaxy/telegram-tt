@@ -43,6 +43,7 @@ import type {
   ThreadId,
 } from '../../types';
 import type { RegularLangKey } from '../../types/language';
+import type { ActiveRecording } from '../../util/voiceRecording';
 import type { MediaEditorResult } from '../ui/mediaEditor/MediaEditor';
 import type { RichEditorTooltipsConfig } from './tooltips/types';
 import { ApiMediaFormat, ApiMessageEntityTypes, MAIN_THREAD_ID } from '../../api/types';
@@ -85,6 +86,7 @@ import {
 } from '../../global/helpers';
 import { canRewriteTextWithAi, getAiChatStyleTitle } from '../../global/helpers/aiMessageEditor';
 import { getChatNotifySettings } from '../../global/helpers/notifications';
+import { getSuggestedPostTopUp } from '../../global/helpers/payments';
 import { getPeerTitle } from '../../global/helpers/peers';
 import { getRichMessageUsage } from '../../global/helpers/richMessage';
 import { containsCustomEmoji, stripCustomEmoji } from '../../global/helpers/symbols';
@@ -114,6 +116,7 @@ import {
   selectIsPremiumPurchaseBlocked,
   selectIsReactionPickerOpen,
   selectIsRightColumnShown,
+  selectIsSpeechToTextAvailable,
   selectLanguageCode,
   selectMessageReplyInfo,
   selectNewestMessageWithBotKeyboardButtons,
@@ -231,7 +234,9 @@ import RoundVideoRecorder from '../middle/composer/RoundVideoRecorder';
 import SendAsMenu from '../middle/composer/SendAsMenu.async';
 import SymbolMenuButton from '../middle/composer/SymbolMenuButton';
 import ToDoListModal from '../middle/composer/ToDoListModal.async';
+import VoiceLevelBars from '../middle/composer/VoiceLevelBars';
 import VoiceRecordBar from '../middle/composer/VoiceRecordBar';
+import VoiceTranscription from '../middle/composer/VoiceTranscription';
 import WebPagePreview from '../middle/composer/WebPagePreview';
 import MessageEffect from '../middle/message/MessageEffect';
 import ReactionSelector from '../middle/message/reactions/ReactionSelector';
@@ -346,6 +351,7 @@ type StateProps = {
   canPlayAnimatedEmojis?: boolean;
   canBuyPremium?: boolean;
   shouldCollectDebugLogs?: boolean;
+  isLiveVoiceTextEnabled?: boolean;
   sentStoryReaction?: ApiReaction;
   stealthMode?: ApiStealthMode;
   canSendOneTimeMedia?: boolean;
@@ -401,6 +407,8 @@ type ScheduledMessageArgs = TabState['contentToBeScheduled'] | {
 };
 
 const VOICE_RECORDING_FILENAME = 'wonderful-voice-message.ogg';
+// Must match the transition in `VoiceTranscription.module.scss`
+const VOICE_TRANSCRIPTION_CLOSE_DURATION = 300;
 const CAN_SWITCH_RECORD_MODE = IS_VOICE_RECORDING_SUPPORTED && IS_VIDEO_RECORDING_SUPPORTED;
 // When voice recording is active, composer placeholder will hide to prevent overlapping
 const SCREEN_WIDTH_TO_HIDE_PLACEHOLDER = 600; // px
@@ -437,7 +445,7 @@ const Composer = ({
   chatId,
   threadId,
   storyId,
-  currentMessageList,
+  currentMessageList: currentMessageListProp,
   messageListType,
   draft,
   chat,
@@ -508,6 +516,7 @@ const Composer = ({
   canBuyPremium,
   canPlayAnimatedEmojis,
   shouldCollectDebugLogs,
+  isLiveVoiceTextEnabled,
   sentStoryReaction,
   stealthMode,
   canSendOneTimeMedia,
@@ -586,6 +595,7 @@ const Composer = ({
     setSettingOption,
     openPremiumModal,
     openAiMessageEditorModal,
+    openStarsBalanceModal,
     setHiddenBotKeyboardId,
   } = getActions();
 
@@ -608,6 +618,10 @@ const Composer = ({
   const forceUpdate = useForceUpdate();
 
   const isInMessageList = type === 'messageList';
+  // Its own list, as the composer stays with its chat while the next one opens and the current list is already that
+  const currentMessageList = useMemo<MessageList | undefined>(() => (
+    isInMessageList ? { chatId, threadId, type: messageListType } : currentMessageListProp
+  ), [isInMessageList, chatId, threadId, messageListType, currentMessageListProp]);
   const ownAiRewrite = aiRewriteOnSend?.chatId === chatId && aiRewriteOnSend.threadId === threadId
     && aiRewriteOnSend.messageListType === messageListType ? aiRewriteOnSend : undefined;
   const aiRewrite = isForCurrentMessageList ? ownAiRewrite : undefined;
@@ -950,7 +964,8 @@ const Composer = ({
   const sendMessageWithPrice = useLastCallback((
     params: ActionPayloads['sendMessage'], confirmedStars = paidMessagesStars || 0,
   ) => {
-    sendMessage({ ...params, confirmedStars });
+    // A story opened while the send waits is not what a message-list composer replies to
+    sendMessage({ ...params, confirmedStars, ...(isInMessageList && { noCurrentStoryReply: true }) });
   });
 
   const sendMessageAndResetComposer = useLastCallback((
@@ -1075,6 +1090,7 @@ const Composer = ({
     startRecordingVoice,
     stopRecordingVoice,
     cancelRecordingVoice,
+    getLiveVoiceRecording,
     pauseRecordingVoice,
     resumeRecordingVoice,
     toggleViewOnceEnabled,
@@ -1085,6 +1101,10 @@ const Composer = ({
     isViewOnceEnabled,
     setIsViewOnceEnabled,
   } = useVoiceRecording();
+  // A transcript put into the input, to be sent once the render no longer has the recording. The ref is the send itself,
+  // taken at once by a send by hand: an effect already scheduled still sees the state of its render.
+  const [isVoiceTextHandedOff, setIsVoiceTextHandedOff] = useState(false);
+  const voiceTextHandOffRef = useRef<{ chatId: string; threadId: ThreadId; type: MessageListType }>();
 
   const {
     startRecordingVideo,
@@ -1142,20 +1162,22 @@ const Composer = ({
     }
   }, [activeRecording, editableInputId]);
 
+  const isRecordingVoiceNow = Boolean(activeVoiceRecording && !isRecordingPaused);
+  const isRecordingVideoNow = Boolean(activeVideoRecording && !isVideoRecordingPaused && !isRecordingFinished);
   const shouldSendRecordingStatus = isForCurrentMessageList && !isInStoryViewer;
   useInterval(() => {
     sendMessageAction({ type: 'recordAudio' });
-  }, shouldSendRecordingStatus ? activeVoiceRecording && SEND_MESSAGE_ACTION_INTERVAL : undefined);
+  }, shouldSendRecordingStatus && isRecordingVoiceNow ? SEND_MESSAGE_ACTION_INTERVAL : undefined);
   useInterval(() => {
     sendMessageAction({ type: 'recordRound' });
-  }, shouldSendRecordingStatus ? activeVideoRecording && SEND_MESSAGE_ACTION_INTERVAL : undefined);
+  }, shouldSendRecordingStatus && isRecordingVideoNow ? SEND_MESSAGE_ACTION_INTERVAL : undefined);
 
   useEffect(() => {
     if (!isForCurrentMessageList || isInStoryViewer) return;
-    if (!activeVoiceRecording && !activeVideoRecording) {
+    if (!isRecordingVoiceNow && !isRecordingVideoNow) {
       sendMessageAction({ type: 'cancel' });
     }
-  }, [activeVoiceRecording, activeVideoRecording, isForCurrentMessageList, isInStoryViewer, sendMessageAction]);
+  }, [isRecordingVoiceNow, isRecordingVideoNow, isForCurrentMessageList, isInStoryViewer, sendMessageAction]);
 
   useEffect(() => {
     return () => {
@@ -1967,6 +1989,18 @@ const Composer = ({
   ) => {
     if (!validateEphemeralReply()) return;
 
+    // Checked before the input and the draft are cleared, so the text and the offer stay for after the top-up
+    const freshGlobal = getGlobal();
+    const freshDraft = selectDraft(freshGlobal, chatId, threadId);
+    // As the send does, which leaves the offer out when forwarding
+    const topUp = !freshDraft?.replyInfo && !isForwarding
+      ? getSuggestedPostTopUp(freshGlobal, freshDraft?.suggestedPostInfo)
+      : undefined;
+    if (topUp) {
+      openStarsBalanceModal(topUp);
+      return;
+    }
+
     if (!currentMessageList && !storyId) {
       return;
     }
@@ -1976,7 +2010,8 @@ const Composer = ({
 
     let currentAttachments = attachments;
 
-    if (activeVoiceRecording) {
+    // The live one, as the recording may have gone while the confirmation waited
+    if (getLiveVoiceRecording()) {
       const record = await stopRecordingVoice();
       const ttlSeconds = isViewOnceEnabled ? ONE_TIME_MEDIA_TTL_SECONDS : undefined;
       if (record) {
@@ -2024,6 +2059,8 @@ const Composer = ({
     shouldSkipWebPagePreview?: boolean,
     shouldSkipAiRewrite?: boolean,
   ) => {
+    // Sent by hand before the handed-off transcript was, which then goes no more
+    voiceTextHandOffRef.current = undefined;
     if (!checkCanSendRichContent()) {
       return;
     }
@@ -2286,6 +2323,10 @@ const Composer = ({
     const { isSilent, ...restArgs } = args || {};
 
     if (!args || Object.keys(restArgs).length === 0) {
+      // The input now holds another chat's text when one opened while the calendar was shown
+      if (messageList.chatId !== chatId || messageList.threadId !== threadId || messageList.type !== messageListType) {
+        return;
+      }
       void handleSend(Boolean(isSilent), scheduledAt, scheduleRepeatPeriod);
     } else if (args.sendCompressed !== undefined || args.sendGrouped !== undefined) {
       const { sendCompressed = false, sendGrouped = false, isInvertedMedia } = args;
@@ -3121,6 +3162,7 @@ const Composer = ({
   });
 
   const handleSendScheduled = useLastCallback(() => {
+    voiceTextHandOffRef.current = undefined;
     if (!checkCanSendRichContent()) {
       return;
     }
@@ -3129,6 +3171,39 @@ const Composer = ({
       handleMessageSchedule({}, scheduledAt, scheduleRepeatPeriod, currentMessageList!, undefined);
     });
   });
+
+  // As in the other clients, a transcript goes into the input and is sent from there once the recording is gone, so the
+  // chat's AI style, the price and the schedule apply as to typed text, and a send that waits keeps the text
+  const handleSendVoiceText = useLastCallback((value: ApiInputRichMessage, recording: ActiveRecording) => {
+    // The closing field may still send, after the recording went as voice or was discarded
+    if (recording !== getLiveVoiceRecording() || isComposerBlocked || getHasInputContent()
+      || !getRichInputAsFormatted(value)?.text) return;
+
+    cancelRecordingVoice();
+    richEditor.setValue(value);
+    voiceTextHandOffRef.current = { chatId, threadId, type: messageListType };
+    setIsVoiceTextHandedOff(true);
+  });
+
+  useEffect(() => {
+    if (!isVoiceTextHandedOff || activeVoiceRecording) return;
+
+    setIsVoiceTextHandedOff(false);
+    const handOff = voiceTextHandOffRef.current;
+    voiceTextHandOffRef.current = undefined;
+    // Another chat opened meanwhile: the text stays in the draft of the one it was for
+    if (handOff?.chatId !== chatId || handOff.threadId !== threadId || handOff.type !== messageListType) return;
+
+    // As Enter does, also while a bot's reply can be stopped
+    if (isInScheduledList) {
+      handleSendScheduled();
+    } else {
+      handleSendWithConfirmation();
+    }
+  }, [
+    isVoiceTextHandedOff, activeVoiceRecording, chatId, threadId, messageListType, isInScheduledList,
+    handleSendScheduled, handleSendWithConfirmation,
+  ]);
 
   const handleSendSilent = useLastCallback(() => {
     if (!checkCanSendRichContent()) {
@@ -3238,6 +3313,17 @@ const Composer = ({
     withShouldRender: true,
   });
   const renderedRecording = useCurrentOrPrev(activeRecording);
+
+  const isVoiceTranscriptionOpen = Boolean(isLiveVoiceTextEnabled && activeVoiceRecording);
+  const {
+    ref: voiceTranscriptionRef, shouldRender: shouldRenderVoiceTranscription,
+  } = useShowTransition<HTMLDivElement>({
+    isOpen: isVoiceTranscriptionOpen,
+    withShouldRender: true,
+    closeDuration: VOICE_TRANSCRIPTION_CLOSE_DURATION,
+    className: false,
+  });
+  const renderedVoiceRecording = useCurrentOrPrev(activeVoiceRecording);
 
   const {
     ref: roundVideoRecorderRef, shouldRender: shouldRenderRoundVideoRecorder,
@@ -3382,6 +3468,19 @@ const Composer = ({
               threadId={threadId}
               isDisabled={!canAttachEmbedLinks || hasAttachments || hasRichOnlyContent || !hasInputContent}
               isEditing={Boolean(editingMessage)}
+            />
+          )}
+          {shouldRenderVoiceTranscription && renderedVoiceRecording && (
+            <VoiceTranscription
+              ref={voiceTranscriptionRef}
+              chatId={chatId}
+              threadId={threadId}
+              peer={chat}
+              recording={renderedVoiceRecording}
+              isPaused={isRecordingPaused}
+              isClosing={!isVoiceTranscriptionOpen}
+              canSendText={!isComposerBlocked}
+              onSend={handleSendVoiceText}
             />
           )}
         </>
@@ -3759,6 +3858,7 @@ const Composer = ({
           'main-button',
           !isReady && 'not-ready',
           activeRecording && 'recording',
+          isRecordingVoiceNow && 'voice-recording',
           isRecordingVideoMode && 'record-video',
           Boolean(paidMessagesStars) && 'has-paid-stars',
           isPaidSend && 'paid',
@@ -3780,6 +3880,13 @@ const Composer = ({
           name={isInStoryViewer ? 'microphone-outline' : 'microphone'}
           className="main-button-state-icon main-button-microphone"
         />
+        {IS_VOICE_RECORDING_SUPPORTED && (
+          <VoiceLevelBars
+            isActive={isRecordingVoiceNow}
+            className="main-button-state-icon main-button-voice-bars"
+            subscribeToPeaks={subscribeToRecordingPeaks}
+          />
+        )}
         <Icon name="round-video" className="main-button-state-icon" />
         {onForward && <Icon name="forward" className="main-button-state-icon" />}
         {isInMessageList && <Icon name="schedule" className="main-button-state-icon" />}
@@ -3925,7 +4032,7 @@ export default memo(withGlobal<OwnProps>(
       shouldSuggestStickers, shouldSuggestCustomEmoji, shouldUpdateStickerSetOrder, shouldPaidMessageAutoApprove,
       lastRecordMessageMode,
     } = global.settings.byKey;
-    const { shouldCollectDebugLogs } = selectSharedSettings(global);
+    const { shouldCollectDebugLogs, isLiveVoiceTextDisabled } = selectSharedSettings(global);
     const language = selectLanguageCode(global);
     const {
       forwardMessages: { messageIds: forwardMessageIds },
@@ -4077,6 +4184,7 @@ export default memo(withGlobal<OwnProps>(
       canPlayAnimatedEmojis: selectCanPlayAnimatedEmojis(global),
       canSendOneTimeMedia: !isChatWithSelf && isChatWithUser && !isChatWithBot && !isInScheduledList,
       shouldCollectDebugLogs,
+      isLiveVoiceTextEnabled: !isLiveVoiceTextDisabled && selectIsSpeechToTextAvailable(global),
       sentStoryReaction,
       stealthMode: global.stories.stealthMode,
       replyToTopic,

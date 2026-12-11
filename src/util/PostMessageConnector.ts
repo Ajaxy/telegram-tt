@@ -119,6 +119,12 @@ class ConnectorClass<T extends InputRequestTypes> {
   public destroy() {
   }
 
+  public rejectAll(error: Error) {
+    this.requestStates.forEach(({ reject }) => reject(error));
+    this.requestStates.clear();
+    this.requestStatesByCallback.clear();
+  }
+
   init(...args: any[]) {
     this.postMessageOnTickEnd({
       type: 'init',

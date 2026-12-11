@@ -187,6 +187,13 @@ export interface ApiDocument {
   mediaSize?: ApiDimensions & { fromDocumentAttribute?: boolean; fromPreload?: true };
 }
 
+// On-device speech model file (gzipped). `languages` are model codes, or `tinylid` and `silero-vad`
+export interface ApiTranscriptionModel {
+  documentId: string;
+  size: number;
+  languages: string[];
+}
+
 export interface ApiContact {
   mediaType: 'contact';
   firstName: string;

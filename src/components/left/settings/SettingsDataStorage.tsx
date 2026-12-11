@@ -2,8 +2,10 @@ import { memo } from '../../../lib/teact/teact';
 import { getActions, withGlobal } from '../../../global';
 
 import type { AccountSettings } from '../../../types';
+import { SettingsScreens } from '../../../types';
 
 import { AUTODOWNLOAD_FILESIZE_MB_LIMITS } from '../../../config';
+import { selectIsSpeechToTextAvailable } from '../../../global/selectors/settings';
 import { pick } from '../../../util/iteratees';
 import { clearMediaCache } from '../../../util/settingsActions';
 
@@ -35,7 +37,9 @@ type StateProps = Pick<AccountSettings, (
   'canAutoLoadFileInGroups' |
   'canAutoLoadFileInChannels' |
   'autoLoadFileMaxSizeMb'
-)>;
+)> & {
+  isSpeechToTextAvailable: boolean;
+};
 
 const SettingsDataStorage = ({
   isActive,
@@ -52,9 +56,10 @@ const SettingsDataStorage = ({
   canAutoLoadFileInGroups,
   canAutoLoadFileInChannels,
   autoLoadFileMaxSizeMb,
+  isSpeechToTextAvailable,
   onReset,
 }: OwnProps & StateProps) => {
-  const { setSettingOption } = getActions();
+  const { setSettingOption, openSettingsScreen } = getActions();
 
   const lang = useLang();
 
@@ -136,6 +141,16 @@ const SettingsDataStorage = ({
 
   return (
     <div className="settings-content custom-scroll">
+      {isSpeechToTextAvailable && (
+        <Island>
+          <Row
+            before={<RowIcon name="microphone" color="purple" />}
+            title={lang('SpeechToText')}
+            dividerInset={RowDividerInset.IconCompact}
+            onClick={() => openSettingsScreen({ screen: SettingsScreens.Speech })}
+          />
+        </Island>
+      )}
       {renderAutoDownloadBlock(
         lang('AutoDownloadPhotosTitle'),
         'Photo',
@@ -175,7 +190,7 @@ const SettingsDataStorage = ({
 
 export default memo(withGlobal<OwnProps>(
   (global): Complete<StateProps> => {
-    return pick(global.settings.byKey, [
+    const accountSettings = pick(global.settings.byKey, [
       'canAutoLoadPhotoFromContacts',
       'canAutoLoadPhotoInPrivateChats',
       'canAutoLoadPhotoInGroups',
@@ -190,5 +205,10 @@ export default memo(withGlobal<OwnProps>(
       'canAutoLoadFileInChannels',
       'autoLoadFileMaxSizeMb',
     ]);
+
+    return {
+      ...accountSettings,
+      isSpeechToTextAvailable: selectIsSpeechToTextAvailable(global),
+    };
   },
 )(SettingsDataStorage));

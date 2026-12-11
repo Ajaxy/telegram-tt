@@ -451,6 +451,12 @@ const MessageInput = ({
     syncEditorElementAttributes(editor.view.dom);
   }, [editor, isActive, isEditorEditable, isMainInput, isRichInputExpanded, syncEditorElementAttributes]);
 
+  useLayoutEffect(() => {
+    if (!editor || editor.isDestroyed || isMainInput) return;
+
+    editor.setEditable(!isReadOnly, false);
+  }, [editor, isMainInput, isReadOnly]);
+
   const refreshCodeBlockHighlighting = useLastCallback(() => {
     if (!editor || editor.isDestroyed) {
       return;

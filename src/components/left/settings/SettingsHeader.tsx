@@ -107,6 +107,8 @@ const SettingsHeader = ({
         return <h3>{lang('ChatBackground')}</h3>;
       case SettingsScreens.GeneralChatBackgroundColor:
         return <h3>{lang('SetColor')}</h3>;
+      case SettingsScreens.Speech:
+        return <h3>{lang('SpeechToText')}</h3>;
 
       case SettingsScreens.PrivacyPhoneNumber:
         return <h3>{lang('PrivacyPhone')}</h3>;

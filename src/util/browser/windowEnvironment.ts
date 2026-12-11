@@ -1,8 +1,9 @@
 import {
-  IS_TEST, PRODUCTION_HOSTNAME, SVG_NAMESPACE, VIDEO_RECORDING_MIME_TYPE,
+  IS_TEST, OPFS_TEMP_DIRECTORY, PRODUCTION_HOSTNAME, SVG_NAMESPACE, VIDEO_RECORDING_MIME_TYPE,
 } from '../../config';
 import { requestForcedReflow, requestMutation } from '../../lib/fasterdom/fasterdom.ts';
 import { IS_TAURI } from './globalEnvironment';
+import { IS_WASM_SIMD_SUPPORTED } from './wasmSimd';
 
 const MIN_CHROMIUM_TUCK_VERSION = 149;
 const CHROMIUM_VERSION = Number(
@@ -111,16 +112,24 @@ export const IS_WEBM_SUPPORTED = Boolean(TEST_VIDEO.canPlayType('video/webm; cod
 export const MASK_IMAGE_DISABLED = true;
 export const IS_OPFS_SUPPORTED = Boolean(navigator.storage?.getDirectory);
 if (IS_OPFS_SUPPORTED) {
-  // Clear old contents
+  // Clear temporary files of previous sessions. Older versions kept downloads in the root `downloads` folder.
   (async () => {
-    try {
-      const directory = await navigator.storage.getDirectory();
-      await directory.removeEntry('downloads', { recursive: true });
-    } catch {
-      // Ignore
-    }
+    const directory = await navigator.storage.getDirectory();
+    await Promise.all([OPFS_TEMP_DIRECTORY, 'downloads'].map((name) => (
+      directory.removeEntry(name, { recursive: true }).catch(() => undefined)
+    )));
   })();
 }
+
+// On-device speech models run in WebAssembly with SIMD and are stored in OPFS
+// `move` publishes a model file only once it is written completely
+export const IS_LOCAL_SPEECH_SUPPORTED = IS_WASM_SIMD_SUPPORTED && IS_OPFS_SUPPORTED
+  && 'DecompressionStream' in window && 'FileSystemFileHandle' in window && 'move' in FileSystemFileHandle.prototype;
+const SpeechRecognitionConstructor = window.SpeechRecognition || window.webkitSpeechRecognition;
+// Recognition of a given audio track, on the device or remotely (Chromium 139+). Without it, Safari only hears the mic.
+export const IS_BROWSER_SPEECH_SUPPORTED = Boolean(
+  SpeechRecognitionConstructor && 'processLocally' in SpeechRecognitionConstructor.prototype,
+);
 
 export const IS_OFFSET_PATH_SUPPORTED = CSS.supports('offset-rotate: 0deg');
 export const IS_BACKDROP_BLUR_SUPPORTED = CSS.supports('backdrop-filter: blur()')

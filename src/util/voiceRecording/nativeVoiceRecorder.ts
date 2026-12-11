@@ -38,6 +38,8 @@ export default class NativeVoiceRecorder {
 
   private isOpusHeadCaptured = false;
 
+  private resuming?: Promise<void>;
+
   async start(): Promise<void> {
     if (this.state !== 'inactive') return;
 
@@ -115,6 +117,7 @@ export default class NativeVoiceRecorder {
   async pause(): Promise<void> {
     if (this.state !== 'recording') return;
     this.state = 'paused';
+    this.releaseStream();
     if (this.encoder && this.encoder.state !== 'closed') {
       try {
         await this.encoder.flush();
@@ -124,11 +127,41 @@ export default class NativeVoiceRecorder {
     }
   }
 
-  resume(): void {
-    if (this.state !== 'paused') return;
+  resume(): Promise<void> {
+    this.resuming ??= this.reopenStream().finally(() => {
+      this.resuming = undefined;
+    });
+    return this.resuming;
+  }
+
+  private async reopenStream() {
+    if (this.state !== 'paused' || !this.audioContext || !this.workletNode) return;
+
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    if (this.state !== 'paused') {
+      stream.getTracks().forEach((track) => track.stop());
+      return;
+    }
+
+    this.stream = stream;
+    this.sourceNode = this.audioContext.createMediaStreamSource(stream);
+    this.sourceNode.connect(this.workletNode);
     // Drop the partial worklet buffer so paused-period audio doesn't bleed into the resumed recording
-    this.workletNode?.port.postMessage('reset');
+    this.workletNode.port.postMessage('reset');
     this.state = 'recording';
+  }
+
+  private releaseStream() {
+    try {
+      this.sourceNode?.disconnect();
+    } catch (err) {
+      // Already disconnected
+    }
+    this.stream?.getTracks().forEach((track) => track.stop());
+  }
+
+  getAudioTrack() {
+    return this.stream?.getAudioTracks()[0];
   }
 
   getSnapshot(): Uint8Array {

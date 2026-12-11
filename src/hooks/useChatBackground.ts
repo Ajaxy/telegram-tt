@@ -199,6 +199,10 @@ export default function useChatBackground({
   const rootStyle = buildStyle(
     model.patternColor && `--pattern-color: ${model.patternColor}`,
     model.baseColor && `--theme-background-color: ${model.baseColor}`,
+    // A closed loop of the gradient colors, for accents that follow the wallpaper
+    hasGradient && `--wallpaper-gradient-colors: ${[...model.colors, model.colors[0]].join(', ')}`,
+    hasGradient && `--wallpaper-glow-colors: ${[...model.colors, model.colors[0]]
+      .map((color) => `oklch(from ${color} max(l, 0.82) max(c, 0.14) h)`).join(', ')}`,
     model.isPattern && model.patternIntensity !== undefined
     && `--pattern-intensity: ${Math.abs(model.patternIntensity) / 100}`,
     model.patternDimming !== undefined && `--pattern-dimming: ${model.patternDimming}`,

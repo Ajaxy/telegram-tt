@@ -3,6 +3,7 @@ import type {
   AnimationLevel, FoldersPosition, IThemeSettings, PerformanceType, Point, Size, ThemeKey, TimeFormat,
 } from '../../types';
 import type { KeyboardShortcutId } from '../../util/keyboardShortcuts/registry';
+import type { SpeechEngine } from '../../util/speech/types';
 
 export interface SharedState {
   cacheVersion: number;
@@ -40,5 +41,17 @@ export interface SharedSettings {
   shouldWarnAboutFiles?: boolean;
   shouldSkipBrowserCloseConfirmation: boolean;
   shouldKeepLockScreenBackground: boolean;
+  // Undefined picks the first supported engine, never a remote one
+  speechEngine?: SpeechEngine;
+  // Base languages to recognize on-device speech in. Undefined or empty means Auto-Detect.
+  speechLanguages?: string[];
+  // The model code picked for a base language with several, `uz` → `uz-Cyrl`
+  speechVariants?: Record<string, string>;
+  isLiveVoiceTextDisabled?: boolean;
+  // Premium only: without it, voice messages are always transcribed on the device
+  isVoiceTranscriptionLocal?: boolean;
+  // On-device transcriptions of voice messages come in paragraphs unless this is set
+  isSpeechParagraphsDisabled?: boolean;
+  lastSpeechLanguage?: string;
   isNewsFeedExpanded?: boolean;
 }

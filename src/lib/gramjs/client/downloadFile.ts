@@ -2,6 +2,7 @@ import type MTProtoSender from '../network/MTProtoSender';
 import type TelegramClient from './TelegramClient';
 import type { SizeType } from './TelegramClient';
 
+import { OPFS_TEMP_DIRECTORY } from '../../../config';
 import { getDcBandwidthManager } from '../../../util/dcBandwithManager';
 import Deferred from '../../../util/Deferred';
 import { concat } from '../../../util/encoding/buffer';
@@ -75,7 +76,8 @@ class FileView {
         throw new Error('`createSyncAccessHandle` is not available. Cannot download files larger than 2GB.');
       }
       const directory = await navigator.storage.getDirectory();
-      const downloadsFolder = await directory.getDirectoryHandle('downloads', { create: true });
+      const tempFolder = await directory.getDirectoryHandle(OPFS_TEMP_DIRECTORY, { create: true });
+      const downloadsFolder = await tempFolder.getDirectoryHandle('downloads', { create: true });
       this.largeFile = await downloadsFolder.getFileHandle(Math.random().toString(), { create: true });
       this.largeFileAccessHandle = await this.largeFile.createSyncAccessHandle();
     } else {

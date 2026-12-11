@@ -232,6 +232,9 @@ function LeftColumn({
         case SettingsScreens.GeneralChatBackground:
           openSettingsScreen({ screen: SettingsScreens.General });
           return;
+        case SettingsScreens.Speech:
+          openSettingsScreen({ screen: SettingsScreens.DataStorage });
+          return;
         case SettingsScreens.GeneralChatBackgroundColor:
           openSettingsScreen({ screen: SettingsScreens.GeneralChatBackground });
           return;

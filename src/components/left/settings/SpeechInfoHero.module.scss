@@ -1,0 +1,65 @@
+// The sizes must match `HERO_HEIGHT` and `HERO_CIRCLE_RADIUS` in `speechHeroGpu.ts`, at 16px to a rem
+.root {
+  position: relative;
+
+  overflow: hidden;
+  flex-shrink: 0;
+
+  width: 100%;
+  height: 7.5rem;
+
+  // The bars and the words fade out at the ends
+  mask-image: linear-gradient(to right, transparent, #000 22%, #000 78%, transparent);
+}
+
+.canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+// From the circle's edge on, so the words come out of it
+.words {
+  position: absolute;
+  inset-block: 0;
+  inset-inline: calc(50% + 2.875rem) 0;
+
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+}
+
+.track {
+  display: flex;
+  flex-shrink: 0;
+
+  padding-inline-start: 0.25rem;
+
+  font-size: 1.0625rem;
+  color: color-mix(in srgb, var(--color-primary) 78%, white);
+  white-space: pre;
+
+  :global(html.theme-light) & {
+    color: color-mix(in srgb, var(--color-primary) 82%, black);
+  }
+}
+
+.circle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+
+  display: grid;
+  place-items: center;
+
+  width: 4.5rem;
+  height: 4.5rem;
+  border-radius: 50%;
+
+  font-size: 1.875rem;
+  color: var(--color-white);
+
+  background: var(--color-primary);
+}

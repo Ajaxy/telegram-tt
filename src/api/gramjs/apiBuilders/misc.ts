@@ -17,6 +17,7 @@ import type {
   ApiSession,
   ApiThemeSettings,
   ApiTimezone,
+  ApiTranscriptionModel,
   ApiUrlAuthResult,
   ApiWallpaper,
   ApiWallpaperSettings,
@@ -35,6 +36,15 @@ import { buildApiReaction } from './reactions';
 import { buildApiUser } from './users';
 
 const PATTERN_MIME_TYPE = 'application/x-tgwallpattern';
+
+export function buildApiTranscriptionModel(
+  { document, languages }: GramJs.TranscriptionModel,
+): ApiTranscriptionModel | undefined {
+  if (!(document instanceof GramJs.Document)) return undefined;
+
+  addDocumentToLocalDb(document);
+  return { documentId: document.id.toString(), size: toJSNumber(document.size), languages };
+}
 
 export function buildApiWallpaper(wallpaper: GramJs.TypeWallPaper): ApiWallpaper | undefined {
   if (wallpaper instanceof GramJs.WallPaperNoFile) {

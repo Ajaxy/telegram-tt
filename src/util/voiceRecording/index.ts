@@ -9,8 +9,9 @@ export type Result = { blob: Blob; duration: number; waveform: number[] };
 export type ActiveRecording = {
   stop: (shouldSkipMinTime?: boolean) => Promise<Result>;
   pause: () => Promise<void>;
-  resume: () => void;
+  resume: () => Promise<void>;
   getSnapshot?: () => Uint8Array;
+  getAudioTrack: () => MediaStreamTrack | undefined;
   getElapsedMs: () => number;
   getProfilePeaks: () => number[];
 };
@@ -80,12 +81,13 @@ async function startNative(onPeak: (peak: number) => void): Promise<ActiveRecord
       timekeeper.pause();
       await recorder.pause();
     },
-    resume: () => {
+    resume: async () => {
       if (!timekeeper.getIsPaused()) return;
+      await recorder.resume();
       timekeeper.resume();
-      recorder.resume();
     },
     getSnapshot: () => recorder.getSnapshot(),
+    getAudioTrack: () => recorder.getAudioTrack(),
     getElapsedMs: timekeeper.getElapsedMs,
     getProfilePeaks: () => analyser.getCurrentPeaks(),
   };
@@ -144,17 +146,26 @@ async function startFallback(onPeak: (peak: number) => void): Promise<ActiveReco
     pause: () => {
       if (timekeeper.getIsPaused()) return Promise.resolve();
       timekeeper.pause();
+      setTrackEnabled(source.mediaStream.getAudioTracks()[0], false);
       opusMediaRecorder.pause();
       return Promise.resolve();
     },
     resume: () => {
-      if (!timekeeper.getIsPaused()) return;
+      if (!timekeeper.getIsPaused()) return Promise.resolve();
       timekeeper.resume();
+      setTrackEnabled(source.mediaStream.getAudioTracks()[0], true);
       opusMediaRecorder.resume();
+      return Promise.resolve();
     },
+    getAudioTrack: () => source.mediaStream.getAudioTracks()[0],
     getElapsedMs: timekeeper.getElapsedMs,
     getProfilePeaks: () => analyser.getCurrentPeaks(),
   };
+}
+
+// shortcut: opus-recorder owns its stream, so Chrome still shows a disabled track in use; replace it if that matters
+function setTrackEnabled(track: MediaStreamTrack | undefined, isEnabled: boolean) {
+  if (track) track.enabled = isEnabled;
 }
 
 export function createTimekeeper() {

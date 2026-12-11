@@ -1,0 +1,30 @@
+// The size of an icon, with bars that grow by `--voice-level` (0 to 1), the middle one most
+.root {
+  display: flex;
+  gap: 0.1875rem;
+  align-items: center;
+  justify-content: center;
+
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.bar {
+  --bar-range: 0.625rem;
+
+  width: 0.25rem;
+  height: calc(0.375rem + var(--voice-level, 0) * var(--bar-range));
+  border-radius: 0.125rem;
+
+  background: currentColor;
+
+  /* stylelint-disable-next-line plugin/no-low-performance-animation-properties -- Three small bars */
+  transition: height 150ms ease-out;
+
+  // Faster than the outer bars, so the three do not move as one
+  &:nth-child(2) {
+    --bar-range: 1rem;
+
+    transition-duration: 90ms;
+  }
+}

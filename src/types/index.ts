@@ -327,6 +327,7 @@ export enum SettingsScreens {
   FoldersShare,
   Passkeys,
   KeyboardShortcuts,
+  Speech,
 }
 
 export type StickerSetOrReactionsSetOrRecent = Pick<ApiStickerSet, (

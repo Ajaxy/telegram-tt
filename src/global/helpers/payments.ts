@@ -1,6 +1,7 @@
 import type {
   ApiInputInvoice,
   ApiInputSavedStarGift,
+  ApiInputSuggestedPostInfo,
   ApiMessage,
   ApiRequestInputInvoice,
   ApiRequestInputSavedStarGift,
@@ -11,12 +12,26 @@ import type {
 } from '../../api/types';
 import type { CustomPeer } from '../../types';
 import type { LangFn } from '../../util/localization';
-import type { GlobalState } from '../types';
+import type { ActionPayloads, GlobalState } from '../types';
 
 import { STARS_CURRENCY_CODE, TON_CURRENCY_CODE } from '../../config';
 import { areRecordsShallowEqual } from '../../util/areShallowEqual';
 import { convertTonFromNanos } from '../../util/formatCurrency';
 import { selectChat, selectPeer, selectUser } from '../selectors';
+
+// The balance modal a suggested post opens instead of being sent, when its price is above the balance
+export function getSuggestedPostTopUp<T extends GlobalState>(
+  global: T, info?: ApiInputSuggestedPostInfo,
+): Pick<ActionPayloads['openStarsBalanceModal'], 'topup' | 'currency'> | undefined {
+  const price = info?.price;
+  if (!price?.amount) return undefined;
+
+  if (price.currency === STARS_CURRENCY_CODE) {
+    return price.amount > (global.stars?.balance?.amount || 0) ? { topup: { balanceNeeded: price.amount } } : undefined;
+  }
+
+  return price.amount > (global.ton?.balance?.amount || 0n) ? { currency: TON_CURRENCY_CODE } : undefined;
+}
 
 export function getRequestInputInvoice<T extends GlobalState>(
   global: T, inputInvoice: ApiInputInvoice,

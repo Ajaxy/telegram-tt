@@ -18,6 +18,7 @@ import type {
   ApiStory,
   ApiUser,
   ApiVideo,
+  ApiVoice,
   MediaContent,
 } from '../../../api/types';
 import type {
@@ -27,12 +28,13 @@ import type {
   ThreadId,
 } from '../../../types';
 import type { MessageKey } from '../../../util/keys/messageKey';
+import type { SpeechWord } from '../../../util/speech/types';
 import type { RequiredGlobalActions } from '../../index';
 import type { FeedEventTarget } from '../../selectors';
 import type {
   ActionReturnType, GlobalState, ReportSection, TabArgs,
 } from '../../types';
-import { MAIN_THREAD_ID, MESSAGE_DELETED } from '../../../api/types';
+import { ApiMediaFormat, MAIN_THREAD_ID, MESSAGE_DELETED } from '../../../api/types';
 import { LoadMoreDirection } from '../../../types';
 
 import {
@@ -57,6 +59,7 @@ import { copyTextToClipboardFromPromise } from '../../../util/clipboard';
 import { isDeepLink, isWalletTransferLink } from '../../../util/deepLinkParser';
 import { isUserId } from '../../../util/entities/ids';
 import { getCurrentTabId } from '../../../util/establishMultitabRole';
+import { fetchBlob } from '../../../util/files';
 import generateUniqueId from '../../../util/generateUniqueId';
 import {
   areSortedArraysIntersecting,
@@ -71,8 +74,11 @@ import { getMessageKey, isLocalMessageId } from '../../../util/keys/messageKey';
 import { parseTranslationCacheKey } from '../../../util/keys/translationKey';
 import { getTranslationFn, type RegularLangFnParameters } from '../../../util/localization';
 import { formatStarsAsText } from '../../../util/localization/format';
+import * as mediaLoader from '../../../util/mediaLoader';
 import { debounce, onTickEnd, rafPromise } from '../../../util/schedulers';
 import { getServerTime } from '../../../util/serverTime';
+import { decodeSpeechAudio } from '../../../util/speech/speechAudio';
+import { joinWords, transcribeAudio as transcribeSpeech } from '../../../util/speech/speechRecognition';
 import { cancelVideoAttachmentProcessing, processVideoAttachment } from '../../../util/videoProcessingQueue';
 import { callApi, cancelApiProgress } from '../../../api/gramjs';
 import {
@@ -80,6 +86,7 @@ import {
   getIsSavedDialog,
   getOutgoingMessagesCount,
   getUserFullName,
+  getVoiceMediaHash,
   groupMessageIdsByThreadId,
   isChatChannel,
   isChatSuperGroup,
@@ -93,6 +100,7 @@ import {
   runForFocusedTabs,
   splitMessagesForForwarding,
 } from '../../helpers';
+import { getSuggestedPostTopUp } from '../../helpers/payments';
 import { isApiPeerUser } from '../../helpers/peers';
 import {
   addActionHandler, getActions, getGlobal, getPromiseActions, setGlobal,
@@ -172,6 +180,7 @@ import {
   selectIsCurrentUserPremium,
   selectIsMonoforumAdmin,
   selectIsPeerPaidMessagesStarsUnknown,
+  selectIsVoiceTranscriptionLocal,
   selectLanguageCode,
   selectListedIds,
   selectMessageAlbum,
@@ -714,30 +723,10 @@ addActionHandler('sendMessage', async (global, actions, payload): Promise<void> 
 
   const messagePriceInStars = getStarsToPay(peerStars, confirmedStars);
 
-  const suggestedPostPrice = draftSuggestedPostInfo?.price;
-  if (suggestedPostPrice?.amount && !draftReplyInfo) {
-    if (suggestedPostPrice.currency === STARS_CURRENCY_CODE) {
-      const currentBalance = global.stars?.balance?.amount || 0;
-
-      if (suggestedPostPrice.amount > currentBalance) {
-        actions.openStarsBalanceModal({
-          topup: {
-            balanceNeeded: suggestedPostPrice.amount,
-          },
-          tabId,
-        });
-        return;
-      }
-    } else {
-      const currentTonBalance = global.ton?.balance?.amount || 0n;
-      if (suggestedPostPrice.amount > currentTonBalance) {
-        actions.openStarsBalanceModal({
-          currency: TON_CURRENCY_CODE,
-          tabId,
-        });
-        return;
-      }
-    }
+  const suggestedPostTopUp = !draftReplyInfo ? getSuggestedPostTopUp(global, draftSuggestedPostInfo) : undefined;
+  if (suggestedPostTopUp) {
+    actions.openStarsBalanceModal({ ...suggestedPostTopUp, tabId });
+    return;
   }
 
   const suggestedMessage = draftReplyInfo && draftSuggestedPostInfo
@@ -2144,6 +2133,13 @@ addActionHandler('transcribeAudio', async (global, actions, payload): Promise<vo
 
   if (!chat) return;
 
+  const message = selectChatMessage(global, chatId, messageId);
+  const voice = message?.content.voice;
+  if (voice && selectIsVoiceTranscriptionLocal(global)) {
+    await transcribeVoiceOnDevice(chat, message, voice);
+    return;
+  }
+
   global = updateChatMessage(global, chatId, messageId, {
     transcriptionId: '',
   });
@@ -2160,6 +2156,39 @@ addActionHandler('transcribeAudio', async (global, actions, payload): Promise<vo
 
   setGlobal(global);
 });
+
+async function transcribeVoiceOnDevice(chat: ApiChat, message: ApiMessage, voice: ApiVoice) {
+  const { chatId, id: messageId } = message;
+  const transcriptionId = `local-${chatId}-${messageId}`;
+  const updateTranscription = (text: string, isPending: boolean, isError?: boolean) => {
+    let global = getGlobal();
+    global = updateChatMessage(global, chatId, messageId, { transcriptionId, isTranscriptionError: isError });
+    global = {
+      ...global,
+      transcriptions: { ...global.transcriptions, [transcriptionId]: { transcriptionId, text, isPending } },
+    };
+    setGlobal(global);
+  };
+
+  updateTranscription('', true);
+
+  const words: SpeechWord[] = [];
+  const result = await (async () => {
+    const url = await mediaLoader.fetch(getVoiceMediaHash(voice, 'inline')!, ApiMediaFormat.BlobUrl);
+    const pcm = url ? await decodeSpeechAudio(await fetchBlob(url)) : undefined;
+    return pcm && transcribeSpeech(pcm, {
+      peer: chat,
+      canDownload: true,
+      onWords: (piece) => {
+        words.push(...piece);
+        updateTranscription(joinWords(words), true);
+      },
+    });
+  })().catch(() => undefined);
+
+  const text = result && !('error' in result) ? joinWords(result.words).trim() : '';
+  updateTranscription(text, false, !text);
+}
 
 addActionHandler('loadCustomEmojis', async (global, actions, payload): Promise<void> => {
   const { ids, ignoreCache } = payload;

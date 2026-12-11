@@ -370,6 +370,7 @@ export interface ApiAppConfig {
   weatherSearchUsername: string;
   maxPinnedStoriesCount: number;
   groupTranscribeLevelMin: number;
+  speechToText: 'enabled' | 'premium' | 'disabled';
   canLimitNewMessagesWithoutPremium: boolean;
   starsPaidMessagesAvailable?: boolean;
   starsPaidMessageCommissionPermille?: number;

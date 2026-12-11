@@ -158,7 +158,7 @@ const AboutAdsModal = ({ modal, minLevelToRestrictAds }: OwnProps & StateProps) 
           withSeparator={!isNews}
           header={modalData?.header}
           footer={modalData?.footer}
-          buttonText={lang(isNews ? 'AdsInfoNewsLaunchButton' : 'Understood')}
+          buttonText={isNews ? lang('AdsInfoNewsLaunchButton') : lang('Understood', undefined, { withNodes: true })}
           onButtonClick={isNews ? handleLaunchAd : undefined}
           onClose={handleClose}
         />
@@ -192,7 +192,7 @@ const AboutAdsModal = ({ modal, minLevelToRestrictAds }: OwnProps & StateProps) 
       <Button
         onClick={handleClose}
       >
-        {lang('Understood')}
+        {lang('Understood', undefined, { withNodes: true })}
       </Button>
     </Modal>
   );
