@@ -21,7 +21,7 @@ export interface UserAuthParams {
   phoneNumber: string | (() => Promise<string>);
   webAuthTokenFailed: () => void;
   onPasskeyOption: (passkeyOption: ApiPasskeyOption) => void;
-  phoneCode: (isCodeViaApp?: boolean) => Promise<string>;
+  phoneCode: (isCodeViaApp?: boolean, codeLength?: number) => Promise<string>;
   password: (hint?: string, noReset?: boolean) => Promise<string>;
   firstAndLastNames: () => Promise<[string, string?]>;
   qrCode: (qrCode: { token: Uint8Array<ArrayBuffer>; expires: number }) => Promise<void>;
@@ -147,6 +147,7 @@ async function signInUser(
   let phoneNumber;
   let phoneCodeHash;
   let isCodeViaApp;
+  let codeLength;
   lastUsedMethod = 'phoneNumber';
 
   while (true) {
@@ -171,6 +172,7 @@ async function signInUser(
       const sendCodeResult = await sendCode(client, apiCredentials, phoneNumber, authParams.forceSMS);
       phoneCodeHash = sendCodeResult.phoneCodeHash;
       isCodeViaApp = sendCodeResult.isCodeViaApp;
+      codeLength = sendCodeResult.codeLength;
 
       if (typeof phoneCodeHash !== 'string') {
         throw new Error('Failed to retrieve phone code hash');
@@ -194,7 +196,7 @@ async function signInUser(
   while (1) {
     try {
       try {
-        phoneCode = await authParams.phoneCode(isCodeViaApp);
+        phoneCode = await authParams.phoneCode(isCodeViaApp, codeLength);
       } catch (err: unknown) {
         // This is the support for changing phone number from the phone code screen.
         if (err instanceof Error && err.message === 'RESTART_AUTH') {
@@ -460,6 +462,7 @@ async function sendCode(
 ): Promise<{
   phoneCodeHash: string;
   isCodeViaApp: boolean;
+  codeLength?: number;
 }> {
   try {
     const { apiId, apiHash } = apiCredentials;
@@ -479,6 +482,7 @@ async function sendCode(
       return {
         phoneCodeHash: sendResult.phoneCodeHash,
         isCodeViaApp: sendResult.type instanceof Api.auth.SentCodeTypeApp,
+        codeLength: getSentCodeLength(sendResult.type),
       };
     }
 
@@ -494,6 +498,7 @@ async function sendCode(
     return {
       phoneCodeHash: resendResult.phoneCodeHash,
       isCodeViaApp: resendResult.type instanceof Api.auth.SentCodeTypeApp,
+      codeLength: getSentCodeLength(resendResult.type),
     };
   } catch (err: unknown) {
     if (err instanceof RPCError && err.errorMessage === 'AUTH_RESTART') {
@@ -502,6 +507,10 @@ async function sendCode(
       throw err;
     }
   }
+}
+
+function getSentCodeLength(type: Api.auth.TypeSentCodeType) {
+  return 'length' in type ? type.length : undefined;
 }
 
 async function signInWithPassword(

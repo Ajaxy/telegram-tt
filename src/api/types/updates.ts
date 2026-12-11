@@ -85,6 +85,7 @@ export type ApiUpdateAuthorizationState = {
   '@type': 'updateAuthorizationState';
   authorizationState: ApiUpdateAuthorizationStateType;
   isCodeViaApp?: boolean;
+  codeLength?: number;
   hint?: string;
   noReset?: boolean;
   qrCode?: { token: string; expires: number };
