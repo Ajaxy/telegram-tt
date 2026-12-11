@@ -2,6 +2,7 @@ import { Api as GramJs } from '../../../lib/gramjs';
 import { RPCError } from '../../../lib/gramjs/errors';
 import { generateRandomBigInt } from '../../../lib/gramjs/Helpers';
 
+import type { TonAddress } from '../../../lib/ton/address';
 import type { WalletSeeds } from '../../../lib/ton/bip39';
 import type { Cell } from '../../../lib/ton/cell';
 import type { RegularLangFnParameters } from '../../../util/localization';
@@ -19,25 +20,32 @@ import type {
   ApiWalletGiftOfferRequest,
   ApiWalletGiftSale,
   ApiWalletPreparedMessage,
+  ApiWalletStakingInfo,
+  ApiWalletStakingOperation,
+  ApiWalletStakingProgress,
   ApiWalletStateResult,
   ApiWalletTransferFee,
   ApiWalletTransferProgress,
   ApiWalletUserAddress,
   DecryptWalletCommentResult,
+  ExportSecretPhraseError,
   ExportSecretPhraseResult,
   ReplaceWalletResult,
   RotateWalletKeyResult,
   SendTonTransferError,
   SendTonTransferResult,
+  SendWalletStakingResult,
   SetWalletCardStickersError,
   SetWalletCardStickersResult,
   WalletBackupError,
   WalletBackupResult,
+  WalletStakingError,
 } from '../../types';
 import type { ApiMessageActionGramTransfer } from '../../types/messageActions';
 
 import {
   DEBUG, GIFT_DEPOSIT_MAX_NANOS, GRAM_TRANSFER_FEE_RESERVE, NFT_TRANSFER_ATTACHED_NANOS, NFT_TRANSFER_FORWARD_NANOS,
+  STAKING_DEPOSIT_RESERVE_NANOS, STAKING_UNSTAKE_ATTACHED_MAX_NANOS,
 } from '../../../config';
 import { unwatchAddressActivity, watchAddressActivity } from '../../../lib/ton/activityStream';
 import {
@@ -70,6 +78,7 @@ import {
   buildWalletInitBocs,
   deriveWalletAddress,
   encryptPreviousSigningSeed,
+  parseJettonBurnPayload,
   parseNftTransferPayload,
   TRANSFER_TTL_SECONDS,
 } from '../../../lib/ton/wallet';
@@ -78,7 +87,7 @@ import {
   bufferFromBase64, bufferFromHex, buffersEqual, bufferToBase64, bufferToHex,
 } from '../../../util/encoding/buffer';
 import { getReadableErrorKey } from '../../../util/getReadableErrorText';
-import { getBigIntMax } from '../../../util/numbers';
+import { getBigIntMax, getBigIntMin } from '../../../util/numbers';
 import { pause } from '../../../util/schedulers';
 import { getServerTime } from '../../../util/serverTime';
 import { getIsTransferBounceable, parseTonTransferAddress } from '../../../util/tonAddress';
@@ -93,6 +102,7 @@ import {
   buildApiWalletGiftOfferTx,
   buildApiWalletGiftSale,
   buildApiWalletSentTransfer,
+  buildApiWalletStakingInfo,
   buildApiWalletStateResult,
   buildApiWalletTransaction,
 } from '../apiBuilders/wallet';
@@ -141,6 +151,11 @@ type DnsRecordsResponse = ToncenterError & {
 
 type TransactionsResponse = ToncenterError & {
   transactions?: { in_msg?: { hash?: string; message_content?: { hash?: string } } }[];
+};
+
+// `transactions_order` lists the hashes of all transactions in the trace
+type TracesResponse = ToncenterError & {
+  traces?: { is_incomplete?: boolean; trace_info?: { trace_state?: string }; transactions_order?: string[] }[];
 };
 
 type WalletKeys = { seed: Uint8Array; publicKey: Uint8Array };
@@ -213,6 +228,21 @@ const MAX_KEY_CHANGES_PAGES = 10;
 // Public keys and encrypted seeds in the key change history are 32 bytes (64 hex characters). A record of any other
 // length is malformed and is skipped.
 const KEY_HEX_PATTERN = /^[0-9a-f]{64}$/i;
+const STAKING_RPC_ERRORS: Record<string, WalletStakingError> = {
+  WALLET_STAKE_AMOUNT_TOO_SMALL: 'STAKE_AMOUNT_TOO_SMALL',
+  WALLET_UNSTAKE_AMOUNT_TOO_SMALL: 'UNSTAKE_AMOUNT_TOO_SMALL',
+  WALLET_STAKING_DEPOSITS_CLOSED: 'STAKING_DEPOSITS_CLOSED',
+  WALLET_STAKING_POOL_HALTED: 'STAKING_POOL_HALTED',
+  WALLET_STAKING_POOL_UNREACHABLE: 'STAKING_POOL_UNREACHABLE',
+  WALLET_STAKING_NOTHING: 'STAKING_NOTHING',
+  WALLET_STAKING_DISABLED: 'STAKING_DISABLED',
+  WALLET_CREATING: 'WALLET_CREATING',
+  WALLET_UNAVAILABLE: 'WALLET_UNAVAILABLE',
+  WALLET_INSUFFICIENT_BALANCE: 'INSUFFICIENT_FUNDS',
+};
+// As in the Android app
+const STAKING_INFO_RESET_ERRORS = new Set(['WALLET_STAKING_DISABLED', 'WALLET_CREATING', 'WALLET_UNAVAILABLE']);
+const STAKING_UNREACHABLE_RETRY_DELAY = 1500;
 // Derived from the phrase and the published history, so kept only while the worker lives
 const previousSigningKeysCache = new Map<string, WalletKeys[]>();
 // The last transfer broadcast per wallet, until its seqno moves on or it expires. Kept on disk as well:
@@ -315,6 +345,22 @@ export async function fetchWalletMsgHashByBody({ ownAddress, bodyHashes }: {
   return result?.transactions?.find(({ in_msg }) => (
     in_msg?.message_content?.hash && bodyHashes.includes(in_msg.message_content.hash)
   ))?.in_msg?.hash;
+}
+
+// Returns the message hash with the hashes of all transactions in its trace, see `ApiWalletTransaction.traceHashes`. A
+// trace that is still running can add transactions, so it gives nothing until it is complete.
+export async function fetchWalletTraceHashes({ msgHash }: { msgHash: string }) {
+  const result = await invokeTonApiRequest<TracesResponse>({
+    endpoint: '/api/v3/traces',
+    query: `msg_hash=${encodeURIComponent(msgHash)}&include_actions=false`,
+  });
+
+  const trace = result?.traces?.[0];
+  if (!trace?.transactions_order || trace.is_incomplete || trace.trace_info?.trace_state !== 'complete') {
+    return undefined;
+  }
+
+  return [msgHash, ...trace.transactions_order];
 }
 
 function buildWalletTransactionList(result: GramJs.wallet.Transactions) {
@@ -1921,6 +1967,217 @@ export async function sendWalletGiftSale({
     return { error: 'GASLESS_UNAVAILABLE' };
   }
 
+  const seeds = await exportWalletSeeds({
+    ownAddress, ownPublicKey, words, password,
+  });
+
+  if ('error' in seeds) {
+    return seeds;
+  }
+
+  return sendPreparedMessages({
+    messages: sale.messages,
+    gaslessMessages: isGasless ? sale.gaslessMessages ?? sale.messages : undefined,
+    own,
+    ownAddress,
+    seeds,
+    pendingSeqno,
+    pendingValidUntil,
+    getCost: (fee) => getWalletGiftSaleCost(sale, fee, isGasless),
+  });
+}
+
+// An error tells that there is no position: the server turned staking off for the user, which the app config reports
+// with a delay, or the user has no ready wallet
+export async function fetchWalletStakingInfo(): Promise<
+  ApiWalletStakingInfo | { error: WalletStakingError } | undefined
+> {
+  try {
+    const result = await invokeRequest(new GramJs.wallet.GetStakingInfo(), { shouldThrow: true });
+
+    return result && buildApiWalletStakingInfo(result);
+  } catch (err: unknown) {
+    if (err instanceof RPCError && STAKING_INFO_RESET_ERRORS.has(err.errorMessage)) {
+      return { error: STAKING_RPC_ERRORS[err.errorMessage] };
+    }
+
+    return undefined;
+  }
+}
+
+// The server builds the message for the pool, and the wallet signs and sends it like any other transfer
+export async function sendWalletStaking({
+  operation, amount, isAll, ownAddress, ownPublicKey, pendingSeqno, pendingValidUntil, words, password,
+}: {
+  operation: ApiWalletStakingOperation;
+  // Nanotons. To stake: what the wallet attaches, of which the pool keeps `STAKING_DEPOSIT_RESERVE_NANOS` for gas.
+  // To unstake: what the pool pays out.
+  amount: bigint;
+  // The whole balance or the whole position: the server counts the amount itself and ignores `amount`
+  isAll?: boolean;
+  ownAddress: string;
+  ownPublicKey: string;
+  // See `ApiWalletSentTransfer`
+  pendingSeqno?: number;
+  pendingValidUntil?: number;
+  words?: string[];
+  password?: string;
+}, onProgress?: (progress: ApiWalletStakingProgress) => void): Promise<SendWalletStakingResult | undefined> {
+  const own = parseTonTransferAddress(ownAddress);
+
+  if (!own) {
+    return { error: 'INVALID_ADDRESS' };
+  }
+
+  // The keys come first, so a request for the 2FA password stops the operation before the pool prepares it
+  const seeds = await exportWalletSeeds({
+    ownAddress, ownPublicKey, words, password,
+  });
+
+  if ('error' in seeds) {
+    return seeds;
+  }
+
+  const message = await prepareWalletStaking(operation, amount, ownAddress, isAll);
+
+  if ('error' in message) {
+    return message;
+  }
+
+  // A balance short of the request goes back to the form before the request takes a row in the history. The send
+  // checks the balance again under the lock.
+  if (!await getCanPayForStaking(message, ownAddress, seeds)) {
+    return { error: 'INSUFFICIENT_FUNDS' };
+  }
+
+  // The request has a pending row from now on, so it gives up waiting for the lock before the row can expire
+  const waitUntil = Date.now() + MAX_PENDING_TRANSFER_WAIT;
+  onProgress?.({ attachedAmount: message.amount });
+
+  return sendPreparedMessages({
+    messages: [message],
+    own,
+    ownAddress,
+    seeds,
+    pendingSeqno,
+    pendingValidUntil,
+    waitUntil,
+    getCost: (fee) => getStakingCost(message, fee),
+    onBroadcast: (broadcast) => onProgress?.({ broadcast }),
+  });
+}
+
+async function getCanPayForStaking(message: ApiWalletPreparedMessage, ownAddress: string, seeds: WalletSeeds) {
+  const state = await fetchToncenterWalletState(ownAddress);
+
+  // Without the state of the wallet, the send under the lock tells
+  if (!state?.isSupportedContract) return true;
+
+  // The address, and so the state init of a wallet not deployed yet, comes from the anchor key
+  const fee = await estimateFee(
+    ownAddress,
+    await buildUnsignedBatchTransferBodyBoc({
+      messages: await parsePreparedMessages([message]),
+      seqno: state.seqno,
+      now: getServerTime(),
+    }),
+    state.isDeployed ? undefined : await buildWalletInitBocs(await getEd25519PublicKey(seeds.anchor)),
+  );
+
+  return state.balance >= getStakingCost(message, fee);
+}
+
+// Nanotons a staking request takes from the wallet: the value the server set and the fee. Unlike
+// `getBatchTransferCost`, the fee has no floor of `GRAM_TRANSFER_FEE_RESERVE`: the server sizes what staking everything
+// leaves so that unstaking everything fits, and the floor would block that cycle. The reserve only stands in for a
+// missing estimate.
+function getStakingCost(message: ApiWalletPreparedMessage, fee?: bigint) {
+  return message.amount + (fee ?? GRAM_TRANSFER_FEE_RESERVE);
+}
+
+// `requestedAmount` is the `amount` of the request: what a stake attaches, the reserve included, or what a request to
+// unstake asks the pool to pay out. As in the Android app, a pool out of reach gets one more try after a pause.
+async function prepareWalletStaking(
+  operation: ApiWalletStakingOperation, requestedAmount: bigint, ownAddress: string, isAll?: boolean, isRetry?: boolean,
+): Promise<ApiWalletPreparedMessage | { error: WalletStakingError }> {
+  let prepared: GramJs.WalletStakingPrepared | undefined;
+
+  try {
+    prepared = await invokeRequest(operation === 'stake'
+      ? new GramJs.wallet.Stake({ amount: requestedAmount, stakeAll: isAll || undefined })
+      : new GramJs.wallet.Unstake({ amount: requestedAmount, withdrawAll: isAll || undefined }), { shouldThrow: true });
+  } catch (err: unknown) {
+    const error = (err instanceof RPCError && STAKING_RPC_ERRORS[err.errorMessage]) || 'SEND_FAILED';
+    if (error !== 'STAKING_POOL_UNREACHABLE' || isRetry) return { error };
+
+    await pause(STAKING_UNREACHABLE_RETRY_DELAY);
+
+    return prepareWalletStaking(operation, requestedAmount, ownAddress, isAll, true);
+  }
+
+  if (!prepared || !parseTonTransferAddress(prepared.destination)) {
+    return { error: 'SEND_FAILED' };
+  }
+
+  const { destination, body } = prepared;
+
+  // The server sets the value to send, and the wallet sends it only within what the user confirmed. A stake attaches
+  // the requested amount. Staking everything attaches what the server counts from the balance, but no more than the
+  // requested amount, as the balance can grow after the user confirmed it. Either way the pool keeps the reserve out of
+  // the stake, so a value within the reserve stakes nothing. A request to unstake attaches the cost of the burn,
+  // whatever the amount to pay out.
+  const value = operation === 'stake' && isAll ? getBigIntMin(prepared.value, requestedAmount) : prepared.value;
+  const isValueExpected = operation === 'stake'
+    ? value > STAKING_DEPOSIT_RESERVE_NANOS && (isAll || value === requestedAmount)
+    : value <= STAKING_UNSTAKE_ATTACHED_MAX_NANOS;
+  const payload = bufferToBase64(body);
+  const bodyCell = await parseBoc(payload).catch(() => undefined);
+
+  if (value <= 0n || value >= MAX_COINS || !isValueExpected || !bodyCell) {
+    return { error: 'SEND_FAILED' };
+  }
+
+  // The wallet knows neither the address of the pool nor the opcode of a deposit, so a stake is signed as the server
+  // sent it
+  if (operation === 'unstake' && !checkUnstakeBody(bodyCell, ownAddress, payload)) {
+    return { error: 'SEND_FAILED' };
+  }
+
+  return {
+    // The pool and the jetton wallet are contracts, so a call that they refuse must come back with its value
+    address: toBounceableAddress(destination),
+    amount: value,
+    payload,
+  };
+}
+
+// A request to unstake is a TEP-74 `burn` that the jetton wallet of the user carries out. It must burn something, and
+// its `response_destination` must be this wallet or `addr_none`: any other address would take the excess that should
+// come back to the user. The rest of the body is signed as the server sent it.
+function checkUnstakeBody(body: Cell, ownAddress: string, payload: string) {
+  const burn = parseJettonBurnPayload(body);
+  const refusal = !burn ? 'not a jetton burn'
+    : burn.amount <= 0n ? 'the burned amount is zero'
+      : burn.responseDestination && burn.responseDestination !== toRawAddress(ownAddress)
+        ? 'the excess goes to another address' : undefined;
+
+  if (refusal && DEBUG) {
+    // eslint-disable-next-line no-console
+    console.warn(`[wallet] The request to unstake was refused: ${refusal}`, { ...burn, payload });
+  }
+
+  return !refusal;
+}
+
+// The keys that sign for the wallet, from the phrase on this device or from the backup
+async function exportWalletSeeds({
+  ownAddress, ownPublicKey, words, password,
+}: {
+  ownAddress: string;
+  ownPublicKey: string;
+  words?: string[];
+  password?: string;
+}): Promise<WalletSeeds | { error: ExportSecretPhraseError | 'UNSUPPORTED_WALLET' }> {
   const exported = await exportWalletSecretPhrase({
     ownAddress, ownPublicKey, words, password,
   });
@@ -1929,17 +2186,36 @@ export async function sendWalletGiftSale({
     return exported;
   }
 
-  const seeds = await deriveWalletSeeds(exported.words, ownAddress, ownPublicKey);
+  return await deriveWalletSeeds(exported.words, ownAddress, ownPublicKey) ?? { error: 'UNSUPPORTED_WALLET' };
+}
 
-  if (!seeds) {
-    return { error: 'UNSUPPORTED_WALLET' };
-  }
-
-  // The address, and so the state init of a wallet not deployed yet, comes from the anchor key
-  const anchorPublicKey = await getEd25519PublicKey(seeds.anchor);
+// Signs the messages that the server prepared and gives them to the server to broadcast. With `gaslessMessages`, the
+// server broadcasts either them through the relayer or `messages`, and the shared seqno lets only one execute.
+function sendPreparedMessages({
+  messages, gaslessMessages, own, ownAddress, seeds, pendingSeqno, pendingValidUntil, waitUntil, getCost, onBroadcast,
+}: {
+  messages: ApiWalletPreparedMessage[];
+  gaslessMessages?: ApiWalletPreparedMessage[];
+  own: TonAddress;
+  ownAddress: string;
+  seeds: WalletSeeds;
+  // See `ApiWalletSentTransfer`
+  pendingSeqno?: number;
+  pendingValidUntil?: number;
+  // The `Date.now()` past which the send gives up waiting for the lock, as `sendTonTransfer` does
+  waitUntil?: number;
+  // Nanotons the wallet needs, by the fee estimate of `messages`
+  getCost: (fee?: bigint) => bigint;
+  // From this point the transfer can be sent without an answer
+  onBroadcast?: (broadcast: { bodyHashes: string[]; seqno: number; validUntil: number }) => void;
+}): Promise<SendTonTransferResult | undefined> {
   const randomId = generateRandomBigInt();
 
   return runWalletSend(ownAddress, async () => {
+    if (waitUntil !== undefined && Date.now() >= waitUntil) {
+      return { error: 'TRANSFER_PENDING' };
+    }
+
     const state = await fetchToncenterWalletState(ownAddress);
 
     if (!state) {
@@ -1968,10 +2244,12 @@ export async function sendWalletGiftSale({
     }
 
     // The relayer cannot deploy the wallet. A wallet that is not deployed yet pays the network fee itself.
-    if (isGasless && !state.isDeployed) {
+    if (gaslessMessages && !state.isDeployed) {
       return { error: 'GASLESS_UNAVAILABLE' };
     }
 
+    // The address, and so the state init of a wallet not deployed yet, comes from the anchor key
+    const anchorPublicKey = await getEd25519PublicKey(seeds.anchor);
     const now = getServerTime();
     const params = {
       ownAddress: own,
@@ -1981,27 +2259,30 @@ export async function sendWalletGiftSale({
       now,
       validUntil: now + TRANSFER_TTL_SECONDS,
     };
-    const messages = await parsePreparedMessages(sale.messages);
+    const parsedMessages = await parsePreparedMessages(messages);
     const fee = await estimateFee(
       ownAddress,
-      await buildUnsignedBatchTransferBodyBoc({ ...params, messages }),
+      await buildUnsignedBatchTransferBodyBoc({ ...params, messages: parsedMessages }),
       state.isDeployed ? undefined : await buildWalletInitBocs(anchorPublicKey),
     );
-    if (state.balance < getWalletGiftSaleCost(sale, fee, isGasless)) {
+    if (state.balance < getCost(fee)) {
       return { error: 'INSUFFICIENT_FUNDS' };
     }
 
     // The server broadcasts whichever of the two it chooses, and the shared seqno lets only one execute
-    const dataNormal = await buildSignedBatchTransfer({ ...params, messages, secretSeed: seeds.signing });
-    const dataGasless = isGasless ? await buildSignedInternalBatchTransfer({
+    const dataNormal = await buildSignedBatchTransfer({
+      ...params, messages: parsedMessages, secretSeed: seeds.signing,
+    });
+    const dataGasless = gaslessMessages ? await buildSignedInternalBatchTransfer({
       ...params,
-      messages: await parsePreparedMessages(sale.gaslessMessages ?? sale.messages),
+      messages: await parsePreparedMessages(gaslessMessages),
       secretSeed: seeds.signing,
     }) : undefined;
     const bodyHashes = (dataGasless ? [dataNormal, dataGasless] : [dataNormal])
       .map(({ bodyHash }) => bufferToBase64(bodyHash));
 
     await rememberSentTransfer(ownAddress, params.seqno, params.validUntil);
+    onBroadcast?.({ bodyHashes, seqno: params.seqno, validUntil: params.validUntil });
 
     try {
       const result = await sendTransferData(dataNormal.boc, dataGasless?.boc, randomId);

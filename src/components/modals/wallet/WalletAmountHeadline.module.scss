@@ -1,0 +1,24 @@
+// 3/4 of `.value`
+.amount {
+  font-size: 2.0625rem;
+  font-weight: var(--font-weight-medium);
+  line-height: 3.5rem;
+}
+
+.positive {
+  color: var(--color-success);
+}
+
+.value {
+  font-size: 2.75rem;
+}
+
+.fraction {
+  font-size: 1.75rem;
+}
+
+.fiat {
+  margin-top: 0.25rem;
+  font-size: 0.875rem;
+  color: var(--color-text-secondary);
+}

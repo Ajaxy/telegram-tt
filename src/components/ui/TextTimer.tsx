@@ -16,6 +16,9 @@ type OwnProps = {
   endsAt: number;
   mode?: 'clock' | 'countdown' | 'rounded';
   shouldShowZeroOnEnd?: boolean;
+  // The time stands still, as while the timer is hidden
+  isPaused?: boolean;
+  noAnimation?: boolean;
   onEnd?: NoneToVoidFunction;
 };
 
@@ -28,6 +31,8 @@ const TextTimer = ({
   endsAt,
   mode = 'clock',
   shouldShowZeroOnEnd,
+  isPaused,
+  noAnimation,
   onEnd,
 }: OwnProps) => {
   const forceUpdate = useForceUpdate();
@@ -47,8 +52,8 @@ const TextTimer = ({
     )
     : switchToClockDelay;
 
-  useTimeout(forceUpdate, nextUpdateDelay);
-  useInterval(forceUpdate, isActive && shouldUseClock ? UPDATE_FREQUENCY : undefined);
+  useTimeout(forceUpdate, isPaused ? undefined : nextUpdateDelay);
+  useInterval(forceUpdate, isActive && shouldUseClock && !isPaused ? UPDATE_FREQUENCY : undefined);
 
   useEffect(() => {
     if (!isActive) {
@@ -80,7 +85,7 @@ const TextTimer = ({
       {timeParts.map((part, index) => (
         <span key={index}>
           {index > 0 && ':'}
-          <AnimatedCounter text={part} />
+          <AnimatedCounter text={part} isDisabled={noAnimation} />
         </span>
       ))}
     </>

@@ -419,6 +419,8 @@ export interface ApiAppConfig {
   tonUsdRate?: number;
   tonTopupUrl: string;
   isWalletAvailable?: boolean;
+  // Comes only with a ready wallet
+  isWalletStakingAvailable?: boolean;
   // `enabled`, `premium` for Premium users only, or `disabled`
   newsFeed?: string;
   // Transfers below this are hidden from the wallet history

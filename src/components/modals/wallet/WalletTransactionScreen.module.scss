@@ -9,33 +9,7 @@
 }
 
 .diamond {
-  position: relative;
-  width: 7.5rem;
-  height: 7.5rem;
   margin-bottom: -0.5rem;
-}
-
-.diamondHandle {
-  @include mixins.diamond-grab-handle;
-}
-
-// 3/4 of `.amountValue`
-.amount {
-  font-size: 2.0625rem;
-  font-weight: var(--font-weight-medium);
-  line-height: 3.5rem;
-}
-
-.amountValue {
-  font-size: 2.75rem;
-}
-
-.amountFraction {
-  font-size: 1.75rem;
-}
-
-.positive {
-  color: var(--color-success);
 }
 
 .keyIcon {
@@ -112,12 +86,6 @@
   :global(.icon) {
     font-size: 1rem;
   }
-}
-
-.fiat {
-  margin-top: 0.25rem;
-  font-size: 0.875rem;
-  color: var(--color-text-secondary);
 }
 
 .status {

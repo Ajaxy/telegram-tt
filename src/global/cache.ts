@@ -1208,6 +1208,7 @@ function reduceWallet<T extends GlobalState>(global: T): GlobalState['wallet'] {
     savedWallets: wallet.savedWallets,
     // Kept to be saved after a reload
     cardDraft: wallet.cardDraft,
+    staking: wallet.staking,
     // Sent transfers are kept with their hash and seqno, and transfers without an answer with their body hashes. A
     // transfer that did not reach the server is not kept. The history cursor is reset to the stale marker.
     // The chat card of a pending transfer is not cached, and after a reload its local id can go to another message

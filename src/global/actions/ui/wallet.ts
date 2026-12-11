@@ -70,6 +70,8 @@ addTabStateResetterAction('clearWalletTransfer', 'walletTransfer');
 
 addTabStateResetterAction('clearWalletTransferFee', 'walletTransferFee');
 
+addTabStateResetterAction('clearWalletStaking', 'walletStaking');
+
 addTabStateResetterAction('clearWalletGiftDeposit', 'walletGiftDeposit');
 
 addTabStateResetterAction('clearWalletMnemonic', 'walletMnemonic');

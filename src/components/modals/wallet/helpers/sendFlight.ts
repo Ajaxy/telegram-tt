@@ -26,6 +26,9 @@ export const ROW_DIAMOND_SIZE = 40;
 export const SEND_DIAMOND_CANVAS_SIZE = 150;
 export const SEND_DIAMOND_SPIN = 6.5;
 export const SEND_DIAMOND_SWAY = 1.6;
+// A queued transfer leaves the form after the diamond has spun up for this long, as `closeAfterTransferRegistration`
+// of the iOS app
+export const LAUNCH_SPIN_DURATION = 180;
 
 let launch: StandaloneDiamond | undefined;
 let row: SendFlightRow | undefined;

@@ -86,6 +86,7 @@ import type {
   ReplaceWalletError,
   SendTonTransferError,
   WalletBackupError,
+  WalletStakingError,
 } from '../../api/types';
 import type { ParsedCheckList } from '../../components/middle/composer/helpers/parseCheckList';
 import type { FoldersActions } from '../../hooks/reducers/useFoldersReducer';
@@ -1185,6 +1186,14 @@ export type TabState = {
   walletTransfer?: {
     status: 'pending' | 'queued' | 'error';
     error?: SendTonTransferError;
+  };
+
+  // The form's request to stake or unstake until the pool takes it; its record in the history follows it from then on
+  walletStaking?: {
+    status: 'pending' | 'queued' | 'error';
+    error?: WalletStakingError;
+    // Nanotons, the amount of a refused request, so the form shows the refusal only while it shows that amount
+    amount?: bigint;
   };
 
   // Decrypted requests only live in the open tab, never in the persistent wallet cache

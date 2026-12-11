@@ -1,28 +1,27 @@
-import {
-  memo, useEffect, useMemo, useRef, useState,
-} from '../../../lib/teact/teact';
+import { memo, useEffect, useMemo, useRef } from '../../../lib/teact/teact';
 import { getActions, withGlobal } from '../../../global';
 
 import type { ApiPeer, ApiWalletTransaction } from '../../../api/types';
-import type StandaloneDiamond from '../../../lib/diamond/standalone';
 
-import { TURN_DURATION } from '../../../lib/diamond/model';
 import { getPeerFullTitle } from '../../../global/helpers/peers';
 import { formatWalletProviderName, getWalletGiftMoveKey } from '../../../global/helpers/wallet';
 import {
-  selectTabState, selectWalletCounterparty, selectWalletCurrency, selectWalletCurrencyRate,
+  selectTabState, selectWalletCounterparty, selectWalletCurrency, selectWalletCurrencyRate, selectWalletStaking,
 } from '../../../global/selectors';
 import buildClassName from '../../../util/buildClassName';
 import { copyTextToClipboard } from '../../../util/clipboard';
-import { convertTonFromNanos, formatTonInFiat } from '../../../util/formatCurrency';
+import { formatTonInFiat } from '../../../util/formatCurrency';
 import { formatDateTime, secondsToDate } from '../../../util/localization/dateFormat';
 import { formatTonNumber } from '../../../util/localization/format';
 import { formatAddressInGroups } from '../../../util/tonAddress';
 import renderText from '../../common/helpers/renderText';
 import { getWalletOnchainGiftActionKey, getWalletOnchainGiftActionText } from './helpers/onchainGiftActions';
-import useDiamondLens from './useDiamondLens';
-import useDiamondThrow from './useDiamondThrow';
+import { getIsStakingPayoutAwaited, getPendingStake } from './helpers/staking';
+import {
+  getHasWalletTransactionAmount, getIsWalletTransactionIncoming, getWalletStakingActionKey,
+} from './helpers/stakingActions';
 
+import useIsServerTimeReached from '../../../hooks/schedulers/useIsServerTimeReached';
 import useClickable from '../../../hooks/useClickable';
 import useFlag from '../../../hooks/useFlag';
 import useLang from '../../../hooks/useLang';
@@ -32,12 +31,12 @@ import Avatar from '../../common/Avatar';
 import BadgeButton from '../../common/BadgeButton';
 import GramIcon from '../../common/icons/GramIcon';
 import Button from '../../ui/Button';
+import TextTimer from '../../ui/TextTimer';
 import TableInfo, { type TableData } from '../common/TableInfo';
-import ExpandableTonAmount from './ExpandableTonAmount';
+import WalletAmountHeadline from './WalletAmountHeadline';
 import WalletCollectibleImage from './WalletCollectibleImage';
-import WalletDiamond from './WalletDiamond';
 import WalletFeesInfoDialog from './WalletFeesInfoDialog';
-import WalletStandaloneDiamond from './WalletStandaloneDiamond';
+import WalletThrowableDiamond from './WalletThrowableDiamond';
 
 import styles from './WalletTransactionScreen.module.scss';
 
@@ -61,6 +60,8 @@ type StateProps = {
   decryptedComment?: string;
   isDecryptingComment?: boolean;
   freeTransfersPerDay?: number;
+  // Unix seconds. While the withdrawal request awaits its payout, the close of the round that pays it out.
+  payoutAt?: number;
 };
 
 type AddressCellOwnProps = {
@@ -71,31 +72,28 @@ type DomainCellOwnProps = {
   domain: string;
 };
 
-const DIAMOND_SIZE = 120;
-// Room for the held diamond to grow and swing past its size
-const DIAMOND_CANVAS_SIZE = 260;
-const DIAMOND_GROWTH = 1;
-const DIAMOND_SPIN = (2 * Math.PI) / TURN_DURATION;
-
 const WalletTransactionScreen = ({
   transaction, isRoot, currency, tonUsdRate, currencyRate, counterparty, decryptedComment, isDecryptingComment,
-  freeTransfersPerDay, onDecryptComment, onSend, onOpenWallet,
+  freeTransfersPerDay, payoutAt, onDecryptComment, onSend, onOpenWallet,
 }: OwnProps & StateProps) => {
   const { loadWalletUserAddresses } = getActions();
   const lang = useLang();
 
   const rootRef = useRef<HTMLDivElement>();
-  const diamondSlotRef = useRef<HTMLDivElement>();
-  const diamondFaceRef = useRef<HTMLDivElement>();
-  const diamondRef = useRef<StandaloneDiamond>();
 
   const [isFeesInfoOpen, openFeesInfo, closeFeesInfo] = useFlag();
-  const [isDiamondReady, setIsDiamondReady] = useState(false);
 
   const {
-    isIncoming, peer, amount, timestamp, comment, encryptedComment, fee, isGasless, isKeyChange, isPending,
-    isFailed, collectible,
+    peer, amount, timestamp, comment, encryptedComment, fee, isGasless, isKeyChange, isPending,
+    isFailed, collectible, isIncoming: isRecordIncoming,
   } = transaction;
+  // The sign, the color and the labels follow the operation. The fee follows the record itself: a withdrawal request
+  // is a burn that the user pays a fee for.
+  const isIncoming = getIsWalletTransactionIncoming(transaction);
+  const hasAmount = getHasWalletTransactionAmount(transaction);
+  const stakingActionText = peer.type === 'staking' ? lang(getWalletStakingActionKey(peer.action)) : undefined;
+  // The pool pays out some time after the round closes
+  const isPayoutRoundClosed = useIsServerTimeReached(payoutAt);
 
   useEffect(() => {
     if (peer.type === 'address') {
@@ -153,6 +151,22 @@ const WalletTransactionScreen = ({
       rows.push([lang('WalletTransactionProvider'), formatWalletProviderName(peer.providerName)]);
     }
 
+    // Without an amount, the headline names the operation
+    if (stakingActionText && hasAmount) {
+      rows.push([lang('WalletStakingReason'), stakingActionText]);
+    }
+
+    // As in the Android app. A table cell lays out its children with flex, which drops the space before the time.
+    if (payoutAt !== undefined) {
+      rows.push([lang('WalletStakingStatus'), isPayoutRoundClosed ? lang('WalletStakingStatusUnlocking') : (
+        <span>
+          {lang('WalletStakingStatusUnlocksIn', {
+            time: <TextTimer endsAt={payoutAt} shouldShowZeroOnEnd />,
+          }, { withNodes: true })}
+        </span>
+      )]);
+    }
+
     if ('address' in peer) {
       rows.push([
         lang('WalletTransactionAddress'),
@@ -163,7 +177,7 @@ const WalletTransactionScreen = ({
       ]);
     }
 
-    if (fee !== undefined && !isIncoming) {
+    if (fee !== undefined && !isRecordIncoming) {
       rows.push([
         lang('WalletTransactionFee'),
         <span className={styles.fee}>
@@ -216,25 +230,10 @@ const WalletTransactionScreen = ({
 
     return rows;
   }, [
-    counterparty, peer, isIncoming, isKeyChange, fee, fiatFee, isFeeFree, timestamp, comment, lang, decryptedComment,
-    encryptedComment, isDecryptingComment, canShowFeesInfo, onDecryptComment, onSend,
+    counterparty, peer, isIncoming, isRecordIncoming, isKeyChange, fee, fiatFee, isFeeFree, timestamp, comment, lang,
+    decryptedComment, encryptedComment, isDecryptingComment, canShowFeesInfo, onDecryptComment, onSend,
+    stakingActionText, hasAmount, payoutAt, isPayoutRoundClosed,
   ]);
-
-  // The grown diamond does not reach the amount, so there is nothing to see through it
-  const holdDiamond = useDiamondLens(
-    diamondRef,
-    {
-      blockRef: rootRef,
-      slotRef: diamondSlotRef,
-      gemFaceRef: diamondFaceRef,
-      size: DIAMOND_SIZE,
-      growth: DIAMOND_GROWTH,
-    },
-    isDiamondReady,
-  );
-  const diamondThrow = useDiamondThrow(diamondRef, holdDiamond);
-
-  const diamondFallback = useMemo(() => <WalletDiamond size={DIAMOND_SIZE} />, []);
 
   const fiatAmount = formatTonInFiat(amount, tonUsdRate, currency, currencyRate, lang.code);
   const giftMoveKey = getWalletGiftMoveKey(transaction);
@@ -246,21 +245,7 @@ const WalletTransactionScreen = ({
   const sign = amount === 0n ? '' : isIncoming ? '+' : '−';
 
   function renderAmount() {
-    return (
-      <>
-        <div className={buildClassName(styles.amount, isIncoming && styles.positive)}>
-          {lang('GramAmountText', {
-            amount: (
-              <span className={styles.amountValue}>
-                {sign}
-                <ExpandableTonAmount nanos={amount} fractionClassName={styles.amountFraction} />
-              </span>
-            ),
-          }, { withNodes: true, pluralValue: convertTonFromNanos(amount) })}
-        </div>
-        {fiatAmount && <div className={styles.fiat}>{fiatAmount}</div>}
-      </>
-    );
+    return <WalletAmountHeadline nanos={amount} sign={sign} fiatAmount={fiatAmount} isPositive={isIncoming} />;
   }
 
   // Show the status for a transfer with an NFT too. Without it, a failed purchase looks successful.
@@ -294,30 +279,8 @@ const WalletTransactionScreen = ({
         </>
       ) : (
         <>
-          {/* The diamond stays invisible until it loads, so the wrapper reserves its space and the amount does not jump */}
-          <div ref={diamondSlotRef} className={styles.diamond}>
-            <div ref={diamondFaceRef}>
-              <WalletStandaloneDiamond
-                diamondRef={diamondRef}
-                size={DIAMOND_SIZE}
-                canvasSize={DIAMOND_CANVAS_SIZE}
-                speed={DIAMOND_SPIN}
-                palette="regular"
-                fallback={diamondFallback}
-                onReadyChange={setIsDiamondReady}
-              />
-            </div>
-            {isDiamondReady && (
-              <div
-                className={styles.diamondHandle}
-                onPointerDown={diamondThrow.handlePointerDown}
-                onPointerMove={diamondThrow.handlePointerMove}
-                onPointerUp={diamondThrow.handlePointerUp}
-                onPointerCancel={diamondThrow.handlePointerUp}
-              />
-            )}
-          </div>
-          {renderAmount()}
+          <WalletThrowableDiamond blockRef={rootRef} className={styles.diamond} />
+          {hasAmount ? renderAmount() : <div className={styles.title}>{stakingActionText}</div>}
           {giftActionText && <div className={styles.status}>{giftActionText}</div>}
           {renderProgress()}
         </>
@@ -365,6 +328,7 @@ export default memo(withGlobal<OwnProps>(
   (global, { transaction }): Complete<StateProps> => {
     const { peer } = transaction;
     const decryption = selectTabState(global).walletCommentDecryption;
+    const pendingRoundClosesAt = getPendingStake(selectWalletStaking(global))?.roundClosesAt;
 
     return {
       currency: selectWalletCurrency(global),
@@ -374,6 +338,7 @@ export default memo(withGlobal<OwnProps>(
       decryptedComment: global.wallet?.decryptedComments?.[transaction.id],
       isDecryptingComment: decryption?.transactionId === transaction.id && decryption.status === 'pending',
       freeTransfersPerDay: global.appConfig.walletGaslessDailyTransfers,
+      payoutAt: getIsStakingPayoutAwaited(transaction, pendingRoundClosesAt) ? pendingRoundClosesAt : undefined,
     };
   },
 )(WalletTransactionScreen));

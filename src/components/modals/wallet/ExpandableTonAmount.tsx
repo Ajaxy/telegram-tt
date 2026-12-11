@@ -1,7 +1,7 @@
 import { memo, useState } from '../../../lib/teact/teact';
 
 import buildClassName from '../../../util/buildClassName';
-import { convertTonFromNanos, formatTonFromNanos, formatTonShortFromNanos } from '../../../util/formatCurrency';
+import { formatTonFromNanos, formatTonShortFromNanos, getTonPluralValue } from '../../../util/formatCurrency';
 import { formatTonParts } from '../../../util/localization/format';
 
 import useClickable from '../../../hooks/useClickable';
@@ -58,7 +58,7 @@ const ExpandableTonAmount = ({
     return amount;
   }
 
-  return lang('GramAmountText', { amount }, { withNodes: true, pluralValue: convertTonFromNanos(nanos) });
+  return lang('GramAmountText', { amount }, { withNodes: true, pluralValue: getTonPluralValue(nanos, !isExpanded) });
 };
 
 export default memo(ExpandableTonAmount);

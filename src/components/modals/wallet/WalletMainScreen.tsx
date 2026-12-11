@@ -3,7 +3,7 @@ import { memo, useEffect, useMemo, useRef, useState } from '../../../lib/teact/t
 import { getActions, withGlobal } from '../../../global';
 
 import type {
-  ApiUser, ApiWalletCollectible, ApiWalletSavedWallet, ApiWalletStatus, ApiWalletTransaction,
+  ApiUser, ApiWalletCollectible, ApiWalletSavedWallet, ApiWalletStakingInfo, ApiWalletStatus, ApiWalletTransaction,
 } from '../../../api/types';
 import type { WalletCardLayout } from '../../../global/helpers/wallet';
 import type { ThemeKey } from '../../../types';
@@ -13,25 +13,31 @@ import { getUserFullName } from '../../../global/helpers';
 import { filterUnsentCollectibles } from '../../../global/helpers/wallet';
 import {
   selectCanAnimateInterface, selectCanEditOwnWalletCard, selectOwnWalletCardDecoration, selectTheme, selectUser,
-  selectWalletAddress, selectWalletCurrency, selectWalletCurrencyRate, selectWalletTransactions,
+  selectWalletAddress, selectWalletCurrency, selectWalletCurrencyRate, selectWalletStaking, selectWalletTransactions,
 } from '../../../global/selectors';
 import { IS_TOUCH_ENV } from '../../../util/browser/windowEnvironment';
 import buildClassName from '../../../util/buildClassName';
 import { buildCollectionByKey } from '../../../util/iteratees';
-import { formatTonAsIcon, formatTonNumber, formatTonTextFromNanos } from '../../../util/localization/format';
+import { formatTonTextFromNanos } from '../../../util/localization/format';
 import { WALLET_COLLECTIBLES_LIMIT, WALLET_TRANSACTIONS_LIMIT } from '../../../limits';
+import { formatGramAmount } from './helpers/amount';
 import { getCanColorCard, getIsStickerOnCard } from './helpers/cardEditing';
 import { getStickerPose } from './helpers/cardStickers';
 import { getWalletCardStyle } from './helpers/cardStyleWave';
+import {
+  getIsPendingStakeWithdrawal, getIsStakingPayoutAwaited, getPendingStake, getStakingBlock,
+} from './helpers/staking';
 import useCardButtonsColor from './useCardButtonsColor';
 import useCardStyleWave from './useCardStyleWave';
+import useLineSwap from './useLineSwap';
 import useWalletCardEditor from './useWalletCardEditor';
 
+import useIsServerTimeReached from '../../../hooks/schedulers/useIsServerTimeReached';
+import useCurrentOrPrev from '../../../hooks/useCurrentOrPrev';
 import useFrozenProps from '../../../hooks/useFrozenProps';
 import useInfiniteScroll from '../../../hooks/useInfiniteScroll';
 import useLang from '../../../hooks/useLang';
 import useLastCallback from '../../../hooks/useLastCallback';
-import useShowTransition from '../../../hooks/useShowTransition';
 
 import Icon from '../../common/icons/Icon';
 import Button from '../../ui/Button';
@@ -40,11 +46,14 @@ import Menu from '../../ui/Menu';
 import MenuItem from '../../ui/MenuItem';
 import Spinner from '../../ui/Spinner';
 import TabList from '../../ui/TabList';
+import TextTimer from '../../ui/TextTimer';
 import Transition from '../../ui/Transition';
 import WalletCard from './WalletCard';
 import WalletCardEditorOverlay from './WalletCardEditorOverlay';
 import WalletCollectibleTile from './WalletCollectibleTile';
 import WalletFeatures from './WalletFeatures';
+import WalletReveal from './WalletReveal';
+import WalletStakingCard from './WalletStakingCard';
 import WalletTransactionItem from './WalletTransactionItem';
 import Control, { ControlAfter, ControlBefore, ControlLabel } from '@gili/layout/Control';
 import Interactive from '@gili/layout/Interactive';
@@ -62,6 +71,9 @@ type OwnProps = {
   onOpenEarnings: NoneToVoidFunction;
   onReceive: NoneToVoidFunction;
   onSend: NoneToVoidFunction;
+  onOpenStaking: NoneToVoidFunction;
+  onOpenStakingPending: NoneToVoidFunction;
+  onStakeRemaining: NoneToVoidFunction;
   onSwitchTab: (index: number) => void;
   onTransactionClick: (transaction: ApiWalletTransaction) => void;
   onCollectibleClick: (collectible: ApiWalletCollectible) => void;
@@ -90,6 +102,9 @@ type StateProps = {
   existingWaltBalanceUrl?: string;
   savedWallets?: ApiWalletSavedWallet[];
   earningsNanos?: bigint;
+  // Absent while staking is off for the user
+  staking?: ApiWalletStakingInfo;
+  isStakingPolling?: boolean;
 };
 
 export const TRANSACTIONS_TAB_INDEX = 0;
@@ -105,9 +120,9 @@ const WalletMainScreen = ({
   currencyRate,
   transactions, transferMinNanos, collectibles, cardDecoration, isCardEdited, canEditCard, cardBackgroundCollections,
   canAnimate, theme,
-  existingWaltBalanceUrl, savedWallets, earningsNanos,
-  onProtect, onProtectAccount, onOpenSettings, onOpenEarnings, onReceive, onSend, onSwitchTab,
-  onTransactionClick, onCollectibleClick,
+  existingWaltBalanceUrl, savedWallets, earningsNanos, staking, isStakingPolling,
+  onProtect, onProtectAccount, onOpenSettings, onOpenEarnings, onReceive, onSend, onOpenStaking,
+  onOpenStakingPending, onStakeRemaining, onSwitchTab, onTransactionClick, onCollectibleClick,
 }: OwnProps & StateProps) => {
   const {
     openUrl, loadWalletTransactions, loadWalletCollectibles, loadWalletState, closeWalletModal, loadFullUser,
@@ -120,6 +135,7 @@ const WalletMainScreen = ({
   const gridRef = useRef<HTMLDivElement>();
   const editorLayerRef = useRef<HTMLDivElement>();
   const buttonsRef = useRef<HTMLDivElement>();
+  const pendingStakeLineRef = useRef<HTMLSpanElement>();
   const [dialogElement, setDialogElement] = useState<HTMLElement>();
 
   const shownCollectibles = useMemo(
@@ -137,6 +153,25 @@ const WalletMainScreen = ({
   );
   const hasOldWalletsFunds = oldWalletsNanos > NOTABLE_BALANCE_NANOS;
   const hasEarnings = (earningsNanos ?? 0n) > NOTABLE_BALANCE_NANOS;
+  // As in the Android app, a pool that takes no deposits has nothing to offer without a position
+  const isStakingCardShown = Boolean(
+    staking && (staking.staked > 0n || !(staking.isHalted || staking.areDepositsClosed)),
+  );
+  // A block that folds away keeps its last content until it is gone
+  const shownStaking = useCurrentOrPrev(isStakingCardShown ? staking : undefined, true);
+  const isStakingUpdating = useMemo(
+    () => getStakingBlock(transactions, isStakingPolling) === 'updating',
+    [transactions, isStakingPolling],
+  );
+  const pendingStake = getPendingStake(staking);
+  const isPendingWithdrawal = useMemo(
+    () => pendingStake && getIsPendingStakeWithdrawal(transactions, pendingStake.roundClosesAt),
+    [transactions, pendingStake],
+  );
+  const shownPendingStake = useCurrentOrPrev(pendingStake, true);
+  const shownIsPendingWithdrawal = useCurrentOrPrev(isPendingWithdrawal, true);
+  // The pool pays out some time after the round closes. A banner that folds away keeps its wording.
+  const isStakingRoundClosed = useIsServerTimeReached(shownPendingStake?.roundClosesAt);
   const transactionIds = useMemo(() => transactions?.map(({ id }) => id), [transactions]);
   const transactionsById = useMemo(() => transactions && buildCollectionByKey(transactions, 'id'), [transactions]);
   const collectibleAddresses = useMemo(
@@ -180,6 +215,13 @@ const WalletMainScreen = ({
     buttonsRef, faceRef, style: cardStyle, styleWave, themeKey: theme,
   });
 
+  // Only a banner that is shown swaps its wording; one that appears unfolds with it
+  useLineSwap(
+    pendingStake ? `${shownIsPendingWithdrawal ? 'withdrawal' : 'neutral'}:${isStakingRoundClosed}` : undefined,
+    [pendingStakeLineRef],
+    !canAnimate,
+  );
+
   const handleLoadMoreTransactions = useLastCallback(() => {
     loadWalletTransactions();
   });
@@ -200,13 +242,6 @@ const WalletMainScreen = ({
     { title: lang('WalletTabTransactions') },
     { title: lang('WalletTabCollectibles') },
   ]), [lang]);
-
-  const { ref: historyTabListRef, shouldRender: shouldRenderHistoryTabList } = useShowTransition({
-    isOpen: hasCollectibles,
-    noMountTransition: true,
-    withShouldRender: true,
-    className: false,
-  });
 
   // As in the Android app, the last collectible leaving switches back to the transactions, so the highlight moves
   // there while the tabs fold, and new collectibles later do not swap the list under the user
@@ -290,19 +325,15 @@ const WalletMainScreen = ({
   function renderHistory() {
     return (
       <div className={styles.transactions}>
-        {shouldRenderHistoryTabList && (
-          <div ref={historyTabListRef} className={styles.historyTabListReveal}>
-            <div className={styles.historyTabListClip}>
-              <TabList
-                tabs={historyTabs}
-                activeTab={activeTab}
-                className={styles.historyTabs}
-                centered
-                onSwitchTab={onSwitchTab}
-              />
-            </div>
-          </div>
-        )}
+        <WalletReveal isOpen={hasCollectibles} className={styles.historyTabListReveal}>
+          <TabList
+            tabs={historyTabs}
+            activeTab={activeTab}
+            className={styles.historyTabs}
+            centered
+            onSwitchTab={onSwitchTab}
+          />
+        </WalletReveal>
         {isCollectiblesTab ? (
           <InfiniteScroll
             ref={gridRef}
@@ -346,11 +377,13 @@ const WalletMainScreen = ({
                 >
                   {transactionViewportIds.map((id) => {
                     const transaction = transactionsById![id];
+                    const isAwaitingPayout = getIsStakingPayoutAwaited(transaction, pendingStake?.roundClosesAt);
 
                     return (
                       <WalletTransactionItem
                         key={transaction.localId ?? id}
                         transaction={transaction}
+                        payoutAt={isAwaitingPayout ? pendingStake!.roundClosesAt : undefined}
                         className={HISTORY_ITEM_CLASS}
                         onClick={onTransactionClick}
                       />
@@ -403,15 +436,31 @@ const WalletMainScreen = ({
     );
   }
 
-  function formatGramAmount(nanos: bigint) {
-    return formatTonAsIcon(lang, formatTonNumber(lang, nanos, true));
+  function renderPendingStake() {
+    const { pending, roundClosesAt } = shownPendingStake!;
+    const amount = <span className={styles.pendingStakeAmount}>{formatGramAmount(lang, pending)}</span>;
+
+    // Without evidence of a withdrawal the amount may go into the stake, so the wording does not promise a payout
+    return renderBanner(
+      <span ref={pendingStakeLineRef} className={styles.pendingStakeLine}>
+        {isStakingRoundClosed ? (
+          lang(shownIsPendingWithdrawal ? 'WalletStakingUnlocking' : 'WalletStakingProcessing', { amount }, {
+            withNodes: true,
+          })
+        ) : lang(shownIsPendingWithdrawal ? 'WalletStakingUnlocksIn' : 'WalletStakingCompletesIn', {
+          amount,
+          time: <TextTimer endsAt={roundClosesAt} shouldShowZeroOnEnd />,
+        }, { withNodes: true })}
+      </span>,
+      onOpenStakingPending,
+    );
   }
 
   function renderBanner(label: TeactNode, onClick: NoneToVoidFunction) {
     return (
       <Interactive clickable ripple onClick={onClick}>
         <Control>
-          <ControlLabel>{label}</ControlLabel>
+          <ControlLabel className={styles.bannerLabel}>{label}</ControlLabel>
           <ControlAfter>
             <Icon name="next" className={styles.waltChevron} />
           </ControlAfter>
@@ -422,15 +471,18 @@ const WalletMainScreen = ({
 
   return (
     <div className={styles.root}>
+      <WalletReveal isOpen={Boolean(pendingStake)} noAnimation={!canAnimate}>
+        {shownPendingStake && <Island>{renderPendingStake()}</Island>}
+      </WalletReveal>
       {(existingWaltBalanceUrl || hasOldWalletsFunds || hasEarnings) && (
         <Island className={styles.walt}>
           {existingWaltBalanceUrl && renderBanner(lang('WalletExistingWaltBalance'), handleOpenWalt)}
           {hasOldWalletsFunds && renderBanner(
-            lang('WalletAlsoHaveOldWallets', { amount: formatGramAmount(oldWalletsNanos) }, { withNodes: true }),
+            lang('WalletAlsoHaveOldWallets', { amount: formatGramAmount(lang, oldWalletsNanos) }, { withNodes: true }),
             onOpenSettings,
           )}
           {hasEarnings && renderBanner(
-            lang('WalletAlsoHaveEarnings', { amount: formatGramAmount(earningsNanos!) }, { withNodes: true }),
+            lang('WalletAlsoHaveEarnings', { amount: formatGramAmount(lang, earningsNanos!) }, { withNodes: true }),
             onOpenEarnings,
           )}
         </Island>
@@ -472,6 +524,18 @@ const WalletMainScreen = ({
           {lang('WalletSend')}
         </Button>
       </div>
+      <WalletReveal isOpen={isStakingCardShown} noAnimation={!canAnimate}>
+        {shownStaking && (
+          <WalletStakingCard
+            staking={shownStaking}
+            balance={balance}
+            isUpdating={isStakingUpdating}
+            noAnimation={!canAnimate}
+            onClick={onOpenStaking}
+            onStakeRemaining={onStakeRemaining}
+          />
+        )}
+      </WalletReveal>
       {shouldProtectAccount && (
         <Island className={styles.protect}>
           <Interactive clickable ripple onClick={onProtectAccount}>
@@ -531,6 +595,8 @@ export default memo(withGlobal<OwnProps>(
       existingWaltBalanceUrl: global.wallet?.existingWaltBalanceUrl,
       savedWallets: global.wallet?.savedWallets,
       earningsNanos: global.ton?.balance.amount,
+      staking: selectWalletStaking(global),
+      isStakingPolling: Boolean(global.wallet?.stakingPoll),
     };
   },
 )(WalletMainScreen));

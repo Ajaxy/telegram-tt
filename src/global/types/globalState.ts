@@ -68,6 +68,7 @@ import type {
   ApiWalletCollectible,
   ApiWalletGaslessInfo,
   ApiWalletSavedWallet,
+  ApiWalletStakingInfo,
   ApiWalletState,
   ApiWalletStatus,
   ApiWalletTransaction,
@@ -601,6 +602,11 @@ export type GlobalState = {
     savedWallets?: ApiWalletSavedWallet[];
     // Present while the former wallet bot still holds money
     existingWaltBalanceUrl?: string;
+    // The position in the staking pool, loaded only while `isWalletStakingAvailable` is set
+    staking?: ApiWalletStakingInfo;
+    // Present while the position is asked for until it differs from `base`, the position before the last request to
+    // stake or unstake. `expiresAt` is in server seconds. Not cached, as the polling stops with the page.
+    stakingPoll?: { id: string; base: ApiWalletStakingInfo; expiresAt: number };
   };
 
   newsFeed?: {

@@ -6,6 +6,7 @@ import type { RegularLangKey } from '../../../types/language';
 
 import { USD_CURRENCY_CODE } from '../../../config';
 import { formatTonInFiat } from '../../../util/formatCurrency';
+import { ONE_GRAM_NANOS } from './helpers/amount';
 
 import useLang from '../../../hooks/useLang';
 
@@ -26,7 +27,6 @@ type StateProps = {
 
 // `formatTonInFiat` takes the rate against USD, which is 1 for USD itself
 const USD_RATE = 1;
-const ONE_GRAM_NANOS = 1_000_000_000n;
 
 const TIPS: [IconName, RegularLangKey, RegularLangKey][] = [
   ['send', 'WalletIntroSendTitle', 'WalletIntroSendText'],

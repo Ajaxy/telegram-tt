@@ -11,6 +11,7 @@ import type { GlobalState, TabState } from '../types';
 
 import { getServerTime } from '../../util/serverTime';
 import { keepRecipientUser, runForAllTabs } from '../helpers';
+import { mergeWalletLocalFields, WALLET_PENDING_TTL_SECONDS } from '../helpers/wallet';
 import { selectTabState } from '../selectors/tabs';
 import { selectOwnWalletCardDecoration, selectWalletAddress, selectWalletTransactions } from '../selectors/wallet';
 import { updateTabState } from './tabs';
@@ -109,6 +110,21 @@ export function updateWalletServerState<T extends GlobalState>(
   });
 }
 
+// The server learns about a sent transfer with a delay, so its amount is taken off the balance at once, and
+// `staleBalance` marks the server's view until it catches up
+export function deductWalletBalance<T extends GlobalState>(global: T, amount: bigint): T {
+  const { state, staleBalance } = global.wallet || {};
+  if (!state) return global;
+
+  return updateWallet(global, {
+    state: { ...state, balance: state.balance > amount ? state.balance - amount : 0n },
+    staleBalance: {
+      amount: staleBalance?.amount ?? state.balance,
+      expiresAt: getServerTime() + WALLET_PENDING_TTL_SECONDS,
+    },
+  });
+}
+
 // The server changes the backup state even when the flow is cancelled. A phrase that was sent to the blockchain stays
 // on the device even when the flow fails after that.
 export function updateWalletAfterBackupDisable<T extends GlobalState>(
@@ -153,6 +169,8 @@ export function clearWalletRecords<T extends GlobalState>(global: T): T {
     staleBalance: undefined,
     tonConnectSessions: undefined,
     keyRotationFee: undefined,
+    staking: undefined,
+    stakingPoll: undefined,
   });
 }
 
@@ -178,13 +196,18 @@ export function replacePendingWalletTransaction<T extends GlobalState>(
   const pending = current.find(({ id }) => id === pendingId)
     ?? (transaction.msgHash ? current.find(({ msgHash }) => msgHash === transaction.msgHash) : undefined);
   const pendingRowId = pending?.id ?? pendingId;
-  const localId = transaction.localId ?? pending?.localId;
-  const balanceDeduction = transaction.balanceDeduction ?? pending?.balanceDeduction;
+  const localFields = mergeWalletLocalFields(transaction, pending);
+  // As in the Android app, a staking operation confirmed as a plain transfer, which the server has not told apart yet,
+  // keeps its operation and amount
+  const keptStaking = pending?.peer.type === 'staking' && transaction.peer.type !== 'staking' ? pending : undefined;
   const isListed = transaction.id !== pendingRowId && current.some(({ id }) => id === transaction.id);
   const transactions = current.flatMap((item) => {
     if (item.id === pendingRowId) {
       return isListed ? [] : [{
-        ...transaction, peer: keepRecipientUser(transaction.peer, pending?.peer), localId, balanceDeduction,
+        ...transaction,
+        peer: keptStaking?.peer ?? keepRecipientUser(transaction.peer, pending?.peer),
+        amount: keptStaking?.amount ?? transaction.amount,
+        ...localFields,
       }];
     }
 
@@ -192,8 +215,7 @@ export function replacePendingWalletTransaction<T extends GlobalState>(
       return [{
         ...item,
         peer: keepRecipientUser(item.peer, pending?.peer),
-        localId: localId ?? item.localId,
-        balanceDeduction: balanceDeduction ?? item.balanceDeduction,
+        ...mergeWalletLocalFields(localFields, item),
       }];
     }
 
@@ -207,10 +229,61 @@ export function replacePendingWalletTransaction<T extends GlobalState>(
   global = updateWallet(global, { transactions });
 
   const isNewlyFailed = Boolean(pending && !pending.isFailed && transaction.isFailed);
+  const { balanceDeduction } = localFields;
 
-  return isNewlyFailed && balanceDeduction
-    ? returnFailedTransferAmount(global, transaction.id, balanceDeduction)
+  if (isNewlyFailed && balanceDeduction) {
+    global = returnFailedTransferAmount(global, transaction.id, balanceDeduction);
+  }
+
+  return foldWalletStakingRows(global);
+}
+
+export function addWalletStakingTrace<T extends GlobalState>(global: T, msgHash: string, traceHashes: string[]): T {
+  global = updateWallet(global, {
+    transactions: selectWalletTransactions(global)?.map((item) => (
+      item.msgHash === msgHash ? { ...item, traceHashes } : item
+    )),
+  });
+
+  return foldWalletStakingRows(global);
+}
+
+// As in the Android app, one staking operation is one row. The history can list it under a transaction of its trace
+// other than the one the lookup by message hash gives, so the listed row takes the place of the local one, keeping what
+// the local one knows. The trace stays on it, so a later answer for the same operation is folded into it too.
+export function foldWalletStakingRows<T extends GlobalState>(global: T): T {
+  const current = selectWalletTransactions(global);
+  const localRows = current?.filter(({ msgHash }) => msgHash);
+  if (!localRows?.length) return global;
+
+  const folded = new Set<ApiWalletTransaction>();
+  const transactions = current!.map((item) => {
+    if (item.msgHash) return item;
+
+    const localRow = localRows.find((row) => !folded.has(row) && getIsStakingTraceListing(row, item));
+    if (!localRow) return item;
+
+    folded.add(localRow);
+
+    return { ...item, ...mergeWalletLocalFields(localRow, item) };
+  });
+
+  return folded.size
+    ? updateWallet(global, { transactions: transactions.filter((item) => !folded.has(item)) })
     : global;
+}
+
+// The listed row names the sent message in `txHash`, as for an unstake, or a transaction of the trace, as for a stake.
+// A trace also holds what the pool sends back, such as the excess of the gas reserve, which is not the operation.
+function getIsStakingTraceListing(localRow: ApiWalletTransaction, listed: ApiWalletTransaction) {
+  const { msgHash, traceHashes, peer } = localRow;
+  const { txHash } = listed;
+
+  if (listed.peer.type !== 'staking') return false;
+  if (listed.traceHashes?.includes(msgHash!)) return true;
+  if (peer.type !== 'staking' || !txHash) return false;
+
+  return txHash === msgHash || Boolean(traceHashes?.includes(txHash));
 }
 
 // A history page can be the first to list a transfer as failed. Its row keeps what was taken off for it until that is

@@ -22,7 +22,7 @@ type CredentialRequest = {
 
 type CredentialFlows = Pick<
   TabState, 'walletTransfer' | 'walletMnemonic' | 'walletBackup' | 'walletReplace' | 'walletSavedRemoval'
-  | 'walletCommentDecryption' | 'walletTonConnect'
+  | 'walletCommentDecryption' | 'walletTonConnect' | 'walletStaking'
 > & {
   giftWalletSaleTransfer?: NonNullable<TabState['giftWalletOperationModal']>['saleTransfer'];
 };
@@ -34,7 +34,8 @@ type Options = CredentialFlows & {
 };
 
 type ClearAction = 'clearWalletTransfer' | 'clearWalletCommentDecryption' | 'clearWalletBackup' | 'clearWalletReplace'
-  | 'clearWalletSavedRemoval' | 'clearWalletMnemonic' | 'clearWalletTonConnectError' | 'clearGiftWalletSaleTransfer';
+  | 'clearWalletSavedRemoval' | 'clearWalletMnemonic' | 'clearWalletTonConnectError' | 'clearGiftWalletSaleTransfer'
+  | 'clearWalletStaking';
 
 const FLOWS_BY_INTENT: Record<PasswordIntent, { flowKey: keyof CredentialFlows; clearAction: ClearAction }> = {
   send: { flowKey: 'walletTransfer', clearAction: 'clearWalletTransfer' },
@@ -47,6 +48,7 @@ const FLOWS_BY_INTENT: Record<PasswordIntent, { flowKey: keyof CredentialFlows; 
   phrase: { flowKey: 'walletMnemonic', clearAction: 'clearWalletMnemonic' },
   tonConnect: { flowKey: 'walletTonConnect', clearAction: 'clearWalletTonConnectError' },
   giftSale: { flowKey: 'giftWalletSaleTransfer', clearAction: 'clearGiftWalletSaleTransfer' },
+  staking: { flowKey: 'walletStaking', clearAction: 'clearWalletStaking' },
 };
 
 // The cloud password is never asked up front: every request first runs without it, and only a
@@ -54,11 +56,11 @@ const FLOWS_BY_INTENT: Record<PasswordIntent, { flowKey: keyof CredentialFlows; 
 export default function useWalletCredentials({
   navigation, hasLocalSecret, hasAppPasscode,
   walletTransfer, walletMnemonic, walletBackup, walletReplace, walletSavedRemoval, walletCommentDecryption,
-  walletTonConnect, giftWalletSaleTransfer,
+  walletTonConnect, giftWalletSaleTransfer, walletStaking,
 }: Options) {
   const {
     clearWalletTransfer, clearWalletMnemonic, clearWalletCommentDecryption, clearWalletBackup, clearWalletReplace,
-    clearWalletSavedRemoval,
+    clearWalletSavedRemoval, clearWalletStaking,
   } = getActions();
 
   const {
@@ -81,7 +83,7 @@ export default function useWalletCredentials({
 
   const flows: CredentialFlows = {
     walletTransfer, walletMnemonic, walletBackup, walletReplace, walletSavedRemoval, walletCommentDecryption,
-    walletTonConnect, giftWalletSaleTransfer,
+    walletTonConnect, giftWalletSaleTransfer, walletStaking,
   };
   const flow = intent ? flows[FLOWS_BY_INTENT[intent].flowKey] : undefined;
 
@@ -131,6 +133,7 @@ export default function useWalletCredentials({
     clearWalletBackup();
     clearWalletReplace();
     clearWalletSavedRemoval();
+    clearWalletStaking();
   });
 
   const reset = useLastCallback(() => {

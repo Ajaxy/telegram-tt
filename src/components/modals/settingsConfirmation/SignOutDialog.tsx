@@ -48,12 +48,14 @@ const SignOutDialog = ({ isOpen, onClose }: OwnProps) => {
   // but no longer than `WALLET_CHECK_TIMEOUT` in case a check stalls
   const checkWallets = useLastCallback(async () => {
     const checkId = ++walletCheckIdRef.current;
-    const { loadWalletState, loadSavedWallets, loadWalletKeyRotationPending } = getPromiseActions();
+    const {
+      loadWalletState, loadSavedWallets, loadWalletKeyRotationPending, loadWalletStaking,
+    } = getPromiseActions();
 
     const isChecked = await Promise.race([
       (async () => {
         await loadWalletState();
-        await Promise.all([loadSavedWallets(), loadWalletKeyRotationPending()]);
+        await Promise.all([loadSavedWallets(), loadWalletKeyRotationPending(), loadWalletStaking()]);
         return true;
       })(),
       pause(WALLET_CHECK_TIMEOUT).then(() => false),

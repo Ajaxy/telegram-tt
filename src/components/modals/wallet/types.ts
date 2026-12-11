@@ -1,4 +1,4 @@
-import type { ApiWalletGiftDeposit } from '../../../api/types';
+import type { ApiWalletGiftDeposit, ApiWalletStakingOperation } from '../../../api/types';
 
 export enum WalletScreen {
   Main,
@@ -23,10 +23,14 @@ export enum WalletScreen {
   ConnectedApps,
   ConnectedApp,
   Intro,
+  Staking,
+  Stake,
+  Unstake,
+  StakingPending,
 }
 
 export type PasswordIntent = 'phrase' | 'send' | 'decrypt' | 'enableBackup' | 'disableBackup' | 'confirmKeyRotation'
-  | 'replace' | 'removeSaved' | 'tonConnect' | 'giftSale';
+  | 'replace' | 'removeSaved' | 'tonConnect' | 'giftSale' | 'staking';
 
 export type WalletTransferPayload = {
   toAddress: string;
@@ -59,4 +63,26 @@ export type WalletSendDraft = {
 
 export const EMPTY_SEND_DRAFT: WalletSendDraft = {
   recipient: '', recipientQuery: '', amount: '', comment: '', isCommentPublic: false,
+};
+
+export type WalletStakingDraft = {
+  // A wallet swapped in meanwhile must not send the draft
+  fromAddress?: string;
+  amount: string;
+  // Set by the link to stake or unstake everything, and dropped by any edit or a swap to fiat. The amount follows the
+  // maximum meanwhile, so a position that grows before the submit still goes out whole.
+  isAll?: boolean;
+};
+
+export const EMPTY_STAKING_DRAFT: WalletStakingDraft = { amount: '' };
+
+export type WalletStakingPayload = {
+  operation: ApiWalletStakingOperation;
+  // Nanotons. To stake: what goes into the stake. To unstake: what the pool pays out.
+  amount: bigint;
+  // The whole balance or the whole position
+  isAll?: boolean;
+  // The form told that the pool pays the request to unstake out after the round, in whole or in part
+  isPayoutDelayed?: boolean;
+  isAnimated?: boolean;
 };

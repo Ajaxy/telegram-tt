@@ -2,6 +2,8 @@ import type {
   ApiStarGiftUnique,
   ApiWalletCollectible,
   ApiWalletGiftOfferRequest,
+  ApiWalletSentTransfer,
+  ApiWalletStakingInfo,
   ApiWalletTransaction,
   DecryptWalletCommentError,
   DecryptWalletCommentResult,
@@ -12,9 +14,11 @@ import type {
   RotateWalletKeyResult,
   SendTonTransferError,
   SendTonTransferResult,
+  SendWalletStakingResult,
   SetWalletCardStickersError,
   WalletBackupError,
   WalletBackupResult,
+  WalletStakingError,
 } from '../../../api/types';
 import type { RegularLangKey } from '../../../types/language';
 import type { RegularLangFnParameters } from '../../../util/localization';
@@ -22,10 +26,11 @@ import type { RequiredGlobalActions } from '../../index';
 import type { ActionReturnType, GiftWalletOperation, GlobalState, TabState } from '../../types';
 
 import {
-  DEBUG, GIFT_ONCHAIN_OFFER_DISPLAY_STEP_NANOS, NFT_TRANSFER_FORWARD_NANOS, RE_TME_LINK, TON_CURRENCY_CODE,
-  WALLET_FIRST_TRANSFER_SUGGESTION,
+  DEBUG, GIFT_ONCHAIN_OFFER_DISPLAY_STEP_NANOS, NFT_TRANSFER_FORWARD_NANOS, RE_TME_LINK,
+  STAKING_DEPOSIT_RESERVE_NANOS, TON_CURRENCY_CODE, WALLET_FIRST_TRANSFER_SUGGESTION,
 } from '../../../config';
 import { toNonBounceableAddress, toRawAddress } from '../../../lib/ton/address';
+import areShallowEqual from '../../../util/areShallowEqual';
 import { isUserId } from '../../../util/entities/ids';
 import { getCurrentTabId } from '../../../util/establishMultitabRole';
 import generateUniqueId from '../../../util/generateUniqueId';
@@ -34,7 +39,7 @@ import { getTranslationFn } from '../../../util/localization';
 import { formatCalendarDate, secondsToDate } from '../../../util/localization/dateFormat';
 import { formatTonTextFromNanos } from '../../../util/localization/format';
 import { ACCOUNT_SLOT } from '../../../util/multiaccount';
-import { roundUpBigInt } from '../../../util/numbers';
+import { getBigIntAbs, roundUpBigInt } from '../../../util/numbers';
 import {
   hasWalletVaultSecret,
   listWalletVaultSecrets,
@@ -55,7 +60,8 @@ import {
   buildWalletTransferFeeKey, getAreWalletCardLayoutsEqual, getIsGiftOfferOperation, getIsGiftSaleSettled,
   getIsOnchainGiftLot,
   getIsWalletGiftDepositConfirmed,
-  getSentCollectibleAddresses, keepRecipientUser, WALLET_ERROR_LANG_KEYS,
+  getSentCollectibleAddresses, keepRecipientUser, mergeWalletLocalFields, WALLET_ERROR_LANG_KEYS,
+  WALLET_PENDING_TTL_SECONDS,
   WALLET_STICKER_LIMIT_MESSAGE,
 } from '../../helpers/wallet';
 import {
@@ -66,9 +72,12 @@ import { updateTabState } from '../../reducers/tabs';
 import { addUsers, updateUserFullInfo } from '../../reducers/users';
 import {
   addPendingWalletTransaction,
+  addWalletStakingTrace,
   clearWalletRecords,
+  deductWalletBalance,
   filterSavedWalletCardStickers,
   filterWalletCardStickers,
+  foldWalletStakingRows,
   markWalletTransactionFailed,
   replacePendingWalletTransaction,
   returnFailedTransferAmounts,
@@ -83,8 +92,9 @@ import { selectTabState } from '../../selectors/tabs';
 import { selectTheme } from '../../selectors/ui';
 import { selectUser, selectUserFullInfo } from '../../selectors/users';
 import {
-  selectCanEditOwnWalletCard, selectIsGiftOfferInactive, selectIsWalletActiveInTab, selectWalletAddress,
-  selectWalletCollectibleGift, selectWalletPublicKey, selectWalletTransactions, selectWalletTransferInFlight,
+  selectCanEditOwnWalletCard, selectIsGiftOfferInactive, selectIsWalletActiveInTab, selectIsWalletStakingAvailable,
+  selectWalletAddress, selectWalletCollectibleGift, selectWalletListedTransfer, selectWalletPublicKey,
+  selectWalletServerBalance, selectWalletTransactions, selectWalletTransferInFlight,
 } from '../../selectors/wallet';
 import { fetchChatByUsername } from './chats';
 import { verifyPasscodeWithLimit } from './passcode';
@@ -97,10 +107,19 @@ const GIFT_PAYMENT_RECHECK_DELAYS = [0, ...GIFT_SALE_RECHECK_DELAYS];
 // As in the Android app
 const ONCHAIN_OFFER_BUSY_DURATION = 30000;
 const onchainOfferBusyTimeouts = new Map<string, ReturnType<typeof setTimeout>>();
-const PENDING_TTL_SECONDS = 300;
+// As in the Android app. The server has no update for a staking operation and keeps a snapshot of the pool for a couple
+// of minutes, so the position is asked for with growing pauses until it shows the request.
+const STAKING_POLL_DELAYS = [4000, 10000, 30000, 60000, 120000];
+// A smaller change of the position is the accrual of rewards, not the request
+const STAKING_POLL_MIN_CHANGE_NANOS = 10_000_000n;
+// The pool changed its state since the form was opened
+const STAKING_POOL_STATE_ERRORS = new Set<WalletStakingError>([
+  'STAKING_DEPOSITS_CLOSED', 'STAKING_POOL_HALTED', 'STAKING_NOTHING', 'STAKING_DISABLED',
+]);
 // The time in seconds after `validUntil`. After it, a transfer without an answer counts as not executed. The indexer
 // and the clock can be behind the blockchain, the same as for a key rotation.
 const UNANSWERED_TRANSFER_EXPIRY_MARGIN = 120;
+const MS_IN_SECOND = 1000;
 const WALLET_BACKUP_LOCK_PREFIX = 'wallet-backup:';
 // The server indexes a confirmed transfer with a lag, so the lookup backs off for about a minute
 const SENT_LOOKUP_ATTEMPTS = 8;
@@ -599,6 +618,8 @@ addActionHandler('loadWalletTransactions', async (global, actions, payload): Pro
 
   const refreshId = shouldRefresh ? ++lastTransactionsRefreshId : undefined;
 
+  if (shouldRefresh && ownAddress) void loadWalletStakingTraces(global, ownAddress);
+
   const result = await callApi('fetchWalletTransactions', { offset, limit: WALLET_TRANSACTIONS_LIMIT });
   if (!result) return;
 
@@ -616,12 +637,14 @@ addActionHandler('loadWalletTransactions', async (global, actions, payload): Pro
   const known = new Map(current.map((item) => [item.id, item]));
   // The server may list one transaction twice, with different fees
   const page = uniqueByField(result.transactions, 'id').map((transaction) => {
-    const { peer: knownPeer, localId, balanceDeduction } = known.get(transaction.id) || {};
-    const peer = keepRecipientUser(transaction.peer, knownPeer);
+    const knownItem = known.get(transaction.id);
+    if (!knownItem) return transaction;
 
-    return peer === transaction.peer && !localId && !balanceDeduction
-      ? transaction
-      : { ...transaction, peer, localId, balanceDeduction };
+    return {
+      ...transaction,
+      peer: keepRecipientUser(transaction.peer, knownItem.peer),
+      ...mergeWalletLocalFields(knownItem),
+    };
   });
   const pageById = new Map(page.map((item) => [item.id, item]));
   let transactions: ApiWalletTransaction[];
@@ -646,6 +669,7 @@ addActionHandler('loadWalletTransactions', async (global, actions, payload): Pro
   }
 
   global = updateWallet(global, { transactions, nextOffset });
+  global = foldWalletStakingRows(global);
   global = returnFailedTransferAmounts(global);
   global = applyWalletTransactionOutcomes(global, actions, current);
   setGlobal(global);
@@ -661,8 +685,9 @@ addActionHandler('loadWalletTransactions', async (global, actions, payload): Pro
 
   // For a local row that the fresh page does not list, the transaction is looked up by the message hash, or by the body
   // hashes when there is no message hash. A row the server has confirmed is looked up too: the server confirms a
-  // transfer under an id other than the one its history uses, and only the lookup by hash gives the history's id.
-  const unresolved = transactions.filter(({ id, isPending, msgHash, bodyHashes }) => (
+  // transfer under an id other than the one its history uses, and the lookup by hash gives the history's id. A staking
+  // operation is the exception, see `foldWalletStakingRows`.
+  const unresolved = selectWalletTransactions(global)!.filter(({ id, isPending, msgHash, bodyHashes }) => (
     (msgHash || (isPending && bodyHashes)) && !pageById.has(id)
   ));
 
@@ -1609,6 +1634,7 @@ addActionHandler('sendWalletTransfer', async (global, actions, payload): Promise
   }
 
   const inFlight = selectWalletTransferInFlight(global);
+  const serverBalanceBefore = selectWalletServerBalance(global);
 
   // The Android app adds no pending message for a collectible or for a transfer to the current user
   const chat = toUserId && toUserId !== global.currentUserId && !collectibleAddress
@@ -1644,7 +1670,7 @@ addActionHandler('sendWalletTransfer', async (global, actions, payload): Promise
     } : ownedCollectible,
   };
   let isQueued = false;
-  let broadcast: Pick<ApiWalletTransaction, 'bodyHashes' | 'seqno' | 'validUntil'> | undefined;
+  let broadcast: WalletBroadcast | undefined;
 
   let result: SendTonTransferResult | undefined;
 
@@ -1729,51 +1755,31 @@ addActionHandler('sendWalletTransfer', async (global, actions, payload): Promise
   if (!result || 'error' in result) {
     const error: SendTonTransferError = result ? result.error : 'SEND_FAILED';
 
-    // A transfer without an answer can still be executed. This is also true when the worker stops after it gives the
-    // transfer to the server. The row stays pending, and a dialog warns the user not to send the transfer again, as in
-    // the iOS app.
     if (result?.isSent || (!result && broadcast)) {
-      if (isSameWallet) {
-        global = replacePendingWalletTransaction(global, localId, {
-          ...queuedRecord,
-          bodyHashes: result?.bodyHashes ?? broadcast?.bodyHashes,
-          seqno: broadcast?.seqno,
-          validUntil: broadcast?.validUntil,
-        });
-        setGlobal(global);
-      }
-
-      actions.showDialog({ data: { type: 'localized', text: { key: 'WalletSendPending' } }, tabId });
-
-      // Nothing else checks the blockchain for a transfer that was never sent. So the history checks it when it
-      // expires.
-      if (broadcast?.validUntil !== undefined) {
-        const delay = (getUnansweredTransferExpiry(broadcast.validUntil) - getServerTime() + 1) * 1000;
-        window.setTimeout(() => actions.loadWalletTransactions({ shouldRefresh: true }), delay);
-      }
+      keepUnansweredWalletTransfer(global, actions, {
+        localId,
+        record: isSameWallet ? queuedRecord : undefined,
+        bodyHashes: result?.bodyHashes ?? broadcast?.bodyHashes,
+        broadcast,
+        tabId,
+      });
       return;
     }
 
-    // A queued transfer is no longer in the form. So its row and a dialog that waits for the user show the failure, as
-    // in the iOS app. A refused transfer was never sent, so its row removes the data used to find it on the blockchain.
     if (isQueued) {
-      if (broadcast && isSameWallet) global = replacePendingWalletTransaction(global, localId, queuedRecord);
-      global = markWalletTransactionFailed(global, localId);
-      setGlobal(global);
+      const isPasswordMissing = error === 'PASSWORD_MISSING';
+
+      showQueuedWalletTransferFailure(global, actions, {
+        localId,
+        record: broadcast && isSameWallet ? queuedRecord : undefined,
+        titleKey: 'WalletSendFailedTitle',
+        textKey: isPasswordMissing ? 'WalletSendPasswordRequired' : WALLET_ERROR_LANG_KEYS[error],
+        tabId,
+      });
 
       // The 2FA state was stale, and the export it asked for went after the form had closed. The fresh state sends
       // the next try through the password screen.
-      const isPasswordMissing = error === 'PASSWORD_MISSING';
       if (isPasswordMissing) actions.loadPasswordInfo();
-
-      actions.showDialog({
-        data: {
-          type: 'localized',
-          title: { key: 'WalletSendFailedTitle' },
-          text: { key: isPasswordMissing ? 'WalletSendPasswordRequired' : WALLET_ERROR_LANG_KEYS[error] },
-        },
-        tabId,
-      });
     } else {
       if (selectTabState(global, tabId).walletTransfer !== pending) return;
 
@@ -1794,10 +1800,13 @@ addActionHandler('sendWalletTransfer', async (global, actions, payload): Promise
 
   // The server learns about the transfer with a delay, so the amount is deducted now; `staleBalance` marks its view.
   // The item contract returns most of what a collectible transfer attaches, so only the forwarded part is deducted.
-  // A self-transfer only costs the fees, so its balance is left for the server to update.
+  // A self-transfer only costs the fees, so its balance is left for the server to update. So is the balance when the
+  // server can already show the transfer: the history lists it, or the server reported a new balance meanwhile.
   const spentAmount = collectibleAddress ? (giftDeposit?.forwardAmount ?? NFT_TRANSFER_FORWARD_NANOS) : amount;
   const isSelfTransfer = toNonBounceableAddress(toAddress) === toNonBounceableAddress(ownAddress);
-  const walletState = isSameWallet && !isSelfTransfer ? global.wallet?.state : undefined;
+  const isListed = Boolean(selectWalletListedTransfer(global, localId));
+  const walletState = isSameWallet && !isSelfTransfer && !isListed
+    && selectWalletServerBalance(global) === serverBalanceBefore ? global.wallet?.state : undefined;
 
   // The server lists the item until it indexes the transfer
   if (collectibleAddress && isSameWallet && !isSelfTransfer && global.wallet?.collectibles
@@ -1807,18 +1816,7 @@ addActionHandler('sendWalletTransfer', async (global, actions, payload): Promise
     });
   }
 
-  if (walletState) {
-    global = updateWallet(global, {
-      state: {
-        ...walletState,
-        balance: walletState.balance > spentAmount ? walletState.balance - spentAmount : 0n,
-      },
-      staleBalance: {
-        amount: global.wallet?.staleBalance?.amount ?? walletState.balance,
-        expiresAt: getServerTime() + PENDING_TTL_SECONDS,
-      },
-    });
-  }
+  if (walletState) global = deductWalletBalance(global, spentAmount);
 
   if (isSameWallet) {
     // An immediate confirmation can arrive before the queued row is visible
@@ -1828,23 +1826,22 @@ addActionHandler('sendWalletTransfer', async (global, actions, payload): Promise
     const previous = selectWalletTransactions(global);
     // The record knows what was taken off for it, so only that comes back if the transfer fails
     const balanceDeduction = walletState ? spentAmount : undefined;
-    global = replacePendingWalletTransaction(global, localId, result.transaction ? {
-      ...result.transaction,
-      peer: keepRecipientUser(result.transaction.peer, queuedRecord.peer),
-      msgHash: result.msgHash,
-      balanceDeduction,
-    } : {
-      ...queuedRecord,
-      id: result.msgHash,
-      msgHash: result.msgHash,
-      seqno: result.seqno,
-      validUntil: result.validUntil,
-      timestamp: getServerTime(),
-      // The cache keeps pending records, so a private comment is held only encrypted, as the server lists it
-      comment: result.encryptedComment ? undefined : comment,
-      encryptedComment: result.encryptedComment,
-      balanceDeduction,
-    });
+    // As in the Android app, an answer does not turn a row that the history lists back into a pending one
+    if (result.transaction) {
+      global = replacePendingWalletTransaction(global, localId, {
+        ...result.transaction,
+        peer: keepRecipientUser(result.transaction.peer, queuedRecord.peer),
+        msgHash: result.msgHash,
+        balanceDeduction,
+      });
+    } else if (!isListed) {
+      global = replacePendingWalletTransaction(global, localId, {
+        ...buildSentWalletRecord(queuedRecord, result, balanceDeduction),
+        // The cache keeps pending records, so a private comment is held only encrypted, as the server lists it
+        comment: result.encryptedComment ? undefined : comment,
+        encryptedComment: result.encryptedComment,
+      });
+    }
     global = applyWalletTransactionOutcomes(global, actions, previous, tabId);
   }
 
@@ -1925,6 +1922,303 @@ addActionHandler('sendWalletTransfer', async (global, actions, payload): Promise
   global = applyWalletTransactionOutcomes(global, actions, previous, tabId);
   setGlobal(global);
 });
+
+let lastStakingRequestId = 0;
+
+addActionHandler('loadWalletStaking', async (global): Promise<void> => {
+  const ownAddress = selectWalletAddress(global);
+  if (!ownAddress || !selectIsWalletStakingAvailable(global)) return;
+
+  // As in the Android app, the poll ends on time even while the position cannot be loaded
+  if (global.wallet?.stakingPoll && getServerTime() >= global.wallet.stakingPoll.expiresAt) {
+    global = updateWallet(global, { stakingPoll: undefined });
+    setGlobal(global);
+  }
+
+  const requestId = ++lastStakingRequestId;
+  const result = await callApi('fetchWalletStakingInfo');
+  if (!result || requestId !== lastStakingRequestId) return;
+
+  global = getGlobal();
+  if (selectWalletAddress(global) !== ownAddress) return;
+
+  const staking = 'error' in result ? undefined : result;
+  const { staking: current, stakingPoll } = global.wallet || {};
+  const isUpdated = staking !== current && !(staking && current && areShallowEqual(staking, current));
+  const isPollDone = stakingPoll !== undefined
+    && (getServerTime() >= stakingPoll.expiresAt || getIsStakingPositionChanged(stakingPoll.base, staking));
+  if (!isUpdated && !isPollDone) return;
+
+  global = updateWallet(global, {
+    staking,
+    stakingPoll: isPollDone ? undefined : stakingPoll,
+  });
+  setGlobal(global);
+});
+
+addActionHandler('sendWalletStaking', async (global, actions, payload): Promise<void> => {
+  const {
+    operation, fromAddress, amount, isAll, isPayoutDelayed, isAnimated, password, passcode, tabId = getCurrentTabId(),
+  } = payload;
+
+  const ownAddress = selectWalletAddress(global);
+  if (!ownAddress) return;
+
+  if (selectTabState(global, tabId).walletStaking?.status === 'pending') return;
+
+  // A refusal before the pool took the request stays in the flow: the form shows it, or a notification once the user
+  // has left the form, see `useWalletStakingFlow`
+  if (ownAddress !== fromAddress) {
+    global = updateTabState(global, { walletStaking: { status: 'error', error: 'WALLET_CHANGED', amount } }, tabId);
+    setGlobal(global);
+    return;
+  }
+
+  const isStake = operation === 'stake';
+  const inFlight = selectWalletTransferInFlight(global);
+  const stakingBefore = global.wallet?.staking;
+  const serverBalanceBefore = selectWalletServerBalance(global);
+
+  // The answer belongs to this request only while the form still waits for it
+  const pending: NonNullable<TabState['walletStaking']> = { status: 'pending' };
+  global = updateTabState(global, { walletStaking: pending }, tabId);
+  setGlobal(global);
+
+  const localId = `local-${generateUniqueId()}`;
+  let queuedRecord: ApiWalletTransaction | undefined;
+  let broadcast: WalletBroadcast | undefined;
+
+  let result: SendWalletStakingResult | undefined;
+
+  try {
+    const secret: LocalSecret = passcode ? await readSigningSecret(global, passcode, ownAddress) : {};
+
+    result = 'error' in secret
+      ? secret
+      : await callApi('sendWalletStaking', {
+        operation,
+        // The pool keeps the reserve for gas and stakes the rest of what the wallet attaches
+        amount: isStake ? amount + STAKING_DEPOSIT_RESERVE_NANOS : amount,
+        isAll,
+        ownAddress,
+        ownPublicKey: selectWalletPublicKey(global)!,
+        pendingSeqno: inFlight?.seqno,
+        pendingValidUntil: inFlight?.validUntil,
+        words: secret.words,
+        password,
+      }, (progress) => {
+        global = getGlobal();
+        const isOwnWallet = selectWalletAddress(global) === ownAddress;
+
+        // From this point the transfer can be sent without an answer. Its row keeps the data to find it on the
+        // blockchain. The cache keeps the row after a reload.
+        if ('broadcast' in progress) {
+          broadcast = progress.broadcast;
+          if (!isOwnWallet) return;
+
+          global = replacePendingWalletTransaction(global, localId, { ...queuedRecord!, ...broadcast });
+          setGlobal(global);
+          return;
+        }
+
+        // The pool took the request. Its row waits for its turn in the history, and the form is done with it.
+        queuedRecord = {
+          id: localId,
+          localId,
+          isIncoming: !isStake,
+          isPending: true,
+          peer: { type: 'staking', action: isStake ? 'deposit' : isPayoutDelayed ? 'withdrawPending' : 'withdraw' },
+          // Staking everything attaches what the server counted from the balance. As in the Android app, a request paid
+          // out after the round, in whole or in part, has no amount: its payouts come as records of their own.
+          amount: isStake ? progress.attachedAmount - STAKING_DEPOSIT_RESERVE_NANOS : isPayoutDelayed ? 0n : amount,
+          timestamp: getServerTime(),
+        };
+
+        if (isOwnWallet) {
+          global = addPendingWalletTransaction(global, queuedRecord);
+        }
+
+        if (selectTabState(global, tabId).walletStaking === pending) {
+          global = updateTabState(global, { walletStaking: { status: 'queued' } }, tabId);
+        }
+
+        setGlobal(global);
+      });
+  } catch (err: unknown) {
+    if (DEBUG) {
+      // eslint-disable-next-line no-console
+      console.error('[wallet] The staking request could not be sent', err);
+    }
+
+    result = undefined;
+  }
+
+  global = getGlobal();
+
+  // A wallet swapped meanwhile has a balance and history of its own
+  const isSameWallet = selectWalletAddress(global) === ownAddress;
+
+  if (!result || 'error' in result) {
+    const error: WalletStakingError = result ? result.error : 'SEND_FAILED';
+
+    if (result?.isSent || (!result && broadcast)) {
+      keepUnansweredWalletTransfer(global, actions, {
+        localId,
+        record: isSameWallet ? queuedRecord : undefined,
+        bodyHashes: result?.bodyHashes ?? broadcast?.bodyHashes,
+        broadcast,
+        tabId,
+      });
+      // As in the Android app, a request sent without an answer is followed too
+      if (isSameWallet) void pollWalletStaking(actions, stakingBefore);
+      return;
+    }
+
+    if (queuedRecord) {
+      showQueuedWalletTransferFailure(global, actions, {
+        localId,
+        record: broadcast && isSameWallet ? queuedRecord : undefined,
+        titleKey: isStake ? 'WalletStakeFailedTitle' : 'WalletUnstakeFailedTitle',
+        textKey: WALLET_ERROR_LANG_KEYS[error],
+        tabId,
+      });
+    } else {
+      if (selectTabState(global, tabId).walletStaking !== pending) return;
+
+      global = updateTabState(global, { walletStaking: { status: 'error', error, amount } }, tabId);
+      setGlobal(global);
+    }
+
+    // The key was rotated on another device, or the chain holds less than the stored balance
+    if (error === 'KEY_MISMATCH' || error === 'INSUFFICIENT_FUNDS') {
+      actions.loadWalletState();
+    }
+
+    if (STAKING_POOL_STATE_ERRORS.has(error)) {
+      actions.loadWalletStaking();
+    }
+    return;
+  }
+
+  // Only the staked amount is deducted. The pool returns what is left of the gas reserve, and a request to unstake
+  // attaches only the cost of the burn, which mostly comes back too, so the server reports those. When the server can
+  // already show the stake, see `sendWalletTransfer`, the balance stays as the server reported it.
+  const isListed = Boolean(selectWalletListedTransfer(global, localId));
+  const isDeducted = isSameWallet && isStake && !isListed && Boolean(global.wallet?.state)
+    && selectWalletServerBalance(global) === serverBalanceBefore;
+  const deduction = queuedRecord!.amount;
+
+  if (isDeducted) global = deductWalletBalance(global, deduction);
+
+  if (isSameWallet && (result.transaction || !isListed)) {
+    // The record knows what was taken off for it, so only that comes back if the transfer fails
+    const balanceDeduction = isDeducted ? deduction : undefined;
+    global = replacePendingWalletTransaction(global, localId, result.transaction ? {
+      ...result.transaction,
+      msgHash: result.msgHash,
+      balanceDeduction,
+    } : buildSentWalletRecord(queuedRecord!, result, balanceDeduction));
+  }
+
+  setGlobal(global);
+
+  // The pool refunds a failed operation by itself, and the user learns of the failure once, from the answer or from
+  // the lookup below
+  const showFailure = () => actions.showDialog({
+    data: {
+      type: 'localized',
+      title: { key: isStake ? 'WalletStakeFailedTitle' : 'WalletUnstakeFailedTitle' },
+      text: { key: 'WalletStakingFailedText' },
+    },
+    tabId,
+  });
+
+  if (result.transaction?.isFailed) {
+    showFailure();
+  } else if (!isAnimated || !selectTabState(global, tabId).walletModal) {
+    actions.showNotification({ message: getStakingSentMessage(isStake, amount, isAll), tabId });
+  }
+
+  actions.loadWalletState();
+  if (isSameWallet && !result.transaction?.isFailed) void pollWalletStaking(actions, stakingBefore);
+
+  // The hash stays on the record, so a refresh keeps it on top until the server lists it
+  const confirmed = result.transaction ?? await fetchSentTransaction(result.msgHash);
+  if (!confirmed) return;
+
+  actions.loadWalletState();
+  actions.loadWalletStaking();
+
+  if (result.transaction) return;
+
+  if (confirmed.isFailed) showFailure();
+
+  global = getGlobal();
+
+  if (selectWalletAddress(global) !== ownAddress) return;
+
+  // The history can have folded the row into the one it lists, see `foldWalletStakingRows`, and the confirmation
+  // would come back as a row of its own
+  const { msgHash } = result;
+  if (selectWalletTransactions(global)?.some((item) => item.id === msgHash || item.msgHash === msgHash)) {
+    global = replacePendingWalletTransaction(global, msgHash, { ...confirmed, msgHash });
+  }
+
+  // As in the Android app, a failed request leaves nothing to wait for. The server shows a carried out one in the
+  // position up to the age of its snapshot later, so the poll starts over.
+  if (confirmed.isFailed) global = updateWallet(global, { stakingPoll: undefined });
+  setGlobal(global);
+
+  if (!confirmed.isFailed) void pollWalletStaking(actions, stakingBefore);
+});
+
+function getStakingSentMessage(isStake: boolean, amount: bigint, isAll?: boolean): RegularLangFnParameters {
+  if (!isStake && isAll) return { key: 'WalletUnstakeAllSent' };
+
+  return {
+    key: isStake ? 'WalletStakeSent' : 'WalletUnstakeSent',
+    variables: { amount: formatTonTextFromNanos(getTranslationFn(), amount) },
+  };
+}
+
+// Asks for the position until it differs from `base`, see `STAKING_POLL_DELAYS`. Meanwhile the wallet takes no new
+// requests to stake or unstake. The poll lives in the shared state, so any tab that loads the position can end it, also
+// once it expires, as the tab that polls can close first. A newer poll takes over.
+async function pollWalletStaking(actions: RequiredGlobalActions, base?: ApiWalletStakingInfo) {
+  // Without the position before the request, no change can be told
+  if (!base) return;
+
+  const duration = STAKING_POLL_DELAYS.reduce((sum, delay) => sum + delay, 0) / MS_IN_SECOND;
+  const id = generateUniqueId();
+
+  let global = getGlobal();
+  global = updateWallet(global, { stakingPoll: { id, base, expiresAt: getServerTime() + duration } });
+  setGlobal(global);
+
+  for (const delay of STAKING_POLL_DELAYS) {
+    await pause(delay);
+
+    global = getGlobal();
+    // The position has changed, the request failed, the wallet was replaced, or a newer poll took over
+    if (global.wallet?.stakingPoll?.id !== id) return;
+
+    actions.loadWalletStaking();
+    actions.loadWalletState();
+  }
+
+  global = getGlobal();
+  global = updateWallet(global, { stakingPoll: undefined });
+  setGlobal(global);
+}
+
+// As in the Android app, a change of the pending amount, or of the staked or available one beyond the accrual of rewards
+function getIsStakingPositionChanged(base: ApiWalletStakingInfo, staking?: ApiWalletStakingInfo) {
+  if (!staking) return true;
+
+  return base.pending !== staking.pending
+    || getBigIntAbs(base.staked - staking.staked) >= STAKING_POLL_MIN_CHANGE_NANOS
+    || getBigIntAbs(base.available - staking.available) >= STAKING_POLL_MIN_CHANGE_NANOS;
+}
 
 addActionHandler('loadGiftWalletOperation', async (global, actions, payload): Promise<void> => {
   const { shouldRefresh, tabId = getCurrentTabId() } = payload || {};
@@ -2722,6 +3016,26 @@ addActionHandler('dropWalletVaultSecrets', (global, actions, payload): ActionRet
   actions.clearPasscode({ shouldDropWalletKeys: true });
 });
 
+// The history may list a staking operation under a transaction of its trace that the local row does not know, see
+// `foldWalletStakingRows`. The trace loads along with the history page, so the page usually comes folded.
+async function loadWalletStakingTraces(global: GlobalState, ownAddress: string) {
+  const msgHashes = selectWalletTransactions(global)?.flatMap(({ msgHash, peer, traceHashes }) => (
+    msgHash && peer.type === 'staking' && !traceHashes ? [msgHash] : []
+  ));
+  if (!msgHashes?.length) return;
+
+  await Promise.all(msgHashes.map(async (msgHash) => {
+    const traceHashes = await callApi('fetchWalletTraceHashes', { msgHash });
+    if (!traceHashes) return;
+
+    global = getGlobal();
+    if (selectWalletAddress(global) !== ownAddress) return;
+
+    global = addWalletStakingTrace(global, msgHash, traceHashes);
+    setGlobal(global);
+  }));
+}
+
 // Local records stay on top until the server lists them or they expire
 function mergeLocalTransactions(
   current: ApiWalletTransaction[] | undefined, confirmed: ApiWalletTransaction[],
@@ -2733,10 +3047,80 @@ function mergeLocalTransactions(
   // comes later brings the row back.
   const stillLocal = (current || []).filter((item) => (
     getIsLocalTransaction(item) && !confirmedIds.has(item.id)
-    && getLocalTransactionTime(item) > now - PENDING_TTL_SECONDS
+    && getLocalTransactionTime(item) > now - WALLET_PENDING_TTL_SECONDS
   ));
 
   return stillLocal.concat(confirmed);
+}
+
+// A transfer without an answer can still be executed. This is also true when the worker stops after it gives the
+// transfer to the server. The row stays pending, and a dialog warns the user not to send the transfer again, as in the
+// iOS app.
+function keepUnansweredWalletTransfer<T extends GlobalState>(global: T, actions: RequiredGlobalActions, {
+  localId, record, bodyHashes, broadcast, tabId,
+}: {
+  localId: string;
+  // The queued row, unless the wallet was swapped meanwhile
+  record?: ApiWalletTransaction;
+  bodyHashes?: string[];
+  broadcast?: WalletBroadcast;
+  tabId: number;
+}) {
+  // As in the Android app, a transfer that the history lists meanwhile has nothing left to wait for
+  if (selectWalletListedTransfer(global, localId)) return;
+
+  if (record) {
+    global = replacePendingWalletTransaction(global, localId, {
+      ...record,
+      bodyHashes,
+      seqno: broadcast?.seqno,
+      validUntil: broadcast?.validUntil,
+    });
+    setGlobal(global);
+  }
+
+  actions.showDialog({ data: { type: 'localized', text: { key: 'WalletSendPending' } }, tabId });
+
+  // Nothing else checks the blockchain for a transfer that was never sent. So the history checks it when it expires.
+  if (broadcast?.validUntil !== undefined) {
+    const delay = (getUnansweredTransferExpiry(broadcast.validUntil) - getServerTime() + 1) * MS_IN_SECOND;
+    window.setTimeout(() => actions.loadWalletTransactions({ shouldRefresh: true }), delay);
+  }
+}
+
+// A queued transfer is no longer in the form. So its row and a dialog that waits for the user show the failure, as in
+// the iOS app.
+function showQueuedWalletTransferFailure<T extends GlobalState>(global: T, actions: RequiredGlobalActions, {
+  localId, record, titleKey, textKey, tabId,
+}: {
+  localId: string;
+  // A refused transfer was never sent, so its row takes back the queued record, without the data used to find it on
+  // the blockchain
+  record?: ApiWalletTransaction;
+  titleKey: RegularLangKey;
+  textKey: RegularLangKey;
+  tabId: number;
+}) {
+  if (record) global = replacePendingWalletTransaction(global, localId, record);
+  global = markWalletTransactionFailed(global, localId);
+  setGlobal(global);
+
+  actions.showDialog({ data: { type: 'localized', title: { key: titleKey }, text: { key: textKey } }, tabId });
+}
+
+// The server took the transfer, which is found by its message hash until the history lists it
+function buildSentWalletRecord(
+  record: ApiWalletTransaction, { msgHash, seqno, validUntil }: ApiWalletSentTransfer, balanceDeduction?: bigint,
+): ApiWalletTransaction {
+  return {
+    ...record,
+    id: msgHash,
+    msgHash,
+    seqno,
+    validUntil,
+    timestamp: getServerTime(),
+    balanceDeduction,
+  };
 }
 
 // For a transfer without an answer, the time starts when the app can tell if the transfer was sent. So the row is not
@@ -2794,6 +3178,9 @@ async function lookupSentTransaction(msgHash: string): Promise<ApiWalletTransact
 type GiftWalletSaleTransfer = NonNullable<NonNullable<TabState['giftWalletOperationModal']>['saleTransfer']>;
 
 type LocalSecret = { words?: string[] } | { error: ExportSecretPhraseError };
+
+// From this point a transfer can be sent without an answer
+type WalletBroadcast = Pick<ApiWalletTransaction, 'bodyHashes' | 'seqno' | 'validUntil'>;
 
 // The passcode confirms every signature, but the phrase on the device signs only when its check accepted it. A copy
 // left by a rotation on another device, or by one that never landed, would be refused, so the backup signs then.

@@ -44,6 +44,9 @@ export type AmountFieldControls = {
   // For an amount in fiat, switches the field to grams and returns the swap animation time and the amount in grams to
   // send. Returns `undefined` when the amount is already in grams.
   showGrams: () => { delay: number; amount: string } | undefined;
+  // Rolls the digits to the amount in grams set next, upwards for a larger one. An amount in fiat turns back to grams
+  // in the same roll, as the currency swap does.
+  spin: (isUp: boolean) => void;
 };
 
 type OwnProps = {
@@ -55,12 +58,15 @@ type OwnProps = {
   isActive: boolean;
   isSubmitted?: boolean;
   isLaunching?: boolean;
+  // The amount was set for the user rather than typed, so the next key starts a new one
+  isAmountPreset?: boolean;
   noKeyCapture?: boolean;
   noCaret?: boolean;
   noAnimation?: boolean;
   diamondRef: ElementRef<StandaloneDiamond>;
   controlsRef: ElementRef<AmountFieldControls>;
   onAmountChange: (amount: string) => void;
+  onFiatEntryChange?: (isFiatEntry: boolean) => void;
   onSubmit: NoneToVoidFunction;
 };
 
@@ -85,8 +91,8 @@ const SWAP_KICK = 9;
 const SWAP_KICK_DECAY = 0.8;
 
 const WalletAmountField = ({
-  amount, currency, usdRate, currencyRate, isActive, isSubmitted, isLaunching, noKeyCapture, noCaret, noAnimation,
-  diamondRef, controlsRef, onAmountChange, onSubmit,
+  amount, currency, usdRate, currencyRate, isActive, isSubmitted, isLaunching, isAmountPreset, noKeyCapture, noCaret,
+  noAnimation, diamondRef, controlsRef, onAmountChange, onFiatEntryChange, onSubmit,
 }: OwnProps) => {
   const lang = useLang();
   const currencyLabelId = useUniqueId();
@@ -108,11 +114,13 @@ const WalletAmountField = ({
   // In fiat the typed amount is kept as typed, and the grams of the draft follow it
   const [isFiatEntry, setIsFiatEntry] = useState(false);
   const isFiatEntryRef = useStateRef(isFiatEntry);
+  const isAmountPresetRef = useStateRef(isAmountPreset);
   const [fiatEntry, setFiatEntry] = useState('');
   const fiatTonAmountRef = useRef<string>();
   // A converted amount is rounded, so the next key starts a new one
   const isConvertedRef = useRef(false);
-  const [spin, setSpin] = useState({ key: 0, isUp: true });
+  // The currency code changes only with the currency, so it rolls on its own key
+  const [spin, setSpin] = useState({ key: 0, codeKey: 0, isUp: true });
   // The diamond is turned away in fiat, so it rests once the flip is over
   const [isGemFlipping, markGemFlipping, unmarkGemFlipping] = useFlag();
   const gemFlipRef = useRef<Animation>();
@@ -189,13 +197,33 @@ const WalletAmountField = ({
     return { delay: noAnimation ? 0 : SUBMIT_AFTER_SWAP_DELAY, amount: entryRef.current };
   });
 
+  const spinAmount = useLastCallback((isUp: boolean) => {
+    const isLeavingFiat = isFiatEntryRef.current;
+
+    unselectAmount();
+    if (isLeavingFiat) {
+      isFiatEntryRef.current = false;
+      setIsFiatEntry(false);
+    }
+    // The amount is not typed, so the next key starts a new one
+    isConvertedRef.current = true;
+    setSpin(({ key, codeKey }) => ({ key: key + 1, codeKey: isLeavingFiat ? codeKey + 1 : codeKey, isUp }));
+    diamondRef.current?.kick(isUp ? -SWAP_KICK : SWAP_KICK, SWAP_KICK_DECAY);
+
+    if (isLeavingFiat) playCurrencyFlip(false);
+  });
+
   useEffect(() => {
-    controlsRef.current = { shake, showGrams };
+    controlsRef.current = { shake, showGrams, spin: spinAmount };
 
     return () => {
       controlsRef.current = undefined;
     };
-  }, [controlsRef, shake, showGrams]);
+  }, [controlsRef, shake, showGrams, spinAmount]);
+
+  useEffectWithPrevDeps(([prevIsFiatEntry]) => {
+    if (prevIsFiatEntry !== undefined) onFiatEntryChange?.(isFiatEntry);
+  }, [isFiatEntry, onFiatEntryChange]);
 
   // Leaves fiat mode when the balance button sets an amount in grams, which the fiat field cannot show, or when there
   // is no rate to convert with. A new rate converts the typed fiat amount to grams again, because grams always follow
@@ -235,9 +263,13 @@ const WalletAmountField = ({
       onAmountChange(next);
     }
     isConvertedRef.current = true;
-    setSpin(({ key }) => ({ key: key + 1, isUp }));
+    setSpin(({ key, codeKey }) => ({ key: key + 1, codeKey: codeKey + 1, isUp }));
     diamondRef.current?.kick(isUp ? -SWAP_KICK : SWAP_KICK, SWAP_KICK_DECAY);
+    playCurrencyFlip(isToFiat);
+  });
 
+  // The diamond and the sign turn over, and the arrows of the pill swap places
+  const playCurrencyFlip = useLastCallback((isToFiat: boolean) => {
     if (noAnimation) return;
 
     markGemFlipping();
@@ -259,7 +291,8 @@ const WalletAmountField = ({
 
   const typeAmount = useLastCallback((text: string, isReplacing?: boolean) => {
     const decimals = isFiatEntryRef.current ? fiatDecimals : TON_DECIMALS;
-    const base = isReplacing || getIsAmountSelected() || isConvertedRef.current ? '' : entryRef.current;
+    const base = isReplacing || getIsAmountSelected() || isConvertedRef.current || isAmountPresetRef.current
+      ? '' : entryRef.current;
     const next = typeAmountText(base, text, decimals, (char) => {
       diamondRef.current?.kick(DIGIT_REGEX.test(char) ? DIGIT_KICK + DIGIT_KICK_STEP * Number(char) : POINT_KICK);
     });
@@ -496,7 +529,7 @@ const WalletAmountField = ({
         <WalletRollText
           segments={currencySegments}
           pitch={CODE_PITCH}
-          spinKey={spin.key}
+          spinKey={spin.codeKey}
           isSpinUp={spin.isUp}
           noAnimation={noAnimation}
           className={styles.code}

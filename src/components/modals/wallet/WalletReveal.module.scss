@@ -1,0 +1,31 @@
+// The grid track folds the height, and the clip keeps the content inside it while it moves. A track of `0fr` cannot
+// shrink below the padding of its item, so the clip has none and the content holds it instead: room for the island
+// shadow, and at the end the gap that the column of the screen puts after the block, which `--reveal-gap` names. The
+// block takes that gap back, so the gap folds along with the content.
+.root {
+  display: grid;
+  grid-template-rows: 0fr;
+  align-self: stretch;
+
+  margin-bottom: calc(-1 * var(--reveal-gap, 1rem));
+
+  opacity: 0;
+
+  transition: grid-template-rows var(--slide-transition), opacity var(--slide-transition);
+
+  &:global(.open) {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+}
+
+.clip {
+  overflow: hidden;
+  min-height: 0;
+  margin: -0.3125rem;
+}
+
+.content {
+  padding: 0.3125rem;
+  padding-bottom: calc(0.3125rem + var(--reveal-gap, 1rem));
+}

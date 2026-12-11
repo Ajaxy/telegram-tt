@@ -13,6 +13,8 @@ import type {
   ApiWalletOnchainGiftAction,
   ApiWalletPreparedMessage,
   ApiWalletSentTransfer,
+  ApiWalletStakingAction,
+  ApiWalletStakingInfo,
   ApiWalletStateResult,
   ApiWalletTransaction,
   ApiWalletTransactionPeer,
@@ -165,7 +167,35 @@ function buildApiWalletTransactionPeer(peer: GramJs.TypeWalletTransactionPeer): 
     return action ? { type: 'onchainGift', action } : { type: 'unsupported' };
   }
 
+  if (peer instanceof GramJs.WalletTransactionPeerStaking) {
+    const action = buildApiWalletStakingAction(peer.action);
+
+    return action ? { type: 'staking', action } : { type: 'unsupported' };
+  }
+
   return { type: 'unsupported' };
+}
+
+function buildApiWalletStakingAction(action: GramJs.TypeWalletStakingAction): ApiWalletStakingAction | undefined {
+  if (action instanceof GramJs.WalletStakingActionDeposit) return 'deposit';
+
+  if (action instanceof GramJs.WalletStakingActionWithdraw) return 'withdraw';
+
+  if (action instanceof GramJs.WalletStakingActionWithdrawPending) return 'withdrawPending';
+
+  return undefined;
+}
+
+export function buildApiWalletStakingInfo(info: GramJs.WalletStakingInfo): ApiWalletStakingInfo {
+  return {
+    isHalted: info.halted,
+    areDepositsClosed: info.depositsClosed,
+    apr: info.apr,
+    staked: info.staked,
+    available: info.available,
+    pending: info.pendingTon,
+    roundClosesAt: info.roundClosesAt,
+  };
 }
 
 function buildApiWalletOnchainGiftAction(

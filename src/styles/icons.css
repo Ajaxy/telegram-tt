@@ -3,7 +3,7 @@
   font-weight: normal;
   font-style: normal;
   font-display: block;
-  src: url("./icons.woff2?c8b22349b697da8a36fd8c4f15e124d2") format("woff2");
+  src: url("./icons.woff2?3f161b831c68ec54dca93fb1cf83c17e") format("woff2");
 }
 
 .icon-char::before {
@@ -965,459 +965,465 @@
 .icon-remove::before {
   content: "\f23b";
 }
-.icon-remove-music::before {
+.icon-remove-filled::before {
   content: "\f23c";
 }
-.icon-remove-quote::before {
+.icon-remove-music::before {
   content: "\f23d";
 }
-.icon-reopen-topic::before {
+.icon-remove-quote::before {
   content: "\f23e";
 }
-.icon-reorder-tabs::before {
+.icon-reopen-topic::before {
   content: "\f23f";
 }
-.icon-repeat::before {
+.icon-reorder-tabs::before {
   content: "\f240";
 }
-.icon-repeat-one::before {
+.icon-repeat::before {
   content: "\f241";
 }
-.icon-repeat-order::before {
+.icon-repeat-one::before {
   content: "\f242";
 }
-.icon-repeat-shuffle::before {
+.icon-repeat-order::before {
   content: "\f243";
 }
-.icon-replace::before {
+.icon-repeat-shuffle::before {
   content: "\f244";
 }
-.icon-replace-round::before {
+.icon-replace::before {
   content: "\f245";
 }
-.icon-replies::before {
+.icon-replace-round::before {
   content: "\f246";
 }
-.icon-reply::before {
+.icon-replies::before {
   content: "\f247";
 }
-.icon-reply-filled::before {
+.icon-reply::before {
   content: "\f248";
 }
-.icon-revenue-split::before {
+.icon-reply-filled::before {
   content: "\f249";
 }
-.icon-revote::before {
+.icon-revenue-split::before {
   content: "\f24a";
 }
-.icon-rotate::before {
+.icon-revote::before {
   content: "\f24b";
 }
-.icon-round-video::before {
+.icon-rotate::before {
   content: "\f24c";
 }
-.icon-save-story::before {
+.icon-round-video::before {
   content: "\f24d";
 }
-.icon-saved-messages::before {
+.icon-save-story::before {
   content: "\f24e";
 }
-.icon-saved-messages-filled::before {
+.icon-saved-messages::before {
   content: "\f24f";
 }
-.icon-schedule::before {
+.icon-saved-messages-filled::before {
   content: "\f250";
 }
-.icon-sd-photo::before {
+.icon-schedule::before {
   content: "\f251";
 }
-.icon-search::before {
+.icon-sd-photo::before {
   content: "\f252";
 }
-.icon-select::before {
+.icon-search::before {
   content: "\f253";
 }
-.icon-select-filled::before {
+.icon-select::before {
   content: "\f254";
 }
-.icon-sell::before {
+.icon-select-filled::before {
   content: "\f255";
 }
-.icon-sell-outline::before {
+.icon-sell::before {
   content: "\f256";
 }
-.icon-send::before {
+.icon-sell-outline::before {
   content: "\f257";
 }
-.icon-send-outline::before {
+.icon-send::before {
   content: "\f258";
 }
-.icon-settings::before {
+.icon-send-outline::before {
   content: "\f259";
 }
-.icon-settings-filled::before {
+.icon-settings::before {
   content: "\f25a";
 }
-.icon-share-filled::before {
+.icon-settings-filled::before {
   content: "\f25b";
 }
-.icon-share-screen::before {
+.icon-share-filled::before {
   content: "\f25c";
 }
-.icon-share-screen-stop::before {
+.icon-share-screen::before {
   content: "\f25d";
 }
-.icon-show-message::before {
+.icon-share-screen-stop::before {
   content: "\f25e";
 }
-.icon-shuffle::before {
+.icon-show-message::before {
   content: "\f25f";
 }
-.icon-sidebar::before {
+.icon-shuffle::before {
   content: "\f260";
 }
-.icon-skip-next::before {
+.icon-sidebar::before {
   content: "\f261";
 }
-.icon-skip-previous::before {
+.icon-skip-next::before {
   content: "\f262";
 }
-.icon-smallscreen::before {
+.icon-skip-previous::before {
   content: "\f263";
 }
-.icon-smile::before {
+.icon-smallscreen::before {
   content: "\f264";
 }
-.icon-smile-filled::before {
+.icon-smile::before {
   content: "\f265";
 }
-.icon-sort-by-date::before {
+.icon-smile-filled::before {
   content: "\f266";
 }
-.icon-sort-by-number::before {
+.icon-sort-by-date::before {
   content: "\f267";
 }
-.icon-sort-by-price::before {
+.icon-sort-by-number::before {
   content: "\f268";
 }
-.icon-speaker::before {
+.icon-sort-by-price::before {
   content: "\f269";
 }
-.icon-speaker-muted-story::before {
+.icon-speaker::before {
   content: "\f26a";
 }
-.icon-speaker-story::before {
+.icon-speaker-muted-story::before {
   content: "\f26b";
 }
-.icon-spoiler::before {
+.icon-speaker-story::before {
   content: "\f26c";
 }
-.icon-spoiler-disable::before {
+.icon-spoiler::before {
   content: "\f26d";
 }
-.icon-spoiler-text::before {
+.icon-spoiler-disable::before {
   content: "\f26e";
 }
-.icon-sport::before {
+.icon-spoiler-text::before {
   content: "\f26f";
 }
-.icon-star::before {
+.icon-sport::before {
   content: "\f270";
 }
-.icon-star-crossed::before {
+.icon-star::before {
   content: "\f271";
 }
-.icon-star-outline::before {
+.icon-star-crossed::before {
   content: "\f272";
 }
-.icon-star-regular::before {
+.icon-star-outline::before {
   content: "\f273";
 }
-.icon-star-regular-filled::before {
+.icon-star-regular::before {
   content: "\f274";
 }
-.icon-stars-filled::before {
+.icon-star-regular-filled::before {
   content: "\f275";
 }
-.icon-stars-lock::before {
+.icon-stars-filled::before {
   content: "\f276";
 }
-.icon-stars-refund::before {
+.icon-stars-lock::before {
   content: "\f277";
 }
-.icon-stats::before {
+.icon-stars-refund::before {
   content: "\f278";
 }
-.icon-stealth-future::before {
+.icon-stats::before {
   content: "\f279";
 }
-.icon-stealth-past::before {
+.icon-stealth-future::before {
   content: "\f27a";
 }
-.icon-stickers::before {
+.icon-stealth-past::before {
   content: "\f27b";
 }
-.icon-stop::before {
+.icon-stickers::before {
   content: "\f27c";
 }
-.icon-stop-raising-hand::before {
+.icon-stop::before {
   content: "\f27d";
 }
-.icon-stop-square::before {
+.icon-stop-raising-hand::before {
   content: "\f27e";
 }
-.icon-story-caption::before {
+.icon-stop-square::before {
   content: "\f27f";
 }
-.icon-story-drafts::before {
+.icon-story-caption::before {
   content: "\f280";
 }
-.icon-story-expired::before {
+.icon-story-drafts::before {
   content: "\f281";
 }
-.icon-story-priority::before {
+.icon-story-expired::before {
   content: "\f282";
 }
-.icon-story-reply::before {
+.icon-story-priority::before {
   content: "\f283";
 }
-.icon-story-saved::before {
+.icon-story-reply::before {
   content: "\f284";
 }
-.icon-strikethrough::before {
+.icon-story-saved::before {
   content: "\f285";
 }
-.icon-subscript::before {
+.icon-strikethrough::before {
   content: "\f286";
 }
-.icon-superscript::before {
+.icon-subscript::before {
   content: "\f287";
 }
-.icon-support-filled::before {
+.icon-superscript::before {
   content: "\f288";
 }
-.icon-table::before {
+.icon-support-filled::before {
   content: "\f289";
 }
-.icon-table-align-bottom::before {
+.icon-table::before {
   content: "\f28a";
 }
-.icon-table-align-center::before {
+.icon-table-align-bottom::before {
   content: "\f28b";
 }
-.icon-table-align-left::before {
+.icon-table-align-center::before {
   content: "\f28c";
 }
-.icon-table-align-middle::before {
+.icon-table-align-left::before {
   content: "\f28d";
 }
-.icon-table-align-right::before {
+.icon-table-align-middle::before {
   content: "\f28e";
 }
-.icon-table-align-top::before {
+.icon-table-align-right::before {
   content: "\f28f";
 }
-.icon-table-borderless::before {
+.icon-table-align-top::before {
   content: "\f290";
 }
-.icon-table-compact::before {
+.icon-table-borderless::before {
   content: "\f291";
 }
-.icon-table-delete::before {
+.icon-table-compact::before {
   content: "\f292";
 }
-.icon-table-fill::before {
+.icon-table-delete::before {
   content: "\f293";
 }
-.icon-table-insert-above::before {
+.icon-table-fill::before {
   content: "\f294";
 }
-.icon-table-insert-below::before {
+.icon-table-insert-above::before {
   content: "\f295";
 }
-.icon-table-insert-left::before {
+.icon-table-insert-below::before {
   content: "\f296";
 }
-.icon-table-insert-right::before {
+.icon-table-insert-left::before {
   content: "\f297";
 }
-.icon-table-merge-horizontal::before {
+.icon-table-insert-right::before {
   content: "\f298";
 }
-.icon-table-merge-vertical::before {
+.icon-table-merge-horizontal::before {
   content: "\f299";
 }
-.icon-table-move-left::before {
+.icon-table-merge-vertical::before {
   content: "\f29a";
 }
-.icon-table-move-right::before {
+.icon-table-move-left::before {
   content: "\f29b";
 }
-.icon-table-split-horizontal::before {
+.icon-table-move-right::before {
   content: "\f29c";
 }
-.icon-table-split-vertical::before {
+.icon-table-split-horizontal::before {
   content: "\f29d";
 }
-.icon-table-striped::before {
+.icon-table-split-vertical::before {
   content: "\f29e";
 }
-.icon-tag::before {
+.icon-table-striped::before {
   content: "\f29f";
 }
-.icon-tag-crossed::before {
+.icon-tag::before {
   content: "\f2a0";
 }
-.icon-tag-filter::before {
+.icon-tag-crossed::before {
   content: "\f2a1";
 }
-.icon-tag-name::before {
+.icon-tag-filter::before {
   content: "\f2a2";
 }
-.icon-task-list::before {
+.icon-tag-name::before {
   content: "\f2a3";
 }
-.icon-text::before {
+.icon-task-list::before {
   content: "\f2a4";
 }
-.icon-thumb-down::before {
+.icon-text::before {
   content: "\f2a5";
 }
-.icon-thumb-up::before {
+.icon-thumb-down::before {
   content: "\f2a6";
 }
-.icon-timer::before {
+.icon-thumb-up::before {
   content: "\f2a7";
 }
-.icon-timer-filled::before {
+.icon-timer::before {
   content: "\f2a8";
 }
-.icon-timer-off::before {
+.icon-timer-filled::before {
   content: "\f2a9";
 }
-.icon-toncoin::before {
+.icon-timer-off::before {
   content: "\f2aa";
 }
-.icon-tone::before {
+.icon-toncoin::before {
   content: "\f2ab";
 }
-.icon-tools::before {
+.icon-tone::before {
   content: "\f2ac";
 }
-.icon-topic-new::before {
+.icon-tools::before {
   content: "\f2ad";
 }
-.icon-trade::before {
+.icon-topic-new::before {
   content: "\f2ae";
 }
-.icon-transcribe::before {
+.icon-trade::before {
   content: "\f2af";
 }
-.icon-truck::before {
+.icon-transcribe::before {
   content: "\f2b0";
 }
-.icon-unarchive::before {
+.icon-truck::before {
   content: "\f2b1";
 }
-.icon-underlined::before {
+.icon-unarchive::before {
   content: "\f2b2";
 }
-.icon-understood::before {
+.icon-underlined::before {
   content: "\f2b3";
 }
-.icon-undo::before {
+.icon-understood::before {
   content: "\f2b4";
 }
-.icon-unique-profile::before {
+.icon-undo::before {
   content: "\f2b5";
 }
-.icon-unlist::before {
+.icon-unique-profile::before {
   content: "\f2b6";
 }
-.icon-unlist-outline::before {
+.icon-unlist::before {
   content: "\f2b7";
 }
-.icon-unlock::before {
+.icon-unlist-outline::before {
   content: "\f2b8";
 }
-.icon-unlock-filled::before {
+.icon-unlock::before {
   content: "\f2b9";
 }
-.icon-unmute::before {
+.icon-unlock-filled::before {
   content: "\f2ba";
 }
-.icon-unpin::before {
+.icon-unmute::before {
   content: "\f2bb";
 }
-.icon-unread::before {
+.icon-unpin::before {
   content: "\f2bc";
 }
-.icon-up::before {
+.icon-unread::before {
   content: "\f2bd";
 }
-.icon-user::before {
+.icon-up::before {
   content: "\f2be";
 }
-.icon-user-filled::before {
+.icon-user::before {
   content: "\f2bf";
 }
-.icon-user-online::before {
+.icon-user-filled::before {
   content: "\f2c0";
 }
-.icon-user-stars::before {
+.icon-user-online::before {
   content: "\f2c1";
 }
-.icon-user-tag::before {
+.icon-user-stars::before {
   content: "\f2c2";
 }
-.icon-video::before {
+.icon-user-tag::before {
   content: "\f2c3";
 }
-.icon-video-outlined::before {
+.icon-video::before {
   content: "\f2c4";
 }
-.icon-video-stop::before {
+.icon-video-outlined::before {
   content: "\f2c5";
 }
-.icon-view-once::before {
+.icon-video-stop::before {
   content: "\f2c6";
 }
-.icon-voice-chat::before {
+.icon-view-once::before {
   content: "\f2c7";
 }
-.icon-volume-1::before {
+.icon-voice-chat::before {
   content: "\f2c8";
 }
-.icon-volume-2::before {
+.icon-volume-1::before {
   content: "\f2c9";
 }
-.icon-walt::before {
+.icon-volume-2::before {
   content: "\f2ca";
 }
-.icon-warning::before {
+.icon-walt::before {
   content: "\f2cb";
 }
-.icon-warning-filled::before {
+.icon-warning::before {
   content: "\f2cc";
 }
-.icon-weather::before {
+.icon-warning-filled::before {
   content: "\f2cd";
 }
-.icon-web::before {
+.icon-weather::before {
   content: "\f2ce";
 }
-.icon-web-filled::before {
+.icon-web::before {
   content: "\f2cf";
 }
-.icon-webapp::before {
+.icon-web-filled::before {
   content: "\f2d0";
 }
-.icon-word-wrap::before {
+.icon-webapp::before {
   content: "\f2d1";
 }
-.icon-zoom-in::before {
+.icon-withdrawal::before {
   content: "\f2d2";
 }
-.icon-zoom-out::before {
+.icon-word-wrap::before {
   content: "\f2d3";
+}
+.icon-zoom-in::before {
+  content: "\f2d4";
+}
+.icon-zoom-out::before {
+  content: "\f2d5";
 }

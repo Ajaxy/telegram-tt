@@ -144,7 +144,29 @@ export type ApiWalletTransactionPeer =
   | { type: 'telegramGift'; isOwnProfile?: boolean; recipientId?: string }
   // A purchase, listing or offer on the gift market; the gift itself is in `collectible`
   | { type: 'onchainGift'; action: ApiWalletOnchainGiftAction }
+  | { type: 'staking'; action: ApiWalletStakingAction }
   | { type: 'unsupported' };
+
+// `withdrawPending` moves no Grams: the pool pays the request out when the round closes, as a separate `withdraw`
+export type ApiWalletStakingAction = 'deposit' | 'withdraw' | 'withdrawPending';
+
+export type ApiWalletStakingOperation = 'stake' | 'unstake';
+
+// The position in the staking pool. Amounts are nanotons.
+export interface ApiWalletStakingInfo {
+  // The pool takes no operations
+  isHalted?: boolean;
+  areDepositsClosed?: boolean;
+  // A share per year, not a percentage: 0.114 is 11.4%. An estimate for the current round.
+  apr: number;
+  staked: bigint;
+  // The part of `staked` that the pool can pay out at once
+  available: bigint;
+  // Paid out to the wallet after `roundClosesAt`
+  pending: bigint;
+  // Unix seconds
+  roundClosesAt: number;
+}
 
 // Prices are nanotons
 export type ApiWalletOnchainGiftAction =
@@ -162,6 +184,10 @@ export interface ApiWalletTransaction {
   msgHash?: string;
   // Set instead of `msgHash` for a transfer that the server did not answer, see `SendTonTransferResult`
   bodyHashes?: string[];
+  // Set for a staking operation sent from this device once its trace is complete: `msgHash` and the hashes of the
+  // trace's transactions. The history lists the operation under one of them, which may differ from the one the lookup
+  // by `msgHash` gives. The row that takes the place of the local one keeps them.
+  traceHashes?: string[];
   // The local id of the chat card sent with the transfer. The card finds this row by it.
   localMessageId?: number;
   // A transfer sent from this device keeps it from the moment it is queued, while `id` changes as the server
@@ -377,4 +403,16 @@ export type SendTonTransferResult = ApiWalletSentTransfer
 // `sendTonTransfer` reports these steps before it answers. First: the transfer is in the queue. Then: the transfer is
 // given to the server. After this step the transfer can be sent even when no answer comes.
 export type ApiWalletTransferProgress = { localMessageId?: number }
+  | { broadcast: { bodyHashes: string[]; seqno: number; validUntil: number } };
+
+export type WalletStakingError = 'STAKE_AMOUNT_TOO_SMALL' | 'UNSTAKE_AMOUNT_TOO_SMALL' | 'STAKING_DEPOSITS_CLOSED'
+  | 'STAKING_POOL_HALTED' | 'STAKING_POOL_UNREACHABLE' | 'STAKING_NOTHING' | 'STAKING_DISABLED' | 'WALLET_CREATING'
+  | 'WALLET_UNAVAILABLE' | SendTonTransferError;
+// See `SendTonTransferResult`
+export type SendWalletStakingResult = ApiWalletSentTransfer
+  | { error: WalletStakingError; isSent?: true; bodyHashes?: string[] };
+
+// `sendWalletStaking` reports these steps before it answers. First: the pool took the request, and `attachedAmount`
+// nanotons are about to leave the wallet. Then: the transfer is given to the server, see `ApiWalletTransferProgress`.
+export type ApiWalletStakingProgress = { attachedAmount: bigint }
   | { broadcast: { bodyHashes: string[]; seqno: number; validUntil: number } };

@@ -423,6 +423,17 @@ export const NFT_TRANSFER_FORWARD_NANOS = 10_000_000n;
 export const MIN_SHOWN_WALLET_NANOS = 10_000_000n;
 // The most a server-built gift deposit may attach; the item contract returns the unspent part
 export const GIFT_DEPOSIT_MAX_NANOS = 1_000_000_000n;
+// The staking pool keeps this much of a deposit for gas and returns what is left of it. The rest goes to the stake.
+export const STAKING_DEPOSIT_RESERVE_NANOS = 1_000_000_000n;
+// Staking everything leaves this much in the wallet for the fee of the deposit itself
+export const STAKING_STAKE_ALL_KEPT_NANOS = 60_000_000n;
+// The pool asks for about this much with a request to unstake and returns what is left of it. The server sets the
+// exact value, and the wallet refuses a request to attach more than the second one.
+export const STAKING_UNSTAKE_ATTACHED_NANOS = 1_050_000_000n;
+export const STAKING_UNSTAKE_ATTACHED_MAX_NANOS = 1_500_000_000n;
+// As in the Android app, the smallest amounts the form takes to stake, and to unstake while not unstaking everything
+export const STAKING_STAKE_MIN_NANOS = 1_000_000_000n;
+export const STAKING_UNSTAKE_MIN_NANOS = 100_000_000n;
 // The price range and the durations of an on-chain gift offer
 export const GIFT_ONCHAIN_OFFER_MIN_NANOS = 1_000_000_000n;
 export const GIFT_ONCHAIN_OFFER_MAX_NANOS = 1_000_000_000_000_000n;

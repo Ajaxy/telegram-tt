@@ -28,6 +28,11 @@
     drop-shadow((-$width) (-$width) 0 $color);
 }
 
+// The green pair of the incoming rows of the wallet history, which the staking icons share
+@mixin wallet-incoming-fill {
+  background-image: linear-gradient(180deg, #70db83, #40ce58);
+}
+
 // A round handle over a diamond, by which it is grabbed and turned
 @mixin diamond-grab-handle {
   touch-action: none;

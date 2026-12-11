@@ -1,7 +1,7 @@
 import type {
   ApiStarGiftUnique, ApiTonConnectError, ApiWalletCardSticker, ApiWalletCollectible, ApiWalletGaslessInfo,
   ApiWalletGiftSale, ApiWalletTransaction, ApiWalletTransactionPeer,
-  DecryptWalletCommentError, ReplaceWalletError, SendTonTransferError, WalletBackupError,
+  DecryptWalletCommentError, ReplaceWalletError, SendTonTransferError, WalletBackupError, WalletStakingError,
 } from '../../api/types';
 import type { RegularLangKey } from '../../types/language';
 import type { RegularLangFnParameters } from '../../util/localization';
@@ -16,6 +16,11 @@ export type WalletCardLayout = {
   backgroundAddress?: string;
 };
 
+type WalletLocalFields = Pick<ApiWalletTransaction, 'localId' | 'balanceDeduction' | 'traceHashes'>;
+
+// How long a sent transfer counts as on its way: its local row stays, and the balance it lowered stays lowered while the
+// server is behind
+export const WALLET_PENDING_TTL_SECONDS = 300;
 // As in the iOS app, positions closer than this are the same, so an edit back to the saved card is not saved again
 const CARD_LAYOUT_TOLERANCE = 1e-6;
 const CARD_COORDINATE_KEYS = ['x', 'y', 'width', 'height', 'rotation', 'radius'] as const;
@@ -27,7 +32,7 @@ export const WALLET_STICKER_LIMIT_MESSAGE = {
 } satisfies RegularLangFnParameters;
 
 export type WalletFlowError = SendTonTransferError | WalletBackupError | DecryptWalletCommentError | ReplaceWalletError
-  | ApiTonConnectError;
+  | ApiTonConnectError | WalletStakingError;
 
 // The amount is left out: the fee hardly depends on it, so one estimate serves every amount, as in the mobile apps
 export function buildWalletTransferFeeKey({
@@ -41,8 +46,8 @@ export function buildWalletTransferFeeKey({
   return [toAddress, comment ?? '', Boolean(shouldEncryptComment), collectibleAddress ?? ''].join(':');
 }
 
-export function getIsWalletTransferSubmitted(walletTransfer?: TabState['walletTransfer']) {
-  return walletTransfer?.status === 'pending' || walletTransfer?.status === 'queued';
+export function getIsWalletTransferSubmitted(flow?: TabState['walletTransfer' | 'walletStaking']) {
+  return flow?.status === 'pending' || flow?.status === 'queued';
 }
 
 export function getPendingWalletTransfer(transactions: ApiWalletTransaction[] | undefined, localMessageId: number) {
@@ -109,6 +114,18 @@ export function keepRecipientUser(
   if (toNonBounceableAddress(knownPeer.address) !== toNonBounceableAddress(peer.address)) return peer;
 
   return { ...knownPeer, domain: peer.domain ?? knownPeer.domain };
+}
+
+// What this device knows about a transfer it sent, which the server does not list. A row that takes the place of
+// another keeps it, the value from `preferred` first.
+export function mergeWalletLocalFields(
+  preferred?: WalletLocalFields, fallback?: WalletLocalFields,
+): WalletLocalFields {
+  return {
+    localId: preferred?.localId ?? fallback?.localId,
+    balanceDeduction: preferred?.balanceDeduction ?? fallback?.balanceDeduction,
+    traceHashes: preferred?.traceHashes ?? fallback?.traceHashes,
+  };
 }
 
 export function getWalletPeerId(peer: ApiWalletTransactionPeer) {
@@ -212,4 +229,12 @@ export const WALLET_ERROR_LANG_KEYS: Record<WalletFlowError, RegularLangKey> = {
   BODY_INVALID: 'WalletConnectInvalid',
   WALLET_UNAVAILABLE: 'WalletConnectUnavailable',
   INVALID_REQUEST: 'WalletConnectInvalid',
+  WALLET_CREATING: 'ErrorWalletCreating',
+  STAKE_AMOUNT_TOO_SMALL: 'WalletStakeAmountTooSmall',
+  UNSTAKE_AMOUNT_TOO_SMALL: 'WalletUnstakeAmountTooSmall',
+  STAKING_DEPOSITS_CLOSED: 'WalletStakingDepositsClosed',
+  STAKING_POOL_HALTED: 'WalletStakingHalted',
+  STAKING_POOL_UNREACHABLE: 'WalletStakingUnreachable',
+  STAKING_NOTHING: 'WalletStakingNothing',
+  STAKING_DISABLED: 'WalletStakingDisabled',
 };

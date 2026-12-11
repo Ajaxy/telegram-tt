@@ -28,6 +28,10 @@ export function getBigIntMax(left: bigint, right: bigint) {
   return left > right ? left : right;
 }
 
+export function getBigIntMin(left: bigint, right: bigint) {
+  return left < right ? left : right;
+}
+
 export function roundUpBigInt(value: bigint, step: bigint) {
   return ((value + step - 1n) / step) * step;
 }

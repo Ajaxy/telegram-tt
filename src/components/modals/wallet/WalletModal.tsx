@@ -4,7 +4,7 @@ import {
 import { getActions, getGlobal, withGlobal } from '../../../global';
 
 import type {
-  ApiTonConnectSession, ApiUser, ApiWalletCollectible, ApiWalletTransaction,
+  ApiTonConnectSession, ApiUser, ApiWalletCollectible, ApiWalletStakingInfo, ApiWalletTransaction,
 } from '../../../api/types';
 import type { TabState } from '../../../global/types';
 import type { AnimationLevel } from '../../../types';
@@ -16,22 +16,28 @@ import { WalletScreen } from './types';
 import { TON_CURRENCY_CODE, WALLET_FIRST_TRANSFER_SUGGESTION } from '../../../config';
 import { getIsWalletTransferSubmitted, WALLET_ERROR_LANG_KEYS } from '../../../global/helpers';
 import {
-  selectCanExportWalletPhrase, selectIsWalletKeyMissing, selectShouldLoopStickers, selectTabState,
-  selectTonExplorerUrl, selectUser, selectWalletAddress, selectWalletPublicKey, selectWalletTransactions,
+  selectCanExportWalletPhrase, selectIsWalletKeyMissing, selectIsWalletStakingAvailable, selectShouldLoopStickers,
+  selectTabState, selectTonExplorerUrl, selectUser, selectWalletAddress, selectWalletPublicKey, selectWalletStaking,
+  selectWalletTransactions,
 } from '../../../global/selectors';
 import { selectSharedSettings } from '../../../global/selectors/sharedState';
 import buildClassName from '../../../util/buildClassName';
 import { formatTonNumber } from '../../../util/localization/format';
 import { resolveTransitionName } from '../../../util/resolveTransitionName';
 import { settleWidgetWalletCall } from '../../../util/widgetWalletCalls';
+import { getPendingStake } from './helpers/staking';
 import useWalletCredentials from './useWalletCredentials';
 import useWalletKeyFlows from './useWalletKeyFlows';
 import useWalletNavigation from './useWalletNavigation';
 import useWalletSendFlow from './useWalletSendFlow';
+import useWalletStakingFlow from './useWalletStakingFlow';
 
 import useInterval from '../../../hooks/schedulers/useInterval';
+import useIsServerTimeReached from '../../../hooks/schedulers/useIsServerTimeReached';
+import useTimeout from '../../../hooks/schedulers/useTimeout';
 import useCurrentOrPrev from '../../../hooks/useCurrentOrPrev';
 import useEffectOnce from '../../../hooks/useEffectOnce';
+import useEffectWithPrevDeps from '../../../hooks/useEffectWithPrevDeps';
 import useFlag from '../../../hooks/useFlag';
 import useLang from '../../../hooks/useLang';
 import useLastCallback from '../../../hooks/useLastCallback';
@@ -71,6 +77,10 @@ import WalletSendFlight from './WalletSendFlight';
 import WalletSendRecipientScreen from './WalletSendRecipientScreen';
 import WalletSettingsScreen from './WalletSettingsScreen';
 import WalletSlide from './WalletSlide';
+import WalletStakingAmountScreen from './WalletStakingAmountScreen';
+import WalletStakingIntroModal from './WalletStakingIntroModal';
+import WalletStakingPendingScreen from './WalletStakingPendingScreen';
+import WalletStakingScreen from './WalletStakingScreen';
 import WalletTonConnectLoginScreen from './WalletTonConnectLoginScreen';
 import WalletTonConnectScreen from './WalletTonConnectScreen';
 import WalletTransactionScreen from './WalletTransactionScreen';
@@ -98,6 +108,7 @@ type StateProps = {
   loadedTransactions?: Record<string, ApiWalletTransaction>;
   collectibles?: ApiWalletCollectible[];
   walletTransfer?: TabState['walletTransfer'];
+  walletStaking?: TabState['walletStaking'];
   walletMnemonic?: TabState['walletMnemonic'];
   walletBackup?: TabState['walletBackup'];
   walletKeyRotation?: TabState['walletKeyRotation'];
@@ -109,9 +120,14 @@ type StateProps = {
   widgetBot?: ApiUser;
   decryptedComments?: Record<string, string>;
   animationLevel: AnimationLevel;
+  isStakingAvailable?: boolean;
+  // Absent while staking is off for the user
+  staking?: ApiWalletStakingInfo;
 };
 
 const ACCENT_SCREENS = new Set([WalletScreen.Receive]);
+// The amount screens keep the white surface the amount stands on
+const SURFACE_SCREENS = new Set([WalletScreen.SendAmount, WalletScreen.Stake, WalletScreen.Unstake]);
 
 const SCREEN_TITLE_KEYS: Partial<Record<WalletScreen, RegularLangKey>> = {
   [WalletScreen.Main]: 'WalletTitle',
@@ -126,18 +142,25 @@ const SCREEN_TITLE_KEYS: Partial<Record<WalletScreen, RegularLangKey>> = {
   [WalletScreen.Passcode]: 'WalletPasscodeTitle',
   [WalletScreen.TonConnect]: 'WalletConnectScreenTitle',
   [WalletScreen.ConnectedApps]: 'WalletConnectedApps',
+  [WalletScreen.Staking]: 'WalletStakingTitle',
+  [WalletScreen.Stake]: 'WalletStakeTitle',
+  [WalletScreen.Unstake]: 'WalletUnstakeTitle',
+  [WalletScreen.StakingPending]: 'WalletStakingTitle',
 };
 
 // The server caches the balance for about this long
 const POLL_INTERVAL = 30000;
+// The pool pays the pending amount out some time after its round closes, and no update tells when. The position is
+// asked for once this long after the close, and then with the regular poll.
+const STAKING_PAYOUT_CHECK_DELAY = 15000;
 // The second tap of a double tap over the widget must not land in the window
 const WIDGET_SHIELD_DELAY = 700;
 
 const WalletModal = ({
   modal, canExportPhrase, isKeyMissing, hasLocalSecret, hasAppPasscode, address, publicKey, balance, tonExplorerUrl,
-  transactions, loadedTransactions, collectibles, walletTransfer, walletMnemonic, walletBackup, walletKeyRotation,
-  walletReplace, walletSavedRemoval, walletCommentDecryption, walletTonConnect, tonConnectSessions, decryptedComments,
-  animationLevel, widgetBot,
+  transactions, loadedTransactions, collectibles, walletTransfer, walletStaking, walletMnemonic, walletBackup,
+  walletKeyRotation, walletReplace, walletSavedRemoval, walletCommentDecryption, walletTonConnect, tonConnectSessions,
+  decryptedComments, animationLevel, widgetBot, isStakingAvailable, staking,
 }: OwnProps & StateProps) => {
   const {
     openWalletModal, closeWalletModal, loadWalletState, loadWalletTransactions,
@@ -147,7 +170,7 @@ const WalletModal = ({
     unlockWalletTonConnectRequest, respondWalletTonConnect, connectWalletTonConnectOauth, disconnectWalletTonConnect,
     clearWalletTonConnect, closeUrlAuthModal, respondWidgetWalletCall, declineWidgetWalletCall,
     disconnectAllWalletTonConnect, dismissWalletIntro, dismissSuggestion, saveWalletCardDraft,
-    loadWalletCollectibleGift, clearWalletReceiveRequest,
+    loadWalletCollectibleGift, clearWalletReceiveRequest, loadWalletStaking,
   } = getActions();
 
   const lang = useLang();
@@ -184,6 +207,7 @@ const WalletModal = ({
     hasLocalSecret,
     hasAppPasscode,
     walletTransfer,
+    walletStaking,
     walletMnemonic,
     walletBackup,
     walletReplace,
@@ -239,7 +263,34 @@ const WalletModal = ({
   });
   const { draft: sendDraft, isSendScreen } = sendFlow;
 
+  const hasWallet = Boolean(address);
   const isOpen = Boolean(modal);
+  const hasStaking = Boolean(staking);
+
+  const stakingFlow = useWalletStakingFlow({
+    navigation,
+    credentials,
+    isOpen,
+    isKeyMissing,
+    address,
+    balance,
+    hasStaking,
+    walletStaking,
+    isFlightReady: isSendFlightReady,
+    onKeyMissing: handleImportOwnWallet,
+    onFlightStart: handleSendFlightStart,
+  });
+
+  // The dialog explains staking: as an offer from the card, or as information from the amount screen. The kind stays
+  // while the dialog closes, so its button does not change under the animation.
+  const [stakingIntent, setStakingIntent] = useState<'offer' | 'info'>();
+  const shownStakingIntent = useCurrentOrPrev(stakingIntent, true);
+  const shownStakingRate = useCurrentOrPrev(staking?.apr, true) ?? 0;
+
+  // Its button would lead to a screen that staking turned off removes at once
+  useEffect(() => {
+    if (!hasStaking) setStakingIntent(undefined);
+  }, [hasStaking]);
 
   // Names the screen whose slide is scrolled, so a screen that opens fresh starts without the header edge
   const [scrolledScreen, setScrolledScreen] = useState<WalletScreen | undefined>();
@@ -247,8 +298,6 @@ const WalletModal = ({
   const handleSlideScrolledChange = useLastCallback((isSlideScrolled: boolean) => {
     setScrolledScreen(isSlideScrolled ? screen : undefined);
   });
-
-  const hasWallet = Boolean(address);
 
   useInterval(() => {
     loadWalletState();
@@ -267,6 +316,33 @@ const WalletModal = ({
 
     return unwatchWalletActivity;
   }, [isOpen, address]);
+
+  // The position needs the address and the staking switch, which can come after the wallet opens. A replaced wallet
+  // clears the position of the old one, so a new address loads it at once as well.
+  const canLoadStaking = isOpen && hasWallet && Boolean(isStakingAvailable);
+
+  useEffect(() => {
+    if (canLoadStaking) loadWalletStaking();
+  }, [canLoadStaking, address]);
+
+  useInterval(() => {
+    loadWalletStaking();
+  }, canLoadStaking ? POLL_INTERVAL : undefined, true);
+
+  const pendingStake = staking?.pending;
+  const isStakingPayoutDue = useIsServerTimeReached(getPendingStake(staking)?.roundClosesAt);
+
+  useTimeout(loadWalletStaking, isOpen && isStakingPayoutDue ? STAKING_PAYOUT_CHECK_DELAY : undefined);
+
+  // The payout lands in the balance and the history, which load once it has come
+  useEffectWithPrevDeps(([prevPendingStake]) => {
+    if (!isOpen || pendingStake === undefined || prevPendingStake === undefined || pendingStake >= prevPendingStake) {
+      return;
+    }
+
+    loadWalletState();
+    loadWalletTransactions({ shouldRefresh: true });
+  }, [pendingStake, isOpen]);
 
   // As in the iOS app, card edits wait for a pause, but leaving the wallet saves them at once
   useEffect(() => {
@@ -328,6 +404,8 @@ const WalletModal = ({
     setSelectedCollectibleAddress(undefined);
     setSelectedSessionId(undefined);
     sendFlow.reset();
+    stakingFlow.reset();
+    setStakingIntent(undefined);
     setActiveTab(0);
 
     // An abandoned login sends nothing: the site's session expires on the server
@@ -395,6 +473,7 @@ const WalletModal = ({
     }
 
     sendFlow.handleBack();
+    stakingFlow.handleBack();
     back();
   });
 
@@ -647,6 +726,34 @@ const WalletModal = ({
     push(WalletScreen.Currency);
   });
 
+  // With nothing staked, the card offers staking first, or only explains it while the pool takes no stakes
+  const handleOpenStaking = useLastCallback(() => {
+    if (!staking) return;
+
+    if (staking.staked > 0n) {
+      push(WalletScreen.Staking);
+    } else {
+      setStakingIntent(staking.isHalted || staking.areDepositsClosed ? 'info' : 'offer');
+    }
+  });
+
+  const handleOpenStakingPending = useLastCallback(() => {
+    push(WalletScreen.StakingPending);
+  });
+
+  const handleOpenStakingInfo = useLastCallback(() => {
+    setStakingIntent('info');
+  });
+
+  const handleStakingIntroClose = useLastCallback(() => {
+    setStakingIntent(undefined);
+  });
+
+  const handleStakingIntroStake = useLastCallback(() => {
+    setStakingIntent(undefined);
+    stakingFlow.handleOpenStake();
+  });
+
   // Memoized: the phrase screen is a memo component, and a new node each render would re-render it while the user types
   const isOwnPhraseExpected = Boolean(pendingReplace?.isOwnExpected);
   const enterPhraseSubtitle = useMemo(() => (
@@ -672,7 +779,7 @@ const WalletModal = ({
       className={buildClassName(
         styles.header,
         ACCENT_SCREENS.has(screen) && styles.headerOnAccent,
-        screen === WalletScreen.SendAmount && styles.headerOnSurface,
+        SURFACE_SCREENS.has(screen) && styles.headerOnSurface,
         isScrolled && !ACCENT_SCREENS.has(screen) && styles.headerScrolled,
       )}
       noMask
@@ -768,7 +875,7 @@ const WalletModal = ({
           styles.slide,
           'custom-scroll',
           ACCENT_SCREENS.has(key) && styles.slideAccent,
-          key === WalletScreen.SendAmount && styles.slideSurface,
+          SURFACE_SCREENS.has(key) && styles.slideSurface,
         )}
         contentClassName={styles.slideContent}
         onBack={handleBack}
@@ -806,6 +913,24 @@ const WalletModal = ({
             onDeposit={handleOpenReceive}
           />
         );
+      case WalletScreen.Stake:
+      case WalletScreen.Unstake:
+        return (
+          <WalletStakingAmountScreen
+            operation={key === WalletScreen.Stake ? 'stake' : 'unstake'}
+            isActive={isActive}
+            isInfoOpen={Boolean(stakingIntent)}
+            draft={stakingFlow.draft}
+            onDraftChange={stakingFlow.setDraft}
+            onSubmit={stakingFlow.handleSubmit}
+            onDeposit={handleOpenReceive}
+            onOpenInfo={handleOpenStakingInfo}
+          />
+        );
+      case WalletScreen.Staking:
+        return <WalletStakingScreen onStake={stakingFlow.handleOpenStake} onUnstake={stakingFlow.handleOpenUnstake} />;
+      case WalletScreen.StakingPending:
+        return <WalletStakingPendingScreen isActive={isActive} onDone={handleBack} />;
       case WalletScreen.Transaction:
         return selectedTransaction ? (
           <WalletTransactionScreen
@@ -987,6 +1112,9 @@ const WalletModal = ({
             onOpenEarnings={handleOpenEarnings}
             onReceive={handleOpenReceive}
             onSend={sendFlow.handleOpenSend}
+            onOpenStaking={handleOpenStaking}
+            onOpenStakingPending={handleOpenStakingPending}
+            onStakeRemaining={stakingFlow.handleOpenStakeAll}
             onSwitchTab={setActiveTab}
             onTransactionClick={handleOpenTransaction}
             onCollectibleClick={handleOpenCollectible}
@@ -1018,8 +1146,18 @@ const WalletModal = ({
       >
         {renderScreen}
       </Transition>
-      <WalletSendFlight canLaunch={screen === WalletScreen.SendAmount} onReadyChange={setIsSendFlightReady} />
+      <WalletSendFlight
+        canLaunch={screen === WalletScreen.SendAmount || screen === WalletScreen.Stake}
+        onReadyChange={setIsSendFlightReady}
+      />
       <WalletHowItWorksModal isOpen={isHowItWorksOpen} onClose={closeHowItWorks} />
+      <WalletStakingIntroModal
+        isOpen={isOpen && Boolean(stakingIntent)}
+        rate={shownStakingRate}
+        isInfo={shownStakingIntent === 'info'}
+        onStake={handleStakingIntroStake}
+        onClose={handleStakingIntroClose}
+      />
       <WalletMoveToGiftsDialog
         isOpen={sendFlow.isMoveToGiftsOpen}
         onConfirm={sendFlow.handleMoveToGiftsConfirm}
@@ -1095,6 +1233,7 @@ export default memo(withGlobal<OwnProps>(
       loadedTransactions: global.wallet?.loadedTransactions,
       collectibles: global.wallet?.collectibles,
       walletTransfer: tabState.walletTransfer,
+      walletStaking: tabState.walletStaking,
       walletMnemonic: tabState.walletMnemonic,
       walletBackup: tabState.walletBackup,
       walletKeyRotation: tabState.walletKeyRotation,
@@ -1106,6 +1245,8 @@ export default memo(withGlobal<OwnProps>(
       decryptedComments: global.wallet?.decryptedComments,
       animationLevel: selectSharedSettings(global).animationLevel,
       widgetBot: tabState.walletTonConnect?.widget && selectUser(global, tabState.walletTonConnect.widget.botId),
+      isStakingAvailable: selectIsWalletStakingAvailable(global),
+      staking: selectWalletStaking(global),
     };
   },
 )(WalletModal));

@@ -130,6 +130,18 @@ export function selectCanEditOwnWalletCard<T extends GlobalState>(global: T) {
   return Boolean(global.wallet?.cardDraft || (card && card.address === selectWalletAddress(global)));
 }
 
+// The last balance from the server, which a local deduction keeps in `staleBalance`
+export function selectWalletServerBalance<T extends GlobalState>(global: T) {
+  const { state, staleBalance } = global.wallet || {};
+
+  return staleBalance?.amount ?? state?.balance;
+}
+
+// The history row that took the place of the local row of a transfer sent from this device
+export function selectWalletListedTransfer<T extends GlobalState>(global: T, localId: string) {
+  return selectWalletTransactions(global)?.find((item) => item.localId === localId && item.id !== localId);
+}
+
 // Its seqno keeps a second transfer from going out on the same one
 export function selectWalletTransferInFlight<T extends GlobalState>(global: T) {
   return selectWalletTransactions(global)?.find(({ isPending, seqno }) => isPending && seqno !== undefined);
@@ -171,9 +183,14 @@ export function selectHasLocalOnlyWalletPhrase<T extends GlobalState>(global: T)
   return Boolean(global.wallet?.hasLocalSecret && !global.wallet.state?.isBackupEnabled);
 }
 
-// A wallet without a working phrase on the device counts as zero
+// A wallet without a working phrase on the device counts as zero. The pool pays out the staked Grams to the wallet,
+// so they count too.
 export function selectWalletLocalOnlyNanos<T extends GlobalState>(global: T) {
-  return selectHasLocalOnlyWalletPhrase(global) ? global.wallet!.state?.balance ?? 0n : 0n;
+  if (!selectHasLocalOnlyWalletPhrase(global)) return 0n;
+
+  const { state, staking } = global.wallet!;
+
+  return (state?.balance ?? 0n) + (staking ? staking.staked + staking.pending : 0n);
 }
 
 export function selectWalletSavedWallets<T extends GlobalState>(global: T) {
@@ -197,6 +214,15 @@ export function selectCanExportWalletPhrase<T extends GlobalState>(global: T) {
 
 export function selectIsWalletAvailable<T extends GlobalState>(global: T) {
   return Boolean(global.appConfig.isWalletAvailable);
+}
+
+export function selectIsWalletStakingAvailable<T extends GlobalState>(global: T) {
+  return Boolean(global.appConfig.isWalletAvailable && global.appConfig.isWalletStakingAvailable);
+}
+
+// Absent while staking is off for the user
+export function selectWalletStaking<T extends GlobalState>(global: T) {
+  return selectIsWalletStakingAvailable(global) ? global.wallet?.staking : undefined;
 }
 
 export function selectTonExplorerUrl<T extends GlobalState>(global: T) {

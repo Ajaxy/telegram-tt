@@ -1,0 +1,30 @@
+@use '../../../styles/mixins';
+
+.root {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+
+  @include mixins.scrollable-padding(0.75rem);
+}
+
+.loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+// The tall line leaves room above the digits, so the amount moves up under the diamond
+.amount {
+  margin-top: -0.5rem;
+}
+
+.table {
+  align-self: stretch;
+  margin-block: 1.5rem;
+}
+
+.done {
+  align-self: stretch;
+  margin-top: auto;
+}

@@ -5,7 +5,7 @@ import type { TabState } from '../../../../global/types';
 import { SettingsScreens } from '../../../../types';
 
 import buildClassName from '../../../../util/buildClassName';
-import { formatTonShortFromNanos } from '../../../../util/formatCurrency';
+import { getTonPluralValue } from '../../../../util/formatCurrency';
 import { formatTonNumber } from '../../../../util/localization/format';
 
 import useCurrentOrPrev from '../../../../hooks/useCurrentOrPrev';
@@ -124,7 +124,7 @@ const GramWithdrawModal = ({ modal }: OwnProps) => {
         ? lang('TwoStepVerification')
         : lang('GramWithdrawTitle', {
           amount: formatTonNumber(lang, nanos, true),
-        }, { pluralValue: Number(formatTonShortFromNanos(nanos)) })}
+        }, { pluralValue: getTonPluralValue(nanos, true) })}
       className={isPasswordStep ? undefined : 'confirm'}
       hasCloseButton={isPasswordStep}
       isBackButton={isPasswordStep}

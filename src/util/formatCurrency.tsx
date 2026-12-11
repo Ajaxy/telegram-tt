@@ -31,6 +31,14 @@ export function convertTonFromNanos(nanos: bigint): number {
   return convertCurrencyFromBaseUnit(Number(nanos), TON_CURRENCY_CODE);
 }
 
+// The plural form of a Gram amount as `isShort` shows it. As in the Android app, an amount with a fraction takes the form
+// for "other", which `Intl.PluralRules` gives NaN; a float would be rounded to three digits there, 0.9997 to "one".
+export function getTonPluralValue(nanos: bigint, isShort?: boolean) {
+  const [whole, fraction] = (isShort ? formatTonShortFromNanos(nanos) : formatTonFromNanos(nanos)).split('.');
+
+  return fraction ? Number.NaN : Number(whole);
+}
+
 // The decimal point is shifted in the digit string. Parsing through a float would lose nanotons on large amounts.
 export function parseTonToNanos(value: string): bigint {
   const exp = getCurrencyExp(TON_CURRENCY_CODE);

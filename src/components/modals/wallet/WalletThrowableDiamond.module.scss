@@ -1,0 +1,11 @@
+@use '../../../styles/mixins';
+
+.root {
+  position: relative;
+  width: 7.5rem;
+  height: 7.5rem;
+}
+
+.handle {
+  @include mixins.diamond-grab-handle;
+}

@@ -1,4 +1,7 @@
+import type { LangFn } from '../../../../util/localization';
+
 import { convertTonFromNanos, formatTonFromNanos } from '../../../../util/formatCurrency';
+import { formatTonAsIcon, formatTonNumber } from '../../../../util/localization/format';
 
 export type AmountToken = {
   char: string;
@@ -7,6 +10,7 @@ export type AmountToken = {
 };
 
 export const TON_DECIMALS = 9;
+export const ONE_GRAM_NANOS = 1_000_000_000n;
 export const DIGIT_REGEX = /^\d$/;
 export const POINT_KEYS = new Set(['.', ',']);
 const SPACE_REGEX = /^\s$/;
@@ -152,6 +156,11 @@ export function matchAmountTokens(oldTokens: AmountToken[], newTokens: AmountTok
 
 function getIntegerDigitIndices(tokens: AmountToken[]) {
   return tokens.flatMap(({ key }, i) => (key ? [] : [i]));
+}
+
+// A short amount with the Gram icon, for a line of text
+export function formatGramAmount(lang: LangFn, nanos: bigint) {
+  return formatTonAsIcon(lang, formatTonNumber(lang, nanos, true));
 }
 
 // A gram amount converted from fiat is rounded: to two decimals from one gram, and to two significant digits below it

@@ -15,7 +15,7 @@ import { selectTabState } from '../../../global/selectors';
 import { formatTonFromNanos } from '../../../util/formatCurrency';
 import { parseTonTransferAddress } from '../../../util/tonAddress';
 import { loadCurrentUserAddress } from './helpers/loadCurrentUserAddress';
-import { startSendFlight } from './helpers/sendFlight';
+import useWalletRequestHandOff from './useWalletRequestHandOff';
 
 import useFlag from '../../../hooks/useFlag';
 import useLastCallback from '../../../hooks/useLastCallback';
@@ -37,8 +37,6 @@ type Options = {
 };
 
 const SEND_SCREENS = new Set([WalletScreen.Send, WalletScreen.SendAmount]);
-// As `closeAfterTransferRegistration` of the iOS app
-const LAUNCH_SPIN_DURATION = 180;
 
 export default function useWalletSendFlow({
   modal, navigation, credentials, isKeyMissing, address, balance, collectibles, walletTransfer, isFlightReady,
@@ -68,7 +66,6 @@ export default function useWalletSendFlow({
   // Whether the queued transfer closes the wallet: only the form a chat opened does, until the user leaves it for the
   // main screen, as in the iOS app
   const shouldCloseAfterSendRef = useRef(false);
-  const launchedAtRef = useRef<number>();
   const isOpenRef = useStateRef(Boolean(modal));
   const stackRef = useStateRef(stack);
 
@@ -135,32 +132,25 @@ export default function useWalletSendFlow({
     if (screen !== WalletScreen.Send) closeMoveToGifts();
   }, [screen, closeMoveToGifts]);
 
-  // A transfer started from a chat closes the wallet, leaving the chat where the message appears
-  useEffect(() => {
-    if (walletTransfer?.status !== 'queued') return undefined;
-
-    // The transfer is queued at once, so the diamond spins up for a moment before it leaves
-    const launchedAt = launchedAtRef.current;
-    const wait = launchedAt === undefined ? 0 : Math.max(0, launchedAt + LAUNCH_SPIN_DURATION - performance.now());
-
-    const timeout = window.setTimeout(() => {
+  const markLaunch = useWalletRequestHandOff({
+    isQueued: walletTransfer?.status === 'queued',
+    isOpen: Boolean(modal),
+    canFlightLand,
+    dropCredentials,
+    resetNavigation,
+    onClear: () => {
       clearWalletTransfer();
       setDraft(EMPTY_SEND_DRAFT);
-      dropCredentials();
+    },
+    // A transfer started from a chat closes the wallet, leaving the chat where the message appears
+    onLeave: () => {
+      if (!shouldCloseAfterSendRef.current) return false;
 
-      // The wallet may have been closed while the diamond spun up
-      if (!isOpenRef.current) return;
-
-      if (shouldCloseAfterSendRef.current) {
-        closeWalletModal();
-      } else {
-        if (canFlightLand && startSendFlight()) onFlightStart();
-        resetNavigation();
-      }
-    }, wait);
-
-    return () => window.clearTimeout(timeout);
-  }, [walletTransfer?.status, canFlightLand, dropCredentials, resetNavigation, onFlightStart, isOpenRef]);
+      closeWalletModal();
+      return true;
+    },
+    onFlightStart,
+  });
 
   const handleBack = useLastCallback(() => {
     if (!isSendScreen) return;
@@ -253,7 +243,7 @@ export default function useWalletSendFlow({
       run: (entered) => {
         const isAnimated = payload.isAnimated && canFlightLand && !entered.passcode && !entered.password
           && !shouldCloseAfterSendRef.current;
-        launchedAtRef.current = isAnimated ? performance.now() : undefined;
+        markLaunch(isAnimated);
 
         sendWalletTransfer({
           ...payload, ...entered, isAnimated, fromAddress: draft.fromAddress!,

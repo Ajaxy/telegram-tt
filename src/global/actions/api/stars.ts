@@ -19,7 +19,7 @@ import {
   TON_CURRENCY_CODE,
 } from '../../../config';
 import { getCurrentTabId } from '../../../util/establishMultitabRole';
-import { formatTonShortFromNanos } from '../../../util/formatCurrency';
+import { getTonPluralValue } from '../../../util/formatCurrency';
 import { buildCollectionByCallback, buildCollectionByKey } from '../../../util/iteratees';
 import { getTranslationFn } from '../../../util/localization';
 import { formatTonNumber } from '../../../util/localization/format';
@@ -468,7 +468,7 @@ async function trackGramWithdrawal(
       title: {
         key: 'GramWithdrawSent',
         variables: { amount: formatTonNumber(getTranslationFn(), nanos, true) },
-        options: { pluralValue: Number(formatTonShortFromNanos(nanos)) },
+        options: { pluralValue: getTonPluralValue(nanos, true) },
       },
       message: { key: 'GramWithdrawSentText' },
       actionText: { key: 'Open' },

@@ -2,7 +2,9 @@ import type { ApiTypeCurrencyAmount } from '../../api/types';
 import type { LangFn } from './types';
 
 import { STARS_ICON_PLACEHOLDER, TON_CURRENCY_CODE } from '../../config';
-import { convertTonFromNanos, formatTonFromNanos, formatTonShortFromNanos } from '../../util/formatCurrency';
+import {
+  convertTonFromNanos, formatTonFromNanos, formatTonShortFromNanos, getTonPluralValue,
+} from '../../util/formatCurrency';
 import buildClassName from '../buildClassName';
 
 import GramIcon from '../../components/common/icons/GramIcon';
@@ -23,13 +25,14 @@ export function formatStarsAsText(lang: LangFn, amount: number) {
 }
 
 export function formatTonAsText(lang: LangFn, nanos: bigint) {
-  const amount = convertTonFromNanos(nanos);
-  return lang('GramAmountText', { amount: lang.preciseNumber(amount) }, { pluralValue: amount });
+  return lang('GramAmountText', { amount: lang.preciseNumber(convertTonFromNanos(nanos)) }, {
+    pluralValue: getTonPluralValue(nanos),
+  });
 }
 
 export function formatTonTextFromNanos(lang: LangFn, nanos: bigint, isShort?: boolean) {
   return lang('GramAmountText', { amount: formatTonNumber(lang, nanos, isShort) }, {
-    pluralValue: convertTonFromNanos(nanos),
+    pluralValue: getTonPluralValue(nanos, isShort),
   });
 }
 

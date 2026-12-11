@@ -85,6 +85,7 @@ import type {
   ApiVideo,
   ApiWalletCardSticker,
   ApiWalletGiftDeposit,
+  ApiWalletStakingOperation,
   ApiWidgetWalletCall,
   BotsPrivacyType,
   KeyboardButtonSuggestedMessage,
@@ -1851,6 +1852,22 @@ export interface ActionPayloads {
     passcode?: string;
   } & WithTabId;
   clearWalletTransfer: WithTabId | undefined;
+  loadWalletStaking: undefined;
+  sendWalletStaking: {
+    operation: ApiWalletStakingOperation;
+    fromAddress: string;
+    // Nanotons. To stake: what goes into the stake, without the gas reserve. To unstake: what the pool pays out.
+    amount: bigint;
+    // The whole balance or the whole position
+    isAll?: boolean;
+    // The form told that the pool pays this request to unstake out after the round, in whole or in part
+    isPayoutDelayed?: boolean;
+    // The wallet shows the stake flying into its history, which takes the place of the notification
+    isAnimated?: boolean;
+    password?: string;
+    passcode?: string;
+  } & WithTabId;
+  clearWalletStaking: WithTabId | undefined;
   loadWalletGiftDeposit: {
     collectibleAddress: string;
   } & WithTabId;

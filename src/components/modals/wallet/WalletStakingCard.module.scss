@@ -1,0 +1,53 @@
+@use '../../../styles/mixins';
+
+.icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 2.625rem;
+  height: 2.625rem;
+  border-radius: 50%;
+
+  color: var(--color-white);
+
+  @include mixins.wallet-incoming-fill;
+}
+
+.glyph {
+  font-size: 1.5rem;
+}
+
+.title {
+  font-weight: var(--font-weight-medium);
+}
+
+// Keep the width of the lines that `useLineSwap` copies out of the flow
+.title,
+.description {
+  position: relative;
+}
+
+.reward {
+  color: var(--color-success);
+}
+
+// An inline box, as a plain inline one takes no transform
+.line {
+  display: inline-block;
+}
+
+.chevron {
+  color: var(--color-text-secondary);
+}
+
+// Folds right under the card, which leaves no gap of its own to take back
+.footnote {
+  // A unit keeps the `calc()` of the reveal valid
+  --reveal-gap: 0rem;
+}
+
+// The fold stands between the island and its description, so the description keeps its offset from the island here
+.footnoteText {
+  margin-top: 0.5rem;
+}

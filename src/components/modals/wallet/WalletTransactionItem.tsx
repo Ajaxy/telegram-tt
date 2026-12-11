@@ -18,8 +18,12 @@ import renderText from '../../common/helpers/renderText';
 import { sampleFrames, SETTLE_EASING } from './helpers/motion';
 import { getWalletOnchainGiftActionKey, getWalletOnchainGiftActionText } from './helpers/onchainGiftActions';
 import { ROW_DIAMOND_SIZE } from './helpers/sendFlight';
+import {
+  getHasWalletTransactionAmount, getIsWalletTransactionIncoming, getWalletStakingActionKey,
+} from './helpers/stakingActions';
 
 import useSelector from '../../../hooks/data/useSelector';
+import useIsServerTimeReached from '../../../hooks/schedulers/useIsServerTimeReached';
 import useClickable from '../../../hooks/useClickable';
 import useFlag from '../../../hooks/useFlag';
 import useLang from '../../../hooks/useLang';
@@ -28,6 +32,7 @@ import useLastCallback from '../../../hooks/useLastCallback';
 import Avatar from '../../common/Avatar';
 import GramIcon from '../../common/icons/GramIcon';
 import Icon from '../../common/icons/Icon';
+import TextTimer from '../../ui/TextTimer';
 import ExpandableTonAmount from './ExpandableTonAmount';
 import WalletCollectibleImage from './WalletCollectibleImage';
 import WalletPendingClock from './WalletPendingClock';
@@ -39,8 +44,14 @@ import styles from './WalletTransactionItem.module.scss';
 
 type OwnProps = {
   transaction: ApiWalletTransaction;
+  // Unix seconds. While the withdrawal request awaits its payout, the close of the round that pays it out.
+  payoutAt?: number;
   className?: string;
   onClick: (transaction: ApiWalletTransaction) => void;
+};
+
+type PayoutTimeOwnProps = {
+  until: number;
 };
 
 const AVATAR_SIZE = 42;
@@ -69,11 +80,14 @@ const IMPACT_FRAMES = sampleFrames(IMPACT_DURATION, (time) => {
 });
 
 const WalletTransactionItem = ({
-  transaction, className, onClick,
+  transaction, payoutAt, className, onClick,
 }: OwnProps) => {
   const {
-    isIncoming, peer, amount, isPending, isFailed, timestamp, collectible,
+    peer, amount, isPending, isFailed, timestamp, collectible,
   } = transaction;
+  const isAwaitingPayout = payoutAt !== undefined;
+  const isIncoming = getIsWalletTransactionIncoming(transaction);
+  const hasAmount = getHasWalletTransactionAmount(transaction);
 
   const lang = useLang();
 
@@ -84,6 +98,7 @@ const WalletTransactionItem = ({
   const counterparty = useSelector(counterpartySelector);
 
   const ref = useRef<HTMLDivElement>();
+  const previewRef = useRef<HTMLDivElement>();
   const gramIconRef = useRef<HTMLSpanElement>();
   const [isSendRow, markSendRow] = useFlag();
   const [isBurstDone, markBurstDone] = useFlag();
@@ -146,10 +161,11 @@ const WalletTransactionItem = ({
           <div className={styles.sheenRing} />
         </div>
       )}
+      {/* A request to unstake can be confirmed as a withdrawal request, which has no Gram icon to burst from */}
       {isConfirmedSendRow && !isBurstDone && (
-        <WalletRowOverlay originRef={gramIconRef} onEnd={markBurstDone} />
+        <WalletRowOverlay originRef={hasAmount ? gramIconRef : previewRef} onEnd={markBurstDone} />
       )}
-      <div className={styles.preview}>
+      <div ref={previewRef} className={styles.preview}>
         {counterparty ? (
           <Avatar peer={counterparty} size={AVATAR_SIZE} />
         ) : (
@@ -169,6 +185,11 @@ const WalletTransactionItem = ({
             <WalletPendingClock />
           </div>
         )}
+        {isAwaitingPayout && (
+          <div className={styles.payoutBadge}>
+            <Icon name="clock-filled" />
+          </div>
+        )}
       </div>
       <div className={styles.info}>
         <h3 className={styles.title}>{renderText(title)}</h3>
@@ -183,7 +204,8 @@ const WalletTransactionItem = ({
           </div>
         )}
         <p className={styles.date}>
-          {formatDateTime(
+          {/* As in the Android app, a request awaiting its payout tells when it comes instead of its date */}
+          {isAwaitingPayout ? <PayoutTime until={payoutAt} /> : formatDateTime(
             lang,
             secondsToDate(timestamp),
             { date: 'short', time: 'short' },
@@ -191,49 +213,63 @@ const WalletTransactionItem = ({
         </p>
       </div>
       <span className={styles.after}>
-        <span
-          className={buildClassName(
-            styles.amount,
-            isPending && !isCollectibleMove && styles.amountPending,
-            isIncoming ? styles.positive : styles.negative,
-          )}
-        >
-          {isCollectibleMove ? (
-            <>
-              {lang(isIncoming ? 'WalletCollectibleItemIn' : 'WalletCollectibleItemOut')}
-              <Icon name="gift" className={styles.collectibleIcon} />
-            </>
-          ) : (
-            <>
-              {amount !== 0n && (isIncoming ? '+' : '−')}
-              <ExpandableTonAmount nanos={amount} />
-              {isPending && (isQueued || isSendRow) ? (
-                <WalletSendRowDiamond
-                  size={ROW_DIAMOND_SIZE}
-                  isQueued={isQueued}
-                  className={styles.pendingDiamond}
-                  onClaim={handleSendRowClaim}
-                  onLand={handleSendRowLand}
-                />
-              ) : isPending ? (
-                <WalletSpinningDiamond size={ROW_DIAMOND_SIZE} className={styles.pendingDiamond} />
-              ) : (
-                <span
-                  ref={gramIconRef}
-                  className={buildClassName(styles.gramIconBox, isConfirmedSendRow && styles.gramIconPop)}
-                >
-                  <GramIcon className={styles.gramIcon} />
-                </span>
-              )}
-            </>
-          )}
-        </span>
+        {hasAmount && (
+          <span
+            className={buildClassName(
+              styles.amount,
+              isPending && !isCollectibleMove && styles.amountPending,
+              isIncoming ? styles.positive : styles.negative,
+            )}
+          >
+            {isCollectibleMove ? (
+              <>
+                {lang(isIncoming ? 'WalletCollectibleItemIn' : 'WalletCollectibleItemOut')}
+                <Icon name="gift" className={styles.collectibleIcon} />
+              </>
+            ) : (
+              <>
+                {amount !== 0n && (isIncoming ? '+' : '−')}
+                <ExpandableTonAmount nanos={amount} />
+                {isPending && (isQueued || isSendRow) ? (
+                  <WalletSendRowDiamond
+                    size={ROW_DIAMOND_SIZE}
+                    isQueued={isQueued}
+                    className={styles.pendingDiamond}
+                    onClaim={handleSendRowClaim}
+                    onLand={handleSendRowLand}
+                  />
+                ) : isPending ? (
+                  <WalletSpinningDiamond size={ROW_DIAMOND_SIZE} className={styles.pendingDiamond} />
+                ) : (
+                  <span
+                    ref={gramIconRef}
+                    className={buildClassName(styles.gramIconBox, isConfirmedSendRow && styles.gramIconPop)}
+                  >
+                    <GramIcon className={styles.gramIcon} />
+                  </span>
+                )}
+              </>
+            )}
+          </span>
+        )}
         {status && (
           <span className={buildClassName(styles.status, isFailed && styles.statusFailed)}>{status}</span>
         )}
       </span>
     </div>
   );
+};
+
+// Only the row awaiting a payout keeps the timer, and its digits change without animation, as the list holds many rows
+const PayoutTime = ({ until }: PayoutTimeOwnProps) => {
+  const lang = useLang();
+  const isRoundClosed = useIsServerTimeReached(until);
+
+  if (isRoundClosed) return lang('WalletStakingReturningSoon');
+
+  return lang('WalletStakingReturningIn', {
+    time: <TextTimer endsAt={until} shouldShowZeroOnEnd noAnimation />,
+  }, { withNodes: true });
 };
 
 function getTitle(lang: LangFn, peer: ApiWalletTransactionPeer, counterparty?: ApiPeer) {
@@ -246,6 +282,8 @@ function getTitle(lang: LangFn, peer: ApiWalletTransactionPeer, counterparty?: A
       return lang('Telegram');
     case 'onchainGift':
       return lang(getWalletOnchainGiftActionKey(peer.action));
+    case 'staking':
+      return lang('WalletStakingTitle');
     case 'unsupported':
       return lang('WalletTransactionUnsupportedPeer');
     default:
@@ -272,6 +310,8 @@ function isWaltProvider(providerName: string) {
 
 function getDescriptionKey(transaction: ApiWalletTransaction): RegularLangKey {
   const { encryptedComment, isKeyChange, collectible, peer, isIncoming } = transaction;
+  if (peer.type === 'staking') return getWalletStakingActionKey(peer.action);
+
   const giftMoveKey = getWalletGiftMoveKey(transaction);
   if (giftMoveKey) return giftMoveKey;
 

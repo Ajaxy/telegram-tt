@@ -314,6 +314,7 @@ export type FontIconName =
   | 'reload'
   | 'reload-arrows'
   | 'remove'
+  | 'remove-filled'
   | 'remove-music'
   | 'remove-quote'
   | 'reopen-topic'
@@ -463,6 +464,7 @@ export type FontIconName =
   | 'web'
   | 'web-filled'
   | 'webapp'
+  | 'withdrawal'
   | 'word-wrap'
   | 'zoom-in'
   | 'zoom-out';
