@@ -1,3 +1,4 @@
+import type { TeactNode } from '../../../lib/teact/teact';
 import {
   memo, useEffect, useMemo,
 } from '../../../lib/teact/teact';
@@ -42,6 +43,7 @@ import StatusButton from './StatusButton';
 import './LeftMainHeader.scss';
 
 type OwnProps = {
+  newChatButton?: TeactNode;
   shouldHideSearch?: boolean;
   content: LeftColumnContent;
   contactsFilter: string;
@@ -73,6 +75,7 @@ const CLEAR_CHAT_SEARCH_PARAM = { id: undefined };
 const IS_WITH_WINDOW_BUTTONS = IS_TAURI && IS_MAC_OS;
 
 const LeftMainHeader = ({
+  newChatButton,
   shouldHideSearch,
   content,
   contactsFilter,
@@ -250,20 +253,24 @@ const LeftMainHeader = ({
         data-tauri-drag-region={IS_WITH_WINDOW_BUTTONS ? true : undefined}
       >
         {lang.isRtl && <div className="DropdownMenuFiller" />}
-        <MainMenuDropdown
-          trigger={MainButton}
-          className={buildClassName(
-            hasMenu && isFoldersSidebarShown && !IS_WITH_WINDOW_BUTTONS && !isSearchButton && 'hide-menu-button',
-            isSearchButton && 'forum-search-button',
-          )}
-        />
+        {(!isMobile || !hasMenu || isSearchButton) && (
+          <MainMenuDropdown
+            trigger={MainButton}
+            className={buildClassName(
+              hasMenu && isFoldersSidebarShown && !IS_WITH_WINDOW_BUTTONS && !isSearchButton && 'hide-menu-button',
+              isSearchButton && 'forum-search-button',
+            )}
+          />
+        )}
+        {newChatButton}
         <SearchInput
           inputId="telegram-search-input"
           resultsItemSelector=".LeftSearch .ListItem-button"
           className={buildClassName(
             (globalSearchChatId || searchDate) ? 'with-picker-item' : undefined,
             shouldHideSearch && 'SearchInput--hidden',
-            hasMenu && isFoldersSidebarShown && !IS_WITH_WINDOW_BUTTONS && 'SearchInput--no-left-margin',
+            hasMenu && (isMobile || (isFoldersSidebarShown && !IS_WITH_WINDOW_BUTTONS))
+            && 'SearchInput--no-left-margin',
           )}
           value={isClosingSearch ? undefined : (contactsFilter || searchQuery)}
           focused={isSearchFocused}

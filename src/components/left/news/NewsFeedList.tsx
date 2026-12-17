@@ -52,6 +52,7 @@ type OwnProps = {
   isActive: boolean;
   searchQuery?: string;
   reselectCount?: number;
+  scrollToTopCount?: number;
   interestCategories?: ApiInterestCategory[];
   interestIds?: number[];
   hasInterestsError?: boolean;
@@ -81,6 +82,7 @@ const NewsFeedList = ({
   isActive,
   searchQuery,
   reselectCount,
+  scrollToTopCount,
   interestCategories,
   interestIds = MEMO_EMPTY_ARRAY,
   hasInterestsError,
@@ -224,7 +226,9 @@ const NewsFeedList = ({
     onRefresh: handleRefresh,
   });
 
-  const handleReselect = useLastCallback(() => {
+  const handleReselect = useLastCallback((shouldRefresh = true) => {
+    if (!isActive && !shouldRefresh) return;
+
     // Posts above the window are unmounted, so the way back to the top is a jump
     if (viewportOffset) {
       markJumpingToTop();
@@ -234,7 +238,7 @@ const NewsFeedList = ({
     const container = containerRef.current!;
     requestMeasure(() => {
       if (container.scrollTop === 0) {
-        handleRefresh();
+        if (shouldRefresh) handleRefresh();
         return;
       }
 
@@ -247,6 +251,10 @@ const NewsFeedList = ({
   useEffect(() => {
     if (reselectCount) handleReselect();
   }, [reselectCount, handleReselect]);
+
+  useEffect(() => {
+    if (scrollToTopCount) handleReselect(false);
+  }, [scrollToTopCount, handleReselect]);
 
   useLayoutEffect(() => {
     if (!isJumpingToTop) return;
@@ -375,6 +383,7 @@ const NewsFeedList = ({
       className={buildClassName(
         styles.list,
         'custom-scroll',
+        'MobileNavigation-scroll',
         isSearch && styles.listWithNotch,
         isSearch && !isAtBeginning && styles.listScrolled,
         withSaveButtonGap && styles.listWithSaveButton,

@@ -10,7 +10,7 @@ import { getIsKeyboardShortcutAvailable } from '../../../../util/keyboardShortcu
 import { KEYBOARD_SHORTCUT_IDS, KEYBOARD_SHORTCUTS } from '../../../../util/keyboardShortcuts/registry';
 
 export type SettingsSearchFlag =
-  'isDesktopLayout' | 'canSendWithKeyboard' | keyof ReturnType<typeof selectSettingsSearchFlags>;
+  'isDesktopLayout' | 'isMobileLayout' | 'canSendWithKeyboard' | keyof ReturnType<typeof selectSettingsSearchFlags>;
 
 export type SettingsSearchSection = {
   screen: SettingsScreens;
@@ -54,6 +54,22 @@ const PRIVACY_VISIBILITY_SCREENS: [SettingsScreens, RegularLangKey][] = [
 ];
 
 export const SETTINGS_SEARCH_SECTIONS: SettingsSearchSection[] = [
+  {
+    screen: SettingsScreens.Contacts,
+    parent: SettingsScreens.Main,
+    titleKey: 'MenuContacts',
+    icon: 'group',
+    iconBg: 'blue',
+    requires: 'isMobileLayout',
+  },
+  {
+    screen: SettingsScreens.Calls,
+    parent: SettingsScreens.Main,
+    titleKey: 'Calls',
+    icon: 'phone',
+    iconBg: 'green',
+    requires: 'isMobileLayout',
+  },
   {
     screen: SettingsScreens.EditProfile,
     parent: SettingsScreens.Main,
@@ -288,6 +304,18 @@ export const SETTINGS_SEARCH_SECTIONS: SettingsSearchSection[] = [
 ];
 
 export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
+  ...buildEntries(SettingsScreens.Main, ['NewsTitle'], {
+    requires: 'isMobileLayout', icon: 'news', iconBg: 'blue',
+  }),
+  ...buildEntries(SettingsScreens.Main, ['MenuMyProfile', 'MenuSavedMessages'], {
+    requires: 'isMobileLayout', icon: 'user', iconBg: 'blue',
+  }),
+  ...buildEntries(SettingsScreens.Main, ['MenuNightMode', 'MenuUIFeaturesSwitch'], {
+    requires: 'isMobileLayout', icon: 'darkmode', iconBg: 'gray',
+  }),
+  ...buildEntries(SettingsScreens.Main, ['MenuTelegramFeatures', 'MenuReportBug'], {
+    requires: 'isMobileLayout', icon: 'help', iconBg: 'blue',
+  }),
   ...buildEntries(SettingsScreens.Main, ['WalletMenuItem'], {
     requires: 'isWalletAvailable', icon: 'gram-filled', iconBg: 'blue',
   }),

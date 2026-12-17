@@ -7,7 +7,7 @@ import { CHAT_HEIGHT_PX } from '../../../config';
 import { getMainUsername } from '../../../global/helpers';
 import buildClassName from '../../../util/buildClassName';
 import { isUserId } from '../../../util/entities/ids';
-import { formatPhoneNumberWithCode } from '../../../util/phoneNumber';
+import { formatSettingsPhoneNumber } from '../../../util/phoneNumber';
 
 import useFlag from '../../../hooks/useFlag';
 import useHistoryBack from '../../../hooks/useHistoryBack';
@@ -106,7 +106,7 @@ const SettingsPrivacyBlockedUsers = ({
         <div className="contact-info" dir="auto">
           {peer && <FullNameTitle peer={peer} />}
           {user?.phoneNumber && (
-            <div className="contact-phone" dir="auto">{formatPhoneNumberWithCode(phoneCodeList, user.phoneNumber)}</div>
+            <div className="contact-phone" dir="auto">{formatSettingsPhoneNumber(phoneCodeList, user.phoneNumber)}</div>
           )}
           {userMainUsername && (
             <div className="contact-username" dir="auto">

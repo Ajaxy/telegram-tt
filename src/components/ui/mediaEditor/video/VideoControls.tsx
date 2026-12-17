@@ -27,6 +27,7 @@ type OwnProps = {
   frameRate: number;
   canDecodeVideo: boolean;
   isHidden?: boolean;
+  hidePlayButton?: boolean;
   isDisabled?: boolean;
   trim?: MediaTrim;
   isPlaying: boolean;
@@ -70,6 +71,7 @@ function VideoControls({
   frameRate,
   canDecodeVideo,
   isHidden,
+  hidePlayButton,
   isDisabled,
   trim,
   isPlaying,
@@ -153,15 +155,37 @@ function VideoControls({
       aria-hidden={isHidden}
       inert={isHidden || isDisabled}
     >
-      <Button
-        round
-        color="translucent"
-        size="smaller"
-        className={styles.videoButton}
-        iconName={isPlaying ? 'pause' : 'play'}
-        ariaLabel={lang(isPlaying ? 'AccActionPause' : 'AccActionPlay')}
-        onClick={onTogglePlay}
-      />
+      {!hidePlayButton && (
+        <Button
+          round
+          color="translucent"
+          size="smaller"
+          className={styles.videoButton}
+          iconName={isPlaying ? 'pause' : 'play'}
+          ariaLabel={lang(isPlaying ? 'AccActionPause' : 'AccActionPlay')}
+          onClick={onTogglePlay}
+        />
+      )}
+      {canMute && (
+        <div className={styles.muteButton}>
+          <Button
+            round
+            color="translucent"
+            size="smaller"
+            className={styles.videoButton}
+            iconName={isMuted ? 'muted' : 'speaker'}
+            ariaLabel={lang(muteLabelKey)}
+            onClick={onToggleMute}
+          />
+          <ShowTransition
+            isOpen={Boolean(isGif)}
+            isCustom
+            className={buildClassName(styles.gifBadge, styles.scaleFade)}
+          >
+            {lang('AttachGif')}
+          </ShowTransition>
+        </div>
+      )}
       <div className={styles.timelineColumn}>
         {children}
         {canSetCover && (
@@ -197,26 +221,6 @@ function VideoControls({
           {hint && <div className={styles.timelineHint}>{hint}</div>}
         </div>
       </div>
-      {canMute && (
-        <div className={styles.muteButton}>
-          <Button
-            round
-            color="translucent"
-            size="smaller"
-            className={styles.videoButton}
-            iconName={isMuted ? 'muted' : 'speaker'}
-            ariaLabel={lang(muteLabelKey)}
-            onClick={onToggleMute}
-          />
-          <ShowTransition
-            isOpen={Boolean(isGif)}
-            isCustom
-            className={buildClassName(styles.gifBadge, styles.scaleFade)}
-          >
-            {lang('AttachGif')}
-          </ShowTransition>
-        </div>
-      )}
     </div>
   );
 }

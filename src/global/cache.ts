@@ -287,6 +287,7 @@ async function readCache(initialState: GlobalState): Promise<GlobalState> {
         ...initialState.sharedState.settings,
         ...sharedState.settings,
         ...cached?.sharedState.settings,
+        themes: cached?.sharedState.settings.themes ?? sharedState.settings.themes,
       },
     },
   };
@@ -397,6 +398,16 @@ export function migrateSharedCache(
           glassEffect: [INITIAL_PERFORMANCE_STATE_MAX, INITIAL_PERFORMANCE_STATE_MED]
             .some((preset) => areDeepEqual({ ...performance, glassEffect: true }, preset)),
         },
+      },
+    };
+  }
+
+  if (!migrated.settings.themes) {
+    migrated = {
+      ...migrated,
+      settings: {
+        ...migrated.settings,
+        themes: fallbackThemes ? cloneThemeSettings(fallbackThemes) : initialState.settings.themes,
       },
     };
   }

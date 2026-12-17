@@ -1,6 +1,529 @@
 // Narrow windows stack the panel under the canvas, except for short landscape ones
 $column-layout: "(max-width: 600px), (max-width: 1024px) and (min-height: 601px)";
 
+.mobileStory {
+  bottom: auto;
+  flex-direction: column;
+  height: calc(var(--vh, 1vh) * 100);
+
+  .canvasArea {
+    flex: 1;
+    min-height: 0;
+    padding: 0 0.25rem 0.25rem;
+  }
+
+  .canvasContainer {
+    margin-bottom: 0;
+  }
+
+  .canvas,
+  .layersContent {
+    border-radius: 1.25rem;
+  }
+
+  .textLayer.editing {
+    caret-color: var(--color-white);
+
+    &.emptyEditor:focus {
+      caret-color: transparent;
+
+      &::after {
+        pointer-events: none;
+        content: "";
+
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+
+        width: 3px;
+        height: max(1.5em, 2rem);
+        border-radius: 2px;
+
+        background: var(--color-white);
+        box-shadow: 0 0 2px rgba(0, 0, 0, 0.4);
+      }
+
+      &[data-align="left"]::after {
+        left: 0.4em;
+      }
+
+      &[data-align="right"]::after {
+        right: 0.4em;
+        left: auto;
+        transform: translate(50%, -50%);
+      }
+    }
+  }
+
+  .captionRow {
+    position: absolute;
+    z-index: 1;
+    right: 0.75rem;
+    bottom: 0.75rem;
+    left: 0.75rem;
+
+    display: flex;
+
+    width: auto;
+  }
+
+  .captionBar {
+    width: 100%;
+  }
+
+  .videoControls {
+    right: 0.75rem;
+    bottom: calc(var(--caption-bar-height) + 1.25rem);
+    left: 0.75rem;
+    transform: none;
+
+    width: auto;
+  }
+
+  .editPanel {
+    pointer-events: none;
+
+    position: absolute;
+    z-index: 2;
+    inset: 0;
+
+    display: block;
+
+    width: auto;
+    height: auto;
+
+    background: transparent;
+  }
+
+  .panelHeader {
+    position: absolute;
+    top: calc(0.5rem + env(safe-area-inset-top, 0px));
+    right: 0.75rem;
+    padding: 0;
+
+    > :first-child,
+    .headerTitle {
+      display: none;
+    }
+  }
+
+  .headerActions {
+    pointer-events: auto;
+  }
+
+  .mobileStoryHeaderButton {
+    color: var(--color-white);
+    background: rgba(0, 0, 0, 0.65);
+  }
+
+  .mobileStoryPlayback {
+    position: absolute;
+    z-index: 3;
+    top: calc(0.5rem + env(safe-area-inset-top, 0px));
+    left: 0.75rem;
+
+    display: flex;
+    gap: 0.75rem;
+  }
+
+  .panelTabs,
+  .panelNote {
+    display: none;
+  }
+
+  &.mobileStoryToolOpen {
+    .captionRow,
+    .videoControls {
+      visibility: hidden;
+    }
+
+    .panelTabs {
+      pointer-events: auto;
+
+      position: absolute;
+      right: 0;
+      bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+      left: 0;
+
+      display: flex;
+
+      height: 44%;
+      max-height: 24rem;
+      border-radius: 1.25rem 1.25rem 0 0;
+
+      background: var(--color-background-secondary);
+    }
+
+    .panelContent {
+      margin-top: 0;
+
+      > :global(.Transition_slide) {
+        padding-top: 0;
+      }
+    }
+
+    .modeTabs,
+    .modeTabsFade {
+      display: none;
+    }
+  }
+
+  &.mobileStoryFraming {
+    .panelTabs {
+      display: none;
+    }
+
+    .canvasControls {
+      position: absolute;
+      right: 0.5rem;
+      bottom: 0.5rem;
+      left: 0.5rem;
+
+      width: auto;
+      max-width: none;
+      padding: 0;
+    }
+  }
+
+  &.mobileStoryText {
+    .panelHeader {
+      display: none;
+    }
+
+    .mobileStoryBar {
+      pointer-events: none;
+
+      position: absolute;
+      z-index: 3;
+      top: env(safe-area-inset-top, 0px);
+      right: 0;
+      left: 0;
+
+      > :global(.Button) {
+        pointer-events: auto;
+      }
+    }
+
+    .mobileStoryTools {
+      display: none;
+    }
+
+    .panelTabs {
+      right: 0;
+      bottom: 0;
+      left: 0;
+
+      overflow: visible;
+
+      height: auto;
+      max-height: none;
+      padding-inline: 0.75rem;
+      border-radius: 0;
+
+      background: transparent;
+    }
+
+    .panelContent {
+      transform: none !important;
+      overflow: visible;
+      flex: 0 0 auto;
+      height: auto !important;
+
+      > :global(.Transition_slide-active) {
+        position: relative;
+        transform: none !important;
+        height: auto !important;
+      }
+    }
+  }
+}
+
+.mobileTextControls {
+  position: relative;
+  padding: 0.5rem 0 calc(0.75rem + env(safe-area-inset-bottom, 0px));
+  color: var(--color-white);
+}
+
+.mobileTextBar {
+  display: flex;
+  gap: 0.25rem;
+  align-items: center;
+  justify-content: space-between;
+
+  .mobileTextToolbar {
+    flex: 0 1 auto;
+    gap: 0.125rem;
+  }
+
+  > button,
+  .mobileTextToolbar > button {
+    cursor: var(--custom-cursor, pointer);
+
+    display: grid;
+    flex: 1;
+    place-items: center;
+
+    min-width: 0;
+    height: 2.5rem;
+    padding: 0;
+    border: 0;
+    border-radius: 0.75rem;
+
+    font-size: 1.625rem;
+    color: var(--color-white);
+
+    background: transparent;
+  }
+
+  .mobileTextToolbar > button {
+    flex: 0 0 2.5rem;
+  }
+
+  > .mobileTextFontButton {
+    overflow: hidden;
+    display: flex;
+    flex: 0 1 auto;
+    gap: 0.375rem;
+    align-items: center;
+
+    padding: 0 0.5rem;
+    border: 1px solid rgba(255, 255, 255, 0.7);
+    border-radius: 1.5rem;
+
+    font-size: 0.875rem;
+    font-weight: var(--font-weight-medium);
+  }
+
+  > .mobileTextColor {
+    position: relative;
+
+    flex: 0 0 2.5rem;
+
+    width: 2.5rem;
+    padding: 0.25rem;
+    border-radius: 50%;
+
+    background: transparent;
+
+    &::before {
+      content: "";
+
+      position: absolute;
+      inset: 0.25rem;
+
+      border-radius: 50%;
+
+      background: conic-gradient(#f55, #fc5, #6d8, #5af, #b6f, #f55);
+    }
+
+    span {
+      position: relative;
+
+      width: calc(100% - 0.375rem);
+      height: calc(100% - 0.375rem);
+      border: 2px solid #222;
+      border-radius: 50%;
+    }
+  }
+
+  .mobileTextStyle span {
+    display: grid;
+    place-items: center;
+
+    width: 2rem;
+    height: 2rem;
+    border-radius: 0.625rem;
+
+    background: rgba(255, 255, 255, 0.18);
+
+    &[data-style="filled"] {
+      color: #000;
+      background: var(--color-white);
+    }
+
+    &[data-style="semi"] {
+      background: rgba(255, 255, 255, 0.4);
+    }
+  }
+}
+
+.mobileTextPopup {
+  position: absolute;
+  right: 0.75rem;
+  bottom: 100%;
+  left: 0.75rem;
+
+  padding: 0.5rem;
+  border-radius: 1rem;
+
+  background: var(--color-background-secondary);
+}
+
+.mobileTextEmoji {
+  height: min(18rem, 40vh);
+}
+
+.mobileTextFont {
+  cursor: var(--custom-cursor, pointer);
+
+  display: block;
+
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  border: 0;
+  border-radius: 0.5rem;
+
+  color: var(--color-white);
+  text-align: start;
+
+  background: transparent;
+
+  &.active {
+    background: rgba(255, 255, 255, 0.15);
+  }
+}
+
+.mobileTextSize {
+  position: fixed;
+  z-index: 1;
+  top: 18%;
+  left: 0;
+
+  width: 2rem;
+  height: 38%;
+  margin-left: 0.75rem;
+
+  svg {
+    pointer-events: none;
+
+    position: absolute;
+    inset: 0.75rem 0.625rem;
+
+    width: calc(100% - 1.25rem);
+    height: calc(100% - 1.5rem);
+
+    fill: rgba(100, 100, 100, 0.65);
+  }
+
+  input {
+    touch-action: none;
+    cursor: pointer;
+
+    position: absolute;
+    inset: 0;
+
+    direction: rtl;
+
+    width: 100%;
+    height: 100%;
+    margin: 0;
+
+    writing-mode: vertical-lr;
+
+    appearance: none;
+    background: transparent;
+
+    &::-webkit-slider-runnable-track {
+      width: 100%;
+      background: transparent;
+    }
+
+    &::-webkit-slider-thumb {
+      width: 1.75rem;
+      height: 1.75rem;
+      border: 0;
+      border-radius: 50%;
+
+      appearance: none;
+      background: var(--color-white);
+    }
+
+    &::-moz-range-track {
+      width: 100%;
+      background: transparent;
+    }
+
+    &::-moz-range-thumb {
+      width: 1.75rem;
+      height: 1.75rem;
+      border: 0;
+      border-radius: 50%;
+
+      background: var(--color-white);
+    }
+  }
+}
+
+.mobileStoryBar {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 0.375rem;
+  align-items: center;
+  justify-content: space-between;
+
+  min-width: 0;
+  padding: 0.5rem 0.75rem calc(0.75rem + env(safe-area-inset-bottom, 0px));
+}
+
+.mobileStoryTools,
+.mobileTextToolbar {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-around;
+
+  min-width: 0;
+  padding: 0.1875rem;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 2rem;
+
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.mobileStoryTool {
+  cursor: var(--custom-cursor, pointer);
+
+  display: grid;
+  flex: 1;
+  place-items: center;
+
+  min-width: 0;
+  height: 2.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 2rem;
+
+  font-size: 1.625rem;
+  color: var(--color-white);
+
+  background: transparent;
+
+  &.mobileStoryToolActive {
+    background: rgba(255, 255, 255, 0.2);
+  }
+
+  &[data-tool="draw"] {
+    order: 0;
+  }
+
+  &[data-tool="text"] {
+    order: 1;
+  }
+
+  &[data-tool="stickers"] {
+    order: 2;
+  }
+
+  &[data-tool="adjust"] {
+    order: 3;
+  }
+
+  &[data-tool="crop"] {
+    order: 4;
+  }
+}
+
 .root {
   position: fixed;
   z-index: var(--z-modal);
@@ -418,7 +941,11 @@ $mode-tabs-gap: 0.5rem;
 }
 
 .discardActions {
-  align-items: flex-end;
+  align-items: center;
+
+  .discardActionDanger {
+    color: var(--color-error);
+  }
 }
 
 .modeTabsFade {

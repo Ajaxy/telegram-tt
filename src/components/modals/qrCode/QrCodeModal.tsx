@@ -49,6 +49,7 @@ import {
 } from './generateQrCodeCard';
 
 import { useTransitionActiveKey } from '../../../hooks/animations/useTransitionActiveKey';
+import useAppLayout from '../../../hooks/useAppLayout';
 import useAsync from '../../../hooks/useAsync';
 import useFlag from '../../../hooks/useFlag';
 import useLang from '../../../hooks/useLang';
@@ -157,6 +158,7 @@ const QrCodeModal = ({
   const [activePanel, setActivePanel] = useState<QrThemePanel>();
 
   const lang = useLang();
+  const { isMobile } = useAppLayout();
 
   const backdrop = getShareThemeBackdrop(draftTheme, backdrops);
   const colors = useMemo(() => (
@@ -455,6 +457,7 @@ const QrCodeModal = ({
       isBackButton={Boolean(activePanel)}
       absoluteCloseButtonColor="translucent-white"
       className={styles.root}
+      dialogClassName={isMobile ? styles.fullScreen : undefined}
       contentClassName={styles.content}
       dialogStyle={themeStyle}
     >

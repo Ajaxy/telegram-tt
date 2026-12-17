@@ -77,8 +77,10 @@ const StoryPeriodButton = ({ period, onChange }: OwnProps) => {
   return (
     <DropdownMenu
       trigger={trigger}
+      className="component-theme-dark"
       positionX="right"
       positionY="bottom"
+      withPortal
     >
       <div className={styles.hint}>{lang('StoryPeriodHint')}</div>
       <MenuSeparator />

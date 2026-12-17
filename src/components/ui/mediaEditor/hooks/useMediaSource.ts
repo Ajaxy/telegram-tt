@@ -18,6 +18,7 @@ export type MediaSource = {
   size: Size;
   blob: Blob;
   probe?: VideoProbe;
+  isProbing?: boolean;
 };
 
 type MediaSourceState = {
@@ -45,7 +46,9 @@ export default function useMediaSource(blobUrl?: string, mimeType?: string, init
       setState({ source });
     };
     const setError = () => {
-      if (!isCancelled) setState({ isError: true });
+      if (isCancelled) return;
+      setState({ isError: true });
+      isCancelled = true;
     };
 
     if (!mimeType || !SUPPORTED_VIDEO_CONTENT_TYPES.has(mimeType)) {
@@ -64,18 +67,23 @@ export default function useMediaSource(blobUrl?: string, mimeType?: string, init
     video.preload = 'auto';
     video.src = blobUrl;
 
-    Promise.all([
+    const frameAndBlob = Promise.all([
       waitForVideoFrame(video, initialVideoTime),
       fetchBlob(blobUrl),
-      fetchVideoProbe(blobUrl),
-    ]).then(([, blob, probe]) => {
-      setSource({
+    ]).then(([, blob]) => {
+      const source: Extract<MediaSource, { kind: 'video' }> = {
         kind: 'video',
         frame: video,
         size: { width: video.videoWidth, height: video.videoHeight },
         blob,
-        probe,
-      });
+        isProbing: true,
+      };
+      setSource(source);
+      return source;
+    });
+
+    Promise.all([frameAndBlob, fetchVideoProbe(blobUrl)]).then(([source, probe]) => {
+      setSource({ ...source, probe, isProbing: false });
     }).catch(setError);
 
     return () => {

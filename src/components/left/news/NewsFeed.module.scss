@@ -1,10 +1,24 @@
 @use "../../../styles/mixins";
 
 .root {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
-  background-color: var(--color-background);
+}
+
+.header {
+  pointer-events: none;
+
+  position: absolute;
+  z-index: var(--z-left-header);
+  inset: 0 0 auto;
+
+  background-color: transparent;
+
+  > :global(.Button) {
+    pointer-events: auto;
+  }
 }
 
 // Search swaps in for the title and actions as in other column headers; the back button stays
@@ -16,11 +30,15 @@
 
 .headerContent {
   display: flex;
+  gap: 0.25rem;
   align-items: center;
+  justify-content: space-between;
+
   height: 100%;
 }
 
 .searchInput {
+  pointer-events: auto;
   flex: 1 1 auto;
 }
 
@@ -38,21 +56,65 @@
   min-height: 0;
 }
 
-.tabs {
-  --fade-mask-height: 2.625rem;
-
-  isolation: isolate;
-  position: absolute;
-  z-index: 1;
-  inset-inline: var(--chat-list-inline-inset);
-  top: 0.25rem;
-}
-
 .tabList {
-  box-shadow: var(--shadow-chat-list-panel);
+  pointer-events: auto;
+  flex: 0 1 14rem;
+  min-width: 0;
+  max-width: 14rem;
+
+  @include mixins.glass-fill;
 }
 
-:global(html.theme-dark) .tabList,
+.tab {
+  justify-content: center;
+  min-width: 5.5rem;
+  padding: 0.375rem 0.75rem;
+  font-size: 1rem;
+}
+
+.headerActions {
+  pointer-events: auto;
+
+  display: flex;
+  flex-shrink: 0;
+  gap: 0.25rem;
+  align-items: center;
+
+  margin-inline-start: auto;
+}
+
+.header .headerActions {
+  padding: 0.125rem 0.25rem;
+  border-radius: 2rem;
+
+  @include mixins.glass-fill;
+}
+
+.desktopTabs {
+  padding: 0.25rem 0.5rem 0.5rem;
+
+  .tabList {
+    max-width: none;
+  }
+}
+
+.desktop {
+  background-color: var(--color-background);
+
+  .headerActions {
+    gap: 0;
+  }
+
+  .pages .list,
+  .searchResults .list {
+    padding-top: 0.5rem;
+  }
+
+  .pages .pullIndicator {
+    top: 0.5rem;
+  }
+}
+
 :global(html.theme-dark) .pullIndicator {
   border: 1px solid var(--color-borders);
   box-shadow: none;
@@ -62,14 +124,13 @@
   position: relative;
   flex: 1 1 auto;
   min-height: 0;
-  margin-top: 2rem;
 
   .list {
-    padding-top: 1.875rem;
+    padding-top: calc(var(--column-header-height) + 0.5rem);
   }
 
   .pullIndicator {
-    top: 1.875rem;
+    top: var(--column-header-height);
   }
 }
 
@@ -212,6 +273,10 @@
   z-index: 2;
   inset: 0;
   background-color: var(--color-background);
+
+  .list {
+    padding-top: calc(var(--column-header-height) + 0.5rem);
+  }
 }
 
 .list {

@@ -15,6 +15,7 @@ import buildClassName from '../../../util/buildClassName';
 
 import useSelector from '../../../hooks/data/useSelector';
 import useInterval from '../../../hooks/schedulers/useInterval';
+import useAppLayout from '../../../hooks/useAppLayout';
 import useForumPanelRender from '../../../hooks/useForumPanelRender';
 import useLang from '../../../hooks/useLang';
 import useLastCallback from '../../../hooks/useLastCallback';
@@ -34,6 +35,7 @@ import './LeftMain.scss';
 
 type OwnProps = {
   content: LeftColumnContent;
+  chatsReselectCount: number;
   searchQuery?: string;
   searchDate?: number;
   contactsFilter: string;
@@ -57,6 +59,7 @@ let closeTimeout: number | undefined;
 
 const LeftMain = ({
   content,
+  chatsReselectCount,
   searchQuery,
   searchDate,
   isClosingSearch,
@@ -190,6 +193,18 @@ const LeftMain = ({
   );
 
   const lang = useLang();
+  const { isMobile } = useAppLayout();
+
+  const newChatButton = (
+    <NewChatButton
+      isShown={isMobile ? content === LeftColumnContent.ChatList : isNewChatButtonShown}
+      isInHeader={isMobile}
+      onNewPrivateChat={handleSelectContacts}
+      onNewChannel={handleSelectNewChannel}
+      onNewGroup={handleSelectNewGroup}
+      isAccountFrozen={isAccountFrozen}
+    />
+  );
 
   return (
     <div
@@ -198,6 +213,7 @@ const LeftMain = ({
       onMouseLeave={!IS_TOUCH_ENV ? handleMouseLeave : undefined}
     >
       <LeftMainHeader
+        newChatButton={isMobile && content === LeftColumnContent.ChatList ? newChatButton : undefined}
         shouldHideSearch={isForumPanelVisible}
         content={content}
         contactsFilter={contactsFilter}
@@ -221,6 +237,7 @@ const LeftMain = ({
             case LeftColumnContent.ChatList:
               return (
                 <ChatFolders
+                  chatsReselectCount={chatsReselectCount}
                   foldersDispatch={foldersDispatch}
                   isForumPanelOpen={isForumPanelVisible}
                   isFoldersSidebarShown={isFoldersSidebarShown}
@@ -270,13 +287,7 @@ const LeftMain = ({
           onCloseAnimationEnd={handleForumPanelAnimationEnd}
         />
       )}
-      <NewChatButton
-        isShown={isNewChatButtonShown}
-        onNewPrivateChat={handleSelectContacts}
-        onNewChannel={handleSelectNewChannel}
-        onNewGroup={handleSelectNewGroup}
-        isAccountFrozen={isAccountFrozen}
-      />
+      {!isMobile && newChatButton}
     </div>
   );
 };

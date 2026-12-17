@@ -4807,6 +4807,8 @@
 "StoryEdited" = "Story updated.";
 "StoryEditPrivacy" = "Edit Privacy";
 "StorySaveDraft" = "Save Draft";
+"StoryDiscardTitle" = "Discard Changes?";
+"StoryDiscardDescription" = "If you go back without saving, you will lose any changes you made.";
 "StoryKeepDraft" = "Keep Draft";
 "StoryDeleteDraft" = "Delete Draft";
 "StoryDraftSaved" = "Draft saved";

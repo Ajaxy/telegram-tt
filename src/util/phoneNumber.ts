@@ -96,3 +96,12 @@ export function formatPhoneNumberWithCode(phoneCodeList: ApiCountryCode[], phone
   }
   return `+${country.countryCode} ${formatPhoneNumber(numberWithPlus, country)}`;
 }
+
+export function formatSettingsPhoneNumber(phoneCodeList: ApiCountryCode[], phoneNumber: string) {
+  const match = phoneNumber.replace(/\D/g, '').match(/^7(\d{3})(\d{3})(\d{2})(\d{2})$/);
+  if (match) {
+    return `+7 (${match[1]}) ${match[2]} ${match[3]}-${match[4]}`;
+  }
+
+  return formatPhoneNumberWithCode(phoneCodeList, phoneNumber);
+}

@@ -1,6 +1,16 @@
 @use "../../styles/mixins";
 
 @layer ui.leftcolumn {
+  .mobile-column-layout {
+    display: flex;
+    flex-direction: column;
+
+    > .Transition {
+      flex: 1;
+      min-height: 0;
+    }
+  }
+
   #NewChat {
     height: 100%;
   }

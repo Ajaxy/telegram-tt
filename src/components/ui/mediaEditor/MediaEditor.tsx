@@ -104,7 +104,9 @@ import { hasColorAdjustments } from './render/adjustments/values';
 import {
   hasAnimatedStickers, hasMissingStickerFrames, loadLayerFrames,
 } from './render/layerFrames';
-import { closeLayerFrames, getIsLayerVisible, TEXT_FONTS } from './render/layers';
+import {
+  closeLayerFrames, getIsLayerVisible, layoutText, TEXT_FONTS,
+} from './render/layers';
 import { getStoryBackground } from './render/storyBackground';
 import { fitCropToMaxSide, getEffectiveDimensions } from './render/transform';
 import { buildStoryMediaAreas, getIsViewerDrawnArea, transformRetainedAreas } from './story/mediaAreas';
@@ -118,6 +120,7 @@ import {
 import { getAvailableTabs } from './tabs';
 
 import useSelector from '../../../hooks/data/useSelector';
+import useAppLayout from '../../../hooks/useAppLayout';
 import useCurrentOrPrev from '../../../hooks/useCurrentOrPrev';
 import useFlag from '../../../hooks/useFlag';
 import useLang from '../../../hooks/useLang';
@@ -157,7 +160,7 @@ import StoryMusicTimeline from './story/StoryMusicTimeline';
 import TrackVolumeMenu from './story/TrackVolumeMenu';
 import VideoControls from './video/VideoControls';
 import Modal, {
-  ModalCloseButton, ModalFooterActions, ModalHeader, ModalTitle,
+  ModalFooterActions, ModalHeader, ModalTitle,
 } from '@gili/modal/Modal';
 
 import styles from './MediaEditor.module.scss';
@@ -341,6 +344,7 @@ const MediaEditor = ({
 
   const lang = useLang();
   const renderingWindow = useWindow();
+  const { isMobile } = useAppLayout();
   const captionEditor = useRichEditor();
   const animationLevel = useSelector(selectAnimationLevel);
   const canAnimateInterface = useSelector(selectCanAnimateInterface);
@@ -359,10 +363,12 @@ const MediaEditor = ({
   const canvasAreaRef = useRef<HTMLDivElement>();
   const canvasContainerRef = useRef<HTMLDivElement>();
   const captionBarRef = useRef<HTMLDivElement>();
+  const storyTextEditorRef = useRef<HTMLDivElement>();
 
   const isVideo = Boolean(editorSource && SUPPORTED_VIDEO_CONTENT_TYPES.has(editorSource.mimeType));
   const isAvatar = Boolean(avatarShape);
   const isStory = Boolean(story);
+  const isMobileStory = isStory && isMobile;
 
   const [captionBarHeight, setCaptionBarHeight] = useState(0);
   const [storyPeriod, setStoryPeriod] = useState(story?.period ?? STORY_DEFAULT_PERIOD);
@@ -371,8 +377,10 @@ const MediaEditor = ({
     setCaptionBarHeight(entry.borderBoxSize[0].blockSize);
   }, !shouldRender || !isStory);
   const fixedAspectRatio = isAvatar ? 1 : isStory ? STORY_FRAME_WIDTH / STORY_FRAME_HEIGHT : lockedAspectRatio;
-  const defaultTabId: EditorTabId = fixedAspectRatio && !isVideo ? 'crop' : 'adjust';
+  const defaultTabId: EditorTabId = fixedAspectRatio && !isVideo && !isMobileStory ? 'crop' : 'adjust';
   const [activeTabId, setActiveTabId] = useState<EditorTabId>(defaultTabId);
+  const [isMobileStoryToolOpen, setIsMobileStoryToolOpen] = useState(false);
+  const mobileStoryToolStateRef = useRef<MediaEditState>();
 
   const [ghostPhase, setGhostPhase] = useState<GhostPhase | undefined>();
   const [isAboveMediaViewer, setIsAboveMediaViewer] = useState(false);
@@ -445,7 +453,8 @@ const MediaEditor = ({
   const canProcessVideo = Boolean(
     probe?.canDecodeVideo && canEncodeVideo && !isVideoTooLarge && (!isAudioUnsupported || doc.isMuted),
   );
-  const isVideoSupportPending = isVideo && !isSourceError && (!videoSource || canEncodeVideo === undefined);
+  const isVideoSupportPending = isVideo && !isSourceError
+    && (!videoSource || videoSource.isProbing || canEncodeVideo === undefined);
   const shouldShowProcessingTools = canProcessVideo || isVideoSupportPending;
   const canConvertToGif = Boolean(isVideo && canSendGifs && probe && videoSource && (
     !getGifLevel(videoSource.size) || (probe.canDecodeVideo && canEncodeVideo && !isVideoTooLarge)
@@ -537,7 +546,8 @@ const MediaEditor = ({
   );
   const storyRejectionKey = !isStory ? undefined
     : isSourceError ? 'StoryInvalidFile'
-      : isVideo && videoSource && (canEncodeVideo === false || !probe?.canDecodeVideo) ? 'StoryVideoUnsupported'
+      : isVideo && videoSource && !isVideoSupportPending
+        && (canEncodeVideo === false || !probe?.canDecodeVideo) ? 'StoryVideoUnsupported'
         : undefined;
 
   useEffect(() => {
@@ -699,7 +709,7 @@ const MediaEditor = ({
   }) : 0;
   const isResultTooLarge = processingMode !== 'none' && estimatedSize > MAX_EDITABLE_VIDEO_OUTPUT_SIZE;
   const isAudioLost = isAudioUnsupported && !doc.isMuted && processingMode !== 'none';
-  const isSaveDisabled = isResultTooLarge || isAudioLost || isVideoBlocked;
+  const isSaveDisabled = isResultTooLarge || isAudioLost || isVideoBlocked || isVideoSupportPending;
   const isQualityChanged = !isVideoSupportPending && userQualityLevel !== initialQualityLevel;
   const isDirty = doc !== initialDocRef.current || isQualityChanged;
 
@@ -731,7 +741,7 @@ const MediaEditor = ({
     canvasAreaRef,
     imageWidth: effectiveDims.width,
     imageHeight: effectiveDims.height,
-    reservedHeight,
+    reservedHeight: isMobileStory ? 0 : reservedHeight,
     canUpscale: isStory,
     isDisabled: !shouldRender,
   });
@@ -742,7 +752,8 @@ const MediaEditor = ({
   } : displaySize), [layoutCrop, displayScale, displaySize]);
 
   const isContentReady = Boolean(isSourceError)
-    || (!isVideoSupportPending && displaySize.width > 0 && crop.cropperWidth > 0);
+    || ((!isVideoSupportPending || (isStory && Boolean(videoSource)))
+      && displaySize.width > 0 && crop.cropperWidth > 0);
   const [isRevealed, setIsRevealed] = useState(false);
   const isLoading = !isContentReady && !isRevealed;
   useEffect(() => {
@@ -1069,6 +1080,8 @@ const MediaEditor = ({
     initialDocRef.current = EMPTY_EDIT_DOCUMENT;
     resetDrawing();
     setActiveTabId(defaultTabId);
+    setIsMobileStoryToolOpen(false);
+    mobileStoryToolStateRef.current = undefined;
     setIsShowingOriginal(false);
     setSelectedLayerId(undefined);
     editingLayerIdRef.current = undefined;
@@ -1263,7 +1276,7 @@ const MediaEditor = ({
   const handleCloseRequest = useLastCallback(() => {
     if (isExporting) {
       cancelExport();
-    } else if (getHasChanges()) {
+    } else if (onSaveDraft || getHasChanges()) {
       openDiscardDialog();
     } else {
       onClose();
@@ -1272,8 +1285,7 @@ const MediaEditor = ({
 
   const discardDialogHeader = useMemo(() => (
     <ModalHeader>
-      <ModalCloseButton />
-      <ModalTitle>{lang('DiscardChanges')}</ModalTitle>
+      <ModalTitle>{lang('StoryDiscardTitle')}</ModalTitle>
     </ModalHeader>
   ), [lang]);
 
@@ -1307,8 +1319,10 @@ const MediaEditor = ({
           blob: await fetchMusicBlob(),
         },
       });
-      closeDiscardDialog();
-      if (isSaved) onClose();
+      if (isSaved) {
+        closeDiscardDialog();
+        onClose();
+      }
     } finally {
       unmarkSavingDraft();
     }
@@ -2102,7 +2116,15 @@ const MediaEditor = ({
     if (selectedLayer?.type !== 'text') return;
 
     const text = { ...settings, value: selectedLayer.text!.value };
-    const newLayers = currentLayers.map((layer) => (layer === selectedLayer ? { ...layer, text } : layer));
+    let x = selectedLayer.x;
+    if (isMobileStory && settings.align !== selectedLayer.text!.align && cropSize.width > 0) {
+      const value = storyTextEditorRef.current?.innerText ?? text.value;
+      const width = Math.min(0.9, layoutText({ ...selectedLayer, text }, cropSize, value).width / cropSize.width);
+      const inset = 0.05;
+      x = settings.align === 'left' ? inset + width / 2
+        : settings.align === 'right' ? 1 - inset - width / 2 : 0.5;
+    }
+    const newLayers = currentLayers.map((layer) => (layer === selectedLayer ? { ...layer, text, x } : layer));
     if (isPreview || selectedLayer.id === editingLayerIdRef.current) {
       handleLayersPreview(newLayers);
       return;
@@ -2143,6 +2165,42 @@ const MediaEditor = ({
     setActiveTabId(tab.id);
     if (tab.id !== 'text' && tab.id !== 'stickers') setSelectedLayerId(undefined);
   });
+
+  const handleMobileStoryTab = useLastCallback((index: number) => {
+    if (isMobileStoryToolOpen && isTextMode && availableTabs[index].id !== 'text') {
+      finishMobileStoryTextEdit();
+    }
+    if (!isMobileStoryToolOpen || index !== activeTabIndex) {
+      mobileStoryToolStateRef.current = getEditState();
+      if (availableTabs[index].id === 'text') {
+        handleTextLayerCreate(0.5, 0.5);
+      }
+    }
+    handleTabSwitch(index);
+    setIsMobileStoryToolOpen(true);
+  });
+
+  const handleMobileStoryToolClose = useLastCallback(() => {
+    if (isTextMode) finishMobileStoryTextEdit();
+    mobileStoryToolStateRef.current = undefined;
+    setIsMobileStoryToolOpen(false);
+    setActiveTabId('adjust');
+    setSelectedLayerId(undefined);
+  });
+
+  const handleMobileStoryToolCancel = useLastCallback(() => {
+    if (isTextMode) finishMobileStoryTextEdit();
+    if (mobileStoryToolStateRef.current) restore(mobileStoryToolStateRef.current);
+    handleMobileStoryToolClose();
+  });
+
+  function finishMobileStoryTextEdit() {
+    const id = editingLayerIdRef.current;
+    if (!id) return;
+    const value = storyTextEditorRef.current?.textContent || '';
+    storyTextEditorRef.current?.blur();
+    if (editingLayerIdRef.current === id) handleLayerEditEnd(id, value);
+  }
 
   const canvasStyle = useMemo(() => {
     if (displaySize.width === 0) return 'display: none';
@@ -2195,6 +2253,7 @@ const MediaEditor = ({
         chatId={chatId}
         sessionKey={editorSourceUrl}
         textSettings={panelTextSettings}
+        textEditorRef={isMobileStory ? storyTextEditorRef : undefined}
         getDoc={getDoc}
         onTextSettingsChange={handleTextSettingsChange}
         onPreview={preview}
@@ -2215,6 +2274,10 @@ const MediaEditor = ({
           hasOriginGhost && isOpen && styles.withGhost,
           isAboveMediaViewer && styles.landingGhost,
           isLoading && styles.loading,
+          isMobileStory && styles.mobileStory,
+          isMobileStory && isMobileStoryToolOpen && styles.mobileStoryToolOpen,
+          isMobileStory && isMobileStoryToolOpen && isStoryFraming && styles.mobileStoryFraming,
+          isMobileStory && isMobileStoryToolOpen && isTextMode && styles.mobileStoryText,
         )}
       >
         <div
@@ -2268,6 +2331,7 @@ const MediaEditor = ({
                   displaySize={layerDisplaySize}
                   selectedId={selectedLayerId}
                   editingId={editingLayerId}
+                  textEditorRef={isMobileStory ? storyTextEditorRef : undefined}
                   isInteractive={isLayerMode && !isCropView}
                   isCropView={isCropView}
                   shouldAnimateStickers={isVideo || canPhotoAnimate}
@@ -2332,6 +2396,33 @@ const MediaEditor = ({
             />
           </div>
 
+          {isMobileStory && videoSource && !isMobileStoryToolOpen && (
+            <div className={styles.mobileStoryPlayback}>
+              <Button
+                round
+                color="translucent"
+                size="smaller"
+                className={styles.mobileStoryHeaderButton}
+                iconName={isPausedByUser ? 'play' : 'pause'}
+                ariaLabel={lang(isPausedByUser ? 'AccActionPlay' : 'AccActionPause')}
+                disabled={isExporting}
+                onClick={togglePlayback}
+              />
+              {canMute && (
+                <Button
+                  round
+                  color="translucent"
+                  size="smaller"
+                  className={styles.mobileStoryHeaderButton}
+                  iconName={doc.isMuted ? 'muted' : 'speaker'}
+                  ariaLabel={lang(!doc.isMuted
+                    ? 'AccActionMute' : canSendAsGif && !isGif ? 'EditorSendAsGif' : 'AccActionUnmute')}
+                  disabled={isExporting}
+                  onClick={handleToggleMute}
+                />
+              )}
+            </div>
+          )}
           {storyMusic && !videoSource && renderMusicTimeline()}
           {videoSource && (
             <VideoControls
@@ -2342,12 +2433,13 @@ const MediaEditor = ({
               frameRate={frameRate}
               canDecodeVideo={Boolean(probe?.canDecodeVideo)}
               isHidden={isCropMode || isStoryFraming}
+              hidePlayButton={isMobileStory}
               isDisabled={isExporting}
               trim={doc.trim}
               isPlaying={!isPausedByUser}
               canTrim={canProcessVideo && duration >= MIN_TRIMMABLE_VIDEO_DURATION}
               maxTrimDuration={isAvatar ? AVATAR_VIDEO_MAX_DURATION : isStory ? STORY_VIDEO_MAX_DURATION : undefined}
-              canMute={canMute}
+              canMute={!isMobileStory && canMute}
               isMuted={doc.isMuted}
               isGif={isGif}
               canSendAsGif={canSendAsGif}
@@ -2417,15 +2509,17 @@ const MediaEditor = ({
             />
           )}
 
-          <FloatingActionButton
-            isShown={isDirty || Boolean(fixedAspectRatio)}
-            iconName={isStory && !story.isEditing ? 'arrow-right' : 'check'}
-            className={styles.saveButton}
-            disabled={isSaveDisabled}
-            isLoading={isExporting}
-            onClick={handleSave}
-            ariaLabel={lang(isStory && !story.isEditing ? 'Next' : 'Save')}
-          />
+          {!isMobileStory && (
+            <FloatingActionButton
+              isShown={isDirty || Boolean(fixedAspectRatio)}
+              iconName={isStory && !story.isEditing ? 'arrow-right' : 'check'}
+              className={styles.saveButton}
+              disabled={isSaveDisabled}
+              isLoading={isExporting}
+              onClick={handleSave}
+              ariaLabel={lang(isStory && !story.isEditing ? 'Next' : 'Save')}
+            />
+          )}
         </div>
 
         <div className={styles.editPanel}>
@@ -2455,6 +2549,7 @@ const MediaEditor = ({
                   round
                   color="translucent"
                   size="smaller"
+                  className={isMobileStory ? styles.mobileStoryHeaderButton : undefined}
                   onClick={handleSaveToFile}
                   disabled={isExporting || !source}
                   ariaLabel={lang('StorySaveFile')}
@@ -2465,6 +2560,7 @@ const MediaEditor = ({
                 round
                 color="translucent"
                 size="smaller"
+                className={isMobileStory ? styles.mobileStoryHeaderButton : undefined}
                 onClick={handleUndo}
                 disabled={!canUndo}
                 iconName="undo"
@@ -2473,6 +2569,7 @@ const MediaEditor = ({
                 round
                 color="translucent"
                 size="smaller"
+                className={isMobileStory ? styles.mobileStoryHeaderButton : undefined}
                 onClick={handleRedo}
                 disabled={!canRedo}
                 iconName="redo"
@@ -2488,15 +2585,23 @@ const MediaEditor = ({
           {restrictedNoteKey && <div className={styles.panelNote}>{lang(restrictedNoteKey)}</div>}
 
           <div className={styles.panelTabs} inert={isExporting}>
-            <Transition
-              ref={transitionRef}
-              name={resolveTransitionName('slideOptimized', animationLevel, undefined, lang.isRtl)}
-              activeKey={activeTabIndex}
-              shouldRestoreHeight
-              className={buildClassName(styles.panelContent, 'custom-scroll')}
-            >
-              {renderPanel}
-            </Transition>
+            {isMobileStory ? (
+              isMobileStoryToolOpen && (
+                <div key={activeTab.id} className={styles.panelContent}>
+                  {renderPanel(true)}
+                </div>
+              )
+            ) : (
+              <Transition
+                ref={transitionRef}
+                name={resolveTransitionName('slideOptimized', animationLevel, undefined, lang.isRtl)}
+                activeKey={activeTabIndex}
+                shouldRestoreHeight
+                className={buildClassName(styles.panelContent, 'custom-scroll')}
+              >
+                {renderPanel}
+              </Transition>
+            )}
             <TabList
               tabs={tabs}
               activeTab={activeTabIndex}
@@ -2510,22 +2615,101 @@ const MediaEditor = ({
           </div>
         </div>
 
+        {isMobileStory && (
+          <div className={styles.mobileStoryBar} inert={isExporting}>
+            <Button
+              round
+              color="translucent"
+              size="smaller"
+              iconName={isMobileStoryToolOpen ? 'close' : 'arrow-left'}
+              ariaLabel={lang(isMobileStoryToolOpen ? 'Close' : 'Back')}
+              onClick={isMobileStoryToolOpen ? handleMobileStoryToolCancel : handleCloseRequest}
+            />
+            <div className={styles.mobileStoryTools}>
+              {availableTabs.map((tab, index) => (
+                <button
+                  type="button"
+                  key={tab.id}
+                  data-tool={tab.id}
+                  className={buildClassName(
+                    styles.mobileStoryTool,
+                    isMobileStoryToolOpen && activeTab.id === tab.id && styles.mobileStoryToolActive,
+                  )}
+                  aria-label={lang(tab.labelKey)}
+                  aria-pressed={isMobileStoryToolOpen && activeTab.id === tab.id}
+                  onClick={() => handleMobileStoryTab(index)}
+                >
+                  <Icon name={tab.icon} />
+                </button>
+              ))}
+            </div>
+            {isMobileStoryToolOpen ? (
+              <Button
+                round
+                color="primary"
+                size="smaller"
+                iconName="check"
+                ariaLabel={lang('Done')}
+                onClick={handleMobileStoryToolClose}
+              />
+            ) : (
+              <Button
+                round
+                color="primary"
+                size="smaller"
+                iconName={story.isEditing ? 'check' : 'arrow-right'}
+                ariaLabel={lang(story.isEditing ? 'Save' : 'Next')}
+                disabled={isSaveDisabled}
+                isLoading={isExporting}
+                onClick={handleSave}
+              />
+            )}
+          </div>
+        )}
+
         {onSaveDraft ? (
           <Modal
             isOpen={isDiscardDialogOpen}
             header={discardDialogHeader}
+            dialogClassName="component-theme-dark"
             width="slim"
             height="auto"
-            ariaLabel={lang('DiscardChanges')}
+            ariaLabel={lang('StoryDiscardTitle')}
             onClose={handleDiscardDialogClose}
           >
-            <p>{lang('PhotoEditorDiscardAlert')}</p>
+            <p>{lang('StoryDiscardDescription')}</p>
             <ModalFooterActions isVertical className={styles.discardActions}>
-              <Button isText size="smaller" color="danger" fluid disabled={isSavingDraft} onClick={handleDiscard}>
+              <Button
+                pill
+                fluid
+                noForcedUpperCase
+                color="translucent"
+                className={styles.discardActionDanger}
+                disabled={isSavingDraft}
+                onClick={handleDiscard}
+              >
                 {lang(story?.isDraft ? 'StoryDeleteDraft' : 'Discard')}
               </Button>
-              <Button isText size="smaller" color="primary" fluid isLoading={isSavingDraft} onClick={handleSaveDraft}>
+              <Button
+                pill
+                fluid
+                noForcedUpperCase
+                color="translucent"
+                disabled={!source}
+                isLoading={isSavingDraft}
+                onClick={handleSaveDraft}
+              >
                 {lang(story?.isDraft ? 'StoryKeepDraft' : 'StorySaveDraft')}
+              </Button>
+              <Button
+                pill
+                fluid
+                noForcedUpperCase
+                color="translucent"
+                disabled={isSavingDraft}
+                onClick={handleDiscardDialogClose}
+              >
+                {lang('Cancel')}
               </Button>
             </ModalFooterActions>
           </Modal>
@@ -2533,8 +2717,8 @@ const MediaEditor = ({
           <ConfirmDialog
             isOpen={isDiscardDialogOpen}
             className="component-theme-dark"
-            title={lang('DiscardChanges')}
-            text={lang('PhotoEditorDiscardAlert')}
+            title={lang(isStory ? 'StoryDiscardTitle' : 'DiscardChanges')}
+            text={lang(isStory ? 'StoryDiscardDescription' : 'PhotoEditorDiscardAlert')}
             confirmLabel={lang('Discard')}
             confirmIsDestructive
             confirmHandler={handleDiscard}

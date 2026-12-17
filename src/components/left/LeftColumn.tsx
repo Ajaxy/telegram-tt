@@ -24,6 +24,7 @@ import { captureControlledSwipe } from '../../util/swipeController';
 import { isComposerHasSelection } from '../middle/composer/helpers/selection';
 
 import useFoldersReducer from '../../hooks/reducers/useFoldersReducer';
+import useAppLayout from '../../hooks/useAppLayout';
 import useKeyboardShortcuts from '../../hooks/useKeyboardShortcuts';
 import useLastCallback from '../../hooks/useLastCallback';
 import usePrevious from '../../hooks/usePrevious';
@@ -34,6 +35,7 @@ import useSyncEffectWithPrevDeps from '../../hooks/useSyncEffectWithPrevDeps';
 import Transition from '../ui/Transition';
 import ArchivedChats from './ArchivedChats.async';
 import LeftMain from './main/LeftMain';
+import MobileNavigation from './main/MobileNavigation';
 import NewChat from './newChat/NewChat.async';
 import NewsFeed from './news/NewsFeed.async';
 import Settings from './settings/Settings.async';
@@ -125,12 +127,23 @@ function LeftColumn({
     openSettingsScreen,
     openQuickChatPicker,
   } = getActions();
+  const { isMobile } = useAppLayout();
 
   const [contactsFilter, setContactsFilter] = useState<string>('');
+  const [newsScrollToTopCount, setNewsScrollToTopCount] = useState(0);
+  const [chatsReselectCount, setChatsReselectCount] = useState(0);
   const [foldersState, foldersDispatch] = useFoldersReducer();
 
   // Used to reset child components in background.
   const [lastResetTime, setLastResetTime] = useState<number>(0);
+
+  const handleReselectNews = useLastCallback(() => {
+    setNewsScrollToTopCount((count) => count + 1);
+  });
+
+  const handleReselectChats = useLastCallback(() => {
+    setChatsReselectCount((count) => count + 1);
+  });
 
   let contentType: ContentType = ContentType.Main;
   switch (contentKey) {
@@ -552,7 +565,7 @@ function LeftColumn({
           />
         );
       case ContentType.News:
-        return <NewsFeed isActive={isActive} onReset={handleReset} />;
+        return <NewsFeed isActive={isActive} scrollToTopCount={newsScrollToTopCount} onReset={handleReset} />;
       case ContentType.Settings:
         return (
           <Settings
@@ -593,6 +606,7 @@ function LeftColumn({
         return (
           <LeftMain
             content={contentKey}
+            chatsReselectCount={chatsReselectCount}
             isClosingSearch={isClosingSearch}
             searchQuery={searchQuery}
             searchDate={searchDate}
@@ -611,9 +625,9 @@ function LeftColumn({
     }
   }
 
-  return (
+  const transition = (
     <Transition
-      ref={ref}
+      ref={isMobile ? undefined : ref}
       name={resolveTransitionName('layers', animationLevel, shouldSkipHistoryAnimations)}
       renderCount={RENDER_COUNT}
       activeKey={contentType}
@@ -621,11 +635,32 @@ function LeftColumn({
       cleanupExceptionKey={ContentType.Main}
       shouldWrap
       wrapExceptionKey={ContentType.Main}
-      id="LeftColumn"
+      id={isMobile ? undefined : 'LeftColumn'}
       withSwipeControl
     >
       {renderContent}
     </Transition>
+  );
+
+  if (!isMobile) return transition;
+
+  const shouldShowNavigation = !isForumPanelOpen && (
+    contentKey === LeftColumnContent.ChatList
+    || contentKey === LeftColumnContent.News
+    || (contentKey === LeftColumnContent.Settings && settingsScreen === SettingsScreens.Main)
+  );
+
+  return (
+    <div ref={ref} id="LeftColumn" className="mobile-column-layout">
+      {transition}
+      {shouldShowNavigation && (
+        <MobileNavigation
+          content={contentKey}
+          onReselectNews={handleReselectNews}
+          onReselectChats={handleReselectChats}
+        />
+      )}
+    </div>
   );
 }
 

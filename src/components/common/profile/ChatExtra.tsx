@@ -47,7 +47,7 @@ import {
 import { VTT_PROFILE_NOTE_COLLAPSE, VTT_PROFILE_NOTE_EXPAND } from '../../../util/animations/viewTransitionTypes';
 import buildClassName from '../../../util/buildClassName';
 import { copyTextToClipboard } from '../../../util/clipboard';
-import { formatPhoneNumberWithCode } from '../../../util/phoneNumber';
+import { formatPhoneNumberWithCode, formatSettingsPhoneNumber } from '../../../util/phoneNumber';
 import stopEvent from '../../../util/stopEvent';
 import { extractCurrentThemeParams } from '../../../util/themeStyle';
 import { ChatAnimationTypes } from '../../left/main/hooks';
@@ -314,7 +314,8 @@ const ChatExtra = ({
     showNotification({ message: { key } });
   }
 
-  const formattedNumber = phoneNumber && formatPhoneNumberWithCode(phoneCodeList, phoneNumber);
+  const formattedNumber = phoneNumber && (isInSettings
+    ? formatSettingsPhoneNumber(phoneCodeList, phoneNumber) : formatPhoneNumberWithCode(phoneCodeList, phoneNumber));
 
   const handlePhoneClick = useLastCallback(() => {
     if (phoneNumber?.length === FRAGMENT_PHONE_LENGTH && phoneNumber.startsWith(FRAGMENT_PHONE_CODE)) {

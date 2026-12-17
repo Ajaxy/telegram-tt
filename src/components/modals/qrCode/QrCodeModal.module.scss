@@ -5,6 +5,35 @@
     max-width: 90vw;
   }
 
+  :global(.modal-dialog).fullScreen {
+    position: fixed;
+    inset: 0;
+
+    width: 100% !important;
+    min-width: 0;
+    height: 100%;
+    margin: 0;
+    border-radius: 0;
+
+    :global(.modal-content) {
+      display: flex;
+      max-height: none;
+    }
+
+    .surface {
+      aspect-ratio: auto;
+      width: 100%;
+      min-height: 100%;
+      max-height: none;
+      padding-top: calc(4rem + env(safe-area-inset-top, 0px));
+      padding-bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
+    }
+
+    :global(.modal-absolute-close-button) {
+      top: calc(0.875rem + env(safe-area-inset-top, 0px));
+    }
+  }
+
   :global(.modal-absolute-close-button) {
     background-color: var(--qr-control-color);
     backdrop-filter: blur(1rem);
@@ -14,6 +43,12 @@
   :global(.modal-absolute-close-button .animated-close-icon::before),
   :global(.modal-absolute-close-button .animated-close-icon::after) {
     background-color: var(--qr-foreground-color);
+  }
+}
+
+@layer ui.modal {
+  .root :global(.modal-dialog).fullScreen {
+    max-width: none !important;
   }
 }
 
