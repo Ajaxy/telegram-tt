@@ -566,6 +566,24 @@ function transformHookModule(code: string, file: string) {
 
   if (!exports.length) return undefined;
 
+  let resetsPrevDeps = false;
+  function instrumentPreviousDependencies(node: ts.Node) {
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.name.text === 'prevDepsRef'
+      && node.initializer && ts.isCallExpression(node.initializer) && ts.isIdentifier(node.initializer.expression)
+      && imports.get(node.initializer.expression.text)?.endsWith(':useRef')
+      && ts.isVariableDeclarationList(node.parent) && ts.isVariableStatement(node.parent.parent)) {
+      const statement = node.parent.parent;
+      edits.push({
+        start: statement.end,
+        end: statement.end,
+        replacement: '\n  if (__teactIsRefreshing()) prevDepsRef.current = undefined;',
+      });
+      resetsPrevDeps = true;
+    }
+    ts.forEachChild(node, instrumentPreviousDependencies);
+  }
+  instrumentPreviousDependencies(source);
+
   const modifiers = exports.flatMap((entry) => entry.modifiers).sort((a, b) => b.pos - a.pos);
   for (const modifier of modifiers) {
     edits.push({ start: modifier.getStart(source), end: modifier.end, replacement: '' });
@@ -584,9 +602,12 @@ const __teactHook${index} = (...args) => {
   return __teactCells[${JSON.stringify(name)}].current(...args);
 };
 export { __teactHook${index} as ${name} };`).join('\n');
+  const refreshImport = resetsPrevDeps ? ', getIsRefreshing as __teactIsRefreshing' : '';
 
   return `${transformed}
-import { trackHotHook as __teactTrackHook, refreshHotHook as __teactRefreshHook } from '/src/lib/teact/teact';
+import {
+  trackHotHook as __teactTrackHook, refreshHotHook as __teactRefreshHook${refreshImport},
+} from '/src/lib/teact/teact';
 export const __teactHookImplementations = { ${implementations} };
 const __teactInitialCells = () => Object.fromEntries(
   Object.entries(__teactHookImplementations).map(([name, current]) => [name, { current }]),

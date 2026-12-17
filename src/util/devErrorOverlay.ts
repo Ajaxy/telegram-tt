@@ -7,6 +7,7 @@ let revision = 0;
 let revisionBeforeUpdate = 0;
 let pendingError: unknown;
 let isScheduled = false;
+let layerObserver: MutationObserver | undefined;
 
 export function showDevErrorOverlay(error: unknown) {
   pendingError = error;
@@ -58,7 +59,8 @@ function renderError(error: unknown) {
 
 function createOverlay() {
   host = document.createElement('div');
-  host.style.cssText = 'position:fixed;inset:0;z-index:var(--z-modal-low-priority);pointer-events:none;';
+  host.style.cssText = 'position:fixed;inset:0;z-index:2147483647;pointer-events:none;'
+    + 'margin:0;padding:0;border:0;width:100%;height:100%;max-width:none;max-height:none;background:transparent;';
   root = host.attachShadow({ mode: 'open' });
   root.innerHTML = `
     <style>
@@ -86,8 +88,45 @@ function createOverlay() {
       </section>
     </div>`;
   root.querySelector<HTMLButtonElement>('.close')!.onclick = dismissOverlay;
-  document.documentElement.append(host);
+  if (typeof host.showPopover === 'function') {
+    host.popover = 'manual';
+    placeOverlay();
+    layerObserver = new MutationObserver((mutations) => {
+      const opened = mutations.find(({ type, target }) => (
+        type === 'attributes' && target instanceof HTMLDialogElement && target.matches(':modal')
+      ));
+      if (opened) {
+        placeOverlay(opened.target as HTMLDialogElement);
+      } else if (!host?.isConnected || (host.parentElement instanceof HTMLDialogElement
+        && !host.parentElement.matches(':modal'))) {
+        placeOverlay();
+      }
+    });
+    layerObserver.observe(document.documentElement, {
+      subtree: true, childList: true, attributes: true, attributeFilter: ['open'],
+    });
+    document.addEventListener('toggle', onLayerToggle, true);
+  } else {
+    document.body.append(host);
+  }
   document.addEventListener('keydown', onKeyDown, true);
+}
+
+function placeOverlay(dialog?: HTMLDialogElement) {
+  if (!host) return;
+  const activeDialog = document.activeElement?.closest<HTMLDialogElement>('dialog:modal');
+  const dialogs = document.querySelectorAll<HTMLDialogElement>('dialog:modal');
+  const parent = dialog || activeDialog || dialogs[dialogs.length - 1] || document.body;
+  if (host.matches(':popover-open')) host.hidePopover();
+  parent.append(host);
+  host.showPopover();
+}
+
+function onLayerToggle(event: Event) {
+  const target = event.target;
+  if (target instanceof HTMLElement && target !== host && target.matches(':popover-open')) {
+    placeOverlay();
+  }
 }
 
 function onKeyDown(e: KeyboardEvent) {
@@ -104,6 +143,9 @@ function dismissOverlay() {
 }
 
 function removeOverlay() {
+  layerObserver?.disconnect();
+  layerObserver = undefined;
+  document.removeEventListener('toggle', onLayerToggle, true);
   host?.remove();
   host = undefined;
   root = undefined;

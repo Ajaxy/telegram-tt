@@ -95,7 +95,7 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
     'Service-Worker-Allowed': '/',
   };
   const isDevelopmentMode = mode === 'development';
-  const isHmrEnabled = env.APP_HMR === '1';
+  const isHmrEnabled = env.APP_HMR !== '0';
   const telegramApiId = env.TELEGRAM_API_ID || '';
   const telegramApiHash = env.TELEGRAM_API_HASH || '';
   const workerReportBundles: OutputBundle[] = [];
