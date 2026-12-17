@@ -72,7 +72,7 @@ let hotActionContext: { registrations: HotActionRegistration[]; index: number } 
 
 export function createHotActions(slots: HotActionSlots, refreshAll: boolean, sharedSignature: string) {
   return {
-    run(site: string, signature: string, callback: () => void) {
+    run(site: string, signature: string, callback: () => void, force = false) {
       if (hotActionContext) {
         callback();
         return;
@@ -80,7 +80,7 @@ export function createHotActions(slots: HotActionSlots, refreshAll: boolean, sha
 
       const previous = slots.get(site);
       const currentSignature = `${sharedSignature}:${signature}`;
-      if (!refreshAll && previous?.signature === currentSignature) return;
+      if (!force && !refreshAll && previous?.signature === currentSignature) return;
       const registrations = previous?.registrations || [];
       slots.set(site, { signature: currentSignature, registrations });
       const context = { registrations, index: 0 };
@@ -91,6 +91,9 @@ export function createHotActions(slots: HotActionSlots, refreshAll: boolean, sha
         hotActionContext = undefined;
         registrations.splice(context.index).forEach(removeHotAction);
       }
+    },
+    set(site: string, name: ActionNames, handler: ActionHandler) {
+      this.run(site, '', () => addUntypedActionHandler(name, handler), true);
     },
     refresh(site: string, signature: string, name: ActionNames, handler: ActionHandler) {
       if (!slots.has(site)) return;

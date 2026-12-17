@@ -26,7 +26,8 @@ interface ComponentSource {
 export default function buildTeactRefreshPlugin(rootDir: string): Plugin {
   const actionModules = new Set<string>();
   const componentSources = new Map<string, { code: string; signature: string }>();
-  const invalidComponents = new Set<string>();
+  const invalidFiles = new Set<string>();
+  const typeModuleShapes = new Map<string, string>();
   return {
     name: 'telegram:teact-refresh',
     apply: 'serve',
@@ -35,6 +36,11 @@ export default function buildTeactRefreshPlugin(rootDir: string): Plugin {
       if (this.environment.name !== 'client') return undefined;
 
       const file = normalizePath(relative(rootDir, id));
+      if (file.startsWith('src/') && file.endsWith('.ts')) {
+        const shape = getTypeModuleShape(code, file, true);
+        if (shape?.hasTypes) typeModuleShapes.set(normalizePath(id), shape.runtime);
+        else typeModuleShapes.delete(normalizePath(id));
+      }
       const bundleName = BUNDLE_FILE.exec(file)?.[1];
       if (bundleName) {
         const bundle = bundleName[0].toUpperCase() + bundleName.slice(1);
@@ -84,17 +90,27 @@ if (import.meta.hot) {
     async hotUpdate({ type, file, timestamp, modules, read }) {
       if (this.environment.name !== 'client' || type !== 'update') return;
       const relativeFile = normalizePath(relative(rootDir, file));
-      if (relativeFile.startsWith('src/components/') && file.endsWith('.tsx') && modules.length) {
+      const key = normalizePath(file);
+      const previousTypeShape = typeModuleShapes.get(normalizePath(file));
+      const isComponent = relativeFile.startsWith('src/components/') && file.endsWith('.tsx') && modules.length;
+      if (previousTypeShape !== undefined || isComponent) {
         const next = await read();
         const error = getComponentSyntaxError(next, relativeFile);
         if (error) {
-          invalidComponents.add(normalizePath(file));
-          this.environment.hot.send({ type: 'custom', event: 'teact:syntax-error', data: { message: error } });
+          invalidFiles.add(key);
+          this.environment.hot.send({ type: 'custom', event: 'teact:syntax-error', data: { file: key, error } });
           return [];
         }
-        if (invalidComponents.delete(normalizePath(file))) {
-          const previous = componentSources.get(normalizePath(file));
-          if (previous?.code === next) return [];
+        if (invalidFiles.delete(key)) {
+          this.environment.hot.send({ type: 'custom', event: 'teact:syntax-clear', data: { file: key } });
+          if (isComponent && componentSources.get(key)?.code === next) return [];
+        }
+      }
+      if (previousTypeShape !== undefined) {
+        const next = await read();
+        const shape = getTypeModuleShape(next, relativeFile);
+        if (shape?.runtime === previousTypeShape) {
+          return [];
         }
       }
       if (modules.length !== 1) return;
@@ -126,13 +142,46 @@ if (import.meta.hot) {
   };
 }
 
+function getTypeModuleShape(code: string, file: string, onlyWithTypes = false) {
+  if (onlyWithTypes && !/\b(?:type|interface)\b/.test(code)) return undefined;
+  const source = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  if ((source as ts.SourceFile & { parseDiagnostics: readonly ts.Diagnostic[] }).parseDiagnostics.length) {
+    return undefined;
+  }
+
+  const runtimeStatements = source.statements.filter((statement) => !(
+    ts.isTypeAliasDeclaration(statement) || ts.isInterfaceDeclaration(statement)
+    || (ts.isImportDeclaration(statement) && statement.importClause?.isTypeOnly)
+    || (ts.isExportDeclaration(statement) && statement.isTypeOnly)
+  ));
+  if (onlyWithTypes && runtimeStatements.length === source.statements.length) return undefined;
+  return {
+    hasTypes: runtimeStatements.length !== source.statements.length,
+    runtime: ts.createPrinter().printFile(ts.factory.updateSourceFile(source, runtimeStatements)),
+  };
+}
+
 function getComponentSyntaxError(code: string, file: string) {
-  const source = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const source = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true,
+    file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
   const [error] = (source as ts.SourceFile & { parseDiagnostics: readonly ts.Diagnostic[] }).parseDiagnostics;
   if (!error) return undefined;
 
   const { line, character } = source.getLineAndCharacterOfPosition(error.start || 0);
-  return `${file}:${line + 1}:${character + 1} ${ts.flattenDiagnosticMessageText(error.messageText, '\n')}`;
+  const lines = code.split(/\r?\n/);
+  const width = String(Math.min(lines.length, line + 3)).length;
+  const frame: string[] = [];
+  for (let index = Math.max(0, line - 2); index < Math.min(lines.length, line + 3); index++) {
+    frame.push(`${index === line ? '>' : ' '} ${String(index + 1).padStart(width)} | ${lines[index]}`);
+    if (index === line) frame.push(`  ${' '.repeat(width)} | ${' '.repeat(character)}^`);
+  }
+  return {
+    message: ts.flattenDiagnosticMessageText(error.messageText, '\n'),
+    plugin: 'teact-refresh',
+    loc: { file, line: line + 1, column: character + 1 },
+    frame: frame.join('\n') + '\n',
+    stack: '',
+  };
 }
 
 function getRefreshSignature(component: string) {
@@ -200,7 +249,7 @@ function transformActionRegistrations(code: string, file: string, wasActionModul
 
   const sites: string[] = [];
   const counts = new Map<string, number>();
-  const edits: { position: number; text: string }[] = [];
+  const edits: { position: number; end?: number; text: string }[] = [];
   const deferredActions: string[] = [];
   const topLevelFunctions = new Set(source.statements.flatMap((statement) => (
     ts.isFunctionDeclaration(statement) && statement.name ? [statement.name.text] : []
@@ -213,6 +262,15 @@ function transformActionRegistrations(code: string, file: string, wasActionModul
       counts.set(name, count + 1);
       const site = `${name}:${count}`;
       sites.push(site);
+      if (ts.isExpressionStatement(node.parent) && node.parent.parent === source
+        && node.expression.text === 'addActionHandler' && node.arguments.length === 2) {
+        edits.push({
+          position: node.expression.getStart(source), end: node.expression.end, text: '__teactHotActions.set',
+        });
+        edits.push({ position: node.arguments[0].getStart(source), text: `${JSON.stringify(site)}, ` });
+        ts.forEachChild(node, visit);
+        return;
+      }
       let parent = node.parent;
       while (parent && !ts.isSourceFile(parent) && !ts.isFunctionLike(parent)) parent = parent.parent;
       const handler = node.arguments[1];
@@ -246,8 +304,8 @@ function transformActionRegistrations(code: string, file: string, wasActionModul
   )).map((statement) => statement.getText(source)).join('\n')).digest('hex');
 
   let transformed = code;
-  for (const { position, text } of edits.sort((a, b) => b.position - a.position)) {
-    transformed = transformed.slice(0, position) + text + transformed.slice(position);
+  for (const { position, end, text } of edits.sort((a, b) => b.position - a.position)) {
+    transformed = transformed.slice(0, position) + text + transformed.slice(end ?? position);
   }
   return `import { createHotActions as __teactCreateHotActions } from '/src/lib/teact/teactn';
 const __teactActionData = import.meta.hot?.data || {};
@@ -410,6 +468,7 @@ export function ${name}(...args) {
   return __teactFunctionCells[${JSON.stringify(name)}].apply(this, args);
 }`).join('\n');
   const names = JSON.stringify(exports.map(({ name }) => name).sort());
+  const asyncAccepts = file.endsWith('.async.ts') ? getAsyncModuleAccepts(source, stateNames) : '';
 
   const statePrelude = hasState ? `const __teactModuleState = import.meta.hot
   ? (import.meta.hot.data.teactModuleState ||= {}) : {};
@@ -430,7 +489,53 @@ if (import.meta.hot) import.meta.hot.accept((updated) => {
     return;
   }
   Object.assign(__teactFunctionCells, next);
-});`;
+});
+${asyncAccepts}`;
+}
+
+function getAsyncModuleAccepts(source: ts.SourceFile, stateNames: Set<string>) {
+  const accepts: string[] = [];
+  function visit(node: ts.Node) {
+    if (ts.isFunctionLike(node) && 'body' in node && node.body && ts.isBlock(node.body)) {
+      const assignments: ts.BinaryExpression[] = [];
+      function collect(current: ts.Node) {
+        if (ts.isFunctionLike(current)) return;
+        if (ts.isExpressionStatement(current) && ts.isBinaryExpression(current.expression)
+          && current.expression.operatorToken.kind === ts.SyntaxKind.EqualsToken
+          && ts.isIdentifier(current.expression.left)) assignments.push(current.expression);
+        ts.forEachChild(current, collect);
+      }
+      collect(node.body);
+      for (const assignment of assignments) {
+        const { left, right } = assignment;
+        if (!ts.isIdentifier(left) || !stateNames.has(left.text) || !ts.isCallExpression(right)
+          || !ts.isPropertyAccessExpression(right.expression) || right.expression.name.text !== 'then'
+          || !ts.isCallExpression(right.expression.expression)) continue;
+        const dynamicImport = right.expression.expression;
+        const [select] = right.arguments;
+        if (dynamicImport.expression.kind !== ts.SyntaxKind.ImportKeyword || dynamicImport.arguments.length !== 1
+          || !ts.isStringLiteral(dynamicImport.arguments[0]) || !select || !ts.isArrowFunction(select)
+          || !ts.isPropertyAccessExpression(select.body) || select.body.name.text !== 'default'
+          || !ts.isIdentifier(select.body.expression) || select.parameters.length !== 1
+          || !ts.isIdentifier(select.parameters[0].name)
+          || select.body.expression.text !== select.parameters[0].name.text) continue;
+        const value = assignments.find(({ right: valueRight }) => ts.isAwaitExpression(valueRight)
+          && ts.isIdentifier(valueRight.expression) && valueRight.expression.text === left.text);
+        if (!value || !ts.isIdentifier(value.left) || !stateNames.has(value.left.text)) continue;
+        const promiseKey = JSON.stringify(left.text);
+        const valueKey = JSON.stringify(value.left.text);
+        const specifier = dynamicImport.arguments[0].getText(source);
+        accepts.push(`if (import.meta.hot) import.meta.hot.accept(${specifier}, (updated) => {
+  if (!updated || !__teactModuleState[${promiseKey}]) return;
+  __teactModuleState[${valueKey}] = updated.default;
+  __teactModuleState[${promiseKey}] = Promise.resolve(updated.default);
+});`);
+      }
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(source);
+  return accepts.join('\n');
 }
 
 async function transformComponentReexports(

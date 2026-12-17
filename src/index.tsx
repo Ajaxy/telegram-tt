@@ -4,7 +4,6 @@ import { webLoginHandoffPromise } from './util/webLoginHandoff';
 import './util/handleError';
 import './util/setupServiceWorker';
 import './global/init';
-import './global/actions/ui/settings';
 
 import TeactDOM from './lib/teact/teact-dom';
 import {
