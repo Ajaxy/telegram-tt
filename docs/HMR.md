@@ -24,6 +24,10 @@ dependencies receive an empty previous list. The reset is injected by the plugin
 Supported function modules also retain module-level state and caches.
 Remounting resets component-local state.
 
+Changes limited to JSX string attributes update the accepting component directly.
+This avoids refreshing timestamps across cyclic imports. Other edits use Vite's
+normal HMR propagation.
+
 Use `[Teact HMR]` console diagnostics to inspect updates and remounts.
 
 ## Web workers

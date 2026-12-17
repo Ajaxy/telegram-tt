@@ -658,7 +658,6 @@ export function registerHotComponents(
   moduleId: string, components: readonly (readonly [string, FC, string])[], reset = false,
 ) {
   if (!import.meta.hot) return;
-  retryFailedHotComponents();
 
   for (const [name, Component, signature] of components) {
     const id = `${moduleId}#${name}`;
@@ -683,7 +682,10 @@ export function registerHotComponents(
     }
     hotVersions!.set(Component, { family, generation: family.generation });
 
-    family.instances.forEach((instance) => instancesPendingUpdate.add(instance));
+    family.instances.forEach((instance) => {
+      if (failedHotInstances!.has(instance)) instance.shouldRemount = true;
+      instancesPendingUpdate.add(instance);
+    });
     if (family.instances.size) runUpdatePassOnRaf();
   }
 }
@@ -719,14 +721,13 @@ function releaseHotHooks(instance: ComponentInstance) {
 
 export function refreshHotHook(id: string, reset: boolean, reason?: string) {
   if (!import.meta.hot) return;
-  retryFailedHotComponents();
 
   const instances = hotHookInstances!.get(id);
   if (instances?.size) {
     logHotUpdate(`${id} — ${reset ? 'remount' : 'preserve state'}`, { instances: instances.size, reason });
   }
   instances?.forEach((instance) => {
-    if (reset) {
+    if (reset || failedHotInstances!.has(instance)) {
       instance.shouldRemount = true;
     } else {
       instance.isRefreshing = true;
@@ -734,15 +735,6 @@ export function refreshHotHook(id: string, reset: boolean, reason?: string) {
     instancesPendingUpdate.add(instance);
   });
   runUpdatePassOnRaf();
-}
-
-function retryFailedHotComponents() {
-  if (failedHotInstances!.size) logHotUpdate('Retry failed components', { instances: failedHotInstances!.size });
-  failedHotInstances!.forEach((instance) => {
-    instance.shouldRemount = true;
-    instancesPendingUpdate.add(instance);
-  });
-  if (failedHotInstances!.size) runUpdatePassOnRaf();
 }
 
 export function mountComponent(componentInstance: ComponentInstance) {

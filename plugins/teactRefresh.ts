@@ -25,6 +25,8 @@ interface ComponentSource {
 
 export default function buildTeactRefreshPlugin(rootDir: string): Plugin {
   const actionModules = new Set<string>();
+  const componentSources = new Map<string, { code: string; signature: string }>();
+  const invalidComponents = new Set<string>();
   return {
     name: 'telegram:teact-refresh',
     apply: 'serve',
@@ -74,9 +76,106 @@ if (import.meta.hot) {
         }
       });
       if (reexports) return reexports;
-      return transformComponentModule(code, file);
+      const component = transformComponentModule(code, file);
+      if (component) componentSources.set(normalizePath(id), { code, signature: getRefreshSignature(component) });
+      else componentSources.delete(normalizePath(id));
+      return component;
+    },
+    async hotUpdate({ type, file, timestamp, modules, read }) {
+      if (this.environment.name !== 'client' || type !== 'update') return;
+      const relativeFile = normalizePath(relative(rootDir, file));
+      if (relativeFile.startsWith('src/components/') && file.endsWith('.tsx') && modules.length) {
+        const next = await read();
+        const error = getComponentSyntaxError(next, relativeFile);
+        if (error) {
+          invalidComponents.add(normalizePath(file));
+          this.environment.hot.send({ type: 'custom', event: 'teact:syntax-error', data: { message: error } });
+          return [];
+        }
+        if (invalidComponents.delete(normalizePath(file))) {
+          const previous = componentSources.get(normalizePath(file));
+          if (previous?.code === next) return [];
+        }
+      }
+      if (modules.length !== 1) return;
+      const module = modules[0];
+      const previous = componentSources.get(normalizePath(file));
+      if (!previous || !module.isSelfAccepting || module.id !== normalizePath(file)) return;
+
+      const next = await read();
+      if (previous.code === next || getComponentSourceShape(previous.code) !== getComponentSourceShape(next)) return;
+      const updated = transformComponentModule(next, normalizePath(relative(rootDir, file)));
+      if (!updated || getRefreshSignature(updated) !== previous.signature) return;
+
+      module.lastHMRTimestamp = timestamp;
+      // Vite must accept a later invalidation from this update
+      Reflect.set(module, 'lastHMRInvalidationReceived', false);
+      this.environment.hot.send({
+        type: 'update',
+        updates: [{
+          type: 'js-update',
+          path: module.url,
+          acceptedPath: module.url,
+          timestamp,
+          explicitImportRequired: false,
+          isWithinCircularImport: false,
+        }],
+      });
+      return [];
     },
   };
+}
+
+function getComponentSyntaxError(code: string, file: string) {
+  const source = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const [error] = (source as ts.SourceFile & { parseDiagnostics: readonly ts.Diagnostic[] }).parseDiagnostics;
+  if (!error) return undefined;
+
+  const { line, character } = source.getLineAndCharacterOfPosition(error.start || 0);
+  return `${file}:${line + 1}:${character + 1} ${ts.flattenDiagnosticMessageText(error.messageText, '\n')}`;
+}
+
+function getRefreshSignature(component: string) {
+  const prefixes = [`export const ${REFRESH_EXPORT} =`, `export const ${SIGNATURE_EXPORT} =`,
+    `export const ${REFRESH_RESET} =`];
+  return component.split('\n').filter((line) => prefixes.some((prefix) => line.startsWith(prefix))).join('\n');
+}
+
+function getComponentSourceShape(code: string) {
+  const source = ts.createSourceFile('component.tsx', code, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const edits: { start: number; end: number; replacement: string }[] = [];
+  function visit(node: ts.Node) {
+    if (ts.isJsxAttribute(node) && node.initializer && ts.isStringLiteral(node.initializer)) {
+      edits.push({ start: node.initializer.getStart(source), end: node.initializer.end, replacement: '""' });
+    }
+    if (ts.isJsxElement(node) || ts.isJsxFragment(node)) {
+      const opening = ts.isJsxElement(node) ? node.openingElement : node.openingFragment;
+      const closing = ts.isJsxElement(node) ? node.closingElement : node.closingFragment;
+      visit(opening);
+      edits.push({ start: opening.end, end: closing.getStart(source), replacement: '' });
+      return;
+    }
+    ts.forEachChild(node, visit);
+  }
+  for (const statement of source.statements) {
+    if (ts.isFunctionDeclaration(statement) && statement.name && COMPONENT_NAME.test(statement.name.text)) {
+      if (statement.body) visit(statement.body);
+    } else if (ts.isVariableStatement(statement)) {
+      for (const { name, initializer } of statement.declarationList.declarations) {
+        if (ts.isIdentifier(name) && COMPONENT_NAME.test(name.text) && initializer
+          && (ts.isArrowFunction(initializer) || ts.isFunctionExpression(initializer))) {
+          visit(initializer.body);
+        }
+      }
+    }
+  }
+  let shape = code;
+  for (const { start, end, replacement } of edits.sort((a, b) => b.start - a.start)) {
+    shape = `${shape.slice(0, start)}${replacement}${shape.slice(end)}`;
+  }
+  const directives = code.match(/@(?:jsx\w*|refresh)\b[^\n*]*/g) || [];
+  const parsed = ts.createSourceFile('component.tsx', shape, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  return JSON.stringify([ts.createPrinter({ removeComments: true }).printFile(parsed), directives]);
 }
 
 function transformActionRegistrations(code: string, file: string, wasActionModule: boolean) {

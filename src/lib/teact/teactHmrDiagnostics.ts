@@ -6,6 +6,10 @@ export function logHotUpdate(message: string, details?: unknown) {
 }
 
 if (import.meta.hot) {
+  import.meta.hot.on('teact:syntax-error', ({ message }: { message: string }) => {
+    // eslint-disable-next-line no-console
+    console.error(`[Teact HMR] ${message}`);
+  });
   import.meta.hot.on('vite:beforeUpdate', ({ updates }) => {
     logHotUpdate('Update', updates.map(({ path, acceptedPath }) => ({ path, acceptedPath })));
   });
