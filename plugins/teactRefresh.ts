@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { relative } from 'node:path';
 import ts from 'typescript';
 import { normalizePath, type Plugin } from 'vite';
@@ -8,6 +10,11 @@ const BUNDLE_FILE = /^src\/bundles\/(auth|main|extra|calls|stars|editor|wallet|s
 const REFRESH_EXPORT = '__teactRefreshComponents';
 const SIGNATURE_EXPORT = '__teactRefreshDependencies';
 const DEFAULT_COMPONENT = '__teactRefreshDefault';
+const REFRESH_RESET = '__teactRefreshReset';
+
+function getShouldReset(code: string) {
+  return /^\s*\/\/\s*@refresh reset\s*$/m.test(code) || /^\s*\/\*\s*@refresh reset\s*\*\//m.test(code);
+}
 
 type FunctionNode = ts.ArrowFunction | ts.FunctionDeclaration | ts.FunctionExpression;
 
@@ -17,11 +24,12 @@ interface ComponentSource {
 }
 
 export default function buildTeactRefreshPlugin(rootDir: string): Plugin {
+  const actionModules = new Set<string>();
   return {
     name: 'telegram:teact-refresh',
     apply: 'serve',
     enforce: 'pre',
-    transform(code, id) {
+    async transform(code, id) {
       if (this.environment.name !== 'client') return undefined;
 
       const file = normalizePath(relative(rootDir, id));
@@ -32,19 +40,442 @@ export default function buildTeactRefreshPlugin(rootDir: string): Plugin {
 import { Bundles as __teactBundles, updateHotBundle as __teactUpdateBundle } from '/src/util/moduleLoader';
 if (import.meta.hot) {
   import.meta.hot.accept((updated) => {
-    if (updated && !__teactUpdateBundle(__teactBundles.${bundle}, updated)) window.location.reload();
+    if (updated && !__teactUpdateBundle(__teactBundles.${bundle}, updated)) {
+      import.meta.hot.invalidate('Bundle exports changed: ${file}');
+    }
   });
 }`;
       }
 
-      if (file.startsWith('src/hooks/') && file.endsWith('.ts')) {
+      if (file.startsWith('src/') && /\.tsx?$/.test(file)) {
+        const actions = transformActionRegistrations(code, file, actionModules.has(file));
+        if (actions) {
+          actionModules.add(file);
+          return actions;
+        }
+      }
+
+      if (file.startsWith('src/') && /\/use[A-Z][^/]*\.tsx?$/.test(file)) {
         return transformHookModule(code, file);
       }
 
+      if (file.startsWith('src/') && file.endsWith('.ts')) {
+        return transformFunctionModule(code, file);
+      }
+
       if (!file.startsWith('src/components/') || !file.endsWith('.tsx')) return undefined;
+      const reexports = await transformComponentReexports(code, file, async (specifier) => {
+        const resolved = await this.resolve(specifier, id, { skipSelf: true });
+        if (!resolved || !resolved.id.endsWith('.tsx')) return undefined;
+        try {
+          return await readFile(resolved.id, 'utf8');
+        } catch {
+          return undefined;
+        }
+      });
+      if (reexports) return reexports;
       return transformComponentModule(code, file);
     },
   };
+}
+
+function transformActionRegistrations(code: string, file: string, wasActionModule: boolean) {
+  if (!wasActionModule && !code.includes('addActionHandler') && !code.includes('addTabStateResetterAction')) {
+    return undefined;
+  }
+  if (code.includes('__teactHotActions')) return undefined;
+
+  const source = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true,
+    file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+  const names = new Set<string>();
+  for (const statement of source.statements) {
+    if (!ts.isImportDeclaration(statement)) continue;
+    const bindings = statement.importClause?.namedBindings;
+    if (!bindings || !ts.isNamedImports(bindings)) continue;
+    for (const { name, propertyName } of bindings.elements) {
+      const imported = (propertyName || name).text;
+      if (imported === 'addActionHandler' || imported === 'addTabStateResetterAction') names.add(name.text);
+    }
+  }
+  if (!names.size && !wasActionModule) return undefined;
+
+  const sites: string[] = [];
+  const counts = new Map<string, number>();
+  const edits: { position: number; text: string }[] = [];
+  const deferredActions: string[] = [];
+  const topLevelFunctions = new Set(source.statements.flatMap((statement) => (
+    ts.isFunctionDeclaration(statement) && statement.name ? [statement.name.text] : []
+  )));
+  function visit(node: ts.Node) {
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && names.has(node.expression.text)
+      && node.arguments[0] && ts.isStringLiteralLike(node.arguments[0])) {
+      const name = node.arguments[0].text;
+      const count = counts.get(name) || 0;
+      counts.set(name, count + 1);
+      const site = `${name}:${count}`;
+      sites.push(site);
+      let parent = node.parent;
+      while (parent && !ts.isSourceFile(parent) && !ts.isFunctionLike(parent)) parent = parent.parent;
+      const handler = node.arguments[1];
+      if (parent && ts.isFunctionLike(parent) && handler && ts.isIdentifier(handler)
+        && topLevelFunctions.has(handler.text) && node.expression.text === 'addActionHandler') {
+        deferredActions.push(
+          `__teactHotActions.refresh(${JSON.stringify(site)}, ${JSON.stringify(node.getText(source))}, `
+          + `${JSON.stringify(name)}, ${handler.text});`,
+        );
+      }
+      edits.push({
+        position: node.getStart(source),
+        text: `__teactHotActions.run(${JSON.stringify(site)}, ${JSON.stringify(node.getText(source))}, () => `,
+      });
+      edits.push({ position: node.end, text: ')' });
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(source);
+  if (!sites.length && !wasActionModule) return undefined;
+
+  const sharedSource = source.statements.filter((statement) => !(
+    ts.isExpressionStatement(statement) && ts.isCallExpression(statement.expression)
+    && ts.isIdentifier(statement.expression.expression) && names.has(statement.expression.expression.text)
+  )).map((statement) => statement.getText(source)).join('\n');
+  const sharedHash = createHash('sha256').update(sharedSource).digest('hex');
+  const sourceHash = createHash('sha256').update(code).digest('hex');
+  const exportsHash = createHash('sha256').update(source.statements.filter((statement) => (
+    hasModifier(statement, ts.SyntaxKind.ExportKeyword)
+    && !ts.isTypeAliasDeclaration(statement) && !ts.isInterfaceDeclaration(statement)
+  )).map((statement) => statement.getText(source)).join('\n')).digest('hex');
+
+  let transformed = code;
+  for (const { position, text } of edits.sort((a, b) => b.position - a.position)) {
+    transformed = transformed.slice(0, position) + text + transformed.slice(position);
+  }
+  return `import { createHotActions as __teactCreateHotActions } from '/src/lib/teact/teactn';
+const __teactActionData = import.meta.hot?.data || {};
+const __teactRefreshAll = __teactActionData.teactActionSource === ${JSON.stringify(sourceHash)};
+__teactActionData.teactActionSource = ${JSON.stringify(sourceHash)};
+const __teactHotActions = __teactCreateHotActions(
+  (__teactActionData.teactActionSlots ||= new Map()), __teactRefreshAll, ${JSON.stringify(sharedHash)});
+${transformed}
+${deferredActions.join('\n')}
+__teactHotActions.finish(${JSON.stringify(sites)});
+export const __teactActionExports = ${JSON.stringify(exportsHash)};
+if (import.meta.hot) import.meta.hot.accept((updated) => {
+  if (updated && updated.__teactActionExports !== __teactActionExports) {
+    import.meta.hot.invalidate('Action module exports changed');
+  }
+});`;
+}
+
+function transformFunctionModule(code: string, file: string) {
+  if (code.includes('import.meta') || code.includes('__teactFunction')) return undefined;
+  const source = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true);
+  const exports: { name: string; implementation: string }[] = [];
+  const edits: { start: number; end: number; replacement: string }[] = [];
+  const stateNames = new Set<string>();
+  const stateDeclarations = new Map<string, ts.VariableDeclaration>();
+  const effects: ts.ExpressionStatement[] = [];
+
+  for (const statement of source.statements) {
+    if (!ts.isVariableStatement(statement) || hasModifier(statement, ts.SyntaxKind.ExportKeyword)) continue;
+    const declarations = statement.declarationList.declarations;
+    if (declarations.length !== 1) continue;
+    const declaration = declarations[0];
+    if (!ts.isIdentifier(declaration.name)) continue;
+    if (!(statement.declarationList.flags & ts.NodeFlags.Const)) stateNames.add(declaration.name.text);
+    if (declaration.initializer && (ts.isNewExpression(declaration.initializer)
+      || ts.isObjectLiteralExpression(declaration.initializer)
+      || ts.isArrayLiteralExpression(declaration.initializer))) {
+      stateDeclarations.set(declaration.name.text, declaration);
+    }
+  }
+  const hasState = Boolean(stateNames.size || stateDeclarations.size);
+
+  for (const statement of source.statements) {
+    if (ts.isImportDeclaration(statement)) {
+      if (!statement.importClause) return undefined;
+      continue;
+    }
+    if (ts.isTypeAliasDeclaration(statement) || ts.isInterfaceDeclaration(statement)
+      || ts.isEmptyStatement(statement)) continue;
+    if (ts.isExportDeclaration(statement) && statement.isTypeOnly) continue;
+
+    const isExported = hasModifier(statement, ts.SyntaxKind.ExportKeyword);
+    if (hasModifier(statement, ts.SyntaxKind.DefaultKeyword)) return undefined;
+    if (ts.isFunctionDeclaration(statement) && statement.name && statement.body) {
+      if (!isExported) continue;
+      const { name } = statement;
+      if (COMPONENT_NAME.test(name.text) || HOOK_NAME.test(name.text)) return undefined;
+      const implementation = `__teactFunctionImpl${exports.length}`;
+      exports.push({ name: name.text, implementation });
+      edits.push({ start: name.getStart(source), end: name.end, replacement: implementation });
+    } else if (ts.isVariableStatement(statement) && hasState && !isExported
+      && statement.declarationList.declarations.length === 1
+      && ts.isIdentifier(statement.declarationList.declarations[0].name)
+      && stateNames.has(statement.declarationList.declarations[0].name.text)) {
+      const declaration = statement.declarationList.declarations[0];
+      const name = declaration.name.getText(source);
+      const target = `__teactModuleState[${JSON.stringify(name)}]`;
+      edits.push({
+        start: statement.getStart(source),
+        end: declaration.initializer?.getStart(source) || statement.end,
+        replacement: `if (!Object.hasOwn(__teactModuleState, ${JSON.stringify(name)})) ${target} = `,
+      });
+      if (!declaration.initializer) edits[edits.length - 1].replacement += 'undefined;';
+    } else if (ts.isVariableStatement(statement) && (statement.declarationList.flags & ts.NodeFlags.Const)) {
+      for (const { name, initializer } of statement.declarationList.declarations) {
+        if (hasState && ts.isIdentifier(name) && stateDeclarations.has(name.text) && !isExported && initializer) {
+          const target = `__teactModuleState[${JSON.stringify(name.text)}]`;
+          edits.push({
+            start: initializer.getStart(source), end: initializer.getStart(source),
+            replacement: `(Object.hasOwn(__teactModuleState, ${JSON.stringify(name.text)}) ? ${target} : (${target} = `,
+          });
+          edits.push({ start: initializer.end, end: initializer.end, replacement: '))' });
+          continue;
+        }
+        if (hasState && !isExported && ts.isIdentifier(name) && initializer) continue;
+        if (!ts.isIdentifier(name) || !initializer
+          || (!ts.isArrowFunction(initializer) && !ts.isFunctionExpression(initializer))) return undefined;
+        if (!isExported) continue;
+        if (COMPONENT_NAME.test(name.text) || HOOK_NAME.test(name.text)) return undefined;
+        const implementation = `__teactFunctionImpl${exports.length}`;
+        exports.push({ name: name.text, implementation });
+        edits.push({ start: name.getStart(source), end: name.end, replacement: implementation });
+      }
+    } else if (hasState && ts.isExpressionStatement(statement) && ts.isCallExpression(statement.expression)) {
+      effects.push(statement);
+      continue;
+    } else return undefined;
+
+    if (isExported) {
+      const modifier = ts.getModifiers(statement)!.find((item) => item.kind === ts.SyntaxKind.ExportKeyword)!;
+      edits.push({ start: modifier.getStart(source), end: modifier.end, replacement: '' });
+    }
+  }
+
+  if (!exports.length) return undefined;
+  if (stateNames.size) {
+    const host = ts.createCompilerHost({ noLib: true, noResolve: true });
+    host.getSourceFile = (name) => (name === file ? source : undefined);
+    const checker = ts.createProgram([file], { noLib: true, noResolve: true }, host).getTypeChecker();
+    const symbols = new Map<ts.Symbol, string>();
+    for (const statement of source.statements) {
+      if (!ts.isVariableStatement(statement)) continue;
+      for (const declaration of statement.declarationList.declarations) {
+        if (!ts.isIdentifier(declaration.name) || !stateNames.has(declaration.name.text)) continue;
+        const symbol = checker.getSymbolAtLocation(declaration.name);
+        if (symbol) symbols.set(symbol, declaration.name.text);
+      }
+    }
+    function visit(node: ts.Node) {
+      if (ts.isIdentifier(node) && !(ts.isVariableDeclaration(node.parent) && node.parent.name === node)) {
+        const shorthand = ts.isShorthandPropertyAssignment(node.parent);
+        const symbol = shorthand
+          ? checker.getShorthandAssignmentValueSymbol(node.parent) : checker.getSymbolAtLocation(node);
+        const name = symbol && symbols.get(symbol);
+        if (name) {
+          const target = `__teactModuleState[${JSON.stringify(name)}]`;
+          edits.push({
+            start: node.getStart(source), end: node.end,
+            replacement: shorthand ? `${name}: ${target}` : target,
+          });
+        }
+      }
+      ts.forEachChild(node, visit);
+    }
+    visit(source);
+  }
+  effects.forEach((effect, index) => {
+    edits.push({
+      start: effect.getStart(source), end: effect.getStart(source), replacement: `const __teactEffect${index} = `,
+    });
+    edits.push({
+      start: effect.end, end: effect.end,
+      replacement: `\nif (typeof __teactEffect${index} === 'function') __teactCleanups.push(__teactEffect${index});`,
+    });
+  });
+  let transformed = code;
+  for (const edit of edits.sort((a, b) => b.start - a.start)) {
+    transformed = transformed.slice(0, edit.start) + edit.replacement + transformed.slice(edit.end);
+  }
+  const implementations = exports.map(({ name, implementation }) => (
+    `${JSON.stringify(name)}: ${implementation}`
+  )).join(', ');
+  const wrappers = exports.map(({ name }) => `
+export function ${name}(...args) {
+  return __teactFunctionCells[${JSON.stringify(name)}].apply(this, args);
+}`).join('\n');
+  const names = JSON.stringify(exports.map(({ name }) => name).sort());
+
+  const statePrelude = hasState ? `const __teactModuleState = import.meta.hot
+  ? (import.meta.hot.data.teactModuleState ||= {}) : {};
+const __teactCleanups = [];
+if (import.meta.hot) import.meta.hot.dispose(() => __teactCleanups.forEach((cleanup) => cleanup()));
+` : '';
+  return `${statePrelude}${transformed}
+export const __teactFunctionImplementations = { ${implementations} };
+const __teactFunctionCells = import.meta.hot
+  ? (import.meta.hot.data.teactFunctionCells ||= { ...__teactFunctionImplementations })
+  : __teactFunctionImplementations;
+${wrappers}
+if (import.meta.hot) import.meta.hot.accept((updated) => {
+  if (!updated) return;
+  const next = updated.__teactFunctionImplementations;
+  if (!next || JSON.stringify(Object.keys(next).sort()) !== ${JSON.stringify(names)}) {
+    import.meta.hot.invalidate(${JSON.stringify(`Function exports changed: ${file}`)});
+    return;
+  }
+  Object.assign(__teactFunctionCells, next);
+});`;
+}
+
+async function transformComponentReexports(
+  code: string, file: string, resolveSource: (specifier: string) => Promise<string | undefined>,
+) {
+  const source = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const exports: { name: string; imported: string; path: string; specifier: string }[] = [];
+
+  for (const statement of source.statements) {
+    if (ts.isInterfaceDeclaration(statement) || ts.isTypeAliasDeclaration(statement)
+      || ts.isEmptyStatement(statement)) continue;
+    if (!ts.isExportDeclaration(statement)) return undefined;
+    if (statement.isTypeOnly) continue;
+    if (!statement.moduleSpecifier || !ts.isStringLiteral(statement.moduleSpecifier)) return undefined;
+    const specifier = statement.moduleSpecifier.text;
+    const path = statement.moduleSpecifier.getText(source);
+    if (!statement.exportClause) {
+      const target = await resolveSource(specifier);
+      const names = target ? getComponentStarExports(target) : undefined;
+      if (!names?.length) return undefined;
+      names.forEach((name) => exports.push({ name, imported: name, path, specifier }));
+      continue;
+    }
+    if (!ts.isNamedExports(statement.exportClause)) return undefined;
+
+    for (const { name, propertyName, isTypeOnly } of statement.exportClause.elements) {
+      if (isTypeOnly) continue;
+      if (!COMPONENT_NAME.test(name.text)) return undefined;
+      const imported = (propertyName || name).text;
+      exports.push({
+        name: name.text,
+        imported,
+        path,
+        specifier,
+      });
+    }
+  }
+
+  if (!exports.length) return undefined;
+  if (new Set(exports.map(({ name }) => name)).size !== exports.length) return undefined;
+
+  for (const { imported, specifier } of exports) {
+    const target = await resolveSource(specifier);
+    if (!target || !isComponentExport(target, imported)) return undefined;
+  }
+
+  const imports = exports.map(({ imported, path }, index) => (
+    `import { ${imported} as __teactSource${index} } from ${path};`
+  )).join('\n');
+  const targets = exports.map(({ name }, index) => `${JSON.stringify(name)}: __teactSource${index}`).join(', ');
+  const wrappers = exports.map(({ name }, index) => `
+function __teactForward${index}(props) {
+  return __teactCreateElement(__teactTargets[${JSON.stringify(name)}], props);
+}
+export { __teactForward${index} as ${name} };`).join('\n');
+  const entries = exports.map(({ name }, index) => (
+    `[${JSON.stringify(name)}, __teactForward${index}, '']`
+  )).join(', ');
+
+  return `${imports}
+import { createElement as __teactCreateElement, registerHotComponents as __teactRegister } from '/src/lib/teact/teact';
+const __teactInitialTargets = { ${targets} };
+const __teactTargets = import.meta.hot
+  ? (import.meta.hot.data.teactReexportTargets ||= __teactInitialTargets) : __teactInitialTargets;
+${wrappers}
+export const __teactReexportTargets = __teactInitialTargets;
+export const ${REFRESH_EXPORT} = [${entries}];
+export const ${SIGNATURE_EXPORT} = '';
+if (import.meta.hot) {
+  if (!import.meta.hot.data.teactRefresh) {
+    import.meta.hot.data.teactRefresh = true;
+    __teactRegister(${JSON.stringify(file)}, ${REFRESH_EXPORT});
+  }
+  import.meta.hot.accept((updated) => {
+    if (!updated) return;
+    const next = updated.${REFRESH_EXPORT};
+    const targets = updated.__teactReexportTargets;
+    if (!next || !targets || JSON.stringify(Object.keys(targets).sort()) !== ${JSON.stringify(
+      JSON.stringify(exports.map(({ name }) => name).sort()),
+    )}) {
+      import.meta.hot.invalidate(${JSON.stringify(`Re-export names changed: ${file}`)});
+      return;
+    }
+    Object.assign(__teactTargets, targets);
+    __teactRegister(${JSON.stringify(file)}, next);
+  });
+}`;
+}
+
+function getComponentStarExports(code: string) {
+  const source = ts.createSourceFile('component.tsx', code, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const names: string[] = [];
+  for (const statement of source.statements) {
+    if (ts.isExportDeclaration(statement)) {
+      if (statement.isTypeOnly) continue;
+      if (statement.moduleSpecifier || !statement.exportClause || !ts.isNamedExports(statement.exportClause)) {
+        return undefined;
+      }
+      for (const { name, isTypeOnly } of statement.exportClause.elements) {
+        if (!isTypeOnly && name.text !== 'default') names.push(name.text);
+      }
+    } else if (hasModifier(statement, ts.SyntaxKind.ExportKeyword)
+      && !hasModifier(statement, ts.SyntaxKind.DefaultKeyword)
+      && !ts.isInterfaceDeclaration(statement) && !ts.isTypeAliasDeclaration(statement)) {
+      if (ts.isFunctionDeclaration(statement) && statement.name) names.push(statement.name.text);
+      else if (ts.isVariableStatement(statement)) {
+        for (const { name } of statement.declarationList.declarations) {
+          if (!ts.isIdentifier(name)) return undefined;
+          names.push(name.text);
+        }
+      } else return undefined;
+    }
+  }
+  return names.every((name) => COMPONENT_NAME.test(name) && isComponentExport(code, name)) ? names : undefined;
+}
+
+function isComponentExport(code: string, name: string) {
+  const source = ts.createSourceFile('component.tsx', code, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const functions = new Set<string>();
+  const exports = new Set<string>();
+  for (const statement of source.statements) {
+    if (ts.isFunctionDeclaration(statement) && statement.body) {
+      if (statement.name) functions.add(statement.name.text);
+      if (hasModifier(statement, ts.SyntaxKind.ExportKeyword)) {
+        exports.add(hasModifier(statement, ts.SyntaxKind.DefaultKeyword) ? 'default' : statement.name?.text || '');
+      }
+    } else if (ts.isVariableStatement(statement)) {
+      for (const { name: binding, initializer } of statement.declarationList.declarations) {
+        if (!ts.isIdentifier(binding) || !initializer) continue;
+        if (ts.isArrowFunction(initializer) || ts.isFunctionExpression(initializer)
+          || (ts.isCallExpression(initializer) && ts.isIdentifier(initializer.expression)
+            && initializer.expression.text === 'memo')) {
+          functions.add(binding.text);
+          if (hasModifier(statement, ts.SyntaxKind.ExportKeyword)) exports.add(binding.text);
+        }
+      }
+    } else if (ts.isExportAssignment(statement) && !statement.isExportEquals) {
+      if ((ts.isIdentifier(statement.expression) && functions.has(statement.expression.text))
+        || ts.isArrowFunction(statement.expression) || ts.isFunctionExpression(statement.expression)) {
+        exports.add('default');
+      }
+    } else if (ts.isExportDeclaration(statement) && !statement.moduleSpecifier && !statement.isTypeOnly
+      && statement.exportClause && ts.isNamedExports(statement.exportClause)) {
+      for (const { name: exported, propertyName, isTypeOnly } of statement.exportClause.elements) {
+        if (!isTypeOnly && functions.has((propertyName || exported).text)) exports.add(exported.text);
+      }
+    }
+  }
+  return exports.has(name);
 }
 
 function transformHookModule(code: string, file: string) {
@@ -52,6 +483,7 @@ function transformHookModule(code: string, file: string) {
   const functions = new Map<string, FunctionNode>();
   const imports = new Map<string, string>();
   const exports: { name: string; binding: string; modifiers: readonly ts.Modifier[] }[] = [];
+  const edits: { start: number; end: number; replacement: string }[] = [];
 
   for (const statement of source.statements) {
     if (ts.isImportDeclaration(statement)) {
@@ -77,6 +509,44 @@ function transformHookModule(code: string, file: string) {
           )),
         });
       }
+    } else if (ts.isVariableStatement(statement) && (statement.declarationList.flags & ts.NodeFlags.Const)) {
+      for (const { name, initializer } of statement.declarationList.declarations) {
+        if (!ts.isIdentifier(name) || !initializer
+          || (!ts.isArrowFunction(initializer) && !ts.isFunctionExpression(initializer))) return undefined;
+        functions.set(name.text, initializer);
+        if (hasModifier(statement, ts.SyntaxKind.ExportKeyword)) {
+          if (!HOOK_NAME.test(name.text)) return undefined;
+          exports.push({ name: name.text, binding: name.text, modifiers: [] });
+        }
+      }
+      if (hasModifier(statement, ts.SyntaxKind.ExportKeyword)) {
+        const modifier = ts.getModifiers(statement)!.find((item) => item.kind === ts.SyntaxKind.ExportKeyword)!;
+        edits.push({ start: modifier.getStart(source), end: modifier.end, replacement: '' });
+      }
+    } else if (ts.isExportDeclaration(statement) && !statement.moduleSpecifier && statement.exportClause
+      && ts.isNamedExports(statement.exportClause)) {
+      if (statement.isTypeOnly) continue;
+      for (const { name, propertyName, isTypeOnly } of statement.exportClause.elements) {
+        if (isTypeOnly) continue;
+        const binding = (propertyName || name).text;
+        if (!HOOK_NAME.test(binding) || !functions.has(binding)) return undefined;
+        exports.push({ name: name.text, binding, modifiers: [] });
+      }
+      edits.push({ start: statement.getStart(source), end: statement.end, replacement: '' });
+    } else if (ts.isExportAssignment(statement) && !statement.isExportEquals) {
+      const { expression } = statement;
+      let binding: string;
+      if (ts.isIdentifier(expression) && functions.has(expression.text)) {
+        binding = expression.text;
+        edits.push({ start: statement.getStart(source), end: statement.end, replacement: '' });
+      } else if (ts.isArrowFunction(expression) || ts.isFunctionExpression(expression)) {
+        binding = '__teactHookImplementation';
+        functions.set(binding, expression);
+        edits.push({
+          start: statement.getStart(source), end: expression.getStart(source), replacement: `const ${binding} = `,
+        });
+      } else return undefined;
+      exports.push({ name: 'default', binding, modifiers: [] });
     } else if (
       !ts.isTypeAliasDeclaration(statement) && !ts.isInterfaceDeclaration(statement) && !ts.isEmptyStatement(statement)
     ) {
@@ -86,10 +556,13 @@ function transformHookModule(code: string, file: string) {
 
   if (!exports.length) return undefined;
 
-  let transformed = code;
   const modifiers = exports.flatMap((entry) => entry.modifiers).sort((a, b) => b.pos - a.pos);
   for (const modifier of modifiers) {
-    transformed = transformed.slice(0, modifier.getStart(source)) + transformed.slice(modifier.end);
+    edits.push({ start: modifier.getStart(source), end: modifier.end, replacement: '' });
+  }
+  let transformed = code;
+  for (const edit of edits.sort((a, b) => b.start - a.start)) {
+    transformed = transformed.slice(0, edit.start) + edit.replacement + transformed.slice(edit.end);
   }
   const implementations = exports.map(({ name, binding }) => `${JSON.stringify(name)}: ${binding}`).join(', ');
   const signature = exports.map(({ name, binding }) => [
@@ -113,13 +586,20 @@ const __teactCells = import.meta.hot
 ${wrappers}
 if (import.meta.hot) import.meta.hot.accept((updated) => {
   if (!updated) return;
-  const reset = updated.__teactHookSignature !== __teactHookSignature;
+  if (Object.keys(updated.__teactHookImplementations || {}).sort().join()
+    !== Object.keys(__teactCells).sort().join()) {
+    import.meta.hot.invalidate(${JSON.stringify(`Hook exports changed: ${file}`)});
+    return;
+  }
+  const reset = updated.${REFRESH_RESET} || updated.__teactHookSignature !== __teactHookSignature;
   for (const [name, current] of Object.entries(updated.__teactHookImplementations)) {
     __teactCells[name].current = current;
-    __teactRefreshHook(${JSON.stringify(file)} + '#' + name, reset);
+    __teactRefreshHook(${JSON.stringify(file)} + '#' + name, reset,
+      updated.${REFRESH_RESET} ? '@refresh reset' : reset ? 'Hook signature changed' : undefined);
   }
 });
-export const __teactHookSignature = ${JSON.stringify(JSON.stringify(signature))};`;
+export const __teactHookSignature = ${JSON.stringify(JSON.stringify(signature))};
+export const ${REFRESH_RESET} = ${getShouldReset(code)};`;
 }
 
 function transformComponentModule(code: string, file: string) {
@@ -251,6 +731,7 @@ export default ${DEFAULT_COMPONENT};`;
 import { registerHotComponents as __teactRegister } from '/src/lib/teact/teact';
 export const ${REFRESH_EXPORT} = [${entries.join(', ')}];
 export const ${SIGNATURE_EXPORT} = ${JSON.stringify(hasOtherExports ? dependencies.join('\n') : '')};
+export const ${REFRESH_RESET} = ${getShouldReset(code)};
 if (import.meta.hot) {
   if (!import.meta.hot.data.teactRefresh) {
     import.meta.hot.data.teactRefresh = true;
@@ -262,10 +743,10 @@ if (import.meta.hot) {
     if (updated.${SIGNATURE_EXPORT} !== ${SIGNATURE_EXPORT}
       || !next || JSON.stringify(next.filter(([name]) => !name.startsWith('local:')).map(([name]) => name).sort())
       !== ${JSON.stringify(JSON.stringify([...exported.keys()].sort()))}) {
-      window.location.reload();
+      import.meta.hot.invalidate(${JSON.stringify(`Component exports or dependencies changed: ${file}`)});
       return;
     }
-    __teactRegister(${JSON.stringify(file)}, next);
+    __teactRegister(${JSON.stringify(file)}, next, updated.${REFRESH_RESET});
   });
 }`;
 }

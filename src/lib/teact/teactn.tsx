@@ -66,6 +66,53 @@ const DEBUG_invalidateGlobalOnTickEnd = throttleWithTickEnd(() => {
 });
 
 const actionHandlers: Record<string, ActionHandler[]> = {};
+type HotActionRegistration = { name: ActionNames; handler: ActionHandler };
+type HotActionSlots = Map<string, { signature: string; registrations: HotActionRegistration[] }>;
+let hotActionContext: { registrations: HotActionRegistration[]; index: number } | undefined;
+
+export function createHotActions(slots: HotActionSlots, refreshAll: boolean, sharedSignature: string) {
+  return {
+    run(site: string, signature: string, callback: () => void) {
+      if (hotActionContext) {
+        callback();
+        return;
+      }
+
+      const previous = slots.get(site);
+      const currentSignature = `${sharedSignature}:${signature}`;
+      if (!refreshAll && previous?.signature === currentSignature) return;
+      const registrations = previous?.registrations || [];
+      slots.set(site, { signature: currentSignature, registrations });
+      const context = { registrations, index: 0 };
+      hotActionContext = context;
+      try {
+        callback();
+      } finally {
+        hotActionContext = undefined;
+        registrations.splice(context.index).forEach(removeHotAction);
+      }
+    },
+    refresh(site: string, signature: string, name: ActionNames, handler: ActionHandler) {
+      if (!slots.has(site)) return;
+      this.run(site, signature, () => addUntypedActionHandler(name, handler));
+    },
+    finish(sites: string[]) {
+      const currentSites = new Set(sites);
+      slots.forEach(({ registrations }, site) => {
+        if (currentSites.has(site)) return;
+        registrations.forEach(removeHotAction);
+        slots.delete(site);
+      });
+    },
+  };
+}
+
+function removeHotAction({ name, handler }: HotActionRegistration) {
+  const handlers = actionHandlers[name];
+  const index = handlers.indexOf(handler);
+  if (index !== -1) handlers.splice(index, 1);
+}
+
 const callbacks: GlobalCallback[] = [updateContainers];
 const actions = {} as Actions;
 const containers = new Map<string, Container>();
@@ -293,6 +340,23 @@ export function addUntypedActionHandler(name: ActionNames, handler: ActionHandle
     actions[name] = (payload?: ActionPayload, options?: ActionOptions) => {
       return handleAction(name, payload, options);
     };
+  }
+
+  if (hotActionContext) {
+    const { registrations } = hotActionContext;
+    const index = hotActionContext.index++;
+    const previous = registrations[index];
+    if (previous?.name === name) {
+      const handlers = actionHandlers[name];
+      const position = handlers.indexOf(previous.handler);
+      if (position !== -1) handlers[position] = handler;
+      else handlers.push(handler);
+    } else {
+      if (previous) removeHotAction(previous);
+      actionHandlers[name].push(handler);
+    }
+    registrations[index] = { name, handler };
+    return;
   }
 
   actionHandlers[name].push(handler);

@@ -1,9 +1,10 @@
 import { DEBUG } from '../config';
+import { showDevErrorOverlay } from './devErrorOverlay';
 import { isCurrentTabMaster } from './establishMultitabRole';
 import { throttle } from './schedulers';
 
 const DEBUG_ALERT_MSG = 'Shoot!\nSomething went wrong, please see the error details in Dev Tools Console.';
-const ARE_ERROR_ALERTS_ENABLED = true;
+const ARE_ERROR_ALERTS_ENABLED = false;
 
 let showError = true;
 let error: Error | undefined;
@@ -43,6 +44,8 @@ export function handleError(err: Error) {
   console.error(err);
   if (DEBUG && ARE_ERROR_ALERTS_ENABLED) {
     throttleError(err);
+  } else if (import.meta.env.DEV && DEBUG) {
+    showDevErrorOverlay(err);
   }
 }
 

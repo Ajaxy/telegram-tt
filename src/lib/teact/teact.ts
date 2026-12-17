@@ -10,6 +10,7 @@ import { throttleWith } from '../../util/schedulers';
 import { createSignal, isSignal, type Signal } from '../../util/signals';
 import { requestMeasure, requestMutation } from '../fasterdom/fasterdom';
 import { getIsBlockingAnimating } from './heavyAnimation';
+import { logHotUpdate } from './teactHmrDiagnostics';
 
 export { getIsHeavyAnimating, beginHeavyAnimation, onFullyIdle } from './heavyAnimation';
 
@@ -148,6 +149,7 @@ interface HotComponentVersion {
 const hotFamilies = import.meta.hot && new Map<string, HotComponentFamily>();
 const hotVersions = import.meta.hot && new WeakMap<FC, HotComponentVersion>();
 const hotHookInstances = import.meta.hot && new Map<string, Set<ComponentInstance>>();
+const failedHotInstances = import.meta.hot && new Set<ComponentInstance>();
 let isRenderingHotComponent = false;
 
 export type VirtualElement =
@@ -567,6 +569,11 @@ export function renderComponent(componentInstance: ComponentInstance) {
       isRenderingHotComponent = true;
       try {
         newRenderedValue = Component(props);
+        failedHotInstances!.delete(componentInstance);
+      } catch (error) {
+        failedHotInstances!.add(componentInstance);
+        logHotUpdate(`Render error in ${DEBUG_resolveComponentName(Component)}`, error);
+        throw error;
       } finally {
         isRenderingHotComponent = false;
       }
@@ -647,14 +654,25 @@ function getIsSameComponent(current: FC, next: FC) {
   return false;
 }
 
-export function registerHotComponents(moduleId: string, components: readonly (readonly [string, FC, string])[]) {
+export function registerHotComponents(
+  moduleId: string, components: readonly (readonly [string, FC, string])[], reset = false,
+) {
   if (!import.meta.hot) return;
+  retryFailedHotComponents();
 
   for (const [name, Component, signature] of components) {
     const id = `${moduleId}#${name}`;
     let family = hotFamilies!.get(id);
     if (family) {
-      if (family.signature !== signature) family.generation++;
+      const shouldRemount = reset || family.signature !== signature;
+      if (shouldRemount) family.generation++;
+      if (family.instances.size) {
+        logHotUpdate(`${id} — ${shouldRemount ? 'remount' : 'preserve state'}`, {
+          instances: family.instances.size,
+          reason: reset ? '@refresh reset' : shouldRemount ? 'Hook signature changed' : undefined,
+          generation: family.generation,
+        });
+      }
       family.Component = Component;
       family.signature = signature;
     } else {
@@ -699,10 +717,15 @@ function releaseHotHooks(instance: ComponentInstance) {
   instance.hotHooks?.clear();
 }
 
-export function refreshHotHook(id: string, reset: boolean) {
+export function refreshHotHook(id: string, reset: boolean, reason?: string) {
   if (!import.meta.hot) return;
+  retryFailedHotComponents();
 
-  hotHookInstances!.get(id)?.forEach((instance) => {
+  const instances = hotHookInstances!.get(id);
+  if (instances?.size) {
+    logHotUpdate(`${id} — ${reset ? 'remount' : 'preserve state'}`, { instances: instances.size, reason });
+  }
+  instances?.forEach((instance) => {
     if (reset) {
       instance.shouldRemount = true;
     } else {
@@ -711,6 +734,15 @@ export function refreshHotHook(id: string, reset: boolean) {
     instancesPendingUpdate.add(instance);
   });
   runUpdatePassOnRaf();
+}
+
+function retryFailedHotComponents() {
+  if (failedHotInstances!.size) logHotUpdate('Retry failed components', { instances: failedHotInstances!.size });
+  failedHotInstances!.forEach((instance) => {
+    instance.shouldRemount = true;
+    instancesPendingUpdate.add(instance);
+  });
+  if (failedHotInstances!.size) runUpdatePassOnRaf();
 }
 
 export function mountComponent(componentInstance: ComponentInstance) {
@@ -735,6 +767,7 @@ export function unmountComponent(componentInstance: ComponentInstance) {
 
   if (import.meta.hot) {
     hotVersions!.get(componentInstance.Component)?.family.instances.delete(componentInstance);
+    failedHotInstances!.delete(componentInstance);
     releaseHotHooks(componentInstance);
   }
 
