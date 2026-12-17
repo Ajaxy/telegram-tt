@@ -18,6 +18,7 @@
   "include": [
     "src",
     "tests",
+    "vitest.setup.ts",
     "dev/createSession.ts",
     "dev/generateInitialLangFallback.ts",
     "dev/generateLangTypes.ts",
