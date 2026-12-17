@@ -1,3 +1,5 @@
+import { getIsHotComponent } from '../lib/teact/teact';
+
 import { DEBUG } from '../config';
 import { createCallbackManager } from './callbacks';
 
@@ -33,6 +35,7 @@ const LOAD_PROMISES: Partial<BundlePromises> = {};
 const MEMORY_CACHE: Partial<ImportedBundles> = {};
 
 const { addCallback, runCallbacks } = createCallbackManager();
+const hotBundleListeners = import.meta.hot && createCallbackManager<(bundleName: Bundles) => void>();
 
 export async function loadBundle<B extends Bundles>(bundleName: B) {
   if (!LOAD_PROMISES[bundleName]) {
@@ -97,3 +100,28 @@ export function getModuleFromMemory<B extends Bundles, M extends BundleModules<B
 }
 
 export const addLoadListener = addCallback;
+
+export function updateHotBundle<B extends Bundles>(bundleName: B, bundle: ImportedBundles[B]) {
+  if (!import.meta.hot) return false;
+  const previous = MEMORY_CACHE[bundleName];
+  if (!previous) return true;
+
+  const previousExports: Record<string, unknown> = previous;
+  const nextExports: Record<string, unknown> = bundle;
+  const names = new Set([...Object.keys(previousExports), ...Object.keys(nextExports)]);
+  if (Array.from(names).some((name) => {
+    const oldValue = previousExports[name];
+    const newValue = nextExports[name];
+    return oldValue !== newValue && (
+      (Object.hasOwn(previousExports, name) && !getIsHotComponent(oldValue))
+      || (Object.hasOwn(nextExports, name) && !getIsHotComponent(newValue))
+    );
+  })) return false;
+
+  MEMORY_CACHE[bundleName] = bundle;
+  LOAD_PROMISES[bundleName] = Promise.resolve(bundle) as BundlePromises[B];
+  hotBundleListeners!.runCallbacks(bundleName);
+  return true;
+}
+
+export const addHotBundleListener = import.meta.hot && hotBundleListeners!.addCallback;

@@ -1,4 +1,4 @@
-import { useRef, useUnmountCleanup } from '../lib/teact/teact';
+import { getIsRefreshing, useRef, useUnmountCleanup } from '../lib/teact/teact';
 
 import { requestMeasure } from '../lib/fasterdom/fasterdom';
 import { cleanupEffect, isSignal } from '../util/signals';
@@ -13,7 +13,7 @@ export function useSignalEffect(effect: NoneToVoidFunction, dependencies: readon
   const subscribedEffectRef = useRef<NoneToVoidFunction>();
 
   const prevDeps = prevDepsRef.current;
-  const hasChanged = !prevDeps
+  const hasChanged = (import.meta.hot && getIsRefreshing()) || !prevDeps
     || dependencies.length !== prevDeps.length
     || dependencies.some((dep, i) => dep !== prevDeps[i]);
 

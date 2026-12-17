@@ -322,11 +322,11 @@ function setupComponentUpdateListener(
 ) {
   const { componentInstance } = $element;
 
-  componentInstance.onUpdate = () => {
+  componentInstance.onUpdate = (replacement) => {
     $parent.children[index] = renderWithVirtual(
       parentEl,
       $parent.children[index],
-      componentInstance.$element,
+      (import.meta.hot && replacement) || componentInstance.$element,
       $parent,
       currentContext,
       index,

@@ -6,7 +6,9 @@ import Deferred from '../../util/Deferred';
 import { handleError } from '../../util/handleError';
 import { orderBy } from '../../util/iteratees';
 import { throttleWithTickEnd } from '../../util/schedulers';
-import React, { DEBUG_resolveComponentName, getIsHeavyAnimating, useUnmountCleanup } from './teact';
+import React, {
+  DEBUG_resolveComponentName, getIsHeavyAnimating, getIsRefreshing, useUnmountCleanup,
+} from './teact';
 
 import useForceUpdate from '../../hooks/useForceUpdate';
 import useUniqueId from '../../hooks/useUniqueId';
@@ -334,8 +336,14 @@ export function withUntypedGlobal<OwnProps extends AnyLiteral>(
         containers.set(id, container);
       }
 
+      const isRefreshing = import.meta.hot && getIsRefreshing();
+      if (isRefreshing) {
+        container.mapStateToProps = mapStateToProps;
+        container.activationFn = activationFn;
+      }
+
       if (
-        (!container.mappedProps || !areRecordsShallowEqual(container.ownProps, props))
+        (isRefreshing || !container.mappedProps || !areRecordsShallowEqual(container.ownProps, props))
         && activateContainer(container, currentGlobal, props)
       ) {
         try {
