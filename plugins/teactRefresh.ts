@@ -516,6 +516,11 @@ function transformHookModule(code: string, file: string) {
       }
     } else if (ts.isVariableStatement(statement) && (statement.declarationList.flags & ts.NodeFlags.Const)) {
       for (const { name, initializer } of statement.declarationList.declarations) {
+        if (!hasModifier(statement, ts.SyntaxKind.ExportKeyword) && initializer
+          && (!ts.isIdentifier(name)
+            || (!ts.isArrowFunction(initializer) && !ts.isFunctionExpression(initializer)))) {
+          continue;
+        }
         if (!ts.isIdentifier(name) || !initializer
           || (!ts.isArrowFunction(initializer) && !ts.isFunctionExpression(initializer))) return undefined;
         functions.set(name.text, initializer);

@@ -15,7 +15,7 @@ import type { ApiMessageAction } from '../api/types/messageActions';
 import type {
   IThemeSettings, MessageList, PerformanceType, ThemeKey, ThreadId, TopicsInfo,
 } from '../types';
-import type { ActionReturnType, GlobalState, SharedState } from './types';
+import type { GlobalState, SharedState } from './types';
 import { ApiMessageEntityTypes, MAIN_THREAD_ID } from '../api/types';
 
 import {
@@ -166,32 +166,33 @@ export function removeSharedStateFromCache() {
   return MAIN_IDB_STORE.del(SHARED_STATE_CACHE_KEY);
 }
 
+function handleSaveSession() {
+  if (isCaching) {
+    return;
+  }
+
+  setupCaching();
+  updateCacheForced();
+}
+
+function resetCache() {
+  isRemovingCache = true;
+  removeGlobalFromCache().finally(() => {
+    isRemovingCache = false;
+    if (!isCaching) {
+      return;
+    }
+
+    clearCaching();
+  });
+}
+
 export function initCache() {
   if (GLOBAL_STATE_CACHE_DISABLED) {
     return;
   }
 
-  const resetCache = () => {
-    isRemovingCache = true;
-    removeGlobalFromCache().finally(() => {
-      isRemovingCache = false;
-      if (!isCaching) {
-        return;
-      }
-
-      clearCaching();
-    });
-  };
-
-  addActionHandler('saveSession', (): ActionReturnType => {
-    if (isCaching) {
-      return;
-    }
-
-    setupCaching();
-    updateCacheForced();
-  });
-
+  addActionHandler('saveSession', handleSaveSession);
   addActionHandler('reset', resetCache);
 }
 

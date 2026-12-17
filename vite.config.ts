@@ -95,12 +95,13 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
     'Service-Worker-Allowed': '/',
   };
   const isDevelopmentMode = mode === 'development';
+  const isHmrEnabled = env.APP_HMR === '1';
   const telegramApiId = env.TELEGRAM_API_ID || '';
   const telegramApiHash = env.TELEGRAM_API_HASH || '';
   const workerReportBundles: OutputBundle[] = [];
   const plugins: PluginOption[] = [
     widgetSandbox.plugin,
-    isDevelopmentMode && buildTeactRefreshPlugin(DIR_NAME),
+    isDevelopmentMode && isHmrEnabled && buildTeactRefreshPlugin(DIR_NAME),
     buildGitInfoPlugin({
       appEnv,
       head: HEAD,
