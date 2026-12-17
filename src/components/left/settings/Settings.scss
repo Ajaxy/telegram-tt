@@ -52,13 +52,18 @@
 
   .left-header {
     padding-right: 0.8125rem;
+    background-color: transparent;
+  }
+}
 
-    // The profile and scrolled headers lift as a lighter glass band, which turns opaque with the column
-    &:not(.secondary),
-    &:has(~ .scrolled),
-    &:has(~ .settings-fab-wrapper .scrolled) {
-      background-color: color-mix(in srgb, var(--color-background) var(--left-column-glass-tint), transparent);
-    }
+.settings-contacts-layout {
+  display: flex;
+  flex-direction: column;
+  height: calc(100% - var(--column-header-height));
+
+  > .chat-list {
+    flex: 1;
+    min-height: 0;
   }
 }
 
@@ -67,6 +72,25 @@
   flex-grow: 1;
   align-items: center;
   justify-content: space-between;
+}
+
+.mobile-profile-header {
+  gap: 0.5rem;
+
+  > :first-child {
+    margin-inline-end: auto;
+  }
+
+  .mobile-profile-actions {
+    display: flex;
+    gap: 0.25rem;
+    align-items: center;
+
+    padding: 0.125rem 0.25rem;
+    border-radius: 2rem;
+
+    @include mixins.glass-fill;
+  }
 }
 
 .settings-highlight:not([data-list-row]) {
@@ -461,4 +485,14 @@
 .settings-birthday-date {
   font-size: 0.875rem;
   color: var(--color-text-secondary);
+}
+
+@media (max-width: 600px) {
+  #Settings .settings-content {
+    background-color: var(--color-background-secondary);
+
+    @include mixins.with-glass {
+      background-color: var(--color-background-secondary);
+    }
+  }
 }

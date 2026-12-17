@@ -1,3 +1,4 @@
+import type { ElementRef } from '@teact';
 import {
   memo, useEffect, useLayoutEffect, useRef, useState,
 } from '@teact';
@@ -42,6 +43,7 @@ type OwnProps = {
   displaySize: Size;
   selectedId?: string;
   editingId?: string;
+  textEditorRef?: ElementRef<HTMLDivElement>;
   isInteractive: boolean;
   isCropView?: boolean;
   shouldAnimateStickers?: boolean;
@@ -68,6 +70,7 @@ function LayersOverlay({
   displaySize,
   selectedId,
   editingId,
+  textEditorRef,
   isInteractive,
   isCropView,
   shouldAnimateStickers,
@@ -83,7 +86,8 @@ function LayersOverlay({
   const lang = useLang();
   const renderingWindow = useWindow();
   const rootRef = useRef<HTMLDivElement>();
-  const editorRef = useRef<HTMLDivElement>();
+  const localEditorRef = useRef<HTMLDivElement>();
+  const editorRef = textEditorRef || localEditorRef;
   const forceUpdate = useForceUpdate();
   const [liveText, setLiveText] = useState<string>();
   const [guideX, setGuideX] = useState<SnapAnchor>();
@@ -106,11 +110,11 @@ function LayersOverlay({
       selection?.selectAllChildren(editor);
       selection?.collapseToEnd();
     });
-  }, [editingId, renderingWindow]);
+  }, [editingId, editorRef, renderingWindow]);
 
   useEffect(() => (
     editingId ? captureEscKeyListener(() => editorRef.current?.blur(), renderingWindow.document) : undefined
-  ), [editingId, renderingWindow]);
+  ), [editingId, editorRef, renderingWindow]);
 
   const updateLayer = (id: string, update: Partial<EditorLayer>) => (
     layers.map((layer) => (layer.id === id ? { ...layer, ...update } : layer))
@@ -247,6 +251,7 @@ function LayersOverlay({
 
   const handleEditorBlur = useLastCallback((e: React.FocusEvent<HTMLDivElement>) => {
     if (!editingId) return;
+    if (textEditorRef && (e.relatedTarget as HTMLElement | null)?.closest('[data-story-text-controls]')) return;
 
     setLiveText(undefined);
     onEditEnd(editingId, readEditorText(e.currentTarget).replace(/\n+$/, ''));
@@ -327,6 +332,7 @@ function LayersOverlay({
       styles.textLayer,
       text.style === 'plain' && styles.withShadow,
       isEditing && styles.editing,
+      isEditing && !(liveText ?? text.value) && styles.emptyEditor,
     );
     const textStyle = [
       ...buildPositionStyle(layer),
@@ -343,6 +349,7 @@ function LayersOverlay({
         ref={editorRef}
         key={`${layer.id}-editor`}
         className={className}
+        data-align={text.align}
         contentEditable="plaintext-only"
         role="textbox"
         aria-multiline

@@ -64,6 +64,7 @@ const SettingsSearch = ({
   const index = useMemo(() => buildSettingsSearchIndex(lang, {
     ...stateFlags,
     isDesktopLayout: !isMobile,
+    isMobileLayout: isMobile,
     canSendWithKeyboard: !isMobile || !IS_MOBILE,
   }), [lang, isMobile, stateFlags]);
 

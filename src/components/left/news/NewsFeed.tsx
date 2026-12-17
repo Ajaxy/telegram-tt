@@ -24,6 +24,7 @@ import { resolveTransitionName } from '../../../util/resolveTransitionName';
 import composeDisplayModeTransition, { measureMediaParts } from './helpers/composeDisplayModeTransition';
 
 import { useViewTransition } from '../../../hooks/animations/useViewTransition';
+import useAppLayout from '../../../hooks/useAppLayout';
 import useDebouncedCallback from '../../../hooks/useDebouncedCallback';
 import useFlag from '../../../hooks/useFlag';
 import useHistoryBack from '../../../hooks/useHistoryBack';
@@ -43,6 +44,7 @@ import styles from './NewsFeed.module.scss';
 
 export type OwnProps = {
   isActive: boolean;
+  scrollToTopCount: number;
   onReset: NoneToVoidFunction;
 };
 
@@ -67,6 +69,7 @@ const COMPACT_POST_MIN_HEIGHT = 90;
 
 const NewsFeed = ({
   isActive,
+  scrollToTopCount,
   searchQuery,
   isSearchLoading,
   interestCategories,
@@ -85,6 +88,7 @@ const NewsFeed = ({
     setSharedSettingOption, rateNewsFeedPost,
   } = getActions();
   const lang = useLang();
+  const { isMobile } = useAppLayout();
 
   const bodyRef = useRef<HTMLDivElement>();
   const pagesRef = useRef<HTMLDivElement>();
@@ -307,6 +311,7 @@ const NewsFeed = ({
         page={page}
         isActive={isActive && isPageActive && !isSearchShown}
         reselectCount={reselectCounts[currentKey]}
+        scrollToTopCount={scrollToTopCount}
         interestCategories={isForYou ? interestCategories : undefined}
         interestIds={isForYou ? interestIds : undefined}
         hasInterestsError={isForYou ? hasInterestsError : undefined}
@@ -319,16 +324,18 @@ const NewsFeed = ({
   }
 
   return (
-    <div className={styles.root}>
-      <div className="left-header">
-        <Button
-          round
-          size="smaller"
-          color="translucent"
-          iconName="arrow-left"
-          ariaLabel={lang('AriaBackToChatList')}
-          onClick={isSearchOpen ? handleCloseSearch : onReset}
-        />
+    <div className={buildClassName(styles.root, !isMobile && styles.desktop)}>
+      <div className={buildClassName('left-header', isMobile && styles.header)}>
+        {(!isMobile || isSearchOpen) && (
+          <Button
+            round
+            size="smaller"
+            color="translucent"
+            iconName="arrow-left"
+            ariaLabel={lang('AriaBackToChatList')}
+            onClick={isSearchOpen ? handleCloseSearch : onReset}
+          />
+        )}
         <Transition
           className={styles.headerTransition}
           name="slideFade"
@@ -349,27 +356,38 @@ const NewsFeed = ({
             </div>
           ) : (
             <div className={styles.headerContent}>
-              <h3>{lang('NewsTitle')}</h3>
-              <Button
-                round
-                size="smaller"
-                color="translucent"
-                iconName={isExpanded ? 'collapse' : 'expand'}
-                ariaLabel={lang(isExpanded ? 'NewsDisplayCompact' : 'NewsDisplayExpanded')}
-                onClick={handleToggleExpanded}
-              />
-              <NewsRefreshButton
-                isRefreshing={activeTab === 0 ? isForYouRefreshing : isAddedRefreshing}
-                onClick={handleRefresh}
-              />
-              <Button
-                round
-                size="smaller"
-                color="translucent"
-                iconName="search"
-                ariaLabel={lang('Search')}
-                onClick={openSearch}
-              />
+              {isMobile ? (
+                <TabList
+                  className={styles.tabList}
+                  tabClassName={styles.tab}
+                  tabs={tabs}
+                  activeTab={activeTab}
+                  stretched
+                  onSwitchTab={handleSwitchTab}
+                />
+              ) : <h3>{lang('NewsTitle')}</h3>}
+              <div className={styles.headerActions}>
+                <Button
+                  round
+                  size="smaller"
+                  color="translucent"
+                  iconName={isExpanded ? 'collapse' : 'expand'}
+                  ariaLabel={lang(isExpanded ? 'NewsDisplayCompact' : 'NewsDisplayExpanded')}
+                  onClick={handleToggleExpanded}
+                />
+                <NewsRefreshButton
+                  isRefreshing={activeTab === 0 ? isForYouRefreshing : isAddedRefreshing}
+                  onClick={handleRefresh}
+                />
+                <Button
+                  round
+                  size="smaller"
+                  color="translucent"
+                  iconName="search"
+                  ariaLabel={lang('Search')}
+                  onClick={openSearch}
+                />
+              </div>
             </div>
           )}
         </Transition>
@@ -378,16 +396,18 @@ const NewsFeed = ({
         ref={bodyRef}
         className={buildClassName(styles.body, (isSearchOpen || activeTab > 0) && 'no-swipe-back')}
       >
-        <div className={styles.tabs} inert={isSearchShown}>
-          <TabList
-            className={styles.tabList}
-            tabs={tabs}
-            activeTab={activeTab}
-            stretched
-            withFadeMask
-            onSwitchTab={handleSwitchTab}
-          />
-        </div>
+        {!isMobile && (
+          <div className={styles.desktopTabs} inert={isSearchShown}>
+            <TabList
+              className={styles.tabList}
+              tabClassName={styles.tab}
+              tabs={tabs}
+              activeTab={activeTab}
+              stretched
+              onSwitchTab={handleSwitchTab}
+            />
+          </div>
+        )}
         <div ref={pagesRef} className={styles.pages} inert={isSearchShown}>
           <Transition
             className={styles.transition}

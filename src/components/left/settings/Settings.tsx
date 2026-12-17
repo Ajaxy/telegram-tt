@@ -26,6 +26,7 @@ import SettingsSearch from './search/SettingsSearch';
 import SettingsActiveSessions from './SettingsActiveSessions';
 import SettingsActiveWebsites from './SettingsActiveWebsites';
 import SettingsAutoDeleteMessages from './SettingsAutoDeleteMessages';
+import SettingsContacts from './SettingsContacts';
 import SettingsCustomEmoji from './SettingsCustomEmoji';
 import SettingsDataStorage from './SettingsDataStorage';
 import SettingsDoNotTranslate from './SettingsDoNotTranslate';
@@ -224,6 +225,11 @@ const Settings = ({
       return;
     }
 
+    if (currentScreen === SettingsScreens.Contacts || currentScreen === SettingsScreens.Calls) {
+      openSettingsScreen({ screen: SettingsScreens.Main });
+      return;
+    }
+
     if (
       currentScreen === SettingsScreens.FoldersCreateFolder
       || currentScreen === SettingsScreens.FoldersEditFolder
@@ -290,7 +296,8 @@ const Settings = ({
         return (
           <SettingsMain isActive={isActive} onReset={handleReset} />
         );
-      case SettingsScreens.Search:
+      case SettingsScreens.Contacts:
+        return <SettingsContacts isActive={isActive && isScreenActive} onReset={handleReset} />;
         return (
           <SettingsSearch
             key={searchSessionId}
@@ -591,6 +598,8 @@ const Settings = ({
       <>
         <SettingsHeader
           currentScreen={currentScreen}
+          isActive={isActive && isScreenActive}
+          hasHighlight={Boolean(highlight)}
           onReset={handleReset}
           editedFolderId={foldersState.folderId}
           hasProfileBackground={hasProfileBackground}

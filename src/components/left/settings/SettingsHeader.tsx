@@ -1,5 +1,7 @@
-import { memo, useCallback, useMemo } from '../../../lib/teact/teact';
-import { getActions } from '../../../global';
+import {
+  memo, useCallback, useLayoutEffect, useMemo, useRef,
+} from '../../../lib/teact/teact';
+import { getActions, getGlobal } from '../../../global';
 
 import type { Signal } from '../../../util/signals';
 import { SettingsScreens } from '../../../types';
@@ -8,6 +10,7 @@ import useAppLayout from '../../../hooks/useAppLayout';
 import useLang from '../../../hooks/useLang';
 import useMultiClick from '../../../hooks/useMultiClick';
 
+import QrIcon from '../../common/icons/QrIcon';
 import Button from '../../ui/Button';
 import DropdownMenu from '../../ui/DropdownMenu';
 import MenuItem from '../../ui/MenuItem';
@@ -15,6 +18,8 @@ import SettingsSearchInput from './search/SettingsSearchInput';
 
 type OwnProps = {
   currentScreen: SettingsScreens;
+  isActive: boolean;
+  hasHighlight?: boolean;
   editedFolderId?: number;
   hasProfileBackground?: boolean;
   searchSessionId: number;
@@ -26,6 +31,8 @@ type OwnProps = {
 
 const SettingsHeader = ({
   currentScreen,
+  isActive,
+  hasHighlight,
   editedFolderId,
   hasProfileBackground,
   searchSessionId,
@@ -36,12 +43,23 @@ const SettingsHeader = ({
 }: OwnProps) => {
   const {
     openDeleteChatFolderModal,
+    openQrCodeModal,
     openSettingsScreen,
     openSettingsConfirmation,
   } = getActions();
 
   const lang = useLang();
   const { isMobile } = useAppLayout();
+  const headerRef = useRef<HTMLDivElement>();
+
+  useLayoutEffect(() => {
+    if (!isActive || hasHighlight) return;
+
+    const scrollContainer = headerRef.current?.parentElement?.querySelector<HTMLElement>(
+      '.settings-content, .settings-main-scroll',
+    );
+    if (scrollContainer) scrollContainer.scrollTop = 0;
+  }, [currentScreen, hasHighlight, isActive]);
 
   const handleMultiClick = useMultiClick(5, () => {
     openSettingsScreen({ screen: SettingsScreens.Experimental });
@@ -69,7 +87,49 @@ const SettingsHeader = ({
   }, [isMobile, lang]);
 
   function renderHeaderContent() {
+    if (isMobile && currentScreen === SettingsScreens.Main) {
+      return (
+        <div className="settings-main-header mobile-profile-header">
+          <Button
+            round
+            size="smaller"
+            color="translucent"
+            ariaLabel={lang('QrCodeTitle')}
+            onClick={() => {
+              const { currentUserId } = getGlobal();
+              if (currentUserId) openQrCodeModal({ peerId: currentUserId });
+            }}
+          >
+            <QrIcon />
+          </Button>
+          <div className="mobile-profile-actions">
+            <Button
+              round
+              size="smaller"
+              color="translucent"
+              onClick={onSearchOpen}
+              ariaLabel={lang('Search')}
+              iconName="search"
+            />
+            <Button
+              pill
+              size="smaller"
+              color="translucent"
+              noForcedUpperCase
+              onClick={() => openSettingsScreen({ screen: SettingsScreens.EditProfile })}
+            >
+              {lang('Edit')}
+            </Button>
+          </div>
+        </div>
+      );
+    }
+
     switch (currentScreen) {
+      case SettingsScreens.Contacts:
+        return <h3>{lang('Contacts')}</h3>;
+      case SettingsScreens.Calls:
+        return <h3>{lang('Calls')}</h3>;
       case SettingsScreens.Search:
         return (
           <SettingsSearchInput
@@ -307,19 +367,22 @@ const SettingsHeader = ({
 
   return (
     <div
+      ref={headerRef}
       className={hasProfileBackground && currentScreen === SettingsScreens.Main
         ? 'left-header' : 'left-header secondary'}
       data-testid="settings-header"
     >
-      <Button
-        round
-        size="smaller"
-        color="translucent"
-        onClick={onReset}
-        ariaLabel={lang('AccDescrGoBack')}
-        iconName="arrow-left"
-        testId="settings-back"
-      />
+      {(!isMobile || currentScreen !== SettingsScreens.Main) && (
+        <Button
+          round
+          size="smaller"
+          color="translucent"
+          onClick={onReset}
+          ariaLabel={lang('AccDescrGoBack')}
+          iconName="arrow-left"
+          testId="settings-back"
+        />
+      )}
       {renderHeaderContent()}
     </div>
   );

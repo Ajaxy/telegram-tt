@@ -1,5 +1,5 @@
 import {
-  useCallback, useEffect, useMemo, useState,
+  useCallback, useEffect, useMemo, useRef, useState,
 } from '../../lib/teact/teact';
 import { getActions, getGlobal } from '../../global';
 
@@ -20,6 +20,7 @@ import './NewChatButton.scss';
 
 type OwnProps = {
   isShown: boolean;
+  isInHeader?: boolean;
   onNewPrivateChat: () => void;
   onNewChannel: () => void;
   onNewGroup: () => void;
@@ -28,6 +29,7 @@ type OwnProps = {
 
 const NewChatButton = ({
   isShown,
+  isInHeader,
   onNewPrivateChat,
   onNewChannel,
   onNewGroup,
@@ -35,6 +37,8 @@ const NewChatButton = ({
 }: OwnProps) => {
   const { openFrozenAccountModal, checkCanPostStory, openStoryDrafts } = getActions();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const buttonContainerRef = useRef<HTMLDivElement>();
+  const menuRef = useRef<HTMLDivElement>();
   const canPostStories = useSelector(selectCanPostOwnStories);
 
   const shouldRender = isShown || isMenuOpen;
@@ -49,6 +53,7 @@ const NewChatButton = ({
 
   const fabClassName = buildClassName(
     'NewChatButton',
+    isInHeader && 'in-header',
     shouldRender && 'revealed',
     isMenuOpen && 'menu-is-open',
   );
@@ -65,6 +70,15 @@ const NewChatButton = ({
   const handleClose = useCallback(() => {
     setIsMenuOpen(false);
   }, []);
+
+  const getTriggerElement = useLastCallback(() => buttonContainerRef.current);
+  const getRootElement = useLastCallback(() => buttonContainerRef.current?.ownerDocument.body);
+  const getMenuElement = useLastCallback(() => menuRef.current);
+  const getMenuLayout = useLastCallback(() => ({ withPortal: true }));
+  const getMenuAnchor = useLastCallback(() => {
+    const rect = buttonContainerRef.current?.getBoundingClientRect();
+    return { x: rect?.left || 0, y: rect?.bottom || 0 };
+  });
 
   const handleNewStory = useLastCallback(() => {
     openStoryMediaPicker(getGlobal().currentUserId!);
@@ -89,7 +103,7 @@ const NewChatButton = ({
   ), [lang, canPostStories, onNewChannel, onNewGroup, onNewPrivateChat]);
 
   return (
-    <div className={fabClassName} dir={lang.isRtl ? 'rtl' : undefined}>
+    <div ref={buttonContainerRef} className={fabClassName} dir={lang.isRtl ? 'rtl' : undefined}>
       <Button
         round
         color="primary"
@@ -102,9 +116,20 @@ const NewChatButton = ({
         <Icon name="close" />
       </Button>
       <Menu
+        ref={menuRef}
         isOpen={isMenuOpen}
-        positionX={lang.isRtl ? 'left' : 'right'}
-        positionY="bottom"
+        {...(isInHeader ? {
+          anchor: getMenuAnchor,
+          getTriggerElement,
+          getRootElement,
+          getMenuElement,
+          getLayout: getMenuLayout,
+          positionY: 'top' as const,
+        } : {
+          positionX: lang.isRtl ? 'left' as const : 'right' as const,
+          positionY: 'bottom' as const,
+        })}
+        withPortal={isInHeader}
         autoClose
         onClose={handleClose}
       >

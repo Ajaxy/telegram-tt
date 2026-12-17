@@ -31,6 +31,7 @@ import ChatFolderTabList from './ChatFolderTabList';
 import ChatList from './ChatList';
 
 type OwnProps = {
+  chatsReselectCount: number;
   foldersDispatch: FolderEditDispatch;
   isForumPanelOpen?: boolean;
   isFoldersSidebarShown?: boolean;
@@ -56,6 +57,7 @@ type StateProps = {
 const FIRST_FOLDER_INDEX = 0;
 
 const ChatFolders = ({
+  chatsReselectCount,
   foldersDispatch,
   chatFoldersById,
   orderedFolderIds,
@@ -80,6 +82,7 @@ const ChatFolders = ({
   } = getActions();
 
   const transitionRef = useRef<HTMLDivElement>();
+  const prevChatsReselectCount = useRef(chatsReselectCount);
 
   const lang = useLang();
 
@@ -104,7 +107,7 @@ const ChatFolders = ({
   const { observe: observeIntersectionForPlaying } = useIntersectionObserver({ rootRef: ref });
 
   const scrollToTop = useLastCallback(() => {
-    const activeList = ref.current?.querySelector<HTMLElement>('#LeftColumn .chat-list.Transition_slide-active');
+    const activeList = transitionRef.current?.querySelector<HTMLElement>('.chat-list.Transition_slide-active');
     activeList?.scrollTo({
       top: 0,
       behavior: 'smooth',
@@ -134,6 +137,20 @@ const ChatFolders = ({
   const allChatsFolderIndex = displayedFolders?.findIndex((folder) => folder.id === ALL_FOLDER_ID);
   const isInAllChatsFolder = allChatsFolderIndex === activeChatFolder;
   const isInFirstFolder = FIRST_FOLDER_INDEX === activeChatFolder;
+
+  useEffect(() => {
+    if (prevChatsReselectCount.current === chatsReselectCount) return;
+    prevChatsReselectCount.current = chatsReselectCount;
+
+    const activeList = transitionRef.current?.querySelector<HTMLElement>('.chat-list.Transition_slide-active');
+    if (!activeList) return;
+
+    if (activeList.scrollTop > 0) {
+      scrollToTop();
+    } else if (allChatsFolderIndex !== undefined && !isInAllChatsFolder) {
+      setActiveChatFolder({ activeChatFolder: allChatsFolderIndex }, { forceOnHeavyAnimation: true });
+    }
+  }, [chatsReselectCount, allChatsFolderIndex, isInAllChatsFolder, scrollToTop, setActiveChatFolder]);
 
   const handleSwitchTab = useLastCallback((index: number) => {
     if (activeChatFolder === index) {

@@ -37,3 +37,138 @@
 .balanceGem.balanceGem {
   font-size: 1em;
 }
+
+.compactMenu {
+  > * {
+    padding: 0;
+    border-radius: 1.5rem;
+    background-color: var(--color-background);
+    box-shadow: none;
+  }
+
+  :global([data-list-row]) {
+    min-height: 3rem;
+    padding-inline: 0.75rem;
+    font-size: 1rem;
+
+    &:not(:last-of-type)::after {
+      content: "";
+
+      position: absolute;
+      inset-inline: 3.1875rem 0.75rem;
+      bottom: 0;
+
+      height: 0.0625rem;
+
+      background: var(--color-dividers);
+      box-shadow: none;
+    }
+  }
+}
+
+.rowAccessory {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.rowChevron {
+  font-size: 1rem;
+  color: var(--color-text-secondary);
+  opacity: 0.65;
+}
+
+.root:has(.compactMenu) {
+  background-color: var(--color-background-secondary);
+}
+
+.accountAvatar {
+  margin-inline-end: 1rem;
+}
+
+.photoAction {
+  color: var(--color-primary);
+}
+
+.actionIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 2rem;
+  height: 2rem;
+
+  color: var(--color-primary);
+}
+
+:global(html.theme-light) {
+  .root:has(.compactMenu) {
+    background-color: #eeeff3;
+  }
+
+  .compactMenu {
+    > * {
+      background-color: #fff;
+    }
+
+    :global([data-list-row]) {
+      color: #000;
+
+      &:not(:last-of-type)::after {
+        background: #dedee2;
+      }
+    }
+
+    .rowChevron {
+      color: #aeaeb2;
+      opacity: 1;
+    }
+
+    .photoAction,
+    .actionIcon {
+      color: #0088ff;
+    }
+  }
+}
+
+.compactMenu {
+  .iconRed {
+    background-image: linear-gradient(#ff6b60, #ff4a3e);
+  }
+
+  .iconBlue {
+    background-image: linear-gradient(#38a0ff, #1689ff);
+  }
+
+  .iconGreen {
+    background-image: linear-gradient(#5ae276, #36c65c);
+  }
+
+  .iconPurple {
+    background-image: linear-gradient(#7a78ff, #615fe7);
+  }
+
+  .iconOrange {
+    background-image: linear-gradient(#ffbc3c, #ffa51a);
+  }
+
+  .iconFolder {
+    background-image: linear-gradient(#54caff, #38afe7);
+  }
+
+  .iconGray {
+    background-image: linear-gradient(#aaaaaf, #909095);
+  }
+
+  .iconRed,
+  .iconBlue,
+  .iconGreen,
+  .iconPurple,
+  .iconOrange,
+  .iconFolder,
+  .iconGray {
+    &::after {
+      display: none;
+    }
+  }
+}

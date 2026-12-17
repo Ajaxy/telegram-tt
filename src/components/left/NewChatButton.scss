@@ -28,6 +28,23 @@
     transform: translateY(0);
   }
 
+  &.in-header {
+    position: relative;
+    inset: auto;
+    flex-shrink: 0;
+    transform: none;
+    margin-inline-end: 0.5rem;
+
+    > .Button {
+      width: 2.25rem;
+      height: 2.25rem;
+
+      .icon {
+        font-size: 1.125rem;
+      }
+    }
+  }
+
   > .Button {
     @include mixins.glass-accent-button;
 

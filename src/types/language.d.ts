@@ -3533,6 +3533,8 @@ export interface LangPair {
   'StoryEdited': undefined;
   'StoryEditPrivacy': undefined;
   'StorySaveDraft': undefined;
+  'StoryDiscardTitle': undefined;
+  'StoryDiscardDescription': undefined;
   'StoryKeepDraft': undefined;
   'StoryDeleteDraft': undefined;
   'StoryDraftSaved': undefined;

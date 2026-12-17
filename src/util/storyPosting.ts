@@ -5,6 +5,7 @@ import type { StoryPublisherSource } from '../types';
 
 import { GIF_MIME_TYPE, SUPPORTED_PHOTO_CONTENT_TYPES, SUPPORTED_VIDEO_CONTENT_TYPES } from '../config';
 import { getStoryPostingBlocker } from '../global/helpers/stories';
+import { Bundles, loadModule } from './moduleLoader';
 import { openSystemFilesDialog } from './systemFilesDialog';
 
 const STORY_CONTENT_TYPES = new Set(
@@ -25,6 +26,7 @@ export function openStoryMediaPicker(peerId: string) {
     const file = (e.target as HTMLInputElement).files?.[0];
     if (file) startStoryPosting(peerId, file);
   }, true);
+  void loadModule(Bundles.Extra);
   getActions().checkCanPostStory({ peerId });
 }
 

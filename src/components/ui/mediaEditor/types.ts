@@ -1,4 +1,4 @@
-import type { TeactNode } from '@teact';
+import type { ElementRef, TeactNode } from '@teact';
 
 import type { IconName } from '../../../types/icons';
 import type {
@@ -48,6 +48,7 @@ export type EditorPanelProps = {
   // Changes with each editing session, so async work started in one doesn't reach the next
   sessionKey?: string;
   textSettings: TextSettings;
+  textEditorRef?: ElementRef<HTMLDivElement>;
   getDoc: () => MediaEditDocument;
   onTextSettingsChange: (settings: TextSettings, isPreview?: boolean) => void;
   onPreview: (doc: MediaEditDocument) => void;
