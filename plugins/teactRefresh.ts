@@ -173,7 +173,7 @@ function transformFunctionModule(code: string, file: string) {
   const exports: { name: string; implementation: string }[] = [];
   const edits: { start: number; end: number; replacement: string }[] = [];
   const stateNames = new Set<string>();
-  const stateDeclarations = new Map<string, ts.VariableDeclaration>();
+  const stateDeclarations = new Map<ts.VariableDeclaration, string>();
   const effects: ts.ExpressionStatement[] = [];
 
   for (const statement of source.statements) {
@@ -181,12 +181,15 @@ function transformFunctionModule(code: string, file: string) {
     const declarations = statement.declarationList.declarations;
     if (declarations.length !== 1) continue;
     const declaration = declarations[0];
-    if (!ts.isIdentifier(declaration.name)) continue;
-    if (!(statement.declarationList.flags & ts.NodeFlags.Const)) stateNames.add(declaration.name.text);
+    if (!(statement.declarationList.flags & ts.NodeFlags.Const)) {
+      if (ts.isIdentifier(declaration.name)) stateNames.add(declaration.name.text);
+      continue;
+    }
     if (declaration.initializer && (ts.isNewExpression(declaration.initializer)
+      || ts.isCallExpression(declaration.initializer)
       || ts.isObjectLiteralExpression(declaration.initializer)
       || ts.isArrayLiteralExpression(declaration.initializer))) {
-      stateDeclarations.set(declaration.name.text, declaration);
+      stateDeclarations.set(declaration, declaration.name.getText(source).replace(/\s+/g, ''));
     }
   }
   const hasState = Boolean(stateNames.size || stateDeclarations.size);
@@ -223,12 +226,14 @@ function transformFunctionModule(code: string, file: string) {
       });
       if (!declaration.initializer) edits[edits.length - 1].replacement += 'undefined;';
     } else if (ts.isVariableStatement(statement) && (statement.declarationList.flags & ts.NodeFlags.Const)) {
-      for (const { name, initializer } of statement.declarationList.declarations) {
-        if (hasState && ts.isIdentifier(name) && stateDeclarations.has(name.text) && !isExported && initializer) {
-          const target = `__teactModuleState[${JSON.stringify(name.text)}]`;
+      for (const declaration of statement.declarationList.declarations) {
+        const { name, initializer } = declaration;
+        const stateKey = stateDeclarations.get(declaration);
+        if (hasState && stateKey && !isExported && initializer) {
+          const target = `__teactModuleState[${JSON.stringify(stateKey)}]`;
           edits.push({
             start: initializer.getStart(source), end: initializer.getStart(source),
-            replacement: `(Object.hasOwn(__teactModuleState, ${JSON.stringify(name.text)}) ? ${target} : (${target} = `,
+            replacement: `(Object.hasOwn(__teactModuleState, ${JSON.stringify(stateKey)}) ? ${target} : (${target} = `,
           });
           edits.push({ start: initializer.end, end: initializer.end, replacement: '))' });
           continue;
