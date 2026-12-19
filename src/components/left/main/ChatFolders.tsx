@@ -74,20 +74,13 @@ const ChatFolders = ({
   isStoryRibbonShown,
   isFoldersSidebarShown,
 }: OwnProps & StateProps) => {
-  const {
-    loadChatFolders,
-    setActiveChatFolder,
-  } = getActions();
+  const { setActiveChatFolder } = getActions();
 
   const transitionRef = useRef<HTMLDivElement>();
 
   const lang = useLang();
 
   const { isAtBeginning, handleScroll, updateScrollState } = useScrolledState();
-
-  useEffect(() => {
-    loadChatFolders();
-  }, []);
 
   useEffect(() => {
     const activeList = transitionRef.current?.querySelector<HTMLElement>('.chat-list.Transition_slide-active');

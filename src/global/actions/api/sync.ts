@@ -608,7 +608,9 @@ addCallback((global: GlobalState) => {
   }
 
   if (connectionState === 'connectionStateReady' && auth.state === 'authorizationStateReady') {
-    const { sync, loadAllChats } = getActions();
+    const { sync, loadAllChats, loadChatFolders } = getActions();
+
+    if (!isSynced || !global.chatFolders.orderedIds) loadChatFolders();
 
     if (!isSynced || isSyncing) {
       sync();

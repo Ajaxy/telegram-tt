@@ -52,7 +52,6 @@ const FoldersSidebar = ({
   isActive,
 }: OwnProps & StateProps) => {
   const {
-    loadChatFolders,
     setActiveChatFolder,
     openLeftColumnContent,
     openSettingsScreen,
@@ -60,10 +59,6 @@ const FoldersSidebar = ({
 
   const tabsRef = useRef<HTMLDivElement>();
   const pillRef = useRef<HTMLDivElement>();
-
-  useEffect(() => {
-    loadChatFolders();
-  }, []);
 
   const scrollChatListToTop = useLastCallback(() => {
     const activeList = document.querySelector<HTMLElement>('#LeftColumn .chat-list.Transition_slide-active');

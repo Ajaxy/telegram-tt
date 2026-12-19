@@ -49,6 +49,7 @@ type OwnProps = {
 };
 
 type StateProps = {
+  isSynced?: boolean;
   folderIds?: number[];
   foldersById: Record<number, ApiChatFolder>;
   recommendedChatFolders?: ApiChatFolder[];
@@ -69,6 +70,7 @@ const runThrottledForLoadRecommended = throttle((cb) => cb(), 60000, true);
 
 const SettingsFoldersMain = ({
   isActive,
+  isSynced,
   foldersById,
   isPremium,
   recommendedChatFolders,
@@ -82,6 +84,7 @@ const SettingsFoldersMain = ({
   folderIds,
 }: OwnProps & StateProps) => {
   const {
+    loadChatFolders,
     loadRecommendedChatFolders,
     addChatFolder,
     openLimitReachedModal,
@@ -110,6 +113,10 @@ const SettingsFoldersMain = ({
       });
     }
   }, [prevFolderIds, folderIds, state.orderedFolderIds?.length]);
+
+  useEffect(() => {
+    if (isActive && isSynced && !folderIds) loadChatFolders();
+  }, [isActive, isSynced, folderIds]);
 
   // Due to the parent Transition, this component never gets unmounted,
   // that's why we use throttled API call on every update.
@@ -453,6 +460,7 @@ export default memo(withGlobal<OwnProps>(
     } = global.chatFolders;
 
     return {
+      isSynced: global.isSynced,
       folderIds,
       foldersById,
       isPremium: selectIsCurrentUserPremium(global),

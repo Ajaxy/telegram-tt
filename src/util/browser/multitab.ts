@@ -4,7 +4,7 @@ import { getActions, getGlobal, setGlobal } from '../../global';
 
 import type { LocalDb } from '../../api/gramjs/localDb';
 import type { MethodArgs, Methods } from '../../api/gramjs/methods/types';
-import type { ApiInitialArgs } from '../../api/types';
+import type { ApiError, ApiInitialArgs } from '../../api/types';
 import type { GlobalState } from '../../global/types';
 
 import { selectTabState } from '../../global/selectors';
@@ -61,9 +61,7 @@ type BroadcastChannelCallApi = {
 type BroadcastChannelMessageResponse = {
   type: 'messageResponse';
   token: number;
-  messageId: string;
-  response: any;
-};
+} & Parameters<typeof handleMethodResponse>[0];
 
 type BroadcastChannelLocalDbUpdate = {
   type: 'localDbUpdate';
@@ -82,9 +80,7 @@ type BroadcastChannelLocalDbUpdateFull = {
 type BroadcastChannelMessageCallback = {
   type: 'messageCallback';
   token: number;
-  messageId: string;
-  callbackArgs: any;
-};
+} & Parameters<typeof handleMethodCallback>[0];
 
 type BroadcastChannelGlobalDiff = {
   type: 'globalDiffUpdate';
@@ -279,19 +275,14 @@ export function handleMessage({ data }: { data: BroadcastChannelMessage }) {
     }
 
     case 'messageCallback': {
-      if (!isFirstGlobalResolved) return;
-      const global = getGlobal();
-      if (selectTabState(global).isMasterTab) return;
+      if (!isFirstGlobalResolved || data.token !== getCurrentTabId()) return;
 
       handleMethodCallback(data);
       break;
     }
 
     case 'messageResponse': {
-      if (!isFirstGlobalResolved) return;
-      const global = getGlobal();
-
-      if (selectTabState(global).isMasterTab) return;
+      if (!isFirstGlobalResolved || data.token !== getCurrentTabId()) return;
 
       handleMethodResponse(data);
       break;
@@ -326,16 +317,11 @@ export function handleMessage({ data }: { data: BroadcastChannelMessage }) {
         });
       }] : args) as MethodArgs<keyof Methods>;
 
-      (async () => {
-        const result = await (callApiLocal(name, ...argsWithCallback));
-
-        channel.postMessage({
-          type: 'messageResponse',
-          token,
-          messageId,
-          response: result,
-        });
-      })();
+      const reply = { type: 'messageResponse', token, messageId } as const;
+      void callApiLocal(name, ...argsWithCallback).then(
+        (response) => channel.postMessage({ ...reply, response }),
+        (error: ApiError) => channel.postMessage({ ...reply, error }),
+      );
 
       break;
     }
