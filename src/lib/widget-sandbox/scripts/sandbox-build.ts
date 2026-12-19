@@ -57,6 +57,26 @@ export function utf16TreeModule(tree: Uint16Array): string {
 const LAZY_TREE = 'function htmlDecodeTreeLazy() { return lazyHtmlDecodeTree ?? (lazyHtmlDecodeTree = buildHtmlDecodeTree()); }';
 const RESOLVE_TREE = 'startEntity(decodeMode) {\n        if (typeof this.decodeTree === "function") this.decodeTree = this.decodeTree();';
 
+const ENTITIES_9_TABLE = /^const (html\w+) = \/\* #__PURE__ \*\/ \(\(\) => htmlDecode\.(\w+)\)\(\);$/gm;
+
+/** entities 9 (parse5's, css-select's) reads its tables only past `decodeHtmlText` and `HtmlEntityDecoder.startEntity`. */
+function lazyEntities9(text: string, file: string): string {
+  const tables = [...text.matchAll(ENTITIES_9_TABLE)];
+  if (tables.length !== 7) throw new Error(`lazy-entity-tables: ${file}: expected 7 tables, found ${tables.length}`);
+  return edit(file, text.replace(ENTITIES_9_TABLE, 'let $1;'), [
+    ['const htmlDecode = /* #__PURE__ */ initDecodeData(htmlDecodeData);', [
+      'let htmlDecode = null;',
+      'function initHtmlDecode() {',
+      '  if (htmlDecode) return;',
+      '  htmlDecode = initDecodeData(htmlDecodeData);',
+      ...tables.map(([, name, key]) => `  ${name} = htmlDecode.${key};`),
+      '}',
+    ].join('\n')],
+    ['if (offset < 0)\n        return input;', 'if (offset < 0)\n        return input;\n    initHtmlDecode();'],
+    ['super.startEntity(decodeMode);', 'initHtmlDecode();\n        super.startEntity(decodeMode);'],
+  ]);
+}
+
 /**
  * The HTML entity decode tables of the `entities` copies inside the bundle (htmlparser2's,
  * parse5's and dom-serializer's) are built when the first character reference is decoded
@@ -66,16 +86,13 @@ const RESOLVE_TREE = 'startEntity(decodeMode) {\n        if (typeof this.decodeT
  */
 export function lazyEntityTables(): Plugin {
   const transforms: [RegExp, (text: string, file: string) => string][] = [
-    [/[\\/]entities[\\/]dist[\\/](esm[\\/])?decode\.js$/, (text, file) => edit(file, text, [
+    [/[\\/]entities[\\/]dist[\\/]decode\.js$/, lazyEntities9],
+    [/[\\/]entities[\\/]dist[\\/]esm[\\/]decode\.js$/, (text, file) => edit(file, text, [
       ['startEntity(decodeMode) {', RESOLVE_TREE],
     ]) + '\nexport { htmlDecodeTreeLazy } from "./generated/decode-data-html.js";\n'],
     [/[\\/]htmlparser2[\\/]dist[\\/]esm[\\/]Tokenizer\.js$/, (text, file) => edit(file, text, [
       ['import { EntityDecoder, DecodingMode, htmlDecodeTree, xmlDecodeTree, } from "entities/decode";', 'import { EntityDecoder, DecodingMode, htmlDecodeTreeLazy, xmlDecodeTree, } from "entities/decode";'],
       ['new EntityDecoder(xmlMode ? xmlDecodeTree : htmlDecodeTree,', 'new EntityDecoder(xmlMode ? xmlDecodeTree : htmlDecodeTreeLazy,'],
-    ])],
-    [/[\\/]parse5[\\/]dist[\\/]tokenizer[\\/]index\.js$/, (text, file) => edit(file, text, [
-      ["import { htmlDecodeTree, EntityDecoder, DecodingMode } from 'entities/decode';", "import { htmlDecodeTreeLazy, EntityDecoder, DecodingMode } from 'entities/decode';"],
-      ['new EntityDecoder(htmlDecodeTree,', 'new EntityDecoder(htmlDecodeTreeLazy,'],
     ])],
     [/[\\/]entities[\\/]lib[\\/]esm[\\/]generated[\\/]decode-data-html\.js$/, (text, file) => edit(file, text, [
       ['export default new Uint16Array(', `let lazyHtmlDecodeTree = null;\nexport ${LAZY_TREE}\nconst buildHtmlDecodeTree = () => new Uint16Array(`],
@@ -91,12 +108,12 @@ export function lazyEntityTables(): Plugin {
   return {
     name: 'lazy-entity-tables',
     setup(build) {
-      build.onLoad({ filter: /[\\/]entities[\\/]dist[\\/](esm[\\/])?generated[\\/]decode-data-html\.js$/ }, async (args) => {
+      build.onLoad({ filter: /[\\/]entities[\\/]dist[\\/]esm[\\/]generated[\\/]decode-data-html\.js$/ }, async (args) => {
         const tree: unknown = (await import(pathToFileURL(args.path).href)).htmlDecodeTree;
         if (!(tree instanceof Uint16Array)) throw new Error(`lazy-entity-tables: ${args.path}: htmlDecodeTree is not a Uint16Array`);
         return { contents: utf16TreeModule(tree), loader: 'js' };
       });
-      build.onLoad({ filter: /[\\/](entities|htmlparser2|parse5)[\\/].*\.js$/ }, (args) => {
+      build.onLoad({ filter: /[\\/](entities|htmlparser2)[\\/].*\.js$/ }, (args) => {
         const t = transforms.find(([re]) => re.test(args.path));
         if (!t) return undefined;
         return { contents: t[1](fs.readFileSync(args.path, 'utf8'), args.path), loader: 'js' };

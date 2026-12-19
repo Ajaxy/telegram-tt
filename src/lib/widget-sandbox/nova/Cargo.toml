@@ -8,20 +8,19 @@ publish = false
 [lib]
 crate-type = ["cdylib"]
 
-# TelegramMessenger/nova-safe with the host clock and Math.random seed hooks
-# (TelegramMessenger/nova-safe#1, on js-sandbox-rust). Every nova-safe source
+# TelegramMessenger/nova-safe, branch js-sandbox-rust. Every nova-safe source
 # below names the same revision.
 [dependencies]
-nova_embed = { git = "https://github.com/zubiden/nova-safe.git", rev = "2dbb1b67e9bec89ef9e8ee0bef0370562352747b" }
-nova_meter = { git = "https://github.com/zubiden/nova-safe.git", rev = "2dbb1b67e9bec89ef9e8ee0bef0370562352747b" }
+nova_embed = { git = "https://github.com/TelegramMessenger/nova-safe.git", rev = "2229294550aca2a16420a1bbb5982dcfe5a18ce0" }
+nova_meter = { git = "https://github.com/TelegramMessenger/nova-safe.git", rev = "2229294550aca2a16420a1bbb5982dcfe5a18ce0" }
 
 # nova-safe's own [patch.crates-io] (its copies with `unsafe` removed), which a
 # dependent does not inherit.
 [patch.crates-io]
-bitflags = { git = "https://github.com/zubiden/nova-safe.git", rev = "2dbb1b67e9bec89ef9e8ee0bef0370562352747b" }
-cow-utils = { git = "https://github.com/zubiden/nova-safe.git", rev = "2dbb1b67e9bec89ef9e8ee0bef0370562352747b" }
-num-traits = { git = "https://github.com/zubiden/nova-safe.git", rev = "2dbb1b67e9bec89ef9e8ee0bef0370562352747b" }
-unicode-id-start = { git = "https://github.com/zubiden/nova-safe.git", rev = "2dbb1b67e9bec89ef9e8ee0bef0370562352747b" }
+bitflags = { git = "https://github.com/TelegramMessenger/nova-safe.git", rev = "2229294550aca2a16420a1bbb5982dcfe5a18ce0" }
+cow-utils = { git = "https://github.com/TelegramMessenger/nova-safe.git", rev = "2229294550aca2a16420a1bbb5982dcfe5a18ce0" }
+num-traits = { git = "https://github.com/TelegramMessenger/nova-safe.git", rev = "2229294550aca2a16420a1bbb5982dcfe5a18ce0" }
+unicode-id-start = { git = "https://github.com/TelegramMessenger/nova-safe.git", rev = "2229294550aca2a16420a1bbb5982dcfe5a18ce0" }
 
 [profile.release]
 # Against O2 and O3 in Chrome 152: 2/3 of the size, the same boot (O3's is slower),

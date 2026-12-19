@@ -7,11 +7,8 @@ inventory is retained in `UPSTREAM_THIRD_PARTY_NOTICES.md`; its native packages,
 demo libraries and alternative renderers are not part of this integration.
 
 The engine is Nova, the one the native clients run: `nova_embed` and
-`nova_meter` of TelegramMessenger/nova-safe, branch `js-sandbox-rust` with
-TelegramMessenger/nova-safe#1 (the host gives Date's current time and
-Math.random's seed, which `wasm32-unknown-unknown` has no source of), revision
-`2dbb1b67e9bec89ef9e8ee0bef0370562352747b` from the zubiden/nova-safe fork until
-that is merged. `nova/` is our binding crate (`nova/src/lib.rs`), built for
+`nova_meter` of TelegramMessenger/nova-safe, branch `js-sandbox-rust`, revision
+`2229294550aca2a16420a1bbb5982dcfe5a18ce0`. `nova/` is our binding crate (`nova/src/lib.rs`), built for
 `wasm32-unknown-unknown` into `nova/prebuilt/nova.wasm`, whose SHA-256 is in
 `nova/prebuilt.sha256`. `nova/build.sh` rebuilds it with the Rust toolchain that
 `nova/rust-toolchain.toml` pins (`--check` compares with the committed one) and
@@ -32,6 +29,10 @@ Paths are relative to this directory; `host/`, `renderer/`, `sandbox/` and `shar
   `init` and `warm` do not carry it and the ~600 KB string stays out of the main thread's code.
 - The CSS sanitizer takes css-tree's parser, walker, generator, tokenizer and `List` from their entry points
   (`host/css-tree.ts`), which leaves out the lexer and its syntax data.
+- parse5 and css-select bring entities 9, whose decode tables are built on the first character reference too
+  (`lazyEntities9` in `scripts/sandbox-build.ts`); upstream's edits are for entities 6 and 8.
+- linkedom stays at 0.18.13: from 0.18.15 it parses `<style>` sheets with cssomnom, which makes an
+  `Intl.NumberFormat` as it loads, and Nova has no `Intl` then, so the bundle fails to load. It is also 177 KB larger.
 - linkedom's node fields under Symbol keys (`this[NEXT]`, `this[VALUE]`, …) are plain properties named after the
   symbol (`__ld_NEXT`; `staticNodeKeys` in `scripts/sandbox-build.ts`). Nova caches a lookup of `o.name` at its site
   but not of a computed `o[key]`: a click of a DOM-heavy widget takes ~10% less. A widget sees them in
@@ -262,17 +263,17 @@ retained under `licenses/`; the Vite build emits these, this notice and
 | --- | --- | --- |
 | css-tree | 3.2.1 | MIT |
 | linkedom | 0.18.13 | ISC |
-| parse5 | 8.0.0 | MIT |
+| parse5 | 8.1.1 | MIT |
 | boolbase | 2.0.0 | ISC |
-| css-select / css-what | 7.0.0 / 8.0.0 | BSD-2-Clause |
+| css-select / css-what | 7.0.0 / 8.1.0 | BSD-2-Clause |
 | cssom / htmlparser2 | 0.5.0 / 10.1.0 | MIT |
-| dom-serializer | 2.0.0, 3.1.1 | MIT |
+| dom-serializer | 2.0.0, 3.2.0 | MIT |
 | domelementtype | 2.3.0, 3.0.0 | BSD-2-Clause |
 | domhandler | 5.0.3, 6.0.1 | BSD-2-Clause |
-| domutils | 3.2.2, 4.0.2 | BSD-2-Clause |
-| entities | 4.5.0, 6.0.1, 7.0.1, 8.1.0 | BSD-2-Clause |
+| domutils | 3.2.2, 4.1.2 | BSD-2-Clause |
+| entities | 4.5.0, 7.0.1, 9.0.0 | BSD-2-Clause |
 | nth-check | 3.0.1 | BSD-2-Clause |
-| source-map-js | 1.2.4 | BSD-3-Clause |
+| source-map-js | 1.3.0 | BSD-3-Clause |
 | uhyphen | 0.2.0 | ISC |
 
 Build-only esbuild and CSS type declarations are covered by their installed
