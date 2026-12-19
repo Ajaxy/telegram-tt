@@ -2,6 +2,7 @@ import type { ElementRef } from '../../../lib/teact/teact';
 import { memo, useEffect, useRef } from '../../../lib/teact/teact';
 
 import { requestMeasure, requestMutation } from '../../../lib/fasterdom/fasterdom';
+import buildClassName from '../../../util/buildClassName';
 import { drawStarBurst, ROW_STARS_DURATION } from './helpers/rowEffects';
 
 import styles from './WalletRowOverlay.module.scss';
@@ -9,12 +10,14 @@ import styles from './WalletRowOverlay.module.scss';
 type OwnProps = {
   // The stars fly out of the center of this element
   originRef: ElementRef<HTMLElement>;
+  // Places and sizes the canvas
+  className: string;
   onEnd: NoneToVoidFunction;
 };
 
 const MAX_PIXEL_RATIO = 2;
 
-const WalletRowOverlay = ({ originRef, onEnd }: OwnProps) => {
+const WalletRowOverlay = ({ originRef, className, onEnd }: OwnProps) => {
   const canvasRef = useRef<HTMLCanvasElement>();
 
   useEffect(() => {
@@ -30,8 +33,15 @@ const WalletRowOverlay = ({ originRef, onEnd }: OwnProps) => {
     requestMeasure(() => {
       if (isCancelled) return;
 
+      // A row that settled while animations were off has no origin left when they come back on
+      const originElement = originRef.current;
+      if (!originElement) {
+        onEnd();
+        return;
+      }
+
       const rect = canvas.getBoundingClientRect();
-      const originRect = originRef.current!.getBoundingClientRect();
+      const originRect = originElement.getBoundingClientRect();
       const { width, height } = rect;
       const origin = {
         x: originRect.left + originRect.width / 2 - rect.left,
@@ -69,7 +79,7 @@ const WalletRowOverlay = ({ originRef, onEnd }: OwnProps) => {
     };
   }, [originRef, onEnd]);
 
-  return <canvas ref={canvasRef} className={styles.root} />;
+  return <canvas ref={canvasRef} className={buildClassName(styles.root, className)} />;
 };
 
 export default memo(WalletRowOverlay);

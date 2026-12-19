@@ -1,4 +1,4 @@
-import { clamp } from '../../../../util/math';
+import { clamp, getSmoothStep } from '../../../../util/math';
 
 // `settle` overshoots by about 6% and `coast` by about 9%
 const EASE_EXPONENT = 2.2;
@@ -37,6 +37,17 @@ export function getDampedWave(time: number, frequency: number, decay: number) {
   return Math.sin((2 * Math.PI * frequency * time) / MS_PER_SECOND) * Math.exp(-time / decay);
 }
 
+// A spring at `time` milliseconds that overshoots 1 and settles, fading `e` times every `1 / damping` seconds as it
+// swings at `frequency` radians per second
+export function getSpring(time: number, damping: number, frequency: number) {
+  if (time <= 0) return 0;
+
+  const seconds = time / MS_PER_SECOND;
+
+  return 1 - Math.exp(-damping * seconds)
+    * (Math.cos(frequency * seconds) + (damping / frequency) * Math.sin(frequency * seconds));
+}
+
 // For curves too sharp for the steps of `linear()` easing
 export function sampleFrames(duration: number, getFrame: (time: number, progress: number) => Keyframe): Keyframe[] {
   const count = Math.ceil(duration / FRAME_DURATION);
@@ -53,8 +64,5 @@ function buildLinearEasing(curve: (t: number) => number) {
 }
 
 function getSpringProgress(t: number, decay: number, swing: number) {
-  const k = clamp(t, 0, 1);
-  const u = k * k * (3 - 2 * k);
-
-  return 1 - Math.exp(-decay * u) * (Math.cos(swing * u) + (decay / swing) * Math.sin(swing * u));
+  return getSpring(getSmoothStep(t) * MS_PER_SECOND, decay, swing);
 }

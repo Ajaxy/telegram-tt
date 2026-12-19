@@ -20,8 +20,8 @@ export type SendFlightRow = {
 // The frame of the amount diamond leaves room around it, so it is larger than the 44px slot it stands in
 export const AMOUNT_DIAMOND_SIZE = 56;
 export const AMOUNT_DIAMOND_SPIN = (2 * Math.PI) / 26;
-// 40dp as on Android
-export const ROW_DIAMOND_SIZE = 40;
+// The stone takes about two thirds of its frame and spans about 34px, as in the iOS app
+export const ROW_DIAMOND_SIZE = 52;
 // The flying diamond and the one of the row keep one canvas, spin and sway
 export const SEND_DIAMOND_CANVAS_SIZE = 150;
 export const SEND_DIAMOND_SPIN = 6.5;
@@ -29,6 +29,10 @@ export const SEND_DIAMOND_SWAY = 1.6;
 // A queued transfer leaves the form after the diamond has spun up for this long, as `closeAfterTransferRegistration`
 // of the iOS app
 export const LAUNCH_SPIN_DURATION = 180;
+// The rows below the row of the transfer slide down for this long as it opens up under the flying diamond
+export const ROW_ARRIVAL_DURATION = 520;
+// The diamond of the row swells as it lands, and a transfer confirmed mid-flight settles only after that
+export const LAND_SWELL_DURATION = 360;
 
 let launch: StandaloneDiamond | undefined;
 let row: SendFlightRow | undefined;

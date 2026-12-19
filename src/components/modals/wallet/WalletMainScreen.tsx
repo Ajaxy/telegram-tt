@@ -9,6 +9,7 @@ import type { WalletCardLayout } from '../../../global/helpers/wallet';
 import type { ThemeKey } from '../../../types';
 import type { CardEditorRef } from './helpers/cardEditing';
 
+import { requestForcedReflow } from '../../../lib/fasterdom/fasterdom';
 import { getUserFullName } from '../../../global/helpers';
 import { filterUnsentCollectibles } from '../../../global/helpers/wallet';
 import {
@@ -18,12 +19,15 @@ import {
 import { IS_TOUCH_ENV } from '../../../util/browser/windowEnvironment';
 import buildClassName from '../../../util/buildClassName';
 import { buildCollectionByKey } from '../../../util/iteratees';
+import { animateShift } from '../../../util/layoutChangeAnimation';
 import { formatTonTextFromNanos } from '../../../util/localization/format';
 import { WALLET_COLLECTIBLES_LIMIT, WALLET_TRANSACTIONS_LIMIT } from '../../../limits';
 import { formatGramAmount } from './helpers/amount';
 import { getCanColorCard, getIsStickerOnCard } from './helpers/cardEditing';
 import { getStickerPose } from './helpers/cardStickers';
 import { getWalletCardStyle } from './helpers/cardStyleWave';
+import { SETTLE_EASING } from './helpers/motion';
+import { ROW_ARRIVAL_DURATION } from './helpers/sendFlight';
 import {
   getIsPendingStakeWithdrawal, getIsStakingPayoutAwaited, getPendingStake, getStakingBlock,
 } from './helpers/staking';
@@ -133,6 +137,7 @@ const WalletMainScreen = ({
   const faceRef = useRef<HTMLDivElement>();
   const foldRef = useRef<HTMLDivElement>();
   const gridRef = useRef<HTMLDivElement>();
+  const historyIslandRef = useRef<HTMLDivElement>();
   const editorLayerRef = useRef<HTMLDivElement>();
   const buttonsRef = useRef<HTMLDivElement>();
   const pendingStakeLineRef = useRef<HTMLSpanElement>();
@@ -288,6 +293,29 @@ const WalletMainScreen = ({
     canColor: Boolean(menuCollectible && getCanColorCard(menuCollectible.gift, cardBackgroundCollections)),
   }, !editor.menu);
 
+  // The list has made room for the arriving row at once. The rows and blocks below slide down into place, and the
+  // background of the island grows along with them. The history that has just mounted under the flight is painted
+  // first with them in place, so they start before that paint.
+  const handleRowArrival = useLastCallback((row: HTMLElement) => {
+    requestForcedReflow(() => {
+      const island = historyIslandRef.current!;
+      const shift = row.offsetHeight;
+      // An element that starts below the visible part of the slide stays out of sight
+      const limit = island.closest(scrollContainerClosest)!.getBoundingClientRect().bottom + shift;
+      const elements = [
+        ...collectElementsAbove(row.nextElementSibling, limit),
+        ...collectElementsAbove(island.nextElementSibling, limit),
+      ];
+
+      return () => {
+        elements.forEach((element) => animateShift(element, 0, -shift, ROW_ARRIVAL_DURATION, SETTLE_EASING));
+        island.animate([{ bottom: `${shift}px` }, { bottom: '0px' }], {
+          duration: ROW_ARRIVAL_DURATION, easing: SETTLE_EASING, fill: 'backwards', pseudoElement: '::before',
+        });
+      };
+    });
+  });
+
   const handleAddToCard = useLastCallback(() => {
     editor.handleMenuAction();
   });
@@ -359,7 +387,7 @@ const WalletMainScreen = ({
             ))}
           </InfiniteScroll>
         ) : (
-          <Island>
+          <Island ref={historyIslandRef} className={styles.historyIsland}>
             <Transition
               name="fade"
               activeKey={transactionViewportIds?.length ? 1 : 0}
@@ -385,7 +413,9 @@ const WalletMainScreen = ({
                         transaction={transaction}
                         payoutAt={isAwaitingPayout ? pendingStake!.roundClosesAt : undefined}
                         className={HISTORY_ITEM_CLASS}
+                        noAnimation={!canAnimate}
                         onClick={onTransactionClick}
+                        onArrive={handleRowArrival}
                       />
                     );
                   })}
@@ -566,6 +596,19 @@ const WalletMainScreen = ({
     </div>
   );
 };
+
+// The siblings from `first` on that start above `limit`, in viewport pixels
+function collectElementsAbove(first: Element | null, limit: number) {
+  const elements: HTMLElement[] = [];
+
+  for (let element = first; element instanceof HTMLElement; element = element.nextElementSibling) {
+    if (element.getBoundingClientRect().top >= limit) break;
+
+    elements.push(element);
+  }
+
+  return elements;
+}
 
 export default memo(withGlobal<OwnProps>(
   (global): Complete<StateProps> => {

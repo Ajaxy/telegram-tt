@@ -1,5 +1,18 @@
 @use '../../../styles/mixins';
 
+// The slide clips the plate at its padding box, which a scrollbar that takes room narrows on one side
+$plate-overhang-x: min(0.5625rem, 1rem - var(--scrollbar-width));
+$plate-overhang-y: 0.1875rem;
+$seam-radius-transition: border-radius 0.3s ease-out;
+
+@mixin plate-box {
+  position: absolute;
+  inset: calc(-1 * #{$plate-overhang-y}) calc(-1 * #{$plate-overhang-x});
+  border-radius: var(--border-radius-island);
+
+  corner-shape: squircle;
+}
+
 .root {
   cursor: var(--custom-cursor, pointer);
 
@@ -11,37 +24,111 @@
   padding: 0.5rem 0.75rem 0.4375rem 0.5rem;
   border-radius: var(--border-radius-list-item);
 
-  transition: background-color 0.25s ease-out, box-shadow 0.35s ease-out;
+  transition: background-color 0.25s ease-out;
 
   corner-shape: squircle;
 
   &:hover {
     background-color: var(--color-chat-hover);
   }
+
+  &:hover > .plate::after {
+    opacity: 1;
+  }
 }
 
-.pending {
+.lifted {
+  z-index: 1;
+  transform: translateY(-0.125rem) scale(1.035);
+}
+
+.plate {
+  @include plate-box;
+
+  pointer-events: none;
   background-color: var(--color-background);
-  box-shadow: 0 0.125rem 0.5rem var(--color-default-shadow);
+  box-shadow: 0 0.5rem 0.875rem -0.375rem var(--color-default-shadow);
+  transition: $seam-radius-transition;
+
+  // The hover tint is translucent on glass, so it lies over the opaque plate
+  &::after {
+    content: "";
+
+    position: absolute;
+    inset: 0;
+
+    border-radius: inherit;
+
+    opacity: 0;
+    background-color: var(--color-chat-hover);
+
+    transition: opacity 0.25s ease-out;
+
+    corner-shape: inherit;
+  }
 }
 
-$sheen-cycle: 2.5s;
-$sheen-lead: -0.2s;
+// A run of pending rows reads as one block: the plates overlap with square corners at the seams, and the shadow falls
+// below the run only
+.lifted:has(+ .lifted) {
+  > .plate,
+  > .sheen,
+  .sheenGlow {
+    border-bottom-right-radius: 0;
+    border-bottom-left-radius: 0;
+  }
+
+  > .plate {
+    clip-path: inset(-2rem -2rem 0);
+  }
+
+  > .sheen,
+  .sheenGlow {
+    bottom: 0;
+  }
+
+  .sheenRing,
+  .sheenGlow {
+    padding-bottom: 0;
+  }
+}
+
+.lifted + .lifted {
+  > .plate,
+  > .sheen,
+  .sheenGlow {
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+  }
+
+  .sheenGlow {
+    top: 0;
+  }
+
+  .sheenRing,
+  .sheenGlow {
+    padding-top: 0;
+  }
+}
 
 .sheen {
   --sheen-light: 92, 204, 255;
   --sheen-deep: 48, 161, 245;
 
-  pointer-events: none;
+  @include plate-box;
 
+  pointer-events: none;
+  opacity: 0;
+  transition: $seam-radius-transition;
+}
+
+.sheenFill {
   position: absolute;
   inset: 0;
 
   overflow: hidden;
 
   border-radius: inherit;
-
-  animation: sheen-fade $sheen-cycle linear $sheen-lead infinite;
 
   corner-shape: inherit;
 
@@ -58,28 +145,41 @@ $sheen-lead: -0.2s;
   }
 }
 
-.sheenRing {
+.sheenRing,
+.sheenGlow {
   position: absolute;
-  inset: 0;
-
-  padding: 0.0625rem;
-  border-radius: inherit;
 
   mask-image: linear-gradient(#000 0 0), linear-gradient(#000 0 0);
   mask-clip: content-box, border-box;
   mask-composite: exclude;
 
   corner-shape: inherit;
+}
+
+.sheenRing {
+  inset: 0;
+  padding: 0.0625rem;
+  border-radius: inherit;
 
   &::before {
     background-image: linear-gradient(105deg, transparent 42%, rgba(var(--sheen-deep), 0.85) 50%, transparent 58%);
   }
 }
 
-// The bands move by `transform`, which the compositor animates. With `background-position` Safari restyles and repaints
-// the page in every frame while the transfer is pending.
-.sheen::before,
-.sheenRing::before {
+.sheenGlow {
+  inset: -0.125rem;
+  padding: 0.25rem;
+  border-radius: calc(var(--border-radius-island) + 0.125rem);
+  transition: $seam-radius-transition;
+
+  &::before {
+    background-image: linear-gradient(105deg, transparent 36%, rgba(var(--sheen-light), 0.22) 50%, transparent 64%);
+  }
+}
+
+.sheenFill::before,
+.sheenRing::before,
+.sheenGlow::before {
   content: "";
 
   position: absolute;
@@ -88,12 +188,13 @@ $sheen-lead: -0.2s;
   left: 0;
 
   width: 250%;
-
-  animation: sheen-pass $sheen-cycle ease-in-out $sheen-lead infinite;
 }
 
-.pendingDiamond {
-  margin: -0.5rem 0 -0.5rem 0.125rem;
+.overlay {
+  @include plate-box;
+
+  width: calc(100% + 2 * #{$plate-overhang-x});
+  height: calc(100% + 2 * #{$plate-overhang-y});
 }
 
 .preview {
@@ -115,6 +216,13 @@ $sheen-lead: -0.2s;
   color: var(--color-primary);
 
   background-color: var(--color-background);
+
+  transition: opacity 0.35s ease-in-out, transform 0.35s ease-in-out;
+}
+
+.pendingBadgeHidden {
+  transform: scale(0.4);
+  opacity: 0;
 }
 
 // The badge color of the Android app, the same in both themes
@@ -169,9 +277,12 @@ $sheen-lead: -0.2s;
 }
 
 .info {
+  position: relative;
+
   display: flex;
   flex-direction: column;
   flex-grow: 1;
+
   min-width: 0;
 }
 
@@ -205,6 +316,8 @@ $sheen-lead: -0.2s;
 }
 
 .after {
+  position: relative;
+
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
@@ -222,9 +335,32 @@ $sheen-lead: -0.2s;
   line-height: 1.3125rem;
 }
 
-.amountPending {
-  font-size: 1.4375rem;
+.afterLifted {
+  justify-content: center;
+}
+
+.amountValue {
+  transform-origin: right center;
+}
+
+// `AMOUNT_RETURN_FRAMES` starts from this size and from the room left for the diamond of `.diamondSlot`
+.amountValueLifted {
+  margin-right: 1.1875rem;
+  font-size: 1.3125rem;
   line-height: 1.75rem;
+}
+
+.diamondSlot {
+  pointer-events: none;
+
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  right: -0.5625rem;
+  bottom: 0;
+
+  display: flex;
+  align-items: center;
 }
 
 .collectible {
@@ -270,12 +406,8 @@ $sheen-lead: -0.2s;
   font-size: 0.875rem;
 }
 
-.status {
+.failedStatus {
   font-size: 0.8125rem;
-  color: var(--color-text-secondary);
-}
-
-.statusFailed {
   color: var(--color-error);
 }
 
@@ -283,9 +415,9 @@ $sheen-lead: -0.2s;
   display: flex;
 }
 
-// Pops out of the diamond as it would shrink into the badge
-.gramIconPop {
-  animation: gram-icon-appear 0.45s cubic-bezier(0.34, 1.9, 0.5, 1) 0.32s both;
+.gramIconBoxHidden {
+  transform: scale(0.2);
+  opacity: 0;
 }
 
 .gramIcon {
@@ -300,39 +432,4 @@ $sheen-lead: -0.2s;
 
 .negative {
   color: var(--color-text);
-}
-
-@keyframes gram-icon-appear {
-  from {
-    transform: scale(0.2);
-    opacity: 0;
-  }
-
-  to {
-    transform: scale(1);
-    opacity: 1;
-  }
-}
-
-@keyframes sheen-pass {
-  from {
-    transform: translateX(-60%);
-  }
-
-  60%,
-  to {
-    transform: none;
-  }
-}
-
-@keyframes sheen-fade {
-  from,
-  60%,
-  to {
-    opacity: 0;
-  }
-
-  30% {
-    opacity: 1;
-  }
 }

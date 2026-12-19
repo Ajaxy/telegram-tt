@@ -53,6 +53,31 @@
   flex-direction: column;
 }
 
+// The background is a layer of its own, so a row that arrives at the top grows it along with the rows below. The
+// island keeps the raised pending rows under the modal header.
+.historyIsland {
+  isolation: isolate;
+  position: relative;
+  background-color: transparent;
+  box-shadow: none;
+
+  &::before {
+    pointer-events: none;
+    content: "";
+
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+
+    border-radius: inherit;
+
+    background-color: var(--color-island, var(--color-background));
+    box-shadow: var(--shadow-island);
+
+    corner-shape: inherit;
+  }
+}
+
 // The list takes the height of its rows rather than of its parent
 .tabContent {
   height: auto;

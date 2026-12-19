@@ -1,14 +1,21 @@
-import { memo, useEffect, useMemo, useRef } from '../../../lib/teact/teact';
+import {
+  memo, useEffect, useLayoutEffect, useMemo, useRef,
+} from '../../../lib/teact/teact';
 
 import type StandaloneDiamond from '../../../lib/diamond/standalone';
 import type { SendFlightRow } from './helpers/sendFlight';
 
+import { requestMutation } from '../../../lib/fasterdom/fasterdom';
 import buildClassName from '../../../util/buildClassName';
+import { pulse, sampleFrames } from './helpers/motion';
 import {
-  claimSendFlightRow, releaseSendFlightRow, SEND_DIAMOND_CANVAS_SIZE, SEND_DIAMOND_SPIN, SEND_DIAMOND_SWAY,
+  claimSendFlightRow, getSendFlight, LAND_SWELL_DURATION, releaseSendFlightRow, SEND_DIAMOND_CANVAS_SIZE,
+  SEND_DIAMOND_SPIN, SEND_DIAMOND_SWAY,
 } from './helpers/sendFlight';
 
-import useFlag from '../../../hooks/useFlag';
+import useDerivedState from '../../../hooks/useDerivedState';
+import useLayoutEffectWithPrevDeps from '../../../hooks/useLayoutEffectWithPrevDeps';
+import { useStateRef } from '../../../hooks/useStateRef';
 
 import WalletSpinningDiamond from './WalletSpinningDiamond';
 import WalletStandaloneDiamond from './WalletStandaloneDiamond';
@@ -18,33 +25,43 @@ import styles from './WalletSendRowDiamond.module.scss';
 type OwnProps = {
   size: number;
   isQueued?: boolean;
-  className?: string;
+  isAwaitingLanding?: boolean;
+  isDone?: boolean;
+  isFailed?: boolean;
   onClaim: NoneToVoidFunction;
+  onFlightStart: NoneToVoidFunction;
   onLand: NoneToVoidFunction;
 };
 
 const BURST_SIZE = 0.7;
 const LAND_KICK = 7;
 const LAND_VIBRATION = 12;
-// A flight that has not landed by then, as when its diamond failed to load, leaves the row its own diamond
-const LANDING_TIMEOUT = 1500;
+const LAND_SWELL = 0.26;
+const DONE_KICK = 12;
+const DONE_VIBRATION = 20;
+const LAND_FRAMES = sampleFrames(LAND_SWELL_DURATION, (_, progress) => ({
+  scale: String(1 + LAND_SWELL * pulse(progress)),
+}));
 
 // The diamond of the row of a pending transfer, which takes the flying diamond over when it lands
 const WalletSendRowDiamond = ({
-  size, isQueued, className, onClaim, onLand,
+  size, isQueued, isAwaitingLanding, isDone, isFailed, onClaim, onFlightStart, onLand,
 }: OwnProps) => {
   const ref = useRef<HTMLSpanElement>();
   const diamondRef = useRef<StandaloneDiamond>();
   // Only the record of a transfer that has just been queued takes the flying diamond, never another pending one
   const canClaimRef = useRef(isQueued);
-  const [isWaiting, markWaiting, unmarkWaiting] = useFlag();
+  const flight = useDerivedState(getSendFlight);
+  const canLandRef = useStateRef(isAwaitingLanding && !isFailed);
 
-  useEffect(() => {
-    let timeout: number | undefined;
-
+  // A history that mounts under a flight already in the air starts the entrance in the frame it appears in
+  useLayoutEffect(() => {
     const row: SendFlightRow = {
       element: ref.current!,
       land(flying) {
+        // A failed row fades out, and a row past the landing timeout keeps its own diamond. The flying one vanishes.
+        if (!canLandRef.current) return;
+
         const diamond = diamondRef.current;
         if (diamond) {
           diamond.adopt(flying);
@@ -52,30 +69,38 @@ const WalletSendRowDiamond = ({
           diamond.kick(LAND_KICK);
         }
 
-        window.clearTimeout(timeout);
-        unmarkWaiting();
         navigator.vibrate?.(LAND_VIBRATION);
+        requestMutation(() => {
+          ref.current?.animate(LAND_FRAMES, LAND_SWELL_DURATION);
+        });
         onLand();
       },
     };
-    const isClaimed = canClaimRef.current && claimSendFlightRow(row);
 
-    if (isClaimed) {
-      markWaiting();
-      timeout = window.setTimeout(unmarkWaiting, LANDING_TIMEOUT);
+    if (canClaimRef.current && claimSendFlightRow(row)) {
       onClaim();
+      if (getSendFlight()) onFlightStart();
     }
 
-    return () => {
-      window.clearTimeout(timeout);
-      releaseSendFlightRow(row);
-    };
-  }, [onClaim, onLand, markWaiting, unmarkWaiting]);
+    return () => releaseSendFlightRow(row);
+  }, [onClaim, onFlightStart, onLand, canLandRef]);
+
+  // The row may be claimed while the history is still hidden behind the send screens
+  useLayoutEffectWithPrevDeps(([prevFlight]) => {
+    if (isAwaitingLanding && flight && !prevFlight) onFlightStart();
+  }, [flight, isAwaitingLanding, onFlightStart]);
+
+  useEffect(() => {
+    if (!isDone) return;
+
+    diamondRef.current?.kick(DONE_KICK);
+    navigator.vibrate?.(DONE_VIBRATION);
+  }, [isDone]);
 
   const fallback = useMemo(() => <WalletSpinningDiamond size={size} />, [size]);
 
   return (
-    <span ref={ref} className={buildClassName(styles.root, isWaiting && styles.waiting, className)}>
+    <span ref={ref} className={buildClassName(styles.root, isAwaitingLanding && styles.waiting)}>
       <WalletStandaloneDiamond
         diamondRef={diamondRef}
         size={size}
