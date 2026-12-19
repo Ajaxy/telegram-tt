@@ -1445,7 +1445,8 @@ class TelegramClient {
     onConnected?.();
 
     const state = await checkAuthorization(this, authParams.shouldThrowIfUnauthorized);
-    if (state) return state;
+    // A session frozen until its SIM is confirmed is authorized, but has no state yet
+    if (state) return state === true ? undefined : state;
 
     const apiCredentials = {
       apiId: this.apiId,

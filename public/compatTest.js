@@ -5,6 +5,7 @@ function compatTest() {
   var hasObjectFromEntries = typeof Object.fromEntries !== 'undefined';
   var hasResizeObserver = typeof window.ResizeObserver !== 'undefined';
   var hasCssSupports = window.CSS && typeof window.CSS.supports === 'function';
+  var hasColorMix = hasCssSupports && window.CSS.supports('color', 'color-mix(in srgb, red, red)');
   var hasIntl = typeof window.Intl !== 'undefined';
   var hasDisplayNames = hasIntl && typeof Intl.DisplayNames !== 'undefined';
   var hasPluralRules = hasIntl && typeof Intl.PluralRules !== 'undefined';
@@ -16,7 +17,7 @@ function compatTest() {
   var hasDecompressionStream = typeof DecompressionStream !== 'undefined';
 
   var isCompatible = hasPromise && hasWebSockets && hasWebCrypto && hasObjectFromEntries && hasResizeObserver
-    && hasCssSupports && hasDisplayNames && hasPluralRules && hasNumberFormat && hasWebLocks && hasBigInt && hasBroadcastChannel
+    && hasColorMix && hasDisplayNames && hasPluralRules && hasNumberFormat && hasWebLocks && hasBigInt && hasBroadcastChannel
     && hasArrayAt && hasDecompressionStream;
 
   if (isCompatible || (window.localStorage && window.localStorage.getItem('tt-ignore-compat'))) {
@@ -32,6 +33,7 @@ function compatTest() {
     console.warn('Object.fromEntries', hasObjectFromEntries);
     console.warn('ResizeObserver', hasResizeObserver);
     console.warn('CSS.supports', hasCssSupports);
+    console.warn('CSS color-mix', hasColorMix);
     console.warn('Intl.DisplayNames', hasDisplayNames);
     console.warn('Intl.PluralRules', hasPluralRules);
     console.warn('Intl.NumberFormat', hasNumberFormat);
