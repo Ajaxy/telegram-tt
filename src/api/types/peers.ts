@@ -42,6 +42,7 @@ export interface ApiEmojiStatusCollectible {
 
 export interface ApiPeerSettings {
   isAutoArchived?: boolean;
+  isSpam?: boolean;
   canReportSpam?: boolean;
   canAddContact?: boolean;
   canBlockContact?: boolean;

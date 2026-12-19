@@ -157,7 +157,7 @@ export function buildApiChatFromDialog(
   peerEntity: GramJs.TypeUser | GramJs.TypeChat,
 ): ApiChat {
   const {
-    peer, folderId, viewForumAsMessages, ttlPeriod,
+    peer, folderId, viewForumAsMessages, ttlPeriod, spam,
   } = dialog;
 
   return {
@@ -166,6 +166,7 @@ export function buildApiChatFromDialog(
     type: getApiChatTypeFromPeerEntity(peerEntity),
     title: getApiChatTitleFromMtpPeer(peer, peerEntity),
     isForumAsMessages: viewForumAsMessages,
+    isSpam: spam,
     ttlPeriod,
     ...buildApiChatFieldsFromPeerEntity(peerEntity),
   };

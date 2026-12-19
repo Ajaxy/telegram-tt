@@ -68,6 +68,7 @@ export interface ApiChat {
   linkedCommunityId?: string;
   isCollapsedInDialogs?: boolean;
   isInNews?: boolean;
+  isSpam?: boolean;
   areChannelMessagesAllowed?: boolean;
   boostLevel?: number;
   botVerificationIconId?: string;

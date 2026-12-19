@@ -541,6 +541,7 @@ const Chat = ({
             peer={avatarPeer!}
             isMonoforum={isMonoforum}
             monoforumBadgeClassName="monoforum-badge"
+            isSpam={chat?.isSpam}
             withEmojiStatus
             isSavedMessages={chatId === user?.id && user?.isSelf}
             isSavedDialog={isSavedDialog}

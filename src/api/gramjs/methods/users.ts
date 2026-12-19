@@ -432,6 +432,16 @@ export function reportSpam(userOrChat: ApiPeer) {
   });
 }
 
+export function reportNotSpam(user: ApiUser) {
+  const { id, accessHash } = user;
+
+  return invokeRequest(new GramJs.messages.ReportNotSpam({
+    peer: buildInputPeer(id, accessHash),
+  }), {
+    shouldReturnTrue: true,
+  });
+}
+
 export function updateEmojiStatus(emojiStatus: ApiEmojiStatusType) {
   return invokeRequest(new GramJs.account.UpdateEmojiStatus({
     emojiStatus: buildInputEmojiStatus(emojiStatus),

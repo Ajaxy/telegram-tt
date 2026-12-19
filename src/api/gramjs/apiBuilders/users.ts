@@ -113,6 +113,7 @@ export function buildApiBotProfileWidget(widget: GramJs.TypeBotProfileWidget): A
 
 export function buildApiPeerSettings({
   autoarchived,
+  spam,
   reportSpam,
   addContact,
   blockContact,
@@ -126,6 +127,7 @@ export function buildApiPeerSettings({
 }: GramJs.PeerSettings): ApiPeerSettings {
   return {
     isAutoArchived: Boolean(autoarchived),
+    isSpam: Boolean(spam),
     canReportSpam: Boolean(reportSpam),
     canAddContact: Boolean(addContact),
     canBlockContact: Boolean(blockContact),

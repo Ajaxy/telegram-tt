@@ -2612,6 +2612,7 @@ export interface ActionPayloads {
     userId: string;
   } & WithTabId;
   reportSpam: { chatId: string } & WithTabId;
+  reportNotSpam: { chatId: string } & WithTabId;
   loadFullUser: { userId: string; withPhotos?: boolean };
   setBotProfileWidgetStorage: {
     accountId: string;

@@ -119,6 +119,7 @@
     "messages.sendMedia",
     "messages.forwardMessages",
     "messages.reportSpam",
+    "messages.reportNotSpam",
     "messages.reportReaction",
     "messages.getPeerSettings",
     "messages.report",

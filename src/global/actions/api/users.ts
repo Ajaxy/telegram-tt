@@ -528,6 +528,22 @@ addActionHandler('reportSpam', async (global, actions, payload): Promise<void> =
   });
 });
 
+addActionHandler('reportNotSpam', async (global, actions, payload): Promise<void> => {
+  const { chatId, tabId = getCurrentTabId() } = payload;
+  const user = selectUser(global, chatId);
+  if (!user) return;
+
+  // Server unarchives, unmutes and clears the mark through regular updates
+  const result = await callApi('reportNotSpam', user);
+  if (!result) return;
+
+  actions.showNotification({
+    title: { key: 'NotSpamDoneTitle' },
+    message: { key: 'NotSpamDoneText' },
+    tabId,
+  });
+});
+
 addActionHandler('setEmojiStatus', async (global, actions, payload): Promise<void> => {
   const {
     emojiStatus, referrerWebAppKey, tabId = getCurrentTabId(),

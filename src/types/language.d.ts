@@ -283,6 +283,7 @@ export interface LangPair {
   'Delete': undefined;
   'FakeMessage': undefined;
   'ScamMessage': undefined;
+  'SpamMessage': undefined;
   'SendWithoutSound': undefined;
   'SetReminder': undefined;
   'ScheduleMessage': undefined;
@@ -691,6 +692,10 @@ export interface LangPair {
   'NewContactAdd': undefined;
   'NewContactBlock': undefined;
   'ReportSpamAndLeave': undefined;
+  'AutoSpamInfo': undefined;
+  'NotSpam': undefined;
+  'NotSpamDoneTitle': undefined;
+  'NotSpamDoneText': undefined;
   'ChatConfirmReportSpamChannel': undefined;
   'Block': undefined;
   'DeleteThisChat': undefined;

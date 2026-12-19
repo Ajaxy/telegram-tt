@@ -7,8 +7,14 @@ import useLang from '../../hooks/useLang';
 import './FakeIcon.scss';
 
 type OwnProps = {
-  fakeType: ApiFakeType;
+  fakeType: ApiFakeType | 'spam';
 };
+
+const LANG_KEYS = {
+  fake: 'FakeMessage',
+  scam: 'ScamMessage',
+  spam: 'SpamMessage',
+} as const;
 
 const FakeIcon = ({
   fakeType,
@@ -17,7 +23,7 @@ const FakeIcon = ({
 
   return (
     <span className="FakeIcon">
-      {lang(fakeType === 'fake' ? 'FakeMessage' : 'ScamMessage')}
+      {lang(LANG_KEYS[fakeType])}
     </span>
   );
 };

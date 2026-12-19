@@ -2090,6 +2090,7 @@ messages.getTranscriptionLangs#ba6cd9aa flags:# peer:flags.0?InputPeer = Vector<
 messages.inviteUsersToBot#1db7effb bot:InputUser users:Vector<InputUser> = Bool;
 messages.getTranscriptionModels#81f6321 version:int = Vector<TranscriptionModel>;
 messages.reportFeedEvents#e4a2d5d0 events:Vector<InputFeedEvent> = Bool;
+messages.reportNotSpam#cbc097bb peer:InputPeer = Bool;
 updates.getState#edd4882a = updates.State;
 updates.getDifference#19c2f763 flags:# pts:int pts_limit:flags.1?int pts_total_limit:flags.0?int date:int qts:int qts_limit:flags.2?int = updates.Difference;
 updates.getChannelDifference#3173d78 flags:# force:flags.0?true channel:InputChannel filter:ChannelMessagesFilter pts:int limit:int = updates.ChannelDifference;

@@ -165,10 +165,12 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
     case 'updatePeerSettings': {
       const { id, settings } = update;
 
+      global = updateChat(global, id, { isSpam: settings.isSpam });
+
       const targetUserFullInfo = selectUserFullInfo(global, id);
       if (!targetUserFullInfo?.botInfo) {
         actions.loadFullUser({ userId: id });
-        return undefined;
+        return global;
       }
 
       global = updateUserFullInfo(global, id, {

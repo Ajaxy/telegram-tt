@@ -402,6 +402,7 @@ const MiddleHeaderPanesIsland = ({
         canBlockContact={settings?.canBlockContact}
         canReportSpam={settings?.canReportSpam}
         isAutoArchived={settings?.isAutoArchived}
+        isSpam={settings?.isSpam}
         botInviterId={settings?.botInviterId}
         onPaneStateChange={setChatReportState}
       />

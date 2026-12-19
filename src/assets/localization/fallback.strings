@@ -382,6 +382,7 @@
 "Delete" = "Delete";
 "FakeMessage" = "FAKE";
 "ScamMessage" = "SCAM";
+"SpamMessage" = "SPAM";
 "SendWithoutSound" = "Send Without Sound";
 "SetReminder" = "Set a Reminder";
 "ScheduleMessage" = "Schedule Message";
@@ -844,6 +845,10 @@
 "NewContactAdd" = "Add contact";
 "NewContactBlock" = "Block user";
 "ReportSpamAndLeave" = "Report spam and leave";
+"AutoSpamInfo" = "This message was automatically marked as spam.";
+"NotSpam" = "Not spam";
+"NotSpamDoneTitle" = "Noted!";
+"NotSpamDoneText" = "The chat was moved to your main list.";
 "BlockUserTitle" = "Block {user}";
 "UserInfoBlockConfirmationTitle" = "Do you want to block {user} from messaging and calling you on Telegram?";
 "ChatConfirmReportSpamChannel" = "Report Spam and Leave Channel?";

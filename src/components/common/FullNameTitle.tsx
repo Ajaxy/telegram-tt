@@ -43,6 +43,7 @@ type OwnProps = {
   isScrollingPaused?: boolean;
   noVerified?: boolean;
   noFake?: boolean;
+  isSpam?: boolean;
   withEmojiStatus?: boolean;
   emojiStatusSize?: number;
   isSavedMessages?: boolean;
@@ -65,6 +66,7 @@ const FullNameTitle = ({
   peer,
   noVerified,
   noFake,
+  isSpam,
   withEmojiStatus,
   emojiStatusSize,
   isSavedMessages,
@@ -83,6 +85,7 @@ const FullNameTitle = ({
   const lang = useLang();
 
   const realPeer = 'id' in peer ? peer : undefined;
+  const fakeType = peer.fakeType || (isSpam ? 'spam' : undefined);
   const customPeer = 'isCustomPeer' in peer ? peer : undefined;
   const isUser = realPeer && isApiPeerUser(realPeer);
   const title = realPeer && (isUser ? getUserFullName(lang, realPeer) : getChatTitle(lang, realPeer));
@@ -155,7 +158,7 @@ const FullNameTitle = ({
       {!iconElement && peer && (
         <>
           {!noVerified && peer?.isVerified && <VerifiedIcon />}
-          {!noFake && peer?.fakeType && <FakeIcon fakeType={peer.fakeType} />}
+          {!noFake && fakeType && <FakeIcon fakeType={fakeType} />}
           {canShowEmojiStatus && emojiStatus && (
             <Transition
               className={styles.statusTransition}
