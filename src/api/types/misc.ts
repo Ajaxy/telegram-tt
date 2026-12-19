@@ -184,6 +184,7 @@ export interface ApiSession {
   areCallsEnabled: boolean;
   areSecretChatsEnabled: boolean;
   isUnconfirmed?: true;
+  isSimBindPrimary?: true;
 }
 
 export interface ApiWebSession {

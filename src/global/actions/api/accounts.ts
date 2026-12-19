@@ -1,6 +1,6 @@
 import type { ApiAudio } from '../../../api/types';
 import type { RequiredGlobalActions } from '../../index';
-import type { GlobalState } from '../../types';
+import type { ActionReturnType, GlobalState } from '../../types';
 
 import { getCurrentTabId } from '../../../util/establishMultitabRole';
 import { unique } from '../../../util/iteratees';
@@ -214,6 +214,10 @@ addActionHandler('reportProfilePhoto', async (global, actions, payload): Promise
       : { key: 'ReportSubmitError' },
     tabId,
   });
+});
+
+addActionHandler('loadSimBindState', (): ActionReturnType => {
+  void callApi('fetchSimBindState');
 });
 
 addActionHandler('loadAuthorizations', async (global): Promise<void> => {

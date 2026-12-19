@@ -168,6 +168,7 @@ export function buildApiSession(session: GramJs.Authorization): ApiSession {
     areCallsEnabled: !session.callRequestsDisabled,
     areSecretChatsEnabled: !session.encryptedRequestsDisabled,
     isUnconfirmed: session.unconfirmed,
+    isSimBindPrimary: session.simBindPrimary,
     ...pick(session, [
       'deviceModel', 'platform', 'systemVersion', 'appName', 'appVersion', 'dateCreated', 'dateActive',
       'ip', 'country', 'region',

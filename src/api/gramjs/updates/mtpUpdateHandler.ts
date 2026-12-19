@@ -1275,6 +1275,11 @@ export function updater(update: Update) {
       location: update.location,
       isUnconfirmed: update.unconfirmed,
     });
+  } else if (update instanceof GramJs.UpdateSimBindState) {
+    sendApiUpdate({
+      '@type': 'updateSimBindState',
+      isRestricted: Boolean(update.state.restricted),
+    });
   } else if (update instanceof GramJs.UpdateChannelViewForumAsMessages) {
     sendApiUpdate({
       '@type': 'updateViewForumAsMessages',

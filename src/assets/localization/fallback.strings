@@ -510,6 +510,10 @@
 "Months_one" = "{count} month";
 "Months_other" = "{count} months";
 "AuthSessionsCurrentSession" = "THIS DEVICE";
+"SessionSimBindPrimary" = "Main device";
+"SimBindTitle" = "Confirm Your SIM";
+"SimBindText" = "Telegram is paused on this account until its SIM card is confirmed. Open Telegram on a phone with the SIM card for **{phone}** to continue.";
+"SimBindSwitchAccount" = "Switch Account";
 "TerminateAllSessions" = "Terminate All Other Sessions";
 "OtherSessions" = "Active sessions";
 "TerminateOldSessionHeader" = "Automatically terminate old sessions";

@@ -102,6 +102,15 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
       setGlobal(global);
       break;
 
+    case 'updateSimBindState': {
+      const wasRestricted = global.isSimBindRestricted;
+      global = { ...global, isSimBindRestricted: update.isRestricted };
+      setGlobal(global);
+      // Updates are rejected while frozen, so the missed ones are fetched after the freeze lifts
+      if (wasRestricted && !update.isRestricted) actions.sync();
+      break;
+    }
+
     case 'error': {
       Object.values(global.byTabId).forEach(({ id: tabId }) => {
         const paymentShippingError = getShippingError(update.error);

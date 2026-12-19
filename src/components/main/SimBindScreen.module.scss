@@ -1,0 +1,43 @@
+.container {
+  isolation: isolate;
+  position: fixed;
+  inset: 0;
+
+  overflow-y: auto;
+  display: flex;
+
+  padding: 1rem;
+}
+
+.wrapper {
+  z-index: 2;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+
+  max-width: 22rem;
+  // Centers when the card fits and starts at the top when it does not, so its buttons stay reachable
+  margin: auto;
+  padding: 1.5rem 1rem 0.5rem;
+  border-radius: var(--border-radius-default);
+
+  text-align: center;
+
+  background: var(--color-background);
+}
+
+.icon {
+  margin-bottom: 1rem;
+}
+
+.title {
+  margin-bottom: 0.5rem;
+  font-size: 1.25rem;
+  font-weight: var(--font-weight-medium);
+}
+
+.text {
+  margin-bottom: 1rem;
+  color: var(--color-text-secondary);
+}

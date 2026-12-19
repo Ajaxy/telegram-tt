@@ -2,7 +2,7 @@ export {
   cancelWebTokenAuthorization, destroy, disconnect, downloadMedia, fetchCurrentUser, repairFileReference,
   abortChatRequests, abortRequestGroup,
   setForceHttpTransport, setShouldDebugExportedSenders, setAllowHttpTransport, requestChannelDifference,
-  setOpenedChannelIds, setLanguageCode,
+  setOpenedChannelIds, setLanguageCode, fetchSimBindState,
 } from './client';
 
 export {

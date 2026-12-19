@@ -36,6 +36,7 @@
     "account.setPrivacy",
     "account.getAuthorizations",
     "account.resetAuthorization",
+    "account.getSimBindState",
     "account.getPassword",
     "account.getPasswordSettings",
     "account.updatePasswordSettings",

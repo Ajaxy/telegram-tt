@@ -40,6 +40,7 @@ import UiLoader from './common/UiLoader';
 import AppInactive from './main/AppInactive';
 import LockScreen from './main/LockScreen.async';
 import Main from './main/Main.async';
+import SimBindScreen from './main/SimBindScreen.async';
 // import Test from './test/demo/MessageTextStreamingTest';
 import Transition from './ui/Transition';
 
@@ -48,6 +49,7 @@ import styles from './App.module.scss';
 type StateProps = {
   authState: GlobalState['auth']['state'];
   isScreenLocked?: boolean;
+  isSimBindRestricted?: boolean;
   hasPasscode?: boolean;
   inactiveReason?: 'auth' | 'otherClient';
   hasWebAuthTokenFailed?: boolean;
@@ -62,6 +64,7 @@ enum AppScreens {
   main,
   lock,
   inactive,
+  simBind,
 }
 
 const TRANSITION_RENDER_COUNT = Object.keys(AppScreens).length / 2;
@@ -70,6 +73,7 @@ const ACTIVE_PAGE_TITLE = IS_TAURI ? PAGE_TITLE_TAURI : PAGE_TITLE;
 const App = ({
   authState,
   isScreenLocked,
+  isSimBindRestricted,
   hasPasscode,
   inactiveReason,
   hasWebAuthTokenFailed,
@@ -173,6 +177,10 @@ const App = ({
       case 'authorizationStateClosing':
       case 'authorizationStateLoggingOut':
       case 'authorizationStateReady':
+        if (isSimBindRestricted) {
+          activeKey = AppScreens.simBind;
+          break;
+        }
         page = 'main';
         activeKey = AppScreens.main;
         break;
@@ -190,6 +198,7 @@ const App = ({
   if (activeKey !== AppScreens.lock
     && activeKey !== AppScreens.inactive
     && activeKey !== AppScreens.main
+    && activeKey !== AppScreens.simBind
     && getPendingWebLogin()
     && !hasWebAuthTokenFailed) {
     page = 'main';
@@ -220,6 +229,8 @@ const App = ({
         return <LockScreen isLocked={isScreenLocked} />;
       case AppScreens.inactive:
         return <AppInactive inactiveReason={inactiveReason!} />;
+      case AppScreens.simBind:
+        return <SimBindScreen />;
     }
   }
 
@@ -290,6 +301,7 @@ export default withGlobal(
     return {
       authState,
       isScreenLocked: global.passcode?.isScreenLocked,
+      isSimBindRestricted: global.isSimBindRestricted,
       hasPasscode: global.passcode?.hasPasscode,
       inactiveReason: selectTabState(global).inactiveReason,
       hasWebAuthTokenFailed: hasWebAuthTokenFailed || hasWebAuthTokenPasswordRequired,

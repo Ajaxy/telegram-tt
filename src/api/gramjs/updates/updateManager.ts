@@ -128,6 +128,21 @@ export function processUpdate(update: Update, isFromDifference?: boolean, should
     return;
   }
 
+  // A frozen session cannot fetch the difference, so its SIM state bypasses update ordering
+  if (update instanceof GramJs.UpdateSimBindState) {
+    updater(update);
+    return;
+  }
+  if (update instanceof GramJs.UpdateShort && update.update instanceof GramJs.UpdateSimBindState) {
+    updater(update.update);
+    return;
+  }
+  if (update instanceof GramJs.Updates || update instanceof GramJs.UpdatesCombined) {
+    update.updates.forEach((nested) => {
+      if (nested instanceof GramJs.UpdateSimBindState) updater(nested);
+    });
+  }
+
   if (localDb.commonBoxState.seq === undefined) {
     // Drop updates received before first sync
     return;

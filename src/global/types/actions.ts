@@ -3082,6 +3082,7 @@ export interface ActionPayloads {
 
   // Settings
   loadAuthorizations: undefined;
+  loadSimBindState: undefined;
   terminateAuthorization: {
     hash: string;
   };

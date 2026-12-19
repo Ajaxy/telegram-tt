@@ -221,6 +221,9 @@ const SettingsActiveSessions = ({
         titleDir="auto"
         subtitle={(
           <>
+            {session.isSimBindPrimary && (
+              <span className={styles.sessionSimBindPrimary}>{lang('SessionSimBindPrimary')}</span>
+            )}
             <span className={styles.sessionInfo}>{getSessionAppInfo(session)}</span>
             <span className={styles.sessionPlace}>{`${session.ip} ${getSessionLocation(session)}`}</span>
           </>

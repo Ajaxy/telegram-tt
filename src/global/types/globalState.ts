@@ -147,6 +147,7 @@ export type GlobalState = {
   isAppUpdateAvailable?: boolean;
   isSynced?: boolean;
   isFetchingDifference?: boolean;
+  isSimBindRestricted?: boolean;
   leftColumnWidth?: number;
   lastIsChatInfoShown?: boolean;
   initialUnreadNotifications?: number;

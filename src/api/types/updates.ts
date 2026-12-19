@@ -916,6 +916,11 @@ export type ApiUpdateFetchingDifference = {
   isFetching: boolean;
 };
 
+export type ApiUpdateSimBindState = {
+  '@type': 'updateSimBindState';
+  isRestricted: boolean;
+};
+
 export type ApiRequestReconnectApi = {
   '@type': 'requestReconnectApi';
 };
@@ -1143,7 +1148,7 @@ export type ApiUpdate = (
   ApiUpdatePinnedTopicsOrder | ApiUpdateTopic | ApiUpdateTopicEdit | ApiUpdateTopics | ApiUpdateRecentEmojiStatuses |
   ApiUpdateRecentReactions | ApiUpdateStory | ApiUpdateReadStories | ApiUpdateDeleteStory | ApiUpdateSentStoryReaction |
   ApiRequestReconnectApi | ApiRequestSync | ApiRequestChatSync |
-  ApiUpdateFetchingDifference | ApiUpdateChannelMessages |
+  ApiUpdateFetchingDifference | ApiUpdateSimBindState | ApiUpdateChannelMessages |
   ApiUpdateStealthMode | ApiUpdateAttachMenuBots | ApiUpdateNewAuthorization | ApiUpdateGroupInvitePrivacyForbidden |
   ApiUpdateViewForumAsMessages | ApiUpdateSavedDialogPinned | ApiUpdatePinnedSavedDialogIds | ApiUpdateChatLastMessage |
   ApiUpdateDeleteSavedHistory | ApiUpdatePremiumFloodWait | ApiUpdateStarsBalance | ApiUpdateStarGiftAuctionState

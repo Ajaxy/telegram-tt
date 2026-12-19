@@ -396,6 +396,9 @@ export interface LangPair {
   'SessionPreviewAcceptSecret': undefined;
   'SessionPreviewAcceptCalls': undefined;
   'AuthSessionsCurrentSession': undefined;
+  'SessionSimBindPrimary': undefined;
+  'SimBindTitle': undefined;
+  'SimBindSwitchAccount': undefined;
   'TerminateAllSessions': undefined;
   'OtherSessions': undefined;
   'TerminateOldSessionHeader': undefined;
@@ -4146,6 +4149,9 @@ export interface LangPairWithVariables<V = LangVariable> {
   'ConversationPinMessagesFor': {
     'user': V;
   };
+  'SimBindText': {
+    'phone': V;
+  };
   'AutodownloadSizeLimitUpTo': {
     'limit': V;
   };
@@ -7825,6 +7831,13 @@ export interface LangKeyGroups {
       | 'VoiceChatJoinConfirmChannel';
     variables: 'chat';
   };
+  'phone': {
+    keys:
+      | 'SimBindText'
+      | 'UsernameByPhoneNotFound'
+      | 'FragmentPhoneTitle';
+    variables: 'phone';
+  };
   'action': {
     keys:
       | 'ShortcutAlsoUsedBy';
@@ -8134,12 +8147,6 @@ export interface LangKeyGroups {
     keys:
       | 'GuardManagedByDescription';
     variables: 'approvalInfo' | 'managedBy';
-  };
-  'phone': {
-    keys:
-      | 'UsernameByPhoneNotFound'
-      | 'FragmentPhoneTitle';
-    variables: 'phone';
   };
   'query': {
     keys:

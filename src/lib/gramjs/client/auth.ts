@@ -101,6 +101,8 @@ export async function checkAuthorization(client: TelegramClient, shouldThrow = f
     await client.invoke(new Api.updates.GetState());
     return true;
   } catch (err: unknown) {
+    // A frozen session stays authorized until its SIM is confirmed
+    if (err instanceof RPCError && err.errorMessage === 'SIM_BIND_REQUIRED') return true;
     if ((err instanceof Error && err.message === 'Disconnect') || shouldThrow) throw err;
     return false;
   }
