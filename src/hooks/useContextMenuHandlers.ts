@@ -9,7 +9,7 @@ import { requestMutation } from '../lib/fasterdom/fasterdom';
 import { IS_IOS, IS_PWA, IS_TOUCH_ENV } from '../util/browser/windowEnvironment';
 import useLastCallback from './useLastCallback';
 
-const LONG_TAP_DURATION_MS = 200;
+const LONG_TAP_DURATION_MS = 400;
 const IOS_PWA_CONTEXT_MENU_DELAY_MS = 100;
 
 // `IS_TOUCH_ENV` is fixed at load, so the hook order never changes
