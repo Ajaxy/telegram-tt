@@ -199,6 +199,8 @@ const GESTURES = new Set<unknown>(['press', 'tap', 'double-tap', 'hold', 'drag-x
 const BUBBLE_PHASES = new Set<unknown>(['start', 'end', 'cancel']);
 /** The worker's messages whose handling costs this thread more than a model of it says (sanitizing, applying). */
 const HOST_WORK = new Set<unknown>(['ops', 'anim', 'listen', 'pd']);
+/** What one message the worker sent may hold the page's main thread (local patch, NOTICE.md). */
+const MAX_HOST_MESSAGE_MS = 1000;
 const MAX_POINTER_COORDINATE = 1000000;
 
 export class WidgetHost {
@@ -223,6 +225,7 @@ export class WidgetHost {
   private awaitingAnswer = false;
   /** This thread's time on the widget's messages, not yet reported to the worker. */
   private hostWorkMs = 0;
+  private hostWorkMessages = 0;
   private hostWorkTimer: ReturnType<typeof setTimeout> | undefined;
   private querySeq = 0;
   private qid = 0;
@@ -602,14 +605,23 @@ export class WidgetHost {
       return;
     }
     const t0 = performance.now();
-    this.handleWorker(msg);
-    this.hostWorkMs += performance.now() - t0;
-    this.hostWorkTimer ??= setTimeout(() => {
-      this.hostWorkTimer = undefined;
-      const ms = this.hostWorkMs;
-      this.hostWorkMs = 0;
-      this.toWorker({ type: 'hostCost', ms });
-    }, 0);
+    try {
+      this.handleWorker(msg);
+    } finally {
+      const ms = performance.now() - t0;
+      this.hostWorkMs += ms;
+      this.hostWorkMessages++;
+      // One message held the page this long: the next would too, so the widget stops, as for a layout query past its budget
+      if (ms > MAX_HOST_MESSAGE_MS) this.die(`Main-thread limit exceeded: one ${msg.type} message held the page for ${Math.round(ms)} ms (max ${MAX_HOST_MESSAGE_MS} ms)`);
+      // The report is also the worker's acknowledgement: it waits for it before its next deferrable task
+      this.hostWorkTimer ??= setTimeout(() => {
+        this.hostWorkTimer = undefined;
+        const report = { type: 'hostCost', ms: this.hostWorkMs, messages: this.hostWorkMessages } as const;
+        this.hostWorkMs = 0;
+        this.hostWorkMessages = 0;
+        this.toWorker(report);
+      }, 0);
+    }
   }
 
   private handleWorker(msg: WorkerToHost) {

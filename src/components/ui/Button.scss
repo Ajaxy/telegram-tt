@@ -321,6 +321,10 @@
         padding: 0.25rem 0.5rem;
         border-radius: 1rem;
         font-size: 1rem;
+
+        .Spinner {
+          --spinner-size: 1.25rem;
+        }
       }
     }
 

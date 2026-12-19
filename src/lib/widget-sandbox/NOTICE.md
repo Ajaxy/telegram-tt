@@ -73,7 +73,9 @@ Paths are relative to this directory; `host/`, `renderer/`, `sandbox/` and `shar
   as a still picture, `frozen` with no reason and so no badge: widgets that leave the viewport keep their picture
   without a worker until a new run has loaded.
 - `WidgetHost` measures its own time on the worker's `ops`, `anim`, `listen` and `pd` and sends it back (`hostCost`),
-  which the worker charges to the main-thread window; upstream's web glue only models the cost of ops.
+  which the worker charges to the main-thread window; upstream's web glue only models the cost of ops. The report
+  counts the messages it covers and is the worker's acknowledgement, and one message that holds the page for more
+  than 1 s stops the widget, as a task's layout queries past their 1 s budget do.
 - `setViewportHeight` applies the profile page's least height to the last reported document height at once; upstream
   waits for the renderer's next size report, which a document that does not follow the viewport never sends.
 
@@ -84,6 +86,10 @@ Paths are relative to this directory; `host/`, `renderer/`, `sandbox/` and `shar
   on a busy machine. Our own bundle's boot gets `cpuLimitMs`, at least 5 s, apart. The CPU quota counts all of a
   task's wall-clock time: all that passes the quota is a debt, not one quota at most as on desktop. A widget
   whose timer ran 4 s each time kept a core 65% busy against the 30% quota; it now waits ~17 s after each (26%).
+- The main-thread window keeps all of a task's debt too (upstream: one quota), since `hostCost` measures it. A
+  deferrable task waits until the page has reported on every message sent before it, so the worker never runs ahead
+  of the page (upstream's "pipeline of depth one"); the user's input still runs at once. One task may send the page
+  at most 4 M characters of `ops`, `anim`, `listen` and `pd` (upstream: no limit); past it the widget stops.
 - A task runs all its promise jobs and end-of-task ticks, however many, within its slice; upstream stops after 2000
   and leaves the rest until the next task comes.
 - The memory limit counts on top of the engine heap the sandbox bundle holds once it is in (~5.4 MB on Nova; 1.9 MB
@@ -107,10 +113,15 @@ Paths are relative to this directory; `host/`, `renderer/`, `sandbox/` and `shar
 ### Validator and CSS (`host/validator.ts`, `host/css-sanitizer.ts`, `host/allowlist.ts`)
 
 - In the shadow scope `matchMedia` answers from the widget's box (`containerMatches`), never the page's viewport,
-  and a stylesheet `@media` that cannot become a `@container tw` query is dropped.
+  and a stylesheet `@media` that cannot become a `@container tw` query is dropped. Its lengths are px and em only:
+  in a container query viewport and root units are still the page's, so `(min-width: 10vw)` read the page's width.
+- An SVG attribute with a viewport or root-font length (`width="10vw"`, `x="2rem"`) is dropped: where CSS values
+  get container units, attributes passed as written and told the widget the page's size and font size.
 - An SVG `<style>` goes to the renderer as an HTML `<style>`, whose sheet the paint limits and the touch-action
   widening watch.
-- `cursor` takes keywords only; `aria-live` and the live-region roles are dropped.
+- `cursor` takes keywords only, the SVG attribute too (upstream sends it through the generic value check, which keeps
+  `url()` and `var()`); `aria-live` and the live-region roles are dropped, a role with one among its tokens too
+  (`role="x alert"` is an alert).
 - Sanitized CSS cannot merge tokens through an escape. css-tree writes escapes back raw, and a hex escape swallows the
   white space after it, so `ur\6c/**/(…)` came out as `ur\6c (…)`, which a browser reads as `url(…)`. The generator
   terminates a token that ends in an open hex escape, and output that does not tokenize back into the tokens written
@@ -143,11 +154,67 @@ Paths are relative to this directory; `host/`, `renderer/`, `sandbox/` and `shar
 - `Path2D.addPath` of a path made from SVG data sends that data as `['pc', pid, 'addSvgPath', d]`, at most as long as
   a `pn`'s SVG data, and the renderer adds it before the path's own commands (with `sandbox/canvas.ts` and
   `renderer/core.ts`).
+- css-tree 3.2.1 is patched (`patches/css-tree@3.2.1.patch`): `TokenStream.setSource` reused the slot after the
+  token buffer, which it reads as "no open block", with a token of the previous source in it. A stray closer then
+  matched that token and the parser's recovery loops never advanced: `a>b>c>d {}` then `[a]{}}x;`, from one widget or
+  two, hung the chat page for good.
+- Costs no budget sees are refused in the sanitizer, each found hanging or crashing the chat page:
+  - a combinator inside a functional pseudo-class (`:is()`, `:where()`, `:not()`, `:nth-child(… of …)`), or more
+    than 15 in one selector: nested ones match combinatorially (237 bytes held the page past 20 s);
+  - `counters()`: its separator is drawn once per nesting level on every box (5 KB held the page 10.9 s);
+  - more than two `drop-shadow()` in a value, or one next to a `var()` (a filter takes one `var()` at most): each
+    shadows all drawn before it, so raster time doubles per function;
+  - more than one `var()` in a custom property's value, or eight in a declaration's, counted after `env()` became
+    two: eight levels of four expanded to 65,536 gradient layers and crashed the renderer. `attr()` keeps its string
+    form only, as a typed one parses the attribute as CSS;
+  - in `content`, `quotes`, `list-style`, `list-style-type` and `text-overflow`, which draw on every box while the
+    text budget charges a rule once: `var()`, more than 128 characters of strings, or more than four `attr()` and
+    `counter()` (800 boxes of a 12 K string held the page 12 s).
+- A row, column group or table may take 64 columns through `colspan` and `span`; past that the widget stops (strict).
+  900 cells of `colspan=1000` held the page 5 s. A row counts only its `td` and `th`, and a table adds up all its
+  column groups, so ten groups of 60 columns stop the widget as one group of 600 does. A row group's rows are laid
+  out as the browser does, past the columns earlier rows' `rowspan` still take (33 rows of one `colspan=2
+  rowspan=33` cell are 66 columns), and a removal counts again (a group's last `<col>` gone, its own `span` counts).
+  A table's own rows, a row's cells and the table's column declarations are counted apart, so none hides another;
+  a `rowspan` counts in the rows after it whatever stands between them, as an element without a box (an empty
+  `<style>`, a `<tbody>` with `display: none`) ends no row group: only a table built by script, with its own rows
+  beside a row group, can count wider than it lays out.
+- A script animation past the live cap is refused before its keyframe values are sanitized, not after.
+- `overflow`, `overflow-x` and `overflow-y` drop a value with `var()`, `env()` or `attr()`, whose `auto` the profile's
+  rewrite never sees; script animations take no `touch-action` or overflow at all.
+- A canvas `setLineDash` of more than 64 segments strokes solid, as on iOS: every dash is stroked on the page.
 
 ### Renderer (`renderer/core.ts`, `host/shadow-renderer.ts`)
 
 - The browser's animations pause when a stopped widget freezes, and script-made animations are cancelled on
   destroy.
+- No widget box scrolls: CSS computes an axis left `visible` next to a `hidden` one to `auto`, and `overflow-x:
+  hidden` alone made a scroller that took the wheel and the pan from the chat. In every declaration block (sheets,
+  keyframes, inline styles) a `hidden` axis takes the other along, both axes take one priority, and an axis declared
+  alone is never `visible` (it becomes `clip`). An axis added to an inline style goes when the widget changes the other.
+  An axis beside `inherit`, `revert` or `revert-layer`, which may be `hidden`, becomes `clip` unless it is `hidden`.
+- A `touch-action` with `var()`, `env()` or `attr()` goes to the engine as `pan-y` (upstream kept any text with
+  `pan-y` in it, `var(--a, pan-y)` with `--a: none` included), and every `<style>` in a moved subtree is widened
+  again, since its sheet is made anew.
+- A frozen widget's `data-tw-frozen` and its badge go on the shadow host (the badge as its `::after`), which no
+  widget selector reaches; upstream marks the widget's `<html>` and adds the badge to its `<body>`, so rules keyed to
+  either (`[data-tw-frozen]`, `:not(:last-child)`) switched on after the checks that ran while it was alive were gone.
+- At most 64 CSS animations and transitions run at once; one that starts past them is cancelled, as script animations
+  past theirs are dropped. A `font-size` animation on 1,400 flex items held the page at 13 fps, and nothing counted it.
+  Each box's count is the engine's, taken again on every start and end: events can't tell two animations of one name
+  apart, nor a box's `::before` from its `::after`, so counting events let 300 boxes run 364. An `animation`,
+  `animation-name`, `transition` or `transition-property` list of more than 64 is dropped, so a box's count reads at
+  most that many: 8,192 names on one box read them all at each of their starts. A list a `var()` makes longer, and
+  `transition: all`, are bounded where they run: the animations the cap cancels leave the frame's reading of the
+  widget's animations, so a box's later starts read at most the 64 it may keep.
+- `localeCompare` and `Intl.Collator().compare` take strings of at most 4096 UTF-16 units, and every `Intl` call a
+  list of at most 128 locale tags of at most 157 characters (the iOS runtime's tag limits); past them the shim throws a
+  RangeError, as iOS does, and the worker refuses the request. ICU's collation is quadratic on a run of combining
+  marks: one compare of two 400 K-mark strings that differ took Chrome 158 143 s, which neither the engine's
+  polls nor `terminate()` reach. 4096 units cost 15 ms at worst.
+- An `Intl` request whose locales the runtime does not have, or none, is answered in `en-US`, never in the runtime's
+  default, which is the browser's language: `toLocaleString('zz')` told the widget the browser's locale. The shim
+  takes an array-like locale list as ECMA-402 does (`{ 0: 'de', length: 1 }`, holes skipped), its length checked first.
 - A canvas keeps at most 4096 `Path2D` objects and 4096 gradients, and a gradient 256 color stops. A widget gets at
   most 60 frames a second whatever the display's refresh rate.
 - With `ShadowDomRenderer.emoji` set (the client's emoji images, exported from `index.js`), a text node with emoji

@@ -4,11 +4,35 @@
 // IntlBridge.kt, intl.cpp) are checked against these answers in tests/fixtures/intl-cases.json.
 // Pure computation, no I/O.
 
+import { DEFAULT_LOCALE } from './sdk-policy';
+
+// ICU's collation is quadratic on combining marks: 32 K units took 0.9 s and 400 K 143 s; 4 K is 15 ms at worst
+export const MAX_COMPARE_STRING = 4096;
+// As the iOS runtime: a long locale list is quadratic too (40,000 tags took 21 s)
+export const MAX_LOCALE_LIST = 128;
+export const MAX_LOCALE_TAG = 157;
+
+/** The RangeError message for a request past the limits above, or undefined. The shim throws it; the worker refuses */
+export function intlLimitError(req: any): string | undefined {
+  const locales = Array.isArray(req.locale) ? req.locale : [req.locale];
+  if (locales.length > MAX_LOCALE_LIST) return `Intl: more than ${MAX_LOCALE_LIST} locales`;
+  if (locales.some((l: unknown) => typeof l === 'string' && l.length > MAX_LOCALE_TAG)) {
+    return `Intl: a locale tag is longer than ${MAX_LOCALE_TAG} characters`;
+  }
+  if (req.kind === 'compare' && (String(req.a).length > MAX_COMPARE_STRING || String(req.b).length > MAX_COMPARE_STRING)) {
+    return `Intl: a compared string is longer than ${MAX_COMPARE_STRING} characters`;
+  }
+  return undefined;
+}
+
 export function formatIntl(req: any): string {
-  const locale = typeof req.locale === 'string' || Array.isArray(req.locale) ? req.locale : undefined;
+  if (intlLimitError(req)) return '';
+  // Never the runtime's default, which is the browser's language: an unsupported tag falls through to the last one
+  const requested = typeof req.locale === 'string' || Array.isArray(req.locale) ? req.locale : [];
+  const locale = [...([] as unknown[]).concat(requested), DEFAULT_LOCALE];
   const opts = req.opts && typeof req.opts === 'object' ? req.opts : undefined;
   const tryLocale = <T>(f: (l: any) => T): T => {
-    try { return f(locale); } catch { return f(undefined); }
+    try { return f(locale); } catch { return f(DEFAULT_LOCALE); }
   };
   switch (req.kind) {
     case 'number': return tryLocale((l) => new Intl.NumberFormat(l, opts).format(Number(req.value)));

@@ -12,7 +12,7 @@
 // code runs in the engine, and what arrives meanwhile waits for it.
 
 import sandboxBundle from 'virtual:sandbox-bundle';
-import { CpuBudget, MAX_DEFERRED_LIFECYCLE, MAX_DEFERRED_STATE, opsCostMs, queryLimitHit as queryLimitOf, queryLimitReason } from './cpu-budget';
+import { CpuBudget, DEFERRABLE, MAX_DEFERRED_LIFECYCLE, MAX_DEFERRED_STATE, opsCostMs, queryLimitHit as queryLimitOf, queryLimitReason } from './cpu-budget';
 import { Nova, type HostArg, type HostValue, type NovaError, type NovaResult } from './nova';
 import { LIMIT_DEFAULTS, MOVE_EVENTS, STATE_EVENTS, dropMovesOf, eventToDrop, isInput, takeHoversOf, type NodeId, type WidgetEvent, MAX_ANIM_BATCH_BYTES, MAX_TIMER_DELAY_MS, WASM_BOOT_BYTES, WASM_INITIAL_PAGES, WASM_PAGE_BYTES, type HostToWorker, type SandboxConfig, type Stats, type WorkerToHost } from '../shared/protocol';
 
@@ -29,6 +29,11 @@ const QUERY_TIMEOUT_MS = 3000;
  */
 const NOVA_STACK_LIMIT = 192 * 1024;
 const MAX_LOG = 4000;
+/**
+ * What one task may send the page to validate and render (`ops`, `anim`, `listen`, `pd`), in characters: the page pays
+ * for it on its main thread before anything is charged, and the widget's own code chooses when to flush (local patch).
+ */
+const MAX_TASK_HOST_CHARS = 4 * 1024 * 1024;
 /** Two full areas of the quota at 12 JSON characters per byte (`\uXXXX` escapes plus the quotes, colon and comma of tiny pairs): a longer commit cannot be within the quota. */
 const MAX_STORAGE_COMMIT_CHARS = 2 * 12 * STORAGE_QUOTA_BYTES + 64;
 
@@ -57,6 +62,10 @@ let taskQueryMs = 0;
 let taskQueries = 0;
 /** Modelled main-thread cost of the ops this task sent (cpu-budget.ts `opsCostMs`). */
 let taskOpsCostMs = 0;
+let taskHostChars = 0;
+/** Messages for the page's main thread it has not reported its time on yet (`hostCost`), and a task waits for that. */
+let unreportedHostWork = 0;
+let isWaitingForHost = false;
 let queryLimitHit: 'count' | 'time' | null = null;
 /** Slice given to the running task (for the kill message); the boot task gets cpuLimitMs. */
 let currentSliceMs = 0;
@@ -64,7 +73,8 @@ let currentKind = 'boot';
 let budget: CpuBudget;
 /** The main-thread window (`mainThreadQuotaMs`): layout queries and the cost of the ops, apart from the JS quota. */
 let mainBudget: CpuBudget;
-const newMainBudget = (c: SandboxConfig) => new CpuBudget({ cpuLimitMs: c.cpuLimitMs, cpuQuotaMs: c.mainThreadQuotaMs ?? LIMIT_DEFAULTS.mainThreadQuotaMs, cpuQuotaWindowMs: c.cpuQuotaWindowMs, cpuKillAfterMs: 0 });
+// All of the page's time is paid back, as the JS quota's: it is measured (`hostCost`), not modelled (local patch)
+const newMainBudget = (c: SandboxConfig) => new CpuBudget({ cpuLimitMs: c.cpuLimitMs, cpuQuotaMs: c.mainThreadQuotaMs ?? LIMIT_DEFAULTS.mainThreadQuotaMs, cpuQuotaWindowMs: c.cpuQuotaWindowMs, cpuKillAfterMs: 0 }, Infinity);
 /** JS time of the current task that is ours, not the widget's (evaluating the sandbox bundle). */
 let excludeMs = 0;
 let lastThrottleDiag = -Infinity;
@@ -307,9 +317,24 @@ function waitQuery(queryJson: string): string | Promise<string> {
 
 // ───────────────────────── the single host capability ─────────────────────────
 
+/** Counts what a task sends the page against MAX_TASK_HOST_CHARS; past it the widget stops and nothing more is sent. */
+function takeHostChars(chars: number) {
+  taskHostChars += chars;
+  if (dead) return false;
+  if (taskHostChars <= MAX_TASK_HOST_CHARS) return true;
+  kill(`Main-thread limit exceeded: one ${currentKind} task sent the page more than ${MAX_TASK_HOST_CHARS / 1048576} M characters`);
+  return false;
+}
+
+function postHostWork(msg: WorkerToHost) {
+  unreportedHostWork++;
+  post(msg);
+}
+
 function hostCall(kind: string, arg: string): string | number | undefined | Promise<string> {
   switch (kind) {
     case 'ops': {
+      if (!takeHostChars(arg.length)) return;
       let ops: unknown;
       try { ops = JSON.parse(arg); } catch { return; }
       if (Array.isArray(ops)) {
@@ -318,7 +343,7 @@ function hostCall(kind: string, arg: string): string | number | undefined | Prom
         for (const op of ops) if (op && op.op === 'canvas' && Array.isArray(op.cmds)) commands += op.cmds.length;
         taskOpsCostMs += opsCostMs(ops.length, commands);
       }
-      post({ type: 'ops', ops });
+      postHostWork({ type: 'ops', ops });
       return;
     }
     case 'query':
@@ -364,14 +389,16 @@ function hostCall(kind: string, arg: string): string | number | undefined | Prom
       return;
     }
     case 'listen':
-      try { post({ type: 'listen', types: JSON.parse(arg) }); } catch {}
+      if (!takeHostChars(arg.length)) return;
+      try { postHostWork({ type: 'listen', types: JSON.parse(arg) }); } catch {}
       return;
     case 'pd':
-      try { post({ type: 'pd', keys: JSON.parse(arg) }); } catch {}
+      if (!takeHostChars(arg.length)) return;
+      try { postHostWork({ type: 'pd', keys: JSON.parse(arg) }); } catch {}
       return;
     case 'anim':
-      if (arg.length > MAX_ANIM_BATCH_BYTES || !config.features?.includes('webAnimations')) return;
-      try { post({ type: 'anim', anims: JSON.parse(arg), now: performance.now() }); } catch {}
+      if (arg.length > MAX_ANIM_BATCH_BYTES || !config.features?.includes('webAnimations') || !takeHostChars(arg.length)) return;
+      try { postHostWork({ type: 'anim', anims: JSON.parse(arg), now: performance.now() }); } catch {}
       return;
     case 'bridge':
       try {
@@ -595,6 +622,7 @@ function task(kind: string, sliceMs: number, body: () => Steps<unknown>, then?: 
   taskQueryMs = 0;
   taskQueries = 0;
   taskOpsCostMs = 0;
+  taskHostChars = 0;
   queryLimitHit = null;
   const t0 = performance.now();
   const q0 = stats.queryMs;
@@ -639,6 +667,12 @@ function finishTask(kind: string, t0: number, q0: number) {
  */
 function dispatch(kind: string, arg: unknown, gesture = 0, budgetKind = kind, requeue = true): boolean {
   if (dead) return true;
+  // The page has not caught up with what the last tasks sent: a deferrable task waits for its report (local patch)
+  if (unreportedHostWork > 0 && DEFERRABLE.has(budgetKind)) {
+    if (requeue) defer(kind, arg, budgetKind);
+    isWaitingForHost = true;
+    return false;
+  }
   const now = performance.now();
   // A deferrable task waits for both windows (the JS quota and the main thread's); the slice is the JS quota's.
   const js = budget.decide(budgetKind, now);
@@ -826,7 +860,14 @@ self.onmessage = (e: MessageEvent<HostToWorker>) => {
   }
   // The host's own time on what the tasks sent: the window then defers the next ones, as the model's cost does
   if (msg.type === 'hostCost') {
-    if (mainBudget && Number.isFinite(msg.ms)) mainBudget.record('host', msg.ms, performance.now());
+    const now = performance.now();
+    if (mainBudget && Number.isFinite(msg.ms)) mainBudget.record('host', msg.ms, now);
+    if (Number.isInteger(msg.messages)) unreportedHostWork = Math.max(0, unreportedHostWork - msg.messages);
+    if (!unreportedHostWork && isWaitingForHost) {
+      isWaitingForHost = false;
+      // A hidden widget's timers still wait for their once-a-second tick
+      scheduleWake(Math.max(now, hiddenTickAt));
+    }
     return;
   }
   if (msg.type === 'init') {

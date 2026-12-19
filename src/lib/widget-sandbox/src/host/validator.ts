@@ -70,6 +70,8 @@ function complexUnits(text: string): number {
   return n;
 }
 const KEYFRAME_MEMBERS = new Set(['offset', 'easing', 'composite', 'computed-offset']);
+/** Not from a script animation: the renderer widens them in declarations only (local patch, NOTICE.md). */
+const NO_KEYFRAME_PROPERTIES = new Set(['touch-action', 'overflow', 'overflow-x', 'overflow-y']);
 const OUT_OF_PROFILE = Symbol('out of profile');
 // Strict caps (docs/decisions.md, "Strict limits from the start"): about twice what real widgets use; past one the widget stops.
 /** An attribute (or inline style) value: the largest `data:` image a 4 KB message can carry fits. */
@@ -107,6 +109,14 @@ const MAX_USE_EXPANSION = 2000;
  * measured (9 510 to ~5 fps); the 3D showcase's meshes stay under 2000 a frame.
  */
 const MAX_CANVAS_CMDS = 4000;
+/**
+ * The columns one row, column group or table takes through `colspan` and `span`: 900 cells of `colspan=1000` held the
+ * page 5 s and one row of 1,900 cells at `colspan=16` 0.8 s, as collapsed borders are laid out per column (local patch,
+ * NOTICE.md). Rows without a span are bounded by the node cap.
+ */
+const MAX_TABLE_COLUMNS = 64;
+const TABLE_CELLS: ReadonlySet<string> = new Set(['td', 'th']);
+const TABLE_COLS: ReadonlySet<string> = new Set(['col']);
 const MAX_CSS_RULES = 400;
 const MAX_KEYFRAMES = 32;
 const MAX_LIVE_ANIMS = 64;
@@ -164,6 +174,10 @@ interface NodeInfo {
   /** The `id` the renderer holds, and an SVG `<use>`'s target id (its `#fragment`, decoded): the `<use>` count reads them. */
   elementId?: string;
   useRef?: string;
+  /** The columns a cell (`colspan`) or a `<col>` / `<colgroup>` (`span`) takes, when more than one. */
+  span?: number;
+  /** The rows a cell (`rowspan`) takes, when more than one: later rows' cells start past it. */
+  rows?: number;
 }
 
 /**
@@ -181,12 +195,12 @@ export function policyLimits(policy: ValidatorPolicy) {
   return policy === 'strict'
     ? {
       maxText: MAX_TEXT, maxCanvasString: MAX_TEXT, maxAttr: MAX_ATTR, maxOps: MAX_OPS_PER_BATCH, maxCanvasCmds: MAX_CANVAS_CMDS,
-      maxNodes: MAX_DOCUMENT_NODES, maxDepth: MAX_NESTING_DEPTH, maxUseExpansion: MAX_USE_EXPANSION, maxCssRules: MAX_CSS_RULES, maxKeyframes: MAX_KEYFRAMES, maxLiveAnims: MAX_LIVE_ANIMS, maxCanvasPixels: MAX_CANVAS_PIXELS, maxImagePixels: MAX_IMAGE_PIXELS_TOTAL, maxImages: MAX_IMAGES,
+      maxNodes: MAX_DOCUMENT_NODES, maxDepth: MAX_NESTING_DEPTH, maxUseExpansion: MAX_USE_EXPANSION, maxColumns: MAX_TABLE_COLUMNS, maxCssRules: MAX_CSS_RULES, maxKeyframes: MAX_KEYFRAMES, maxLiveAnims: MAX_LIVE_ANIMS, maxCanvasPixels: MAX_CANVAS_PIXELS, maxImagePixels: MAX_IMAGE_PIXELS_TOTAL, maxImages: MAX_IMAGES,
       complexTextBudget: COMPLEX_TEXT_BUDGET, textBudget: TEXT_BUDGET, stop: true,
     }
     : {
       maxText: COMPAT_MAX_TEXT, maxCanvasString: COMPAT_MAX_ATTR, maxAttr: COMPAT_MAX_ATTR, maxOps: COMPAT_MAX_OPS_PER_BATCH,
-      maxCanvasCmds: COMPAT_MAX_CANVAS_CMDS, maxNodes: 0, maxDepth: 0, maxUseExpansion: 0, maxCssRules: 0, maxKeyframes: 0, maxLiveAnims: COMPAT_MAX_LIVE_ANIMS, maxCanvasPixels: 0, maxImagePixels: 0, maxImages: 0,
+      maxCanvasCmds: COMPAT_MAX_CANVAS_CMDS, maxNodes: 0, maxDepth: 0, maxUseExpansion: 0, maxColumns: 0, maxCssRules: 0, maxKeyframes: 0, maxLiveAnims: COMPAT_MAX_LIVE_ANIMS, maxCanvasPixels: 0, maxImagePixels: 0, maxImages: 0,
       complexTextBudget: 0, textBudget: 0, stop: false,
     };
 }
@@ -255,11 +269,27 @@ function isId(v: unknown): v is NodeId {
 function isStr(v: unknown, max: number): v is string {
   return typeof v === 'string' && v.length <= max;
 }
+/** A `colspan` or `span` as HTML parses it: a non-negative integer, 0 or none as 1, at most 1000. */
+function htmlSpan(value: string): number {
+  const m = /^[\t\n\f\r ]*\+?(\d+)/.exec(value);
+  return m ? Math.min(Number(m[1]), 1000) || 1 : 1;
+}
+/** A `rowspan` as HTML parses it: none as 1, 0 as the rest of the row group, at most 65534. */
+function htmlRowSpan(value: string): number {
+  const m = /^[\t\n\f\r ]*\+?(\d+)/.exec(value);
+  if (!m) return 1;
+  const rows = Math.min(Number(m[1]), 65534);
+  return rows === 0 ? 65534 : rows;
+}
+
 function isNum(v: unknown): v is number {
   return typeof v === 'number' && Number.isFinite(v);
 }
 
 const LIVE_REGION_ROLES = new Set(['alert', 'alertdialog', 'status', 'log', 'marquee', 'timer']);
+// Lengths of the page's viewport and root font, which an SVG attribute takes as is where CSS gets container units
+const PAGE_LENGTH = /(?:^|[^\w-])[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?(?:[sld]?v(?:w|h|i|b|min|max)|r(?:em|lh|ex|ch|ic|cap))(?![\w-])/i;
+const NAME_ATTRS = new Set(['class', 'id', 'lang']);
 
 export class Validator {
   private nodes = new Map<NodeId, NodeInfo>();
@@ -275,6 +305,9 @@ export class Validator {
   /** The SVG `<use>` elements with a target, and whether the tree, an id or a target changed since they were counted. */
   private uses = new Set<NodeId>();
   private usesChanged = false;
+  /** The elements with a `span`, and whether the tree or a span changed since their rows were counted. */
+  private spanned = new Set<NodeId>();
+  private spansChanged = false;
   private cssKeyframes = 0;
   /** Each canvas's bitmap size (width, height), and their pixels together: the strict cap is on the sum. */
   private canvasSizes = new Map<NodeId, [number, number]>();
@@ -459,6 +492,20 @@ export class Validator {
 
   /** Keeps what the `<use>` count reads, as the renderer gets it: an element's `id`, an SVG `<use>`'s target. */
   private noteRef(node: NodeInfo, name: string, value: string | null) {
+    const isCell = node.ns === 'html' && (node.tag === 'td' || node.tag === 'th');
+    if (isCell ? name === 'colspan' || name === 'rowspan' : node.ns === 'html' && name === 'span' && (node.tag === 'col' || node.tag === 'colgroup')) {
+      if (name === 'rowspan') {
+        const rows = value === null ? 1 : htmlRowSpan(value);
+        node.rows = rows > 1 ? rows : undefined;
+      } else {
+        const span = value === null ? 1 : htmlSpan(value);
+        node.span = span > 1 ? span : undefined;
+      }
+      if (node.span || node.rows) this.spanned.add(node.id);
+      else this.spanned.delete(node.id);
+      this.spansChanged = true;
+      return;
+    }
     if (name === 'id') {
       node.elementId = value ?? undefined;
     } else if (name === 'href' && node.ns === 'svg' && node.tag === 'use') {
@@ -497,6 +544,11 @@ export class Validator {
         return this.stop(`SVG use expansion limit exceeded: ${what} (max ${this.limits.maxUseExpansion})`);
       }
     }
+    if (this.limits.maxColumns && this.spansChanged) {
+      this.spansChanged = false;
+      const columns = this.widestRow();
+      if (columns > this.limits.maxColumns) return this.stop(`Table limit exceeded: a row of ${columns} columns (max ${this.limits.maxColumns})`);
+    }
     if (this.limits.textBudget && this.totalText > this.limits.textBudget) {
       return this.stop(`Text limit exceeded: the document's text is over ${this.limits.textBudget} characters`);
     }
@@ -507,6 +559,79 @@ export class Validator {
       return this.stop(`CSS limit exceeded: ${this.cssKeyframes} @keyframes in the document's stylesheets (max ${this.limits.maxKeyframes})`);
     }
     return true;
+  }
+
+  /**
+   * The most columns a row group or a table takes, among those of an element with a span: a group's rows laid out as
+   * the browser does (a cell starts past the columns earlier rows' `rowspan` still take), a table's columns and column
+   * groups, a group without columns by its own span (local patch, NOTICE.md).
+   */
+  private widestRow(): number {
+    const element = (id: NodeId | null) => {
+      const n = id === null ? undefined : this.nodes.get(id);
+      return n?.kind === 'el' && n.ns === 'html' ? n : undefined;
+    };
+    const spans = (parent: NodeInfo, tags: ReadonlySet<string>) => {
+      let n = 0;
+      for (const c of parent.children) {
+        const child = element(c);
+        if (child && tags.has(child.tag)) n += child.span ?? 1;
+      }
+      return n;
+    };
+    const limit = this.limits.maxColumns;
+    // Stops once past the limit, so a group costs its rows times at most the limit and one span
+    const groupColumns = (group: NodeInfo) => {
+      let widest = 0;
+      const taken: number[] = [];
+      for (const r of group.children) {
+        const row = element(r);
+        // Never cleared between rows: whether an element ends a row group is the CSS's to say (an empty `<style>`, a
+        // `<tbody>` with `display: none` does not), and a count too high only stops a table the parser never builds
+        if (row?.tag !== 'tr') continue;
+        let col = 0;
+        for (const c of row.children) {
+          const cell = element(c);
+          if (!cell || !TABLE_CELLS.has(cell.tag)) continue;
+          while (taken[col] > 0) col++;
+          const span = cell.span ?? 1;
+          for (let i = 0; i < span; i++) taken[col + i] = Math.max(taken[col + i] ?? 0, cell.rows ?? 1);
+          col += span;
+          widest = Math.max(widest, col);
+          if (widest > limit) return widest;
+        }
+        for (let i = 0; i < taken.length; i++) if (taken[i] > 0) taken[i]--;
+      }
+      return widest;
+    };
+    let max = 0;
+    // A table's rows, a row's cells and a table's column declarations are counted apart: one must not stand for another
+    const counted = new Set<string>();
+    for (const id of this.spanned) {
+      const node = element(id);
+      if (!node) continue;
+      const isCell = node.tag === 'td' || node.tag === 'th';
+      let parent = element(node.parent);
+      if (node.tag === 'col' && parent?.tag === 'colgroup') parent = element(parent.parent);
+      // A cell's row group: rows above it reach into its row through `rowspan`
+      const group = isCell && parent?.tag === 'tr' ? element(parent.parent) : undefined;
+      if (group) parent = group;
+      const countKey = `${group ? 'group' : isCell ? 'row' : 'cols'}:${parent?.id}`;
+      if (!parent || counted.has(countKey)) continue;
+      counted.add(countKey);
+      let columns = 0;
+      if (group) columns = groupColumns(group);
+      else if (isCell) columns = spans(parent, TABLE_CELLS);
+      else {
+        for (const c of parent.children) {
+          const child = element(c);
+          if (child?.tag === 'col') columns += child.span ?? 1;
+          else if (child?.tag === 'colgroup') columns += spans(child, TABLE_COLS) || (child.span ?? 1);
+        }
+      }
+      if (columns > max) max = columns;
+    }
+    return max;
   }
 
   /**
@@ -871,6 +996,7 @@ export class Validator {
     node.parent = p.id;
     this.inserted = true;
     this.usesChanged = true;
+    this.spansChanged = true;
     if (ref) p.children.splice(p.children.indexOf(ref.id), 0, id);
     else p.children.push(id);
     if (p.isStyle) this.dirtyStyles.add(p.id);
@@ -907,6 +1033,8 @@ export class Validator {
 
   private unlink(node: NodeInfo): void {
     if (node.parent === null) return;
+    // A row, a cell or a column gone can widen what is left: a group with no column takes its own span
+    this.spansChanged = true;
     const old = this.nodes.get(node.parent);
     if (old) {
       const i = old.children.indexOf(node.id);
@@ -945,6 +1073,7 @@ export class Validator {
       this.nodes.delete(n.id);
       this.dirtyStyles.delete(n.id);
       if (this.uses.delete(n.id) || n.elementId !== undefined) this.usesChanged = true;
+      this.spanned.delete(n.id);
       for (const c of n.children) {
         const child = this.nodes.get(c);
         if (child) {
@@ -1030,7 +1159,8 @@ export class Validator {
 
     if (lower.startsWith('data-tg-')) return []; // reserved for the host
     // No live region: a screen reader would announce the widget's text as the app's, unattributed (local patch, NOTICE.md)
-    if (lower === 'aria-live' || (lower === 'role' && LIVE_REGION_ROLES.has(value.trim().toLowerCase()))) return [];
+    // A role is a token list whose first known token counts: `x alert` is an alert
+    if (lower === 'aria-live' || (lower === 'role' && value.toLowerCase().split(/\s+/).some((t) => LIVE_REGION_ROLES.has(t)))) return [];
     if (lower.startsWith('data-') || lower.startsWith('aria-')) return [[lower, value]];
     if (SILENT_DROP_ATTRS.has(lower)) return [];
     if (!(node.ns === 'svg' ? SVG_ALLOWED_ATTRS : HTML_ATTRS).has(lower)) {
@@ -1039,6 +1169,10 @@ export class Validator {
     }
 
     if (node.ns === 'svg') {
+      if (!NAME_ATTRS.has(lower) && PAGE_LENGTH.test(value)) {
+        this.diag('attr-dropped', `${tag}[${lower}] page unit`);
+        return [];
+      }
       if (SVG_ANIMATION_TAGS.has(tag)) {
         if (lower === 'attributename' && /href|src/i.test(value)) return []; // never animate URL attributes
         if (ANIMATION_VALUE_ATTRS.has(lower)) {
@@ -1050,6 +1184,11 @@ export class Validator {
           }
           return [[name, parts.join(';')]];
         }
+      }
+      if (lower === 'cursor') {
+        // As the property: keywords only (local patch, NOTICE.md)
+        const clean = sanitizeStyleProperty('cursor', value, this.diag, this.env);
+        return clean && clean.value ? [[name, clean.value]] : [];
       }
       if (CSS_VALUE_ATTRS.has(lower)) {
         const clean = sanitizeCssValue(value, this.diag, `${tag}[${lower}]`, this.env);
@@ -1268,6 +1407,11 @@ export class Validator {
         if (typeof name === 'string' && CANVAS_OUT_OF_PROFILE.has(name)) return this.outOfProfile(name);
         if (typeof name !== 'string' || !CANVAS_METHODS.has(name)) return null;
         const args = this.canvasArgs(rest);
+        // Every dash is stroked on the page's main thread: a longer pattern strokes solid, as on iOS (local patch)
+        if (args && name === 'setLineDash' && Array.isArray(args[0]) && args[0].length > MAX_LINE_DASH) {
+          this.diag('profile', `canvas line dash of ${args[0].length} segments (max ${MAX_LINE_DASH})`);
+          return ['c', name, []];
+        }
         return args ? ['c', name, ...args] : null;
       }
       case 's': {
@@ -1405,6 +1549,8 @@ export class Validator {
         drop(aid);
         continue;
       }
+      // Before its values are sanitized: a record past the cap would cost the page that for nothing (local patch)
+      if (!live.has(aid) && live.size >= this.limits.maxLiveAnims) { this.diag('animation-limit', 'more than ' + this.limits.maxLiveAnims + ' live script animations'); continue; }
       const timing = t as Record<string, unknown>;
       const frames: AnimKeyframe[] = [];
       // The data: images of its values, counted once the record is taken
@@ -1422,7 +1568,7 @@ export class Validator {
           const value = f.values[name];
           if (typeof value !== 'string' || value.length > 4096 || !/^(?:--[\w-]{1,128}|-?[a-z][a-z-]{0,63})$/.test(name) || /^(?:-webkit-)?(?:animation|transition)(?:-|$)/.test(name)) continue;
           // Keyframe members, not CSS properties: a renderer that merges values into the keyframe object would let them override the checked fields.
-          if (KEYFRAME_MEMBERS.has(name)) continue;
+          if (KEYFRAME_MEMBERS.has(name) || NO_KEYFRAME_PROPERTIES.has(name)) continue;
           const { value: clean, images } = collectImages(() => sanitizeStyleProperty(name, value, this.diag, this.env), (kept) => !!kept?.value);
           if (clean && clean.value !== '') values[name] = clean.value;
           for (const image of images) recordImages.push(image);
@@ -1430,7 +1576,6 @@ export class Validator {
         frames.push({ offset: f.offset as number, easing: f.easing as string, composite: f.composite as AnimKeyframe['composite'], values });
       }
       if (bad) { this.diag('protocol-violation', 'rejected anim keyframes'); drop(aid); continue; }
-      if (!live.has(aid) && live.size >= this.limits.maxLiveAnims) { this.diag('animation-limit', 'more than ' + this.limits.maxLiveAnims + ' live script animations'); continue; }
       if (!this.seeImages(recordImages)) return [];
       live.add(aid);
       out.push({
@@ -1460,6 +1605,7 @@ export class Validator {
 }
 
 const MAX_ANIM_RECORDS = 4096;
+const MAX_LINE_DASH = 64;
 const MAX_ANIM_KEYFRAMES = 64;
 const MAX_ANIM_VALUES = 64;
 const MAX_ANIM_TIME = 86_400_000;

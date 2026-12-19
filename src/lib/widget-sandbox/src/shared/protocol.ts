@@ -409,7 +409,7 @@ export type HostToWorker =
   /** The answer to the layout query the widget's code waits for (local patch, NOTICE.md: a message instead of the SAB). */
   | { type: 'answer'; seq: number; json: string; binary?: ArrayBuffer }
   /** What the host's thread spent on the widget's messages, measured, for the main-thread window (local patch, NOTICE.md). */
-  | { type: 'hostCost'; ms: number }
+  | { type: 'hostCost'; ms: number; messages: number }
   /** Pool: load the widget into a warmed worker (`config` is the real one). */
   | { type: 'start'; html: string; config: SandboxConfig }
   | { type: 'event'; ev: WidgetEvent; gesture?: number }

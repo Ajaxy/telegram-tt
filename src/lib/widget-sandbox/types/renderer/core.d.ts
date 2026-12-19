@@ -73,6 +73,7 @@ export declare const asksBeforeReading: () => number;
  */
 export declare function animationLookup(frameOf: (el: Element) => number | null, ask: (el: Element, pseudo: boolean) => readonly Animation[], readAll: () => readonly Animation[], asks: number): {
     find(el: Element, pseudo: boolean): readonly Animation[];
+    drop(el: Element, gone: ReadonlySet<Animation>): void;
     forget(): void;
 };
 export declare function createRenderer(env: RendererEnv): RendererCore;

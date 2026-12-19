@@ -196,7 +196,7 @@ export function animationLookup(
   ask: (el: Element, pseudo: boolean) => readonly Animation[],
   readAll: () => readonly Animation[],
   asks: number,
-): { find(el: Element, pseudo: boolean): readonly Animation[]; forget(): void } {
+): { find(el: Element, pseudo: boolean): readonly Animation[]; drop(el: Element, gone: ReadonlySet<Animation>): void; forget(): void } {
   let frame: number | null = null;
   // The starts that asked since the frame began, or since `forget`
   let asked = 0;
@@ -231,7 +231,12 @@ export function animationLookup(
     }
     return byTarget.get(el) ?? [];
   };
-  return { find, forget };
+  // Cancelled animations leave the reading too, so the frame's later starts of the element do not read them again
+  const drop = (el: Element, gone: ReadonlySet<Animation>) => {
+    const list = byTarget?.get(el);
+    if (list) byTarget!.set(el, list.filter((a) => !gone.has(a)));
+  };
+  return { find, drop, forget };
 }
 
 export function createRenderer(env: RendererEnv): RendererCore {
@@ -424,7 +429,12 @@ function applyAttr(el: Element, name: string, value: string) {
   if (el instanceof HTMLCanvasElement && (lower === 'width' || lower === 'height') && getAttribute(el, lower) === value) return;
   if (!canvasSizeFits(el, lower, value)) return;
   setAttribute(el, name, value);
-  if (lower === 'style') widenTouchAction(styleOf(el));
+  if (lower === 'style') {
+    const style = styleOf(el);
+    addedOverflowAxis.delete(style);
+    widenTouchAction(style);
+    closeOverflow(style);
+  }
 }
 
 // ───────────────────────── touch-action: the engine always pans vertically (touch-action.ts) ─────────────────────────
@@ -449,6 +459,42 @@ function ownTouchAction(cs: CSSStyleDeclaration): string {
   return own && words(cs.touchAction) === words(engineTouchAction(own)) ? own : cs.touchAction;
 }
 
+// ───────────────────────── overflow: no widget box scrolls (the profile rewrites the scrolling values) ─────────────────────────
+
+/** The axis `closeOverflow` added to an inline style, which goes with the widget's own when it takes that out. */
+const addedOverflowAxis = new WeakMap<CSSStyleDeclaration, string>();
+/** Values that take an axis from elsewhere, so may be `hidden`: the axis beside one is `clip`, which never scrolls. */
+const OVERFLOW_TAKEN = new Set(['inherit', 'revert', 'revert-layer']);
+
+/**
+ * One declaration block (local patch, NOTICE.md): CSS computes an axis left `visible` (or inherited) next to a `hidden`
+ * one to `auto`, a scroll container that takes the wheel and the finger's pan from the chat. A `hidden` axis takes the
+ * other along, both axes of a block take one priority, so one block decides both, and an axis declared alone is never
+ * `visible`: `clip`, which next to `hidden` computes to `hidden`.
+ */
+function closeOverflow(style: CSSStyleDeclaration) {
+  const x = style.getPropertyValue('overflow-x').trim().toLowerCase();
+  const y = style.getPropertyValue('overflow-y').trim().toLowerCase();
+  if (!x && !y) return;
+  const priority = style.getPropertyPriority('overflow-x') || style.getPropertyPriority('overflow-y');
+  if (x && y) {
+    const hides = x === 'hidden' || y === 'hidden';
+    const taken = OVERFLOW_TAKEN.has(x) || OVERFLOW_TAKEN.has(y);
+    const close = (v: string) => (hides && v !== 'clip' ? 'hidden'
+      : taken && !OVERFLOW_TAKEN.has(v) && v !== 'hidden' && v !== 'clip' ? 'clip' : v);
+    style.setProperty('overflow-x', close(x), priority);
+    style.setProperty('overflow-y', close(y), priority);
+    return;
+  }
+  const [axis, other, value] = x ? ['overflow-x', 'overflow-y', x] : ['overflow-y', 'overflow-x', y];
+  if (value === 'hidden') {
+    style.setProperty(other, 'hidden', priority);
+    addedOverflowAxis.set(style, other);
+  } else if (value !== 'clip') {
+    style.setProperty(axis, 'clip', priority);
+  }
+}
+
 /** Every rule of a `<style>` element's sheet (none until it is connected), nested rules included. */
 function widenSheet(el: Node) {
   if (!(el instanceof HTMLStyleElement)) return;
@@ -457,7 +503,10 @@ function widenSheet(el: Node) {
   const walk = (rules: CSSRuleList) => {
     for (let i = 0; i < rules.length; i++) {
       const r = rules[i] as CSSRule & { style?: CSSStyleDeclaration; cssRules?: CSSRuleList };
-      if (r.style) widenTouchAction(r.style);
+      if (r.style) {
+        widenTouchAction(r.style);
+        closeOverflow(r.style);
+      }
       if (r.cssRules) walk(r.cssRules);
     }
   };
@@ -520,8 +569,8 @@ function applyOp(op: RenderOp) {
         ? setText(node, textContentOf(node), parent)
         : node;
       insertBefore(parent, child, ref && parentNodeOf(ref) === parent ? ref : null);
-      // A <style> gets its sheet once connected.
-      widenSheet(node);
+      // A <style> gets its sheet once connected, and a new one each time: those in a moved subtree too (local patch)
+      walkSubtree(node, widenSheet);
       return;
     }
     case 'rm': {
@@ -536,9 +585,17 @@ function applyOp(op: RenderOp) {
       if (node === HTML && THEME_VARIABLES.includes(op.name)) return;
       const style = styleOf(node as Element);
       if (op.name === 'touch-action') style.removeProperty(TOUCH_ACTION_CLAIM);
+      const isOverflow = op.name === 'overflow' || op.name === 'overflow-x' || op.name === 'overflow-y';
+      if (isOverflow) {
+        // The axis added for the other goes whenever the widget changes that one, and is added again if still needed
+        const added = addedOverflowAxis.get(style);
+        addedOverflowAxis.delete(style);
+        if (added && added !== op.name && op.name !== 'overflow') style.removeProperty(added);
+      }
       if (op.value === '') style.removeProperty(op.name);
       else style.setProperty(op.name, op.value, op.important ? 'important' : '');
       if (op.name === 'touch-action') widenTouchAction(style);
+      if (isOverflow) closeOverflow(style);
       return;
     }
     case 'css':
@@ -1159,6 +1216,16 @@ let scriptedPaint = new WeakMap<Animation, BoxPaint | null>();
 const scriptedListened = new WeakSet<Animation>();
 /** Box keys: the element, its ::before, its ::after. */
 const BEFORE = 1, AFTER = 2;
+/**
+ * CSS animations and transitions running at once: each costs the page style and layout every frame, which no quota
+ * sees, so past the cap a starting one is cancelled, as the validator drops script animations past theirs (local patch,
+ * NOTICE.md). By box key, how many run there, as the engine lists them at the box's last event: events do not tell two of
+ * one name apart (`animation-name: a, a` runs two), nor one cancelled in its delay, which never started.
+ */
+const MAX_CSS_ANIMATIONS = 64;
+const cssRunning = new Map<number, number>();
+let cssRunningCount = 0;
+let cssCapReported = false;
 const backdropOf = (cs: CSSStyleDeclaration) => cs.getPropertyValue('backdrop-filter') || cs.getPropertyValue('-webkit-backdrop-filter');
 
 function schedulePaint() {
@@ -1296,7 +1363,12 @@ function clearBoxes(el: Element) {
   walkSubtree(el, (n) => {
     if (!(n instanceof Element)) return false;
     const id = ids.get(n);
-    if (id !== undefined) { paint.removeBox(id * 4); paint.removeBox(id * 4 + BEFORE); paint.removeBox(id * 4 + AFTER); }
+    if (id === undefined) return;
+    for (const key of [id * 4, id * 4 + BEFORE, id * 4 + AFTER]) {
+      paint.removeBox(key);
+      cssRunningCount -= cssRunning.get(key) ?? 0;
+      cssRunning.delete(key);
+    }
   });
 }
 
@@ -1456,8 +1528,25 @@ function onPaintAnimation(e: Event) {
   const key = id * 4 + slot;
   const transition = e.type.startsWith('transition');
   const name = transition ? 't:' + ev.propertyName : 'a:' + ev.animationName;
+  const animation = transition ? ev.propertyName : ev.animationName;
+  const isThis = (a: Animation) => (transition ? (a as CSSTransition).transitionProperty : (a as CSSAnimation).animationName) === animation;
+  let box = cssAnimationsOn(el as Element, pseudo);
+  cssRunningCount += box.length - (cssRunning.get(key) ?? 0);
+  // Past the cap the box's newest go, those of this event's name first
+  const excess = Math.min(box.length, cssRunningCount - MAX_CSS_ANIMATIONS);
+  if (excess > 0) {
+    const cancelled = new Set([...box.filter(isThis).reverse(), ...box.filter((a) => !isThis(a)).reverse()].slice(0, excess));
+    for (const a of cancelled) try { a.cancel(); } catch {}
+    startingAnimations.drop(el as Element, cancelled);
+    cssRunningCount -= excess;
+    box = box.filter((a) => !cancelled.has(a));
+    if (!cssCapReported) { cssCapReported = true; violation(`more than ${MAX_CSS_ANIMATIONS} CSS animations and transitions at once`); }
+  }
+  if (box.length) cssRunning.set(key, box.length);
+  else cssRunning.delete(key);
   if (e.type === 'animationstart' || e.type === 'transitionstart') {
-    const p = cssAnimationPaint(el as Element, transition, transition ? ev.propertyName : ev.animationName, pseudo);
+    if (!box.some(isThis)) return;
+    const p = cssAnimationPaint(el as Element, transition, animation, pseudo);
     if (!p) return;
     paint.startAnimation(key, name, p);
   } else {
@@ -1485,16 +1574,32 @@ const startingAnimations = animationLookup(
 const CHANGES_ANIMATIONS: ReadonlySet<string> = new Set(['ops', 'anim', 'theme', 'safeArea', 'deviceSafeArea', 'surface']);
 
 function cssAnimationPaint(el: Element, transition: boolean, name: string, pseudo: string): BoxPaint | null {
-  const Kind = transition ? (typeof CSSTransition === 'undefined' ? null : CSSTransition) : (typeof CSSAnimation === 'undefined' ? null : CSSAnimation);
-  if (Kind) {
-    for (const a of startingAnimations.find(el, pseudo !== '')) {
-      if (!(a instanceof Kind) || (transition ? (a as CSSTransition).transitionProperty : (a as CSSAnimation).animationName) !== name) continue;
-      const effect = a.effect as KeyframeEffect | null;
-      if (!effect || effect.target !== el || (effect.pseudoElement ?? '') !== pseudo) continue;
-      try { return animationPaint(effect.getKeyframes() as unknown as PaintKeyframe[]); } catch { break; }
-    }
-  }
+  const effect = findCssAnimation(el, transition, name, pseudo)?.effect as KeyframeEffect | undefined;
+  if (effect) try { return animationPaint(effect.getKeyframes() as unknown as PaintKeyframe[]); } catch {}
   return transition ? animationPaint([{ offset: 0, [name]: null }, { offset: 1, [name]: null }]) : null;
+}
+
+/** The CSS animation `name` (or the transition of property `name`) the engine lists as running on `el` or its pseudo-element. */
+/** The CSS animations and transitions of the box (`el`, or its pseudo-element) that have not ended, in the engine's order. */
+function cssAnimationsOn(el: Element, pseudo: string): Animation[] {
+  const out: Animation[] = [];
+  for (const a of startingAnimations.find(el, pseudo !== '')) {
+    const isCss = (typeof CSSAnimation !== 'undefined' && a instanceof CSSAnimation) || (typeof CSSTransition !== 'undefined' && a instanceof CSSTransition);
+    const effect = a.effect as KeyframeEffect | null;
+    if (isCss && effect?.target === el && (effect.pseudoElement ?? '') === pseudo && a.playState !== 'idle' && a.playState !== 'finished') out.push(a);
+  }
+  return out;
+}
+
+function findCssAnimation(el: Element, transition: boolean, name: string, pseudo: string): Animation | null {
+  const Kind = transition ? (typeof CSSTransition === 'undefined' ? null : CSSTransition) : (typeof CSSAnimation === 'undefined' ? null : CSSAnimation);
+  if (!Kind) return null;
+  for (const a of startingAnimations.find(el, pseudo !== '')) {
+    if (!(a instanceof Kind) || (transition ? (a as CSSTransition).transitionProperty : (a as CSSAnimation).animationName) !== name) continue;
+    const effect = a.effect as KeyframeEffect | null;
+    if (effect && effect.target === el && (effect.pseudoElement ?? '') === pseudo) return a;
+  }
+  return null;
 }
 
 /** :hover and :active move with the pointer, without ops: the elements whose state changed (and their subtrees) are counted again. */
@@ -1762,13 +1867,23 @@ function freeze(reason: string, fatal: boolean) {
       try { a.pause(); } catch {}
     }
   } catch {}
-  setAttribute(HTML, 'data-tw-frozen', fatal ? 'fatal' : 'paused');
+  // In a shadow root the state and the badge go on the host, which no widget selector reaches (`:host` is outside the
+  // profile): widget rules keyed to them would switch on once the checks that ran while it was alive are gone (local patch)
+  const host = root instanceof ShadowRoot ? root.host : undefined;
+  const on = (selector: string) => (host ? `:host(${selector})` : selector);
+  const BADGE_STYLE = 'z-index:2147483647;font:11px/1.3 system-ui,sans-serif;color:#fff;background:rgba(60,60,60,.75);padding:2px 7px;border-radius:9px;pointer-events:none;user-select:none';
+  setAttribute(host ?? HTML, 'data-tw-frozen', fatal ? 'fatal' : 'paused');
   const style = createElement(doc, 'style');
-  setTextContent(style, '[data-tw-frozen]{pointer-events:none}[data-tw-frozen=fatal]{filter:grayscale(.3)}' +
-    '[data-tw-badge]{position:fixed;right:6px;bottom:6px;z-index:2147483647;font:11px/1.3 system-ui,sans-serif;color:#fff;background:rgba(60,60,60,.75);padding:2px 7px;border-radius:9px;pointer-events:none;user-select:none}');
+  setTextContent(style, `${on('[data-tw-frozen]')}{pointer-events:none}${on('[data-tw-frozen=fatal]')}{filter:grayscale(.3)}`
+    + (host ? `:host([data-tw-badge])::after{content:attr(data-tw-badge);position:absolute;right:6px;bottom:6px;${BADGE_STYLE}}`
+      : `[data-tw-badge]{position:fixed;right:6px;bottom:6px;${BADGE_STYLE}}`));
   insertBefore(HEAD, style, null);
   // A suspended widget (no reason) is a plain picture of its last render (local patch, NOTICE.md)
   if (!reason) return;
+  if (host) {
+    setAttribute(host, 'data-tw-badge', reason);
+    return;
+  }
   const badge = createElement(doc, 'div');
   setAttribute(badge, 'data-tw-badge', fatal ? 'fatal' : 'paused');
   setTextContent(badge, reason);

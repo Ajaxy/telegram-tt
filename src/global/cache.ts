@@ -45,6 +45,7 @@ import { getOrderedIds } from '../util/folderManager';
 import {
   compact, omit, pick, pickTruthy, unique,
 } from '../util/iteratees';
+import { isLocalMessageId } from '../util/keys/messageKey';
 import { ACCOUNT_SLOT, getGlobalStateCacheKey, GLOBAL_STATE_CACHE_KEY } from '../util/multiaccount';
 import { parseJsonWithBigInt, stringifyJsonWithBigInt } from '../util/numbers';
 import { getDek, writeGlobalsVaultForSlot } from '../util/passcode';
@@ -440,6 +441,12 @@ function unsafeMigrateCache(cached: GlobalState, initialState: GlobalState) {
   delete untypedCached.push;
 
   cached.messageWidgetStorage ||= {};
+  // Saved before local ids were left out of the cache
+  Object.values(cached.messageWidgetStorage).forEach((byId) => {
+    Object.keys(byId).forEach((messageId) => {
+      if (isLocalMessageId(Number(messageId))) delete byId[Number(messageId)];
+    });
+  });
   cached.botProfileWidgetStorage ||= {};
   cached.aiChatStyleByChatId ||= {};
   Object.values(cached.chats.fullInfoById).forEach((fullInfo) => {
@@ -757,6 +764,8 @@ function reduceMessageWidgetStorage(global: GlobalState): GlobalState['messageWi
     Object.entries(byId).forEach(([messageId, {
       senderId, threadId, storage: { local }, lastSeenAt, height, resizeAnchor,
     }]) => {
+      // Local ids start again after a reload: another widget's message would read this one's record
+      if (isLocalMessageId(Number(messageId))) return;
       const hasLocal = Boolean(local && Object.keys(local).length);
       const isLoaded = Boolean(global.messages.byChatId[chatId]?.byId[Number(messageId)]);
       if (!hasLocal && (!height || !isLoaded)) return;

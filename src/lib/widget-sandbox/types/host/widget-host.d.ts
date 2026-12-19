@@ -176,6 +176,7 @@ export declare class WidgetHost {
     private awaitingAnswer;
     /** This thread's time on the widget's messages, not yet reported to the worker. */
     private hostWorkMs;
+    private hostWorkMessages;
     private hostWorkTimer;
     private querySeq;
     private qid;

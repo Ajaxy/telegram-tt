@@ -166,6 +166,7 @@
     "unrs-resolver@1.12.2": true
   },
   "patchedDependencies": {
-    "temml@0.14.0": "patches/temml@0.14.0.patch"
+    "temml@0.14.0": "patches/temml@0.14.0.patch",
+    "css-tree@3.2.1": "patches/css-tree@3.2.1.patch"
   }
 }

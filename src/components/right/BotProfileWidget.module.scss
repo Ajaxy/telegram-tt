@@ -33,6 +33,8 @@
 
 .placeholder {
   display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
   align-items: center;
   justify-content: center;
 

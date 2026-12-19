@@ -20,6 +20,7 @@ import { copyTextToClipboard } from '../../util/clipboard';
 import loadWidgetSandbox from '../../util/loadWidgetSandbox';
 import { getOpenModalCount } from '../../util/openModals';
 import trimText from '../../util/text/trimText';
+import { markWidgetRunning } from '../../util/widgetRunMarkers';
 import { bindWidgetStorage, widgetSessionStorages } from '../../util/widgetStorage';
 import { registerWidgetWalletCall } from '../../util/widgetWalletCalls';
 import { callApi } from '../../api/gramjs';
@@ -32,10 +33,12 @@ import useLastCallback from '../../hooks/useLastCallback';
 import {
   DEFAULT_PERIOD, MAX_PERIOD, MIN_PERIOD,
 } from '../middle/message/hooks/useWidgetPublicDataPolling';
+import useWidgetStartGate from '../middle/message/hooks/useWidgetStartGate';
 
 import {
   buildWidgetTheme, buildWidgetViewer, FEATURES, LOCAL_COMMIT_DELAY,
 } from '../middle/message/Widget';
+import Button from '../ui/Button';
 
 import styles from './BotProfileWidget.module.scss';
 
@@ -51,6 +54,7 @@ type StateProps = {
   themeSettings?: IThemeSettings;
   isLocked?: boolean;
   isWalletAvailable?: boolean;
+  shouldRequireWidgetClick?: boolean;
 };
 
 const MAX_COPIED_TEXT_LENGTH = 100;
@@ -58,7 +62,7 @@ const MS_IN_SECOND = 1000;
 
 // The bot's widget in place of its profile, under the column's own header (widget-sandbox sdk-v1 §2.19, §5.15)
 function BotProfileWidget({
-  botId, widget, isActive, accountId, theme, themeSettings, isLocked, isWalletAvailable,
+  botId, widget, isActive, accountId, theme, themeSettings, isLocked, isWalletAvailable, shouldRequireWidgetClick,
 }: OwnProps & StateProps) {
   const {
     toggleSafeLinkModal, openTelegramLink, openWidgetWalletCall, showNotification, setBotProfileWidgetPublicData,
@@ -73,6 +77,9 @@ function BotProfileWidget({
   const canBackgroundQuery = Boolean(canBackgroundQueryFlag);
   // Session storage lives in memory across accounts: the key is (account, bot), as for the local area
   const storageKey = `profile:${accountId}:${botId}`;
+  const {
+    isAwaitingStart, wasRunningOnHang, isStarting, start,
+  } = useWidgetStartGate(storageKey, shouldRequireWidgetClick);
   const rootRef = useRef<HTMLDivElement>();
   const mountRef = useRef<HTMLDivElement>();
   const probeRef = useRef<HTMLDivElement>();
@@ -265,10 +272,9 @@ function BotProfileWidget({
           }
 
           // A widget can commit after every task, so only the latest area is kept until it settles
+          // Hidden too: the hide itself and the run's end write to disk, and a commit per task rewrote the whole cache
           pendingLocalStorageRef.current = values;
-          if (document.hidden) {
-            flushStorage();
-          } else if (!localCommitTimeoutRef.current) {
+          if (!localCommitTimeoutRef.current) {
             localCommitTimeoutRef.current = window.setTimeout(commitLocalStorage, LOCAL_COMMIT_DELAY);
           }
         },
@@ -302,14 +308,16 @@ function BotProfileWidget({
 
   // The host is created again whenever the payload or the server's flags change, Start included; the storage stays
   useEffect(() => {
-    if (!html || !accountId || isLocked) return undefined;
+    if (!html || !accountId || isLocked || isAwaitingStart) return undefined;
     let isCancelled = false;
     let host: WidgetHost | undefined;
+    let releaseRunMarker: NoneToVoidFunction | undefined;
 
     function handleDead() {
       if (isCancelled) return;
       // A dead host keeps its last render and handles no input
       hostRef.current = undefined;
+      releaseRunMarker?.();
       setHasFailed(true);
       flushStorage();
     }
@@ -317,6 +325,7 @@ function BotProfileWidget({
     loadWidgetSandbox().then(({ WidgetHost: Runtime }) => {
       requestForcedReflow(() => {
         if (isCancelled) return;
+        releaseRunMarker = markWidgetRunning(storageKey);
         try {
           host = createHost(Runtime, html, () => isCancelled, handleDead);
           hostRef.current = host;
@@ -339,13 +348,20 @@ function BotProfileWidget({
       hostRef.current = undefined;
       setHasRuntime(false);
       setIsWatchingPublicData(false);
-      if (!host) return;
+      if (!host) {
+        releaseRunMarker?.();
+        return;
+      }
       const lastHost = host;
-      requestMutation(() => lastHost.destroy());
+      // The marker stays until the worker stops: a message it sends before then can still hold the page
+      requestMutation(() => {
+        lastHost.destroy();
+        releaseRunMarker?.();
+      });
     };
   }, [
-    html, accountId, isLocked, botId, canQuery, canBackgroundQuery, isWalletAvailable, storageEpoch, createHost,
-    flushStorage,
+    html, accountId, isLocked, isAwaitingStart, botId, storageKey, canQuery, canBackgroundQuery, isWalletAvailable,
+    storageEpoch, createHost, flushStorage,
   ]);
 
   useEffect(() => {
@@ -407,7 +423,13 @@ function BotProfileWidget({
         <div ref={probeRef} className={styles.safeAreaProbe} />
         <div ref={mountRef} className={styles.mount} data-stricterdom-ignore />
         {!hasRuntime && (
-          <div className={styles.placeholder}>{lang(hasFailed ? 'WidgetStopped' : 'Widget')}</div>
+          <div className={styles.placeholder}>
+            {lang((isAwaitingStart || isStarting) && wasRunningOnHang && !hasFailed ? 'WidgetPageStopped'
+              : hasFailed ? 'WidgetStopped' : 'Widget')}
+            {Boolean(html) && (isAwaitingStart || (isStarting && !hasFailed)) && (
+              <Button size="tiny" pill fluid isLoading={isStarting} onClick={start}>{lang('WidgetStart')}</Button>
+            )}
+          </div>
         )}
       </div>
     </div>
@@ -434,5 +456,6 @@ export default memo(withGlobal<OwnProps>((global, { botId }): Complete<StateProp
     themeSettings: selectSharedSettings(global).themes[theme],
     isLocked: global.passcode.isScreenLocked || global.auth.isLoggingOut,
     isWalletAvailable: selectIsWalletAvailable(global),
+    shouldRequireWidgetClick: selectSharedSettings(global).shouldRequireWidgetClick,
   };
 })(BotProfileWidget));

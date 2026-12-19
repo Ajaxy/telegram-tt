@@ -1,0 +1,24 @@
+--- a/cjs/tokenizer/TokenStream.cjs	
++++ b/cjs/tokenizer/TokenStream.cjs	
+@@ -53,8 +53,9 @@
+         // capture buffers
+         this.offsetAndType = null;
+         this.balance = null;
+         balance.fill(0);
++        offsetAndType[sourceLength] = 0; // the slot read as "no open block" can hold a token of the previous source
+ 
+         tokenize(source, (type, start, end) => {
+             const index = tokenCount++;
+ 
+--- a/lib/tokenizer/TokenStream.js	
++++ b/lib/tokenizer/TokenStream.js	
+@@ -63,8 +63,9 @@
+         // capture buffers
+         this.offsetAndType = null;
+         this.balance = null;
+         balance.fill(0);
++        offsetAndType[sourceLength] = 0; // the slot read as "no open block" can hold a token of the previous source
+ 
+         tokenize(source, (type, start, end) => {
+             const index = tokenCount++;
+ 

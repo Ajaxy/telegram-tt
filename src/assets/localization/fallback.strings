@@ -105,6 +105,8 @@
 "WidgetStopped" = "Widget stopped";
 "WidgetUnavailable" = "Widget unavailable";
 "WidgetUnsupportedBrowser" = "Unsupported browser";
+"WidgetPageStopped" = "Telegram stopped responding while this widget was running";
+"WidgetStart" = "Start";
 "PageContentUnsupported" = "Unsupported content";
 "UnsupportedBlockTitle" = "Unsupported Block";
 "UnsupportedBlockMessage" = "This part of the message is not supported on the web version of Telegram";
@@ -5013,6 +5015,7 @@
 "SettingsVaporizeButton" = "Vaporize this button";
 "DebugDownloadLog" = "Download log";
 "SettingsAllowHttp" = "Allow HTTP Transport";
+"SettingsWidgetsOnClick" = "Start widgets on click";
 "SettingsForceHttp" = "Force HTTP Transport";
 "DebugExportedSenders" = "Enable exported senders debug";
 "TestServer" = "Test server";

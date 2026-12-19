@@ -6,6 +6,7 @@ import { addEventListener, dispatchEvent, Event, EventTarget, removeEventListene
 import { diag, host, invalidateLayout, query, unsupported } from './host';
 import { PROFILE_VERSION } from '../shared/profile-tables';
 import { cssSupports } from '../shared/css-supports';
+import { intlLimitError, MAX_LOCALE_LIST } from '../shared/intl';
 import {
   CONTENT_SAFE_AREA_FIELDS, DEFAULT_LOCALE, DEFAULT_RESIZE_ANCHOR, DEFAULT_SURFACE, HAPTIC_IMPACT_STYLES, HAPTIC_NOTIFICATION_TYPES, MAX_HANDLERS_PER_EVENT, NO_CONTENT_SAFE_AREA, NO_SAFE_AREA, REQUEST_ERRORS,
   SAFE_AREA_FIELDS, STORAGE_QUOTA_BYTES, checkChatType, checkContentSafeArea, checkSafeArea, checkSurface, surfaceKeepsResizeAnchor, checkCopyText, checkLink, checkLocale, checkRequestData, checkRequestOptions, checkResizeAnchor, checkSignDataPayload,
@@ -240,6 +241,18 @@ const intlCache = new Map<string, string>();
 function intl(req: any): string {
   // No locale argument means the client's language, as in a browser whose UI language it is.
   if (req.locale === undefined || req.locale === null) req.locale = locale;
+  // ECMA-402 takes any array-like list ({ 0: 'de', length: 1 }), its length checked before it is read
+  else if (typeof req.locale === 'object' && !Array.isArray(req.locale)) {
+    const length = Math.max(0, Math.floor(Number(req.locale.length)) || 0);
+    if (length > MAX_LOCALE_LIST) throw new RangeError(`Intl: more than ${MAX_LOCALE_LIST} locales`);
+    // Holes are skipped, as CanonicalizeLocaleList skips an index the list does not have
+    const list = req.locale;
+    const locales: unknown[] = [];
+    for (let i = 0; i < length; i++) if (i in list) locales.push(list[i]);
+    req.locale = locales;
+  }
+  const limitError = intlLimitError(req);
+  if (limitError) throw new RangeError(limitError);
   const key = JSON.stringify(req);
   let v = intlCache.get(key);
   if (v === undefined) {

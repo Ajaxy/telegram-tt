@@ -21,6 +21,7 @@ export declare function policyLimits(policy: ValidatorPolicy): {
     maxNodes: number;
     maxDepth: number;
     maxUseExpansion: number;
+    maxColumns: number;
     maxCssRules: number;
     maxKeyframes: number;
     maxLiveAnims: number;
@@ -54,6 +55,9 @@ export declare class Validator {
     /** The SVG `<use>` elements with a target, and whether the tree, an id or a target changed since they were counted. */
     private uses;
     private usesChanged;
+    /** The elements with a `span`, and whether the tree or a span changed since their rows were counted. */
+    private spanned;
+    private spansChanged;
     private cssKeyframes;
     /** Each canvas's bitmap size (width, height), and their pixels together: the strict cap is on the sum. */
     private canvasSizes;
@@ -122,6 +126,12 @@ export declare class Validator {
      * old and the new that the document never holds. False when a total is over its cap (the widget stops).
      */
     private checkTotals;
+    /**
+     * The most columns a row group or a table takes, among those of an element with a span: a group's rows laid out as
+     * the browser does (a cell starts past the columns earlier rows' `rowspan` still take), a table's columns and column
+     * groups, a group without columns by its own span (local patch, NOTICE.md).
+     */
+    private widestRow;
     /**
      * Canvas `id` takes the bitmap `w` × `h` (an attribute, its removal, the shim's `r` command, a new canvas's 300 × 150);
      * false when the widget's canvases would hold more pixels together than strict allows (the widget stops).

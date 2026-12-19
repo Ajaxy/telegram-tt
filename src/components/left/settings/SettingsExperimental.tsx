@@ -30,6 +30,7 @@ type StateProps = {
   shouldAllowHttpTransport?: boolean;
   shouldCollectDebugLogs?: boolean;
   shouldDebugExportedSenders?: boolean;
+  shouldRequireWidgetClick?: boolean;
 };
 
 const SettingsExperimental = ({
@@ -38,6 +39,7 @@ const SettingsExperimental = ({
   shouldAllowHttpTransport,
   shouldCollectDebugLogs,
   shouldDebugExportedSenders,
+  shouldRequireWidgetClick,
   onReset,
 }: OwnProps & StateProps) => {
   const { requestConfetti, setSharedSettingOption, requestWave } = getActions();
@@ -128,6 +130,13 @@ const SettingsExperimental = ({
       </Island>
       <Island>
         <Checkbox
+          label={lang('SettingsWidgetsOnClick')}
+          checked={Boolean(shouldRequireWidgetClick)}
+          onCheck={() => setSharedSettingOption({ shouldRequireWidgetClick: !shouldRequireWidgetClick })}
+        />
+      </Island>
+      <Island>
+        <Checkbox
           label={lang('DebugMenuEnableLogs')}
           checked={Boolean(shouldCollectDebugLogs)}
           onCheck={() => setSharedSettingOption({ shouldCollectDebugLogs: !shouldCollectDebugLogs })}
@@ -155,6 +164,7 @@ export default memo(withGlobal(
       shouldAllowHttpTransport,
       shouldCollectDebugLogs,
       shouldDebugExportedSenders,
+      shouldRequireWidgetClick,
     } = selectSharedSettings(global);
 
     return {
@@ -162,6 +172,7 @@ export default memo(withGlobal(
       shouldAllowHttpTransport,
       shouldCollectDebugLogs,
       shouldDebugExportedSenders,
+      shouldRequireWidgetClick,
     };
   },
 )(SettingsExperimental));

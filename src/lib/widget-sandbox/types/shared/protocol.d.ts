@@ -590,6 +590,7 @@ export type HostToWorker = {
  | {
     type: 'hostCost';
     ms: number;
+    messages: number;
 }
 /** Pool: load the widget into a warmed worker (`config` is the real one). */
  | {

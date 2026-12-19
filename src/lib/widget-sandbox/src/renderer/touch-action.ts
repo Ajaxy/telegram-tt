@@ -16,6 +16,8 @@ const VERTICAL = new Set(['pan-y', 'pan-up', 'pan-down']);
  * `pan-down` become `pan-y`; any other value gains `pan-y` (`pan-x` → `pan-x pan-y`, `pinch-zoom` → `pinch-zoom pan-y`).
  */
 export function engineTouchAction(value: string): string {
+  // What a substitution gives is not known here, `none` included: the engine pans vertically, the claim keeps the text
+  if (/\b(?:var|env|attr)\s*\(/i.test(value)) return 'pan-y';
   const words = value.trim().toLowerCase().split(/\s+/).filter(Boolean);
   if (words.length === 0) return value;
   if (words.length === 1 && ['auto', 'manipulation', 'inherit', 'initial', 'unset', 'revert', 'revert-layer', 'pan-y'].includes(words[0])) return value;

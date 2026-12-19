@@ -61,6 +61,8 @@ export interface LangPair {
   'WidgetStopped': undefined;
   'WidgetUnavailable': undefined;
   'WidgetUnsupportedBrowser': undefined;
+  'WidgetPageStopped': undefined;
+  'WidgetStart': undefined;
   'PageContentUnsupported': undefined;
   'UnsupportedBlockTitle': undefined;
   'UnsupportedBlockMessage': undefined;
@@ -3697,6 +3699,7 @@ export interface LangPair {
   'SettingsVaporizeButton': undefined;
   'DebugDownloadLog': undefined;
   'SettingsAllowHttp': undefined;
+  'SettingsWidgetsOnClick': undefined;
   'SettingsForceHttp': undefined;
   'DebugExportedSenders': undefined;
   'TestServer': undefined;
