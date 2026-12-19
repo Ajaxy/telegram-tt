@@ -41,6 +41,10 @@ const WEBPAGE_STORY_TYPE = 'telegram_story';
 const WEBPAGE_GIFT_TYPE = 'telegram_nft';
 const WEBPAGE_AUCTION_TYPE = 'telegram_auction';
 const WEBPAGE_AI_TONE_TYPE = 'telegram_aicomposetone';
+const WEBPAGE_PEER_TYPES = new Set([
+  'telegram_user', 'telegram_bot', 'telegram_channel', 'telegram_megagroup', 'telegram_chat',
+  'telegram_channel_request', 'telegram_megagroup_request', 'telegram_chat_request',
+]);
 const STICKER_SIZE = 80;
 const EMOJI_SIZE = 38;
 
@@ -189,11 +193,13 @@ const WebPage = ({
     isSquarePhoto = getIsSmallPhoto(webPage, mediaSize);
   }
   const hasWideMedia = Boolean((photo || video) && !isSquarePhoto);
+  const isPeerLink = Boolean(type && WEBPAGE_PEER_TYPES.has(type));
   const isMediaInteractive = hasWideMedia && Boolean(onMediaClick);
 
   const className = buildClassName(
     'WebPage',
     isSquarePhoto && 'with-square-photo',
+    isSquarePhoto && isPeerLink && 'with-peer-photo',
     !photo && !video && 'without-media',
     video && 'with-video',
     !isArticle && 'no-article',

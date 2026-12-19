@@ -135,6 +135,14 @@
     margin-bottom: calc(var(--message-meta-height)) !important;
   }
 
+  &.with-peer-photo {
+    min-width: 20rem;
+
+    @media (max-width: 600px) {
+      min-width: 17rem;
+    }
+  }
+
   &.with-square-photo .WebPage--content {
     display: flex;
 
