@@ -202,6 +202,7 @@ async function signInUser(
       } catch (err: unknown) {
         // This is the support for changing phone number from the phone code screen.
         if (err instanceof Error && err.message === 'RESTART_AUTH') {
+          void client.invoke(new Api.auth.CancelCode({ phoneNumber, phoneCodeHash })).catch(() => undefined);
           return signInUser(client, apiCredentials, authParams);
         }
       }
