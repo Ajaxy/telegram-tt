@@ -390,7 +390,8 @@ const WalletAmountField = ({
     } else if (e.key === 'Backspace' || (e.key === 'Delete' && isSelected)) {
       eraseAmount();
     } else if (e.key === 'Enter' && !e.isComposing) {
-      onSubmit();
+      // A key held on another site keeps repeating here once a link from that site opens the form
+      if (!e.repeat) onSubmit();
     } else if (NAVIGATION_KEYS.has(e.key)) {
       unselectAmount();
       // The field's own caret stays at the end, where the typed characters go

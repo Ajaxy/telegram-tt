@@ -49,6 +49,7 @@ import WalletCollectibleImage from './WalletCollectibleImage';
 import WalletFeesInfoDialog from './WalletFeesInfoDialog';
 import WalletRecipientChip from './WalletRecipientChip';
 import WalletRecipientInfoDialog from './WalletRecipientInfoDialog';
+import WalletSendConfirmDialog from './WalletSendConfirmDialog';
 
 import styles from './WalletSendAmountScreen.module.scss';
 
@@ -113,6 +114,7 @@ const WalletSendAmountScreen = (props: OwnProps & StateProps) => {
   const submitTimeoutRef = useRef<number>();
   const [isFeesInfoOpen, openFeesInfo, closeFeesInfo] = useFlag();
   const [isRecipientInfoOpen, openRecipientInfo, closeRecipientInfo] = useFlag();
+  const [isConfirmOpen, openConfirm, closeConfirm] = useFlag();
   const [isCommentFocused, setIsCommentFocused] = useState(false);
   const isActiveRef = useStateRef(isActive);
 
@@ -217,6 +219,15 @@ const WalletSendAmountScreen = (props: OwnProps & StateProps) => {
   // waits for the estimate
   const [isSubmitPending, markSubmitPending, unmarkSubmitPending] = useFlag();
   const pendingDraftRef = useRef<WalletSendDraft>();
+  const pendingShouldConfirmRef = useRef<boolean>();
+
+  // As in the Android app, a transfer to an address is confirmed first, and one to a person is sent at once
+  const shouldConfirm = !collectibleAddress && !recipientUserId;
+  const canSend = isActive && isModalOpen && canSubmit && !isSubmitted && Boolean(currentFee);
+
+  useEffect(() => {
+    if (!canSend) closeConfirm();
+  }, [canSend, closeConfirm]);
 
   // Until the next estimate comes, the status keeps the last one rather than blinking at every key
   const lastFee = useCurrentOrPrev(currentFee, true);
@@ -257,6 +268,7 @@ const WalletSendAmountScreen = (props: OwnProps & StateProps) => {
 
     if (!currentFee) {
       pendingDraftRef.current = draft;
+      pendingShouldConfirmRef.current = shouldConfirm;
       markSubmitPending();
       return;
     }
@@ -269,6 +281,22 @@ const WalletSendAmountScreen = (props: OwnProps & StateProps) => {
       return;
     }
 
+    if (shouldConfirm) {
+      openConfirm();
+      return;
+    }
+
+    submitTransfer();
+  });
+
+  const handleConfirm = useLastCallback(() => {
+    if (!isConfirmOpen) return;
+
+    closeConfirm();
+    submitTransfer();
+  });
+
+  const submitTransfer = useLastCallback(() => {
     onSubmit({
       ...feePayload,
       amount: amountNanos,
@@ -286,11 +314,12 @@ const WalletSendAmountScreen = (props: OwnProps & StateProps) => {
 
   useEffectOnce(() => () => window.clearTimeout(submitTimeoutRef.current));
 
-  // An edit while the press waits drops it, so the transfer goes out only as the user last saw it
+  // An edit or a found owner of the address while the press waits drops it, so the transfer goes out only as the user
+  // last saw it
   useEffect(() => {
     if (!isSubmitPending) return;
 
-    if (draft !== pendingDraftRef.current) {
+    if (draft !== pendingDraftRef.current || shouldConfirm !== pendingShouldConfirmRef.current) {
       unmarkSubmitPending();
       return;
     }
@@ -299,7 +328,7 @@ const WalletSendAmountScreen = (props: OwnProps & StateProps) => {
 
     unmarkSubmitPending();
     handleSubmit();
-  }, [isSubmitPending, draft, currentFee, unmarkSubmitPending]);
+  }, [isSubmitPending, draft, shouldConfirm, currentFee, unmarkSubmitPending]);
 
   const handleAmountChange = useLastCallback((nextAmount: string) => {
     updateDraft({ amount: nextAmount });
@@ -339,7 +368,7 @@ const WalletSendAmountScreen = (props: OwnProps & StateProps) => {
   });
 
   const handleCommentKeyDown = useLastCallback((e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter' && !e.isComposing) handleSubmit();
+    if (e.key === 'Enter' && !e.isComposing && !e.repeat) handleSubmit();
   });
 
   const handleCommentLockClick = useLastCallback(() => {
@@ -395,8 +424,8 @@ const WalletSendAmountScreen = (props: OwnProps & StateProps) => {
           isActive={isActive}
           isSubmitted={isSubmitted}
           isLaunching={isLaunching}
-          noKeyCapture={!isModalOpen || isFeesInfoOpen || isRecipientInfoOpen}
-          noCaret={isFeesInfoOpen || isRecipientInfoOpen || isCommentFocused}
+          noKeyCapture={!isModalOpen || isFeesInfoOpen || isRecipientInfoOpen || isConfirmOpen}
+          noCaret={isFeesInfoOpen || isRecipientInfoOpen || isConfirmOpen || isCommentFocused}
           noAnimation={!canAnimate}
           diamondRef={diamondRef}
           controlsRef={amountControlsRef}
@@ -486,6 +515,18 @@ const WalletSendAmountScreen = (props: OwnProps & StateProps) => {
           {submitText}
         </Button>
       </div>
+      <WalletSendConfirmDialog
+        isOpen={isConfirmOpen}
+        amount={amountNanos}
+        address={shownAddress}
+        fee={estimatedFee}
+        isGasless={isGasless}
+        comment={trimmedComment || undefined}
+        isCommentEncrypted={shouldEncryptComment}
+        submitText={submitText}
+        onConfirm={canSend ? handleConfirm : undefined}
+        onClose={closeConfirm}
+      />
       <WalletRecipientInfoDialog
         isOpen={isRecipientInfoOpen}
         address={shownAddress}

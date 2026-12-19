@@ -46,10 +46,10 @@ type OwnProps = {
   transaction: ApiWalletTransaction;
   // The whole modal when a transfer is opened from a chat
   isRoot?: boolean;
-  onDecryptComment: NoneToVoidFunction;
+  onDecryptComment?: NoneToVoidFunction;
   // With `userId`, the form opens on the user's current address rather than the one in the record
   onSend?: (recipient: string, userId?: string) => void;
-  onOpenWallet: NoneToVoidFunction;
+  onOpenWallet?: NoneToVoidFunction;
 };
 
 type StateProps = {
