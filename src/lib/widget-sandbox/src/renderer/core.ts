@@ -944,6 +944,12 @@ let takenPointer = -1;
 let takenGesture: Extract<RendererToHost, { type: 'bubble' }> | null = null;
 let isProtected = false;
 let shouldKeepFocus = false;
+/**
+ * The pointer of the last primary press when it was the bubble's from its pointerdown (a right click that opens the
+ * message menu), else -1: none of its events is a gesture, though its pointerdown still reaches the widget before its
+ * pointercancel. A mouse's compatibility events have no pointerId: they are the mouse's (local patch, NOTICE.md).
+ */
+let bubblePointer = -1;
 /** After a taken press's pointerup: its compatibility mouseup / click are not the widget's either. */
 let dropClick = false;
 /** A double tap the widget won: its `dblclick` follows the second tap's click. */
@@ -1108,6 +1114,7 @@ function onEvent(e: Event) {
     }
     ev = serialize(e, targetId);
     verdict = track(e, targetEl, targetId, ev);
+    if (type === 'pointerdown' && e.isPrimary) bubblePointer = verdict?.owner === 'bubble' ? e.pointerId : -1;
     // The bubble takes it at the release (a double tap's second tap): the widget gets pointercancel instead of pointerup.
     if (verdict?.cancel && bubbleMode && type === 'pointerup') {
       settle(verdict, ev);
@@ -1125,7 +1132,9 @@ function onEvent(e: Event) {
   // tip down (a mouse pressed while a finger is held makes its own). The type is the input's own: a mouse playing a
   // finger (`pressAsTouch`) scrolls nothing.
   const mayScroll = type === 'pointerdown' ? e instanceof PointerEvent && isFingerOrPen(e) : (type === 'mousedown' || type === 'mouseup') && changedFingerDown;
-  const trusted = e.isTrusted && !mayScroll && (changedOwn || (type !== 'pointerup' && type !== 'mouseup'));
+  const pointerId = (e as PointerEvent).pointerId;
+  const ofBubble = bubblePointer !== -1 && (pointerId === undefined || pointerId === bubblePointer);
+  const trusted = e.isTrusted && !mayScroll && !ofBubble && (changedOwn || (type !== 'pointerup' && type !== 'mouseup'));
   if (ev) forward(ev, trusted);
   else if (ALWAYS_FORWARD.has(type) || interest.has(type)) {
     const out = serialize(e, targetId);

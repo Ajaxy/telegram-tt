@@ -225,6 +225,9 @@ Paths are relative to this directory; `host/`, `renderer/`, `sandbox/` and `shar
 - The page's custom properties, which a shadow root inherits, are unset on the shadow host, which no widget selector
   reaches, so they neither style the widget, nor answer its `getComputedStyle`, nor come back with `inherit`.
 - A tap draws no highlight, as on the native clients; a widget may set its own.
+- A press the bubble takes at its `pointerdown` (a right click that opens the message menu) is no gesture: upstream
+  sent that `pointerdown` as `trusted` before its `pointercancel`, so a widget's handler spent it on `copyText` or
+  `openTelegramLink`. On macOS such a press never reaches the widget.
 
 ### Shim (`sandbox/canvas.ts`, `sandbox/globals.ts`, `sandbox/dom.ts`)
 
