@@ -126,8 +126,13 @@ if (IS_OPFS_SUPPORTED) {
 export const IS_LOCAL_SPEECH_SUPPORTED = IS_WASM_SIMD_SUPPORTED && IS_OPFS_SUPPORTED
   && 'DecompressionStream' in window && 'FileSystemFileHandle' in window && 'move' in FileSystemFileHandle.prototype;
 const SpeechRecognitionConstructor = window.SpeechRecognition || window.webkitSpeechRecognition;
+// Chromium builds without Chrome's speech service (Samsung Internet, WebViews, Electron) expose the API,
+// but the page crashes once it asks `available()`. A crash is not an error to catch, so only these brands are trusted.
+const HAS_SPEECH_SERVICE = !IS_CHROMIUM || (!IS_TAURI && Boolean(navigator.userAgentData?.brands.some(
+  ({ brand }) => brand === 'Google Chrome' || brand === 'Microsoft Edge',
+)));
 // Recognition of a given audio track, on the device or remotely (Chromium 139+). Without it, Safari only hears the mic.
-export const IS_BROWSER_SPEECH_SUPPORTED = Boolean(
+export const IS_BROWSER_SPEECH_SUPPORTED = HAS_SPEECH_SERVICE && Boolean(
   SpeechRecognitionConstructor && 'processLocally' in SpeechRecognitionConstructor.prototype,
 );
 
