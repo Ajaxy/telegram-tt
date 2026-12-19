@@ -1,0 +1,24 @@
+.root {
+  position: relative;
+
+  overflow: hidden;
+  display: inline-block;
+
+  white-space: nowrap;
+
+  /* stylelint-disable-next-line plugin/no-low-performance-animation-properties */
+  transition: width 0.2s ease-out;
+}
+
+.measure {
+  visibility: hidden;
+}
+
+.text {
+  position: absolute;
+  inset: 0;
+}
+
+.slide {
+  white-space: nowrap;
+}

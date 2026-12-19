@@ -126,6 +126,7 @@ export interface GramJsAppConfig extends LimitsConfig {
   onchain_stargift_offers_enabled?: boolean;
   stargifts_ton_resale?: ApiAppConfig['starGiftTonResale'];
   stargifts_stars_resale?: ApiAppConfig['starGiftStarsResale'];
+  stargifts_merged_resale_collections_limit?: number;
   stars_suggested_post_amount_max?: number;
   stars_suggested_post_amount_min?: number;
   stars_suggested_post_commission_permille?: number;
@@ -321,6 +322,7 @@ export function buildAppConfig(json: GramJs.TypeJSONValue, hash: number): ApiApp
     isStarGiftOnchainOfferEnabled: appConfig.onchain_stargift_offers_enabled ?? true,
     starGiftTonResale: appConfig.stargifts_ton_resale ?? 'default',
     starGiftStarsResale: appConfig.stargifts_stars_resale ?? 'default',
+    starGiftsMergedResaleCollectionsLimit: appConfig.stargifts_merged_resale_collections_limit,
     starsSuggestedPostAmountMax: appConfig.stars_suggested_post_amount_max,
     starsSuggestedPostAmountMin: appConfig.stars_suggested_post_amount_min,
     starsSuggestedPostCommissionPermille: appConfig.stars_suggested_post_commission_permille,

@@ -411,6 +411,7 @@
     "payments.withdrawStarsRevenueToWallet",
     "payments.toggleStarGiftsPinnedToTop",
     "payments.getResaleStarGifts",
+    "payments.getResaleStarGiftsMerged",
     "payments.updateStarGiftPrice",
     "payments.getStarGiftCollections",
     "payments.getStarGiftAuctionState",

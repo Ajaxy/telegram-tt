@@ -296,6 +296,9 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
   }),
   ...buildEntries(SettingsScreens.Main, ['MenuStars'], { icon: 'stars-filled', iconBg: 'orange' }),
   ...buildEntries(SettingsScreens.Main, ['GramEarnings'], { icon: 'earnings', iconBg: 'blue' }),
+  ...buildEntries(SettingsScreens.Main, ['GiftMarket'], {
+    requires: 'isGiveawayAvailable', icon: 'market', iconBg: 'blue',
+  }),
   ...buildEntries(SettingsScreens.Main, ['MenuSendGift'], {
     requires: 'isGiveawayAvailable', icon: 'gift-filled', iconBg: 'orange',
   }),

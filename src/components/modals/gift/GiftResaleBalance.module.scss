@@ -1,0 +1,53 @@
+@use '../../../styles/mixins';
+
+.root {
+  position: absolute;
+  inset-inline-end: 0;
+  top: 0;
+}
+
+.pill {
+  cursor: var(--custom-cursor, pointer);
+
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+
+  height: 2.5rem;
+  margin: 0;
+  padding-block: 0;
+  padding-inline: 0.875rem;
+  border-radius: 1.25rem;
+
+  font-size: 0.875rem;
+  font-weight: var(--font-weight-medium);
+  line-height: 1.125rem;
+  white-space: nowrap;
+
+  corner-shape: round;
+
+  @include mixins.with-glass {
+    background-color: transparent;
+
+    @include mixins.glass-surface;
+  }
+
+  &:hover .amount {
+    opacity: 0.75;
+  }
+}
+
+.amount {
+  display: flex;
+  align-items: center;
+  transition: opacity 0.15s;
+}
+
+.icon {
+  margin-inline-end: 0.25rem;
+}
+
+.gramIcon {
+  height: 0.75rem;
+}

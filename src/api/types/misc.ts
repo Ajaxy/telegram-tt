@@ -417,6 +417,7 @@ export interface ApiAppConfig {
   isStarGiftOnchainOfferEnabled?: boolean;
   starGiftTonResale?: ApiStarGiftResaleAvailability;
   starGiftStarsResale?: ApiStarGiftResaleAvailability;
+  starGiftsMergedResaleCollectionsLimit?: number;
   tonUsdRate?: number;
   tonTopupUrl: string;
   isWalletAvailable?: boolean;

@@ -37,3 +37,12 @@
 .balanceGem.balanceGem {
   font-size: 1em;
 }
+
+.titleWithBadge {
+  display: inline-flex;
+  align-items: center;
+}
+
+.newBadge {
+  margin-inline-start: 0.5rem;
+}

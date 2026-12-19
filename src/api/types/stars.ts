@@ -31,6 +31,7 @@ export interface ApiStarGiftRegular {
   auctionSlug?: string;
   giftsPerRound?: number;
   background?: ApiStarGiftBackground;
+  isNew?: true;
 }
 
 export interface ApiStarGiftBackground {

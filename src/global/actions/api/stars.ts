@@ -18,9 +18,12 @@ import {
   STARS_CURRENCY_CODE,
   TON_CURRENCY_CODE,
 } from '../../../config';
+import { areRecordsShallowEqual } from '../../../util/areShallowEqual';
 import { getCurrentTabId } from '../../../util/establishMultitabRole';
 import { getTonPluralValue } from '../../../util/formatCurrency';
-import { buildCollectionByCallback, buildCollectionByKey } from '../../../util/iteratees';
+import {
+  areSortedArraysEqual, buildCollectionByCallback, buildCollectionByKey, uniqueByField,
+} from '../../../util/iteratees';
 import { getTranslationFn } from '../../../util/localization';
 import { formatTonNumber } from '../../../util/localization/format';
 import { pause } from '../../../util/schedulers';
@@ -31,6 +34,7 @@ import { RESALE_GIFTS_LIMIT } from '../../../limits';
 import {
   areInputSavedGiftsEqual, buildLocalTonWithdrawalId, getIsTonWithdrawal, getRequestInputSavedStarGift,
 } from '../../helpers/payments';
+import { getIsMergedResaleRequest } from '../../helpers/stars';
 import { addActionHandler, getGlobal, getPromiseActions, setGlobal } from '../../index';
 import {
   appendStarsSubscriptions,
@@ -53,6 +57,7 @@ import {
   selectChat,
   selectChatMessage,
   selectGiftProfileFilter,
+  selectIsResaleMarketOpen,
   selectPeer,
   selectPeerCollectionSavedGifts,
   selectPeerFullInfo,
@@ -605,31 +610,46 @@ addActionHandler('loadMyUniqueGifts', async (global, actions, payload): Promise<
 addActionHandler('updateResaleGiftsFilter', (global, actions, payload): ActionReturnType => {
   const { filter, tabId = getCurrentTabId() } = payload;
   const { resaleGifts } = selectTabState(global, tabId);
+  const isCollectionsChange = filter.giftIds !== undefined && !areSortedArraysEqual(
+    filter.giftIds, resaleGifts.filter.giftIds ?? [],
+  );
+  const newFilter = { ...resaleGifts.filter, ...filter };
+  if (!isCollectionsChange && areRecordsShallowEqual(newFilter, resaleGifts.filter)) return undefined;
+  if (isCollectionsChange) {
+    newFilter.modelAttributes = [];
+    newFilter.backdropAttributes = [];
+    newFilter.patternAttributes = [];
+  }
   global = updateTabState(global, {
     resaleGifts: {
       ...resaleGifts,
-      filter: {
-        ...resaleGifts.filter,
-        ...filter,
-      },
+      filter: newFilter,
+      attributes: isCollectionsChange ? undefined : resaleGifts.attributes,
+      counters: isCollectionsChange ? undefined : resaleGifts.counters,
+      attributesHash: isCollectionsChange ? undefined : resaleGifts.attributesHash,
     },
   }, tabId);
   setGlobal(global);
-  if (resaleGifts.giftId) actions.loadResaleGifts({ giftId: resaleGifts.giftId, shouldRefresh: true, tabId });
+  if (selectIsResaleMarketOpen(global, tabId)) actions.loadResaleGifts({ shouldRefresh: true, tabId });
 });
 
 addActionHandler('loadResaleGifts', async (global, actions, payload): Promise<void> => {
-  const { giftId, tabId = getCurrentTabId() } = payload;
+  const { tabId = getCurrentTabId() } = payload || {};
+  if (!selectIsResaleMarketOpen(global, tabId)) return;
+
   let tabState = selectTabState(global, tabId);
   const filter = selectResaleGiftsRequestFilter(global, tabId);
-  const shouldRefresh = Boolean(payload.shouldRefresh || filter !== tabState.resaleGifts.filter);
+  const { requestFilter } = tabState.resaleGifts;
+  // A config update rebuilds the filter with the same values, which must not restart the pages
+  const isNewFilter = !requestFilter || !areRecordsShallowEqual(filter, requestFilter);
+  const shouldRefresh = Boolean(payload?.shouldRefresh || isNewFilter);
   if (!shouldRefresh && (tabState.resaleGifts.isLoading || tabState.resaleGifts.isAllLoaded)) return;
 
   const forPeerId = tabState.giftModal?.forPeerId;
-  global = updateResaleGiftsForLoad(global, giftId, filter, shouldRefresh, tabId);
+  global = updateResaleGiftsForLoad(global, filter, shouldRefresh, tabId);
   const request = selectTabState(global, tabId).resaleGifts;
   // Without a selected source the market stays empty instead of showing every source
-  if (!request.filter.starsOnly && !request.filter.tonOnly && !request.filter.fragmentOnly) {
+  if (!filter.starsOnly && !filter.tonOnly && !filter.fragmentOnly) {
     global = updateTabState(global, {
       resaleGifts: {
         ...request,
@@ -646,29 +666,58 @@ addActionHandler('loadResaleGifts', async (global, actions, payload): Promise<vo
 
   setGlobal(global);
 
-  const result = await callApi('fetchResaleGifts', {
-    giftId,
-    offset: request.nextOffset,
-    limit: RESALE_GIFTS_LIMIT,
-    attributesHash: request.attributesHash,
-    filter: request.filter,
-  });
+  const giftIds = filter.giftIds ?? [];
+  const result = getIsMergedResaleRequest(filter)
+    ? await callApi('fetchMergedResaleGifts', {
+      giftIds,
+      offset: request.nextOffset,
+      limit: RESALE_GIFTS_LIMIT,
+      attributesHash: request.attributesHash,
+      filter,
+    })
+    : await callApi('fetchResaleGifts', {
+      giftId: giftIds[0],
+      offset: request.nextOffset,
+      limit: RESALE_GIFTS_LIMIT,
+      attributesHash: request.attributesHash,
+      filter,
+    });
 
   global = getGlobal();
   tabState = selectTabState(global, tabId);
   if (tabState?.resaleGifts !== request || tabState.giftModal?.forPeerId !== forPeerId) return;
-  if (selectResaleGiftsRequestFilter(global, tabId) !== request.filter) {
-    actions.loadResaleGifts({ giftId, shouldRefresh: true, tabId });
+  if (!areRecordsShallowEqual(selectResaleGiftsRequestFilter(global, tabId), filter)) {
+    actions.loadResaleGifts({ shouldRefresh: true, tabId });
     return;
   }
-  if (!result) {
-    global = updateTabState(global, { resaleGifts: { ...request, isLoading: false } }, tabId);
+  // The server declines some filters, such as a symbol across all collections, so the market shows no lots for them.
+  // Other failures keep the lots shown for the same filter, and without them the market offers to retry
+  if (!result || 'error' in result) {
+    const isDeclined = Boolean(result && 'error' in result && result.errorMessage === 'STARGIFT_ATTRIBUTE_INVALID');
+    if (!isDeclined && !isNewFilter && request.gifts.length) {
+      global = updateTabState(global, { resaleGifts: { ...request, isLoading: false } }, tabId);
+      setGlobal(global);
+      return;
+    }
+
+    global = updateTabState(global, {
+      resaleGifts: {
+        ...request,
+        gifts: [],
+        count: 0,
+        nextOffset: undefined,
+        isLoading: false,
+        isAllLoaded: true,
+        isLoadFailed: isDeclined ? undefined : true,
+        updateIteration: request.updateIteration + 1,
+      },
+    }, tabId);
     setGlobal(global);
     return;
   }
 
   if (!result.gifts.length && request.nextOffset && result.nextOffset === request.nextOffset) {
-    actions.loadResaleGifts({ giftId, shouldRefresh: true, tabId });
+    actions.loadResaleGifts({ shouldRefresh: true, tabId });
     return;
   }
 
@@ -680,17 +729,18 @@ addActionHandler('loadResaleGifts', async (global, actions, payload): Promise<vo
   global = getGlobal();
   tabState = selectTabState(global, tabId);
 
-  // A request without a cursor loads the first page, which replaces the gifts kept from a failed refresh
+  // A request without a cursor loads the first page, which replaces the gifts shown while it loaded
   const isFirstPage = !request.nextOffset;
   const currentGifts = tabState.resaleGifts.gifts;
-  const newGifts = isFirstPage ? result.gifts : currentGifts.concat(result.gifts);
+  // Lots move between pages while the market changes, so a page can repeat a lot already shown
+  const newGifts = uniqueByField(isFirstPage ? result.gifts : currentGifts.concat(result.gifts), 'id');
   const currentUpdateIteration = tabState.resaleGifts.updateIteration;
-  const shouldUpdateIteration = tabState.resaleGifts.giftId !== giftId || isFirstPage;
-  const updateIteration = shouldUpdateIteration ? currentUpdateIteration + 1 : currentUpdateIteration;
+  const updateIteration = isFirstPage ? currentUpdateIteration + 1 : currentUpdateIteration;
+  const hasCursorMoved = result.nextOffset && result.nextOffset !== request.nextOffset;
+  const isRepeatedPage = !isFirstPage && newGifts.length === currentGifts.length;
   global = updateTabState(global, {
     resaleGifts: {
       ...tabState.resaleGifts,
-      giftId,
       count: result.count,
       gifts: newGifts,
       attributes: result.attributes || tabState.resaleGifts.attributes,
@@ -698,7 +748,8 @@ addActionHandler('loadResaleGifts', async (global, actions, payload): Promise<vo
       attributesHash: result.attributesHash ?? tabState.resaleGifts.attributesHash,
       nextOffset: result.nextOffset,
       isLoading: false,
-      isAllLoaded: !result.nextOffset,
+      // A repeated page on the same cursor would come back the same, so the list ends there
+      isAllLoaded: !result.nextOffset || (isRepeatedPage && !hasCursorMoved),
       updateIteration,
     },
   }, tabId);
@@ -707,6 +758,11 @@ addActionHandler('loadResaleGifts', async (global, actions, payload): Promise<vo
   global = updateChats(global, buildCollectionByKey(chats, 'id'));
 
   setGlobal(global);
+
+  // A page of only repeated lots leaves the grid as it was, so no scroll asks for the next one
+  if (isRepeatedPage && hasCursorMoved) {
+    actions.loadResaleGifts({ tabId });
+  }
 });
 
 addActionHandler('resetResaleGifts', (global, actions, payload): ActionReturnType => {
@@ -1518,7 +1574,7 @@ addActionHandler('loadMoreMarketCraftableGifts', async (global, actions, payload
 
   global = getGlobal();
   const currentCraftModal = selectTabState(global, tabId).giftCraftModal;
-  if (!currentCraftModal) return;
+  if (!currentCraftModal || currentCraftModal.marketFilter !== craftModal.marketFilter) return;
 
   if (!result) {
     global = updateTabState(global, {
@@ -1565,7 +1621,7 @@ addActionHandler('updateCraftGiftsFilter', async (global, actions, payload): Pro
 
   global = getGlobal();
   const currentModal = selectTabState(global, tabId).giftCraftModal;
-  if (!currentModal) return;
+  if (!currentModal || currentModal.marketFilter !== filter) return;
 
   if (!result) {
     global = updateTabState(global, {

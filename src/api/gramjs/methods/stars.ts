@@ -6,7 +6,6 @@ import type {
   ApiChat,
   ApiPeer,
   ApiRequestInputSavedStarGift,
-  ApiStarGiftAttributeId,
   ApiStarGiftRegular,
   ApiTypeCurrencyAmount,
 } from '../../types';
@@ -121,18 +120,12 @@ export async function fetchResaleGifts({
 }) {
   type GetResaleStarGifts = ConstructorParameters<typeof GramJs.payments.GetResaleStarGifts>[0];
 
-  const attributes: ApiStarGiftAttributeId[] = [
-    ...(filter?.backdropAttributes ?? []),
-    ...(filter?.modelAttributes ?? []),
-    ...(filter?.patternAttributes ?? []),
-  ];
-
   const params: GetResaleStarGifts = {
     giftId: BigInt(giftId),
     offset,
     limit,
     attributesHash: attributesHash ? BigInt(attributesHash) : DEFAULT_PRIMITIVES.BIGINT,
-    attributes: buildInputResaleGiftsAttributes(attributes),
+    attributes: buildInputResaleGiftsAttributes(getResaleGiftsAttributes(filter, true)),
     forCraft: forCraft || undefined,
     sortByPrice: filter?.sortType === 'byPrice' || undefined,
     sortByNum: filter?.sortType === 'byNumber' || undefined,
@@ -148,6 +141,60 @@ export async function fetchResaleGifts({
   }
 
   return buildApiResaleGifts(result);
+}
+
+export async function fetchMergedResaleGifts({
+  giftIds,
+  offset = DEFAULT_PRIMITIVES.STRING,
+  limit = DEFAULT_PRIMITIVES.INT,
+  attributesHash,
+  filter,
+}: {
+  giftIds: string[];
+  offset?: string;
+  limit?: number;
+  attributesHash?: string;
+  filter: ResaleGiftsFilterOptions;
+}) {
+  type GetResaleStarGiftsMerged = ConstructorParameters<typeof GramJs.payments.GetResaleStarGiftsMerged>[0];
+
+  const params: GetResaleStarGiftsMerged = {
+    giftIds: giftIds.map((id) => BigInt(id)),
+    offset,
+    limit,
+    attributesHash: attributesHash ? BigInt(attributesHash) : DEFAULT_PRIMITIVES.BIGINT,
+    attributes: buildInputResaleGiftsAttributes(getResaleGiftsAttributes(filter, giftIds.length === 1)),
+    query: filter.query || undefined,
+    sortByPrice: filter.sortType === 'byPrice' || filter.sortType === 'byPriceDesc' || undefined,
+    sortByNum: filter.sortType === 'byNumber' || undefined,
+    sortDesc: filter.sortType === 'byPriceDesc' || undefined,
+    starsOnly: filter.starsOnly || undefined,
+    tonOnly: filter.tonOnly || undefined,
+  };
+
+  try {
+    const result = await invokeRequest(new GramJs.payments.GetResaleStarGiftsMerged(params), { shouldThrow: true });
+
+    if (!result) {
+      return undefined;
+    }
+
+    return buildApiResaleGifts(result);
+  } catch (err) {
+    if (err instanceof RPCError) {
+      return wrapError(err);
+    }
+    return undefined;
+  }
+}
+
+// Models belong to a single collection, so the server ignores them for several collections
+function getResaleGiftsAttributes(filter: ResaleGiftsFilterOptions | undefined, withModels: boolean) {
+  return [
+    ...(filter?.backdropAttributes ?? []),
+    ...(withModels ? filter?.modelAttributes ?? [] : []),
+    ...(filter?.patternAttributes ?? []),
+  ];
 }
 
 export async function fetchSavedStarGifts({

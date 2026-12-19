@@ -951,9 +951,12 @@ export type GiftProfileFilterOptions = {
   shouldIncludeDisplayed: boolean;
   shouldIncludeHidden: boolean;
 };
-export type ResaleGiftsSortType = 'byDate' | 'byPrice' | 'byNumber';
+export type ResaleGiftsSortType = 'byDate' | 'byPrice' | 'byPriceDesc' | 'byNumber';
+export type ResaleGiftsRecentSearch = { type: 'collection'; giftId: string } | { type: 'query'; query: string };
 export type ResaleGiftsFilterOptions = {
   sortType: ResaleGiftsSortType;
+  giftIds?: string[];
+  query?: string;
   modelAttributes?: StarGiftAttributeIdModel[];
   patternAttributes?: ApiStarGiftAttributeIdPattern[];
   backdropAttributes?: ApiStarGiftAttributeIdBackdrop[];

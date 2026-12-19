@@ -1,0 +1,17 @@
+.root {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+
+  height: 0.875rem;
+  padding-inline: 0.25rem;
+  border-radius: 0.25rem;
+
+  font-size: 0.625rem;
+  font-weight: var(--font-weight-semibold);
+  line-height: 1;
+  color: var(--color-white);
+  text-transform: uppercase;
+
+  background-color: var(--color-primary);
+}

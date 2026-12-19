@@ -79,7 +79,7 @@ export function buildApiStarGift(starGift: GramJs.TypeStarGift): ApiStarGift {
     id, limited, stars, availabilityRemains, availabilityTotal, convertStars, firstSaleDate, lastSaleDate, soldOut,
     birthday, upgradeStars, resellMinStars, title, availabilityResale, releasedBy,
     requirePremium, limitedPerUser, perUserTotal, perUserRemains, lockedUntilDate, auction, auctionSlug, giftsPerRound,
-    background,
+    background, new: isNew,
   } = starGift;
 
   const sticker = buildStickerFromDocument(starGift.sticker)!;
@@ -110,6 +110,7 @@ export function buildApiStarGift(starGift: GramJs.TypeStarGift): ApiStarGift {
     isAuction: auction,
     auctionSlug,
     giftsPerRound,
+    isNew,
     background: background ? {
       centerColor: int2hex(background.centerColor),
       edgeColor: int2hex(background.edgeColor),

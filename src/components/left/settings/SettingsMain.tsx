@@ -22,6 +22,7 @@ import useAppLayout from '../../../hooks/useAppLayout';
 import useHistoryBack from '../../../hooks/useHistoryBack';
 import useLang from '../../../hooks/useLang';
 
+import NewBadge from '../../common/NewBadge';
 import ChatExtra from '../../common/profile/ChatExtra';
 import ProfileInfo from '../../common/profile/ProfileInfo';
 import Island from '../../gili/layout/Island';
@@ -65,6 +66,7 @@ const SettingsMain = ({
     openPremiumModal,
     openUrl,
     openGiftRecipientPicker,
+    openGiftMarket,
     openStarsBalanceModal,
     openWalletModal,
     openSettingsScreen,
@@ -276,6 +278,20 @@ const SettingsMain = ({
             dividerInset={RowDividerInset.IconCompact}
             onClick={() => openStarsBalanceModal({ currency: TON_CURRENCY_CODE })}
           />
+
+          {isGiveawayAvailable && (
+            <Row
+              before={<RowIcon name="market" color="blue" />}
+              title={(
+                <span className={styles.titleWithBadge}>
+                  {lang('GiftMarket')}
+                  <NewBadge className={styles.newBadge} />
+                </span>
+              )}
+              dividerInset={RowDividerInset.IconCompact}
+              onClick={() => openGiftMarket()}
+            />
+          )}
 
           {isGiveawayAvailable && (
             <Row

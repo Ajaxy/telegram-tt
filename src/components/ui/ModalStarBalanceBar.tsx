@@ -20,6 +20,7 @@ import styles from './ModalStarBalanceBar.module.scss';
 
 export type OwnProps = {
   isModalOpen?: true;
+  isHidden?: boolean;
   currency?: 'TON' | 'XTR';
   onCloseAnimationEnd?: () => void;
 };
@@ -35,6 +36,7 @@ function ModalStarBalanceBar({
   tonBalance,
   tonUsdRate,
   isModalOpen,
+  isHidden,
   currency,
   onCloseAnimationEnd,
 }: StateProps & OwnProps) {
@@ -68,7 +70,7 @@ function ModalStarBalanceBar({
 
   return (
     <div
-      className={buildClassName(styles.root, !isTopmost && styles.hidden)}
+      className={buildClassName(styles.root, (!isTopmost || isHidden) && styles.hidden)}
       ref={ref}
     >
       <div>

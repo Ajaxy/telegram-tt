@@ -1,5 +1,6 @@
 import {
   memo,
+  useLayoutEffect,
   useMemo,
   useRef } from '../../../lib/teact/teact';
 import { getActions, withGlobal } from '../../../global';
@@ -13,9 +14,10 @@ import {
   areResaleGiftsSourcesEqual, getDefaultResaleGiftsSources, getVisibleResaleGiftsSources,
 } from '../../../global/helpers/stars';
 import {
-  selectCanIncludeFragmentResaleGifts, selectResaleGiftsRequestFilter, selectTabState,
+  selectCanIncludeFragmentInResaleRequest, selectResaleGiftsRequestFilter, selectTabState,
 } from '../../../global/selectors';
 import buildClassName from '../../../util/buildClassName';
+import { areSortedArraysEqual } from '../../../util/iteratees';
 import { RESALE_GIFTS_LIMIT } from '../../../limits';
 
 import useInfiniteScroll from '../../../hooks/useInfiniteScroll';
@@ -24,6 +26,7 @@ import useLang from '../../../hooks/useLang';
 import useLastCallback from '../../../hooks/useLastCallback';
 
 import InfiniteScroll from '../../ui/InfiniteScroll';
+import Skeleton from '../../ui/placeholder/Skeleton';
 import Transition from '../../ui/Transition';
 import GiftItemStar from './GiftItemStar';
 import ResaleGiftsNotFound from './ResaleGiftsNotFound';
@@ -32,15 +35,17 @@ import styles from './GiftModal.module.scss';
 
 export type OwnProps = {
   onGiftClick: (gift: ApiStarGift) => void;
+  onFiltersReset: NoneToVoidFunction;
 };
 
 type StateProps = {
   appConfig: ApiAppConfig;
-  gift?: ApiStarGift;
+  initialGiftId?: string;
   resellGifts?: ApiStarGift[];
   filter: ResaleGiftsFilterOptions;
   canIncludeFragment?: boolean;
   areGiftsAllLoaded?: boolean;
+  isLoadFailed?: true;
   areGiftsLoading?: boolean;
   updateIteration: number;
 };
@@ -48,17 +53,21 @@ type StateProps = {
 const INTERSECTION_THROTTLE = 200;
 const INTERSECTION_LOAD_MARGIN = 500;
 const GRID_COLUMN_COUNT = 3;
+const SKELETON_ROW_COUNT = 4;
+const SKELETON_KEYS = Array.from({ length: SKELETON_ROW_COUNT * GRID_COLUMN_COUNT }, (_, i) => i);
 
 const GiftModalResaleScreen = ({
   appConfig,
   resellGifts,
-  gift,
+  initialGiftId,
   filter,
   canIncludeFragment,
   areGiftsAllLoaded,
+  isLoadFailed,
   areGiftsLoading,
   updateIteration,
   onGiftClick,
+  onFiltersReset,
 }: OwnProps & StateProps) => {
   const {
     loadResaleGifts,
@@ -73,18 +82,20 @@ const GiftModalResaleScreen = ({
 
   const defaultSources = getDefaultResaleGiftsSources(appConfig, canIncludeFragment);
   const visibleSources = getVisibleResaleGiftsSources(appConfig, canIncludeFragment);
+  const initialGiftIds = initialGiftId ? [initialGiftId] : [];
   const hasAttributes = Boolean(filter.modelAttributes?.length
     || filter.patternAttributes?.length || filter.backdropAttributes?.length);
   const hasDefaultSources = areResaleGiftsSourcesEqual(filter, defaultSources);
-  const hasFilter = hasAttributes || !areResaleGiftsSourcesEqual(filter, visibleSources);
+  const hasChangedCollections = !areSortedArraysEqual(filter.giftIds ?? [], initialGiftIds);
+  const hasFilter = hasAttributes || Boolean(filter.query) || hasChangedCollections
+    || !areResaleGiftsSourcesEqual(filter, visibleSources);
 
   const handleLoadMoreResellGifts = useLastCallback(() => {
-    if (gift) {
-      const giftId = 'regularGiftId' in gift
-        ? gift.regularGiftId
-        : gift.id;
-      loadResaleGifts({ giftId });
-    }
+    loadResaleGifts();
+  });
+
+  const handleRetryClick = useLastCallback(() => {
+    loadResaleGifts({ shouldRefresh: true });
   });
 
   const isGiftsEmpty = Boolean(!resellGifts || resellGifts.length === 0);
@@ -92,9 +103,14 @@ const GiftModalResaleScreen = ({
   const [viewportIds, onLoadMore, viewportOffset = 0] = useInfiniteScroll(
     handleLoadMoreResellGifts,
     resellGiftsIds,
-    !gift,
+    undefined,
     RESALE_GIFTS_LIMIT,
   );
+
+  // A new first page replaces the grid, so it starts from the top instead of the old scroll position
+  useLayoutEffect(() => {
+    scrollerRef.current!.scrollTop = 0;
+  }, [updateIteration]);
 
   const { observe } = useIntersectionObserver({ rootRef: scrollerRef });
   const { observe: observeForLoading } = useIntersectionObserver({
@@ -103,14 +119,21 @@ const GiftModalResaleScreen = ({
     margin: INTERSECTION_LOAD_MARGIN,
   });
 
-  // Clearing filters that already match the defaults selects every visible source
+  // Clearing filters that already match the defaults selects every visible source. Otherwise the sources are unset,
+  // so the request takes the defaults of the restored collections, where Fragment can be available again
   const handleResetGiftsFilter = useLastCallback(() => {
+    const isDefaultReset = hasAttributes || Boolean(filter.query) || hasChangedCollections || !hasDefaultSources;
     updateResaleGiftsFilter({ filter: {
+      giftIds: initialGiftIds,
+      query: undefined,
       modelAttributes: [],
       backdropAttributes: [],
       patternAttributes: [],
-      ...(!hasAttributes && hasDefaultSources ? visibleSources : defaultSources),
+      starsOnly: isDefaultReset ? undefined : visibleSources.starsOnly,
+      tonOnly: isDefaultReset ? undefined : visibleSources.tonOnly,
+      fragmentOnly: isDefaultReset ? undefined : visibleSources.fragmentOnly,
     } });
+    onFiltersReset();
   });
 
   return (
@@ -119,13 +142,26 @@ const GiftModalResaleScreen = ({
         name="zoomFade"
         activeKey={updateIteration}
       >
-        {isGiftsEmpty && areGiftsAllLoaded && !areGiftsLoading && (
+        {isGiftsEmpty && areGiftsLoading && (
+          <div className={styles.resaleStarGiftsContainer}>
+            {SKELETON_KEYS.map((key) => (
+              <Skeleton key={key} className={styles.resaleSkeleton} variant="rounded-rect" animation="wave" />
+            ))}
+          </div>
+        )}
+        {isGiftsEmpty && areGiftsAllLoaded && !areGiftsLoading && (isLoadFailed ? (
+          <ResaleGiftsNotFound
+            description={lang('ErrorUnexpected')}
+            linkText={lang('Retry')}
+            onLinkClick={handleRetryClick}
+          />
+        ) : (
           <ResaleGiftsNotFound
             description={lang('ResellGiftsNoFound')}
             linkText={hasFilter ? lang('ResellGiftsClearFilters') : undefined}
             onLinkClick={hasFilter ? handleResetGiftsFilter : undefined}
           />
-        )}
+        ))}
         <InfiniteScroll
           className={buildClassName(styles.resaleStarGiftsContainer)}
           style={`--_resale-start-column: ${viewportOffset % GRID_COLUMN_COUNT + 1}`}
@@ -152,12 +188,11 @@ const GiftModalResaleScreen = ({
 };
 
 export default memo(withGlobal<OwnProps>((global): Complete<StateProps> => {
-  const {
-    starGifts,
-  } = global;
-
-  const { resaleGifts } = selectTabState(global);
-  const gift = resaleGifts?.giftId ? starGifts?.byId[resaleGifts.giftId] : undefined;
+  const tabState = selectTabState(global);
+  const { resaleGifts } = tabState;
+  const selectedResaleGift = tabState.giftModal?.selectedResaleGift;
+  const initialGiftId = selectedResaleGift && ('regularGiftId' in selectedResaleGift
+    ? selectedResaleGift.regularGiftId : selectedResaleGift.id);
   const filter = selectResaleGiftsRequestFilter(global);
   const areGiftsAllLoaded = resaleGifts.isAllLoaded;
   const areGiftsLoading = resaleGifts.isLoading;
@@ -166,10 +201,11 @@ export default memo(withGlobal<OwnProps>((global): Complete<StateProps> => {
   return {
     appConfig: global.appConfig,
     resellGifts: resaleGifts.gifts,
-    gift,
+    initialGiftId,
     filter,
-    canIncludeFragment: selectCanIncludeFragmentResaleGifts(global),
+    canIncludeFragment: selectCanIncludeFragmentInResaleRequest(global),
     areGiftsAllLoaded,
+    isLoadFailed: resaleGifts.isLoadFailed,
     areGiftsLoading,
     updateIteration,
   };

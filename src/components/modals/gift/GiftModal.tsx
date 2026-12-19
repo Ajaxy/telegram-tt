@@ -30,9 +30,11 @@ import { useIntersectionObserver } from '../../../hooks/useIntersectionObserver'
 import useLang from '../../../hooks/useLang';
 import useLastCallback from '../../../hooks/useLastCallback';
 
+import AnimatedCounter from '../../common/AnimatedCounter';
 import Avatar from '../../common/Avatar';
 import InteractiveSparkles from '../../common/InteractiveSparkles';
 import SafeLink from '../../common/SafeLink';
+import Island from '../../gili/layout/Island';
 import Button from '../../ui/Button';
 import InfiniteScroll from '../../ui/InfiniteScroll';
 import Modal from '../../ui/Modal';
@@ -41,7 +43,9 @@ import GiftComposer from './GiftComposer';
 import GiftItemPremium from './GiftItemPremium';
 import GiftItemStar from './GiftItemStar';
 import GiftModalResaleScreen from './GiftModalResaleScreen';
+import GiftResaleBalance from './GiftResaleBalance';
 import GiftResaleFilters from './GiftResaleFilters';
+import GiftResaleSearch from './GiftResaleSearch';
 import StarGiftCategoryList from './StarGiftCategoryList';
 
 import styles from './GiftModal.module.scss';
@@ -65,6 +69,7 @@ type StateProps = {
   resaleGiftsCount?: number;
   areResaleGiftsLoading?: boolean;
   selectedResaleGift?: ApiStarGift;
+  isGiftMarket?: true;
   tabId: number;
 };
 
@@ -89,6 +94,7 @@ const GiftModal = ({
   resaleGiftsCount,
   areResaleGiftsLoading,
   selectedResaleGift,
+  isGiftMarket,
   tabId,
 }: OwnProps & StateProps) => {
   const {
@@ -120,6 +126,8 @@ const GiftModal = ({
   const [shouldShowMainScreenHeader, setShouldShowMainScreenHeader] = useState(false);
   const [isMainScreenHeaderForStarGifts, setIsMainScreenHeaderForStarGifts] = useState(false);
   const [isGiftScreenHeaderForStarGifts, setIsGiftScreenHeaderForStarGifts] = useState(false);
+  const [searchKey, setSearchKey] = useState(0);
+  const searchGenerationRef = useRef(0);
   const [selectedCategory, setSelectedCategory] = useState<StarGiftCategory>('all');
   const [isCategoryListPinned, pinCategoryList, unpinCategoryList] = useFlag(false);
   const triggerSparklesRef = useRef<(() => void) | undefined>();
@@ -172,19 +180,16 @@ const GiftModal = ({
     observe: observeIntersection,
   } = useIntersectionObserver({ rootRef: scrollerRef, throttleMs: INTERSECTION_THROTTLE, isDisabled: !isOpen });
 
-  const isResaleScreen = Boolean(selectedResaleGift) && !selectedGift;
+  const isResaleScreen = Boolean(selectedResaleGift || isGiftMarket) && !selectedGift;
   const isGiftScreen = Boolean(selectedGift);
   const shouldShowHeader = isResaleScreen || isGiftScreen || shouldShowMainScreenHeader;
   const isHeaderForStarGifts = isGiftScreen ? isGiftScreenHeaderForStarGifts : isMainScreenHeaderForStarGifts;
 
   useEffect(() => {
-    if (selectedResaleGift) {
-      const giftId = 'regularGiftId' in selectedResaleGift
-        ? selectedResaleGift.regularGiftId
-        : selectedResaleGift.id;
-      loadResaleGifts({ giftId, shouldRefresh: true });
+    if (selectedResaleGift || isGiftMarket) {
+      loadResaleGifts();
     }
-  }, [selectedResaleGift]);
+  }, [selectedResaleGift, isGiftMarket]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -446,6 +451,12 @@ const GiftModal = ({
     handleCloseModal();
   });
 
+  // Clearing the filters also drops a search typed but not applied yet
+  const handleFiltersReset = useLastCallback(() => {
+    searchGenerationRef.current += 1;
+    setSearchKey(searchGenerationRef.current);
+  });
+
   const handleAvatarMouseMove = useLastCallback(() => {
     triggerSparklesRef.current?.();
   });
@@ -505,7 +516,8 @@ const GiftModal = ({
     );
   }
 
-  const isBackButton = isGiftScreen || isResaleScreen;
+  // The market opened from Settings has no screen to return to, so it closes the modal
+  const isBackButton = isGiftScreen || (isResaleScreen && !isGiftMarket);
 
   const buttonClassName = buildClassName(
     'animated-close-icon',
@@ -520,24 +532,27 @@ const GiftModal = ({
         <div className={styles.resaleHeaderContentContainer}>
           <div className={styles.resaleHeaderTextBlock}>
             <h2 className={styles.resaleHeaderText}>
-              {selectedResaleGift.title}
+              {lang('GiftMarket')}
             </h2>
-            {isFirstLoading
-              && (
-                <div className={styles.resaleHeaderDescription}>
-                  {lang('Loading')}
-                </div>
-              )}
-            {!isFirstLoading && resaleGiftsCount !== undefined
-              && (
-                <div className={styles.resaleHeaderDescription}>
-                  {lang('HeaderDescriptionResaleGifts', {
-                    count: resaleGiftsCount,
+            <Transition
+              name="fade"
+              activeKey={isFirstLoading ? 0 : 1}
+              className={styles.resaleHeaderDescriptionTransition}
+            >
+              <div className={styles.resaleHeaderDescription}>
+                {isFirstLoading
+                  ? lang('Loading')
+                  : resaleGiftsCount !== undefined && lang('HeaderDescriptionResaleGifts', {
+                    count: <AnimatedCounter text={lang.number(resaleGiftsCount)} />,
                   }, { withNodes: true, withMarkdown: true, pluralValue: resaleGiftsCount })}
-                </div>
-              )}
+              </div>
+            </Transition>
           </div>
-          <GiftResaleFilters dialogRef={dialogRef} />
+          <Island className={styles.resaleIsland}>
+            <GiftResaleSearch key={searchKey} generationRef={searchGenerationRef} />
+            <GiftResaleFilters dialogRef={dialogRef} />
+          </Island>
+          <GiftResaleBalance />
         </div>
       );
     }
@@ -558,6 +573,7 @@ const GiftModal = ({
       className={buildClassName(styles.modalDialog, styles.root)}
       isLowStackPriority
       withBalanceBar
+      isBalanceBarHidden={isResaleScreen}
     >
       <Button
         className={styles.closeButton}
@@ -590,12 +606,12 @@ const GiftModal = ({
         activeKey={isGiftScreen ? 1 : isResaleScreen ? 2 : 0}
       >
         {!isGiftScreen && !isResaleScreen && renderMainScreen()}
-        {isResaleScreen && selectedResaleGift
-          && (
-            <GiftModalResaleScreen
-              onGiftClick={handleGiftClick}
-            />
-          )}
+        {isResaleScreen && (
+          <GiftModalResaleScreen
+            onGiftClick={handleGiftClick}
+            onFiltersReset={handleFiltersReset}
+          />
+        )}
         {isGiftScreen && renderingModal?.forPeerId && (
           <GiftComposer
             gift={selectedGift}
@@ -619,9 +635,10 @@ export default memo(withGlobal<OwnProps>((global, { modal }): Complete<StateProp
   const userFullInfo = peer ? selectUserFullInfo(global, peer?.id) : undefined;
 
   const { resaleGifts } = selectTabState(global);
-  const resaleGiftsCount = resaleGifts.count;
+  const resaleGiftsCount = resaleGifts.isLoadFailed ? undefined : resaleGifts.count;
   const areResaleGiftsLoading = resaleGifts.isLoading !== false;
   const selectedResaleGift = modal?.selectedResaleGift;
+  const isGiftMarket = modal?.isGiftMarket;
 
   return {
     boostPerSentGift: global.appConfig.boostsPerSentGift,
@@ -636,6 +653,7 @@ export default memo(withGlobal<OwnProps>((global, { modal }): Complete<StateProp
     resaleGiftsCount,
     areResaleGiftsLoading,
     selectedResaleGift,
+    isGiftMarket,
     tabId: selectTabState(global).id,
   };
 })(GiftModal));

@@ -1,6 +1,9 @@
 @use '../../../styles/mixins';
 
 .root {
+  --_resale-title-height: 3.5rem;
+  --_resale-header-height: 9.8125rem;
+
   z-index: calc(var(--z-modal-low-priority) + 1);
 }
 
@@ -57,8 +60,18 @@
 
 .resaleScreenRoot {
   overflow-x: hidden;
-  height: calc(100% - 6.25rem);
-  margin-top: 6.25rem;
+  height: 100%;
+  padding-top: var(--_resale-header-height);
+
+  // Lots scroll under the header and fade in below the rounded corners of its island, so no lot peeks past them
+  @include mixins.with-glass {
+    mask-image:
+      linear-gradient(
+        to bottom,
+        transparent calc(var(--_resale-title-height) + var(--border-radius-island)),
+        #000 calc(var(--_resale-title-height) + var(--border-radius-island) + 0.5rem)
+      );
+  }
 }
 
 .main {
@@ -92,6 +105,12 @@
   margin: 0rem;
   padding: 0.125rem;
   padding-top: 0.75rem;
+}
+
+.resaleSkeleton {
+  width: 100%;
+  height: 9.75rem;
+  border-radius: 1rem;
 }
 
 .resaleStarGiftsContainer {
@@ -128,12 +147,28 @@
 
 .resaleHeader {
   overflow: visible;
-  height: 6.25rem;
+  height: var(--_resale-header-height);
+  border-bottom-color: transparent;
+  background: #{mixins.opaque-fill(var(--color-background), var(--modal-glass-tint))};
 }
 
 .resaleHeaderContentContainer {
-  align-items: center;
+  display: flex;
+  flex-direction: column;
   width: 100%;
+}
+
+.resaleIsland {
+  position: relative;
+  margin-bottom: 0.5rem;
+  padding-inline: 0;
+
+  // Glass on a pseudo-element keeps the island from becoming the backdrop root of the filter menus inside it
+  @include mixins.with-glass {
+    background-color: transparent;
+
+    @include mixins.glass-surface;
+  }
 }
 
 .headerSlide {
@@ -170,7 +205,18 @@
 }
 
 .resaleHeaderTextBlock {
-  margin-left: 4.5rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+
+  height: var(--_resale-title-height);
+  margin-inline: 4.5rem;
+
+  text-align: center;
+}
+
+.resaleHeaderDescriptionTransition {
+  height: 1.25rem;
 }
 
 .resaleHeaderDescription {

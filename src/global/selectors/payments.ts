@@ -9,7 +9,9 @@ import memoized from '../../util/memoized';
 import {
   getHasAdminRight, isChatAdmin, isChatChannel,
 } from '../helpers';
-import { getDefaultResaleGiftsSources, getVisibleResaleGiftsSources } from '../helpers/stars';
+import {
+  getDefaultResaleGiftsSources, getIsMergedResaleRequest, getVisibleResaleGiftsSources,
+} from '../helpers/stars';
 import { selectChat } from './chats';
 import { selectTabState } from './tabs';
 import { selectUser } from './users';
@@ -24,15 +26,33 @@ export function selectCanIncludeFragmentResaleGifts<T extends GlobalState>(
     && (!forPeerId || forPeerId === global.currentUserId);
 }
 
+// `getResaleStarGiftsMerged` has no `fragment_only`
+export function selectCanIncludeFragmentInResaleRequest<T extends GlobalState>(
+  global: T, ...[tabId = getCurrentTabId()]: TabArgs<T>
+) {
+  const { filter } = selectTabState(global, tabId).resaleGifts;
+  return selectCanIncludeFragmentResaleGifts(global, tabId) && !getIsMergedResaleRequest(filter);
+}
+
 export function selectResaleGiftsRequestFilter<T extends GlobalState>(
   global: T, ...[tabId = getCurrentTabId()]: TabArgs<T>
 ) {
   const { filter } = selectTabState(global, tabId).resaleGifts;
-  return getResaleGiftsRequestFilter(filter, global.appConfig, selectCanIncludeFragmentResaleGifts(global, tabId));
+  return getResaleGiftsRequestFilter(
+    filter, global.appConfig, selectCanIncludeFragmentInResaleRequest(global, tabId),
+  );
+}
+
+export function selectIsResaleMarketOpen<T extends GlobalState>(
+  global: T, ...[tabId = getCurrentTabId()]: TabArgs<T>
+) {
+  const giftModal = selectTabState(global, tabId).giftModal;
+  return Boolean(giftModal?.selectedResaleGift || giftModal?.isGiftMarket);
 }
 
 // A filter without selected sources takes the defaults when the market opens, since they depend on the gift recipient.
 // Sources that become unavailable are deselected, so a changed config yields a new filter and reloads the market.
+// When only Fragment was selected and it becomes unavailable, the other defaults apply until it returns.
 const getResaleGiftsRequestFilter = memoized((
   filter: ResaleGiftsFilterOptions, appConfig: ApiAppConfig, canIncludeFragment?: boolean,
 ) => {
@@ -44,6 +64,10 @@ const getResaleGiftsRequestFilter = memoized((
   const starsOnly = visibleSources.starsOnly && Boolean(filter.starsOnly);
   const tonOnly = visibleSources.tonOnly && Boolean(filter.tonOnly);
   const fragmentOnly = visibleSources.fragmentOnly && Boolean(filter.fragmentOnly);
+  if (!starsOnly && !tonOnly && !fragmentOnly && filter.fragmentOnly) {
+    return { ...filter, ...getDefaultResaleGiftsSources(appConfig, false) };
+  }
+
   if (starsOnly === filter.starsOnly && tonOnly === filter.tonOnly && fragmentOnly === filter.fragmentOnly) {
     return filter;
   }

@@ -30,20 +30,20 @@ export function updateGiftInfo<T extends GlobalState>(global: T, gift: ApiStarGi
 }
 
 export function updateResaleGiftsForLoad<T extends GlobalState>(
-  global: T, giftId: string, filter: ResaleGiftsFilterOptions, shouldRefresh: boolean, tabId: number,
+  global: T, requestFilter: ResaleGiftsFilterOptions, shouldRefresh: boolean, tabId: number,
 ): T {
   const { resaleGifts } = selectTabState(global, tabId);
 
   return updateTabState(global, {
     resaleGifts: {
       ...resaleGifts,
-      filter,
-      giftId,
+      requestFilter,
       isLoading: true,
-      // Shown gifts stay until the answer replaces them, so a failed refresh does not empty the list
+      isLoadFailed: undefined,
+      // Shown gifts and attribute counters stay until the answer replaces them, so a failed refresh keeps the list and
+      // the filter menus usable
       nextOffset: shouldRefresh ? undefined : resaleGifts.nextOffset,
       attributesHash: shouldRefresh ? undefined : resaleGifts.attributesHash,
-      counters: shouldRefresh ? undefined : resaleGifts.counters,
       isAllLoaded: shouldRefresh ? false : resaleGifts.isAllLoaded,
     },
   }, tabId);

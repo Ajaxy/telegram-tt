@@ -6,6 +6,7 @@ import type { ApiStarGift } from '../../../api/types';
 import { STARS_CURRENCY_CODE, TON_CURRENCY_CODE } from '../../../config';
 import { selectIsCurrentUserPremium } from '../../../global/selectors';
 import buildClassName from '../../../util/buildClassName';
+import { convertTonFromNanos } from '../../../util/formatCurrency';
 import { formatStarsAsIcon, formatTonAsIcon } from '../../../util/localization/format';
 import { getGiftAttributes, getGiftResalePrice, getStickerFromGift } from '../../common/helpers/gifts';
 
@@ -36,6 +37,8 @@ type StateProps = {
 };
 
 const GIFT_STICKER_SIZE = 90;
+// From seven digits, fraction included, the price fills the badge, so it takes narrower padding to stay on one line
+const LONG_PRICE_DIGITS = 7;
 
 function GiftItemStar({
   gift, isResale, isCurrentUserPremium, withTransferBadge, hideBadge, noClickable,
@@ -62,9 +65,12 @@ function GiftItemStar({
   const starsPrice = !isGiftUnique && isResale && resellMinStars
     ? lang.number(resellMinStars) + '+'
     : uniquePrice?.currency === STARS_CURRENCY_CODE ? uniquePrice.amount : regularGift?.stars || 0;
+  const priceText = String(tonPrice !== undefined ? convertTonFromNanos(tonPrice) : starsPrice);
+  const isLongPrice = priceText.replace(/\D/g, '').length >= LONG_PRICE_DIGITS;
   const isLimited = !isGiftUnique && Boolean(regularGift?.isLimited);
   const isSoldOut = !isGiftUnique && Boolean(regularGift?.isSoldOut);
   const isAuction = !isGiftUnique && !isResale && Boolean(regularGift?.isAuction);
+  const isNew = !isGiftUnique && Boolean(regularGift?.isNew);
   const isPremiumRequired = Boolean(gift?.requirePremium);
   const isUserLimitReached = Boolean(regularGift?.limitedPerUser && !regularGift?.perUserRemains);
   const perUserTotal = regularGift?.perUserTotal;
@@ -143,6 +149,9 @@ function GiftItemStar({
     if (isAuction) {
       return <GiftRibbon color="orange" text={lang('GiftRibbonAuction')} />;
     }
+    if (isNew) {
+      return <GiftRibbon color="blue" text={lang('GiftRibbonNew')} />;
+    }
     if (isPremiumRequired) {
       return <GiftRibbon color="orange" text={lang('GiftRibbonPremium')} />;
     }
@@ -151,7 +160,7 @@ function GiftItemStar({
     }
     return undefined;
   }, [isGiftUnique, isResale, giftAttrs, isSoldOut,
-    isLimited, lang, giftNumber, isPremiumRequired, isAuction]);
+    isLimited, lang, giftNumber, isPremiumRequired, isAuction, isNew]);
 
   useOnIntersect(ref, observeIntersection, (entry) => {
     const visible = entry.isIntersecting;
@@ -205,6 +214,7 @@ function GiftItemStar({
           className={buildClassName(
             styles.buy,
             withTransferBadge && styles.transferBadge,
+            isLongPrice && styles.longPrice,
           )}
           nonInteractive
           size="tiny"

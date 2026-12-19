@@ -88,6 +88,7 @@ import type {
   EmojiKeywords,
   OrderMode,
   RepeatMode,
+  ResaleGiftsRecentSearch,
   ServiceNotification,
   SimilarBotsInfo,
   StarGiftCategory,
@@ -172,6 +173,7 @@ export type GlobalState = {
   };
 
   recentlyFoundChatIds?: string[];
+  recentResaleGiftSearches?: ResaleGiftsRecentSearch[];
   recentlyFoundSettingIds?: string[];
 
   twoFaSettings: {

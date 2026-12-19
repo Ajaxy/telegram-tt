@@ -640,7 +640,7 @@ addActionHandler('checkCanSendGift', async (global, actions, payload): Promise<v
 
 addActionHandler('openGiftModal', async (global, actions, payload): Promise<void> => {
   const {
-    forUserId, selectedGift, selectedResaleGift, tabId = getCurrentTabId(),
+    forUserId, selectedGift, selectedResaleGift, isGiftMarket, tabId = getCurrentTabId(),
   } = payload;
 
   if (selectIsCurrentUserFrozen(global)) {
@@ -648,8 +648,9 @@ addActionHandler('openGiftModal', async (global, actions, payload): Promise<void
     return;
   }
 
-  const gifts = await callApi('getPremiumGiftCodeOptions', {});
-  if (!gifts) return;
+  // The market opened from Settings closes on Back, so it never shows the Premium options
+  const gifts = isGiftMarket ? undefined : await callApi('getPremiumGiftCodeOptions', {});
+  if (!isGiftMarket && !gifts) return;
 
   global = getGlobal();
   global = updateTabState(global, {
@@ -657,6 +658,7 @@ addActionHandler('openGiftModal', async (global, actions, payload): Promise<void
       forPeerId: forUserId,
       gifts,
       selectedResaleGift,
+      isGiftMarket,
       selectedGift,
     },
   }, tabId);

@@ -2089,14 +2089,23 @@ export interface LangPair {
   'GiftRibbonResale': undefined;
   'GiftCategoryCollectibles': undefined;
   'GiftCategoryMyGifts': undefined;
-  'GiftSortByPrice': undefined;
-  'GiftSortByNumber': undefined;
   'ContextMenuItemSelectAll': undefined;
   'ValueGiftSortByDate': undefined;
   'ValueGiftSortByPrice': undefined;
   'ValueGiftSortByNumber': undefined;
   'ResellGiftsNoFound': undefined;
   'ResellGiftsClearFilters': undefined;
+  'GiftMarket': undefined;
+  'GiftMarketSearch': undefined;
+  'GiftMarketRecent': undefined;
+  'GiftMarketCollection': undefined;
+  'GiftMarketNoCollections': undefined;
+  'GiftMarketSortNewest': undefined;
+  'GiftMarketSortPriceAsc': undefined;
+  'GiftMarketSortPriceDesc': undefined;
+  'GiftMarketSortNumber': undefined;
+  'GiftMarketMyMoney': undefined;
+  'GiftRibbonNew': undefined;
   'GiftResaleStarsOnly': undefined;
   'SendInStandardQuality': undefined;
   'SendInHighQuality': undefined;
@@ -7064,6 +7073,12 @@ export interface LangPairPluralWithVariables<V = LangVariable> {
   'GiftAttributeSymbolPlural': {
     'count': V;
   };
+  'GiftMarketCollections': {
+    'count': V;
+  };
+  'GiftMarketCollectionsLimit': {
+    'count': V;
+  };
   'MessageActionTodoTaskCount': {
     'count': V;
   };
@@ -9323,6 +9338,8 @@ export interface LangPluralKeyGroups {
       | 'GiftAttributeModelPlural'
       | 'GiftAttributeBackdropPlural'
       | 'GiftAttributeSymbolPlural'
+      | 'GiftMarketCollections'
+      | 'GiftMarketCollectionsLimit'
       | 'MessageActionTodoTaskCount'
       | 'HintTodoListTasksCount2'
       | 'TextAgeVerificationModal'

@@ -55,6 +55,7 @@ export type OwnProps = {
   moreMenuItems?: TeactNode;
   headerRightToolBar?: TeactNode;
   withBalanceBar?: boolean;
+  isBalanceBarHidden?: boolean;
   currencyInBalanceBar?: 'TON' | 'XTR';
   isCondensedHeader?: boolean;
   noFreezeOnClose?: boolean;
@@ -109,6 +110,7 @@ const Modal = (props: OwnProps) => {
     moreMenuItems,
     headerRightToolBar: headerToolBar,
     withBalanceBar,
+    isBalanceBarHidden,
     isCondensedHeader,
     currencyInBalanceBar = 'XTR',
   } = useFrozenProps(props, shouldFreeze);
@@ -287,6 +289,7 @@ const Modal = (props: OwnProps) => {
           {withBalanceBar && (
             <ModalStarBalanceBar
               isModalOpen={isOpen}
+              isHidden={isBalanceBarHidden}
               currency={currencyInBalanceBar}
             />
           )}

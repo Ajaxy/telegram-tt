@@ -87,6 +87,7 @@ import {
   updateWalletServerState,
 } from '../../reducers/wallet';
 import { selectChat, selectChatLastMessageId } from '../../selectors/chats';
+import { selectIsResaleMarketOpen } from '../../selectors/payments';
 import { selectPeer } from '../../selectors/peers';
 import { selectTabState } from '../../selectors/tabs';
 import { selectTheme } from '../../selectors/ui';
@@ -2299,8 +2300,8 @@ addActionHandler('loadGiftWalletOperation', async (global, actions, payload): Pr
       // The market orders lots by price and may no longer list this one, so it reloads instead of changing the lot
       global = getGlobal();
       const { resaleGifts } = selectTabState(global, tabId);
-      if (resaleGifts.giftId && resaleGifts.gifts.some(({ id }) => id === gift.id)) {
-        actions.loadResaleGifts({ giftId: resaleGifts.giftId, shouldRefresh: true, tabId });
+      if (selectIsResaleMarketOpen(global, tabId) && resaleGifts.gifts.some(({ id }) => id === gift.id)) {
+        actions.loadResaleGifts({ shouldRefresh: true, tabId });
       }
       return;
     }
@@ -2744,8 +2745,7 @@ async function refreshGiftAfterPurchase(
       actions.loadFullChat({ chatId: targetId });
     }
     if (targetId === global.currentUserId) actions.loadWalletCollectibles({ shouldRefresh: true });
-    const marketGiftId = selectTabState(global, tabId).resaleGifts.giftId;
-    if (marketGiftId) actions.loadResaleGifts({ giftId: marketGiftId, shouldRefresh: true, tabId });
+    if (selectIsResaleMarketOpen(global, tabId)) actions.loadResaleGifts({ shouldRefresh: true, tabId });
     return;
   }
 }

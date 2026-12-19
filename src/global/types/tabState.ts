@@ -408,7 +408,6 @@ export type TabState = {
   };
 
   resaleGifts: {
-    giftId?: string;
     gifts: ApiStarGift[];
     count: number;
     attributes?: ApiStarGiftAttribute[];
@@ -417,7 +416,9 @@ export type TabState = {
     attributesHash?: string;
     isLoading?: boolean;
     isAllLoaded?: boolean;
+    isLoadFailed?: true;
     filter: ResaleGiftsFilterOptions;
+    requestFilter?: ResaleGiftsFilterOptions;
     updateIteration: number;
   };
 
@@ -1031,6 +1032,7 @@ export type TabState = {
     forPeerId: string;
     gifts?: ApiPremiumGiftCodeOption[];
     selectedResaleGift?: ApiStarGift;
+    isGiftMarket?: true;
     selectedGift?: ApiPremiumGiftCodeOption | ApiStarGift;
   };
   chatRefundModal?: {

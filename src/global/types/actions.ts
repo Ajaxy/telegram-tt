@@ -130,6 +130,7 @@ import type {
   ProfileTabType,
   RepeatMode,
   ResaleGiftsFilterOptions,
+  ResaleGiftsRecentSearch,
   RoundVideoMode,
   ScrollTargetPosition,
   SendMessageParams,
@@ -3670,10 +3671,9 @@ export interface ActionPayloads {
   updateCraftGiftsFilter: {
     filter: ResaleGiftsFilterOptions;
   } & WithTabId;
-  loadResaleGifts: {
-    giftId: string;
+  loadResaleGifts: ({
     shouldRefresh?: boolean;
-  } & WithTabId;
+  } & WithTabId) | undefined;
   resetResaleGifts: WithTabId | undefined;
   loadDefaultTopicIcons: undefined;
   loadPremiumStickers: undefined;
@@ -3682,7 +3682,12 @@ export interface ActionPayloads {
     forUserId: string;
     selectedGift?: ApiStarGift;
     selectedResaleGift?: ApiStarGift;
+    isGiftMarket?: true;
   } & WithTabId;
+  openGiftMarket: WithTabId | undefined;
+  addRecentResaleGiftSearch: {
+    search: ResaleGiftsRecentSearch;
+  };
   closeGiftModal: WithTabId | undefined;
   setGiftModalSelectedGift: {
     gift: ApiPremiumGiftCodeOption | ApiStarGift | undefined;

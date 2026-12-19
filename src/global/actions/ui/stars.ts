@@ -1,8 +1,10 @@
 import type { ApiSavedStarGift, ApiStarGiftUnique } from '../../../api/types';
-import type { ActionReturnType } from '../../types';
+import type { ResaleGiftsRecentSearch, ResaleGiftsSortType } from '../../../types';
+import type { ActionReturnType, GlobalState } from '../../types';
 
-import { STARS_CURRENCY_CODE } from '../../../config';
+import { DEFAULT_RESALE_GIFTS_FILTER_OPTIONS, STARS_CURRENCY_CODE } from '../../../config';
 import { getCurrentTabId } from '../../../util/establishMultitabRole';
+import { RESALE_GIFTS_RECENT_SEARCHES_LIMIT } from '../../../limits';
 import { addTabStateResetterAction } from '../../helpers/meta';
 import { getPrizeStarsTransactionFromGiveaway, getStarsTransactionFromGift } from '../../helpers/payments';
 import { getIsOnchainGiftLot } from '../../helpers/wallet';
@@ -446,9 +448,12 @@ addActionHandler('openGiftInMarket', (global, actions, payload): ActionReturnTyp
   const { gift, tabId = getCurrentTabId() } = payload;
 
   const giftModal = selectTabState(global, tabId).giftModal;
+  const giftId = 'regularGiftId' in gift ? gift.regularGiftId : gift.id;
 
   actions.closeGiftInfoValueModal({ tabId });
   actions.closeGiftInfoModal({ tabId });
+
+  global = updateResaleGiftsFilterOnOpen(global, [giftId], DEFAULT_RESALE_GIFTS_FILTER_OPTIONS.sortType, tabId);
 
   if (giftModal) {
     return updateTabState(global, {
@@ -459,21 +464,41 @@ addActionHandler('openGiftInMarket', (global, actions, payload): ActionReturnTyp
     }, tabId);
   }
 
+  setGlobal(global);
   actions.openGiftModal({
     forUserId: global.currentUserId!,
     selectedResaleGift: gift,
     tabId,
   });
 
-  return global;
+  return undefined;
+});
+
+addActionHandler('openGiftMarket', (global, actions, payload): ActionReturnType => {
+  const { tabId = getCurrentTabId() } = payload || {};
+
+  global = updateResaleGiftsFilterOnOpen(global, [], 'byDate', tabId);
+  setGlobal(global);
+  actions.openGiftModal({
+    forUserId: global.currentUserId!,
+    isGiftMarket: true,
+    tabId,
+  });
+
+  return undefined;
 });
 
 addActionHandler('closeResaleGiftsMarket', (global, actions, payload): ActionReturnType => {
   const { tabId = getCurrentTabId() } = payload || {};
 
-  actions.resetResaleGifts({ tabId });
-
   const giftModal = selectTabState(global, tabId).giftModal;
+  // The market opened from settings has no gift list to return to
+  if (giftModal?.isGiftMarket) {
+    actions.closeGiftModal({ tabId });
+    return undefined;
+  }
+
+  actions.resetResaleGifts({ tabId });
 
   if (giftModal) {
     return updateTabState(global, {
@@ -484,8 +509,37 @@ addActionHandler('closeResaleGiftsMarket', (global, actions, payload): ActionRet
     }, tabId);
   }
 
-  return global;
+  return undefined;
 });
+
+addActionHandler('addRecentResaleGiftSearch', (global, actions, payload): ActionReturnType => {
+  const { search } = payload;
+  const recent = (global.recentResaleGiftSearches ?? []).filter((item) => !areResaleGiftsSearchesEqual(item, search));
+
+  return {
+    ...global,
+    recentResaleGiftSearches: [search, ...recent].slice(0, RESALE_GIFTS_RECENT_SEARCHES_LIMIT),
+  };
+});
+
+function areResaleGiftsSearchesEqual(first: ResaleGiftsRecentSearch, second: ResaleGiftsRecentSearch) {
+  if (first.type === 'collection') return second.type === 'collection' && first.giftId === second.giftId;
+  return second.type === 'query' && first.query === second.query;
+}
+
+function updateResaleGiftsFilterOnOpen<T extends GlobalState>(
+  global: T, giftIds: string[], sortType: ResaleGiftsSortType, tabId: number,
+): T {
+  return updateTabState(global, {
+    resaleGifts: {
+      ...selectTabState(global, tabId).resaleGifts,
+      filter: { ...DEFAULT_RESALE_GIFTS_FILTER_OPTIONS, sortType, giftIds },
+      attributes: undefined,
+      counters: undefined,
+      attributesHash: undefined,
+    },
+  }, tabId);
+}
 
 addTabStateResetterAction('closeGiftInfoModal', 'giftInfoModal');
 

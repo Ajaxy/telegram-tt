@@ -699,6 +699,7 @@ function reduceGlobal<T extends GlobalState>(global: T) {
       'trustedBotIds',
       'recentlyFoundChatIds',
       'recentlyFoundSettingIds',
+      'recentResaleGiftSearches',
       'peerColors',
       'savedReactionTags',
       'timezones',

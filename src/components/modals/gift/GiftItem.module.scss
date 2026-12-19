@@ -79,6 +79,7 @@
   font-size: 0.75rem !important;
   font-weight: var(--font-weight-semibold) !important;
   line-height: 1;
+  white-space: nowrap;
 
   // Avoid large `backdrop-filter` surfaces over the animated gift grid
   backdrop-filter: none;
@@ -86,6 +87,10 @@
 
 .transferBadge {
   font-size: 0.8125rem;
+}
+
+.longPrice {
+  padding-inline: 0.375rem;
 }
 
 .star {
