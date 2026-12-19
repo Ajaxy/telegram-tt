@@ -825,7 +825,7 @@ addActionHandler('loadAppConfig', async (global, actions, payload): Promise<void
   setGlobal(global);
 });
 
-addActionHandler('loadConfig', async (global): Promise<void> => {
+addActionHandler('loadConfig', async (global, actions): Promise<void> => {
   const config = await callApi('fetchConfig');
   if (!config) return;
 
@@ -841,6 +841,7 @@ addActionHandler('loadConfig', async (global): Promise<void> => {
     config,
   };
   setGlobal(global);
+  if ('checkPhoneCallTimeout' in actions) actions.checkPhoneCallTimeout();
 });
 
 addActionHandler('loadPromoData', async (global): Promise<void> => {

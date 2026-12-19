@@ -36,7 +36,7 @@ import { selectSharedSettings } from '../../selectors/sharedState';
 addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
   switch (update['@type']) {
     case 'updateApiReady':
-      onUpdateApiReady(global);
+      onUpdateApiReady(global, actions);
       break;
 
     case 'updateAuthorizationState':
@@ -141,8 +141,9 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
   }
 });
 
-function onUpdateApiReady<T extends GlobalState>(global: T) {
+function onUpdateApiReady<T extends GlobalState>(global: T, actions: RequiredGlobalActions) {
   void retryLocalization(selectSharedSettings(global).language);
+  actions.discardOrphanedPhoneCall({ isApiReady: true, tabId: getCurrentTabId() });
 }
 
 function onUpdateAuthorizationState<T extends GlobalState>(global: T, update: ApiUpdateAuthorizationState) {

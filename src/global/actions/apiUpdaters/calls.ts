@@ -4,15 +4,20 @@ import { ARE_CALLS_SUPPORTED } from '../../../util/browser/windowEnvironment';
 import { getCurrentTabId } from '../../../util/establishMultitabRole';
 import { omit } from '../../../util/iteratees';
 import { notifyAboutCall } from '../../../util/notifications';
+import { getIsPhoneCallEnded, markPhoneCallEnded } from '../../../util/phoneCallEnded';
 import { onTickEnd } from '../../../util/schedulers';
+import { getServerTime } from '../../../util/serverTime';
 import { callApi } from '../../../api/gramjs';
+import { getPhoneCallDeadline } from '../../helpers/calls';
 import { addActionHandler, getGlobal } from '../../index';
 import { updateChat, updateChatFullInfo } from '../../reducers';
 import { removeGroupCall, updateGroupCall, updateGroupCallParticipant } from '../../reducers/calls';
 import { updateTabState } from '../../reducers/tabs';
 import { selectChat } from '../../selectors';
-import { selectGroupCall, selectPhoneCallUser } from '../../selectors/calls';
-import { checkNavigatorUserMediaPermissions, initializeSounds } from '../ui/calls';
+import {
+  selectActivePhoneCall, selectGroupCall, selectIsInOtherPhoneCall, selectPhoneCallUser,
+} from '../../selectors/calls';
+import { initializeSounds } from '../ui/calls';
 
 addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
   switch (update['@type']) {
@@ -79,37 +84,47 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
       }
       return global;
     }
+    // A ringing call inherited with the master role has no deadline in this tab until its API is ready
+    case 'updateApiReady':
+    case 'updateServerTimeOffset':
+      actions.checkPhoneCallTimeout();
+      return undefined;
     case 'updatePhoneCall': {
       if (!ARE_CALLS_SUPPORTED) return undefined;
 
-      const {
-        phoneCall,
-        currentUserId,
-      } = global;
-
       const { call } = update;
 
-      // Another call (P2P or group) is already active: auto-discard the new incoming call as busy.
-      const isInOtherPhoneCall = Boolean(phoneCall?.id) && call.id !== phoneCall.id;
+      if (call.state === 'discarded') {
+        markPhoneCallEnded(call.id);
+      } else if (getIsPhoneCallEnded(call.id)) {
+        return undefined;
+      }
+
+      const { currentUserId } = global;
+      const phoneCall = selectActivePhoneCall(global);
+
+      // Another call (P2P or group) is already active: auto-discard the new incoming call as busy
+      const isInOtherPhoneCall = selectIsInOtherPhoneCall(global, call);
       const isInGroupCall = Boolean(global.groupCalls.activeGroupCallId) && !phoneCall;
       if (isInOtherPhoneCall || isInGroupCall) {
-        if (call.state !== 'discarded') {
-          callApi('discardCall', {
-            call,
-            isBusy: true,
-          });
+        if (call.state !== 'discarded' && call.adminId !== currentUserId) {
+          markPhoneCallEnded(call.id);
+          callApi('discardCall', { call, reason: 'busy', duration: 0 });
         }
         return undefined;
       }
 
       if (phoneCall) {
+        actions.checkPhoneCallTimeout();
         if (call.state === 'discarded') {
           actions.playGroupCallSound({ sound: 'end' });
-          if ('hangUp' in actions) actions.hangUp({ tabId: getCurrentTabId() });
 
           return {
             ...global,
-            ...(call.needRating && { ratingPhoneCall: call }),
+            phoneCall: {
+              ...phoneCall,
+              ...call,
+            },
           };
         }
 
@@ -119,6 +134,14 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
       const isOutgoing = call?.adminId === currentUserId;
 
       if (!isOutgoing && call.state === 'requested') {
+        if (getPhoneCallDeadline(call, false, global.config)! <= getServerTime()) {
+          markPhoneCallEnded(call.id);
+          return undefined;
+        }
+
+        // The caller gives up after `callReceiveTimeoutMs` unless it learns that the call has reached a device
+        callApi('receivedCall', { call });
+        actions.checkPhoneCallTimeout();
         onTickEnd(() => {
           global = getGlobal();
           const user = selectPhoneCallUser(global);
@@ -130,7 +153,6 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
         });
 
         initializeSounds();
-        void checkNavigatorUserMediaPermissions(global, actions, call.isVideo, getCurrentTabId());
         global = {
           ...global,
           phoneCall: call,

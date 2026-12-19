@@ -42,6 +42,7 @@ import {
   selectTabState,
   selectTopic,
 } from '../../selectors';
+import { selectIsInPhoneCall } from '../../selectors/calls';
 import { selectSharedSettings } from '../../selectors/sharedState';
 
 import { getIsMobile, getIsTablet } from '../../../hooks/useAppLayout';
@@ -799,8 +800,16 @@ addActionHandler('checkAppVersion', (global): ActionReturnType => {
     });
 });
 
-addActionHandler('afterHangUp', (global): ActionReturnType => {
-  if (!selectTabState(global, getCurrentTabId()).multitabNextAction) return;
+addActionHandler('afterHangUp', (global, actions): ActionReturnType => {
+  const tabId = getCurrentTabId();
+  if (!selectTabState(global, tabId).multitabNextAction) return;
+
+  // Another call can start while the request that ends the previous one is still on its way
+  if (selectIsInPhoneCall(global) || global.groupCalls.activeGroupCallId) {
+    actions.clearMultitabNextAction({ tabId });
+    return;
+  }
+
   reestablishMasterToSelf();
 });
 

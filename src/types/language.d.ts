@@ -212,12 +212,13 @@ export interface LangPair {
   'VoipGroupUserRemove': undefined;
   'Back': undefined;
   'VoipChatJoin': undefined;
-  'CallStatusHanging': undefined;
   'CallStatusRequesting': undefined;
   'CallStatusRinging': undefined;
   'CallStatusIncoming': undefined;
   'CallStatusWaiting': undefined;
   'CallStatusExchanging': undefined;
+  'CallStatusConnecting': undefined;
+  'CallStatusReconnecting': undefined;
   'CallMuteAudio': undefined;
   'CallUnmuteAudio': undefined;
   'CallStopVideo': undefined;

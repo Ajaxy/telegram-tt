@@ -87,13 +87,16 @@ onmessage = ({ data }: OriginMessageEvent) => {
             args.push(callback as never);
           }
 
-          const response = await callApi(name, ...args);
+          const response: unknown = await callApi(name, ...args);
+          const responseFields = typeof response === 'object' && response ? response : {};
 
-          if (DEBUG && typeof response === 'object' && 'CONSTRUCTOR_ID' in response) {
-            log('UNEXPECTED RESPONSE', `${name}: ${response.className}`);
+          if (DEBUG && 'CONSTRUCTOR_ID' in responseFields && 'className' in responseFields) {
+            log('UNEXPECTED RESPONSE', `${name}:`, responseFields.className);
           }
 
-          const { arrayBuffer } = (typeof response === 'object' && 'arrayBuffer' in response && response) || {};
+          const arrayBuffer = 'arrayBuffer' in responseFields && responseFields.arrayBuffer instanceof ArrayBuffer
+            ? responseFields.arrayBuffer
+            : undefined;
 
           if (messageId) {
             sendToOrigin({

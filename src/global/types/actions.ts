@@ -47,6 +47,7 @@ import type {
   ApiPageListOrderedItem,
   ApiPaymentStatus,
   ApiPeer,
+  ApiPhoneCallDiscardReason,
   ApiPhoto,
   ApiPremiumGiftCodeOption,
   ApiPremiumSection,
@@ -97,7 +98,7 @@ import type { ParsedCheckList } from '../../components/middle/composer/helpers/p
 import type { ApiCredentials } from '../../components/payment/PaymentModal';
 import type { FoldersActions } from '../../hooks/reducers/useFoldersReducer';
 import type { ReducerAction } from '../../hooks/useReducer';
-import type { P2pMessage } from '../../lib/vibecalls';
+import type { P2pMessage } from '../../lib/calls/p2p/messages';
 import type {
   AccountSettings,
   AttachmentCompression,
@@ -1368,6 +1369,7 @@ export interface ActionPayloads {
   initShared: { force?: boolean } | undefined;
   switchMultitabRole: {
     isMasterTab: boolean;
+    isProvisional?: boolean;
   } & WithTabId;
   openChatInNewTab: {
     chatId: string;
@@ -3325,7 +3327,19 @@ export interface ActionPayloads {
     isVideo?: boolean;
   } & WithTabId;
   sendSignalingData: P2pMessage;
-  hangUp: ({ isPageUnload?: boolean } & WithTabId) | undefined;
+  hangUp: ({
+    isPageUnload?: boolean;
+    reason?: ApiPhoneCallDiscardReason;
+    callId?: string;
+  } & WithTabId) | undefined;
+  checkPhoneCallTimeout: undefined;
+  takeOverPhoneCall: ({
+    hasLostMasterRole?: boolean;
+  } & WithTabId) | undefined;
+  discardOrphanedPhoneCall: ({
+    isApiReady?: boolean;
+  } & WithTabId) | undefined;
+  releasePhoneCall: undefined;
   acceptCall: undefined;
   setCallRating: {
     rating: number;

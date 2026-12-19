@@ -3,7 +3,7 @@ import { generateRandomInt32 } from '../../../lib/gramjs/Helpers';
 
 import type { JoinGroupCallPayload } from '../../../lib/vibecalls';
 import type {
-  ApiChat, ApiGroupCall, ApiPeer, ApiPhoneCall, ApiUser,
+  ApiChat, ApiGroupCall, ApiPeer, ApiPhoneCall, ApiPhoneCallDiscardReason, ApiUser,
 } from '../../types';
 
 import { GROUP_CALL_PARTICIPANTS_LIMIT } from '../../../limits';
@@ -13,7 +13,8 @@ import {
   buildPhoneCall,
 } from '../apiBuilders/calls';
 import {
-  buildInputGroupCall, buildInputPeer, buildInputPhoneCall, buildInputUser, DEFAULT_PRIMITIVES,
+  buildInputGroupCall, buildInputPeer, buildInputPhoneCall, buildInputPhoneCallDiscardReason, buildInputUser,
+  DEFAULT_PRIMITIVES,
 } from '../gramjsBuilders';
 import { sendApiUpdate } from '../updates/apiUpdateEmitter';
 import { invokeRequest, invokeRequestBeacon } from './client';
@@ -271,23 +272,23 @@ export async function fetchDhConfig(): Promise<DhConfig | undefined> {
 }
 
 export function discardCall({
-  call, isBusy, isPageUnload,
+  call, reason, duration, isPageUnload,
 }: {
-  call: ApiPhoneCall; isBusy?: boolean; isPageUnload?: boolean;
+  call: ApiPhoneCall; reason: ApiPhoneCallDiscardReason; duration: number; isPageUnload?: boolean;
 }) {
   const request = new GramJs.phone.DiscardCall({
     peer: buildInputPhoneCall(call),
-    reason: isBusy ? new GramJs.PhoneCallDiscardReasonBusy() : new GramJs.PhoneCallDiscardReasonHangup(),
-    duration: DEFAULT_PRIMITIVES.INT,
+    reason: buildInputPhoneCallDiscardReason(reason),
+    duration,
     connectionId: DEFAULT_PRIMITIVES.BIGINT,
   });
 
   if (isPageUnload) {
     invokeRequestBeacon(request);
-    return;
+    return undefined;
   }
 
-  invokeRequest(request, {
+  return invokeRequest(request, {
     shouldReturnTrue: true,
   });
 }
@@ -309,14 +310,7 @@ export async function requestCall({
     return undefined;
   }
 
-  const call = buildPhoneCall(result.phoneCall);
-
-  sendApiUpdate({
-    '@type': 'updatePhoneCall',
-    call,
-  });
-
-  return true;
+  return buildPhoneCall(result.phoneCall);
 }
 
 export function setCallRating({
@@ -392,17 +386,6 @@ export async function confirmCall({
   });
 
   return true;
-}
-
-export function sendSignalingData({
-  data, call,
-}: {
-  data: number[]; call: ApiPhoneCall;
-}) {
-  return invokeRequest(new GramJs.phone.SendSignalingData({
-    data: Uint8Array.from(data),
-    peer: buildInputPhoneCall(call),
-  }));
 }
 
 export async function fetchCallConfig() {

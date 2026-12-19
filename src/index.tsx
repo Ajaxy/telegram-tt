@@ -88,9 +88,9 @@ async function init() {
   if (isAuthorized) void loadBundle(Bundles.Main);
   initLocalization(selectSharedSettings(global).language, true);
 
-  subscribeToMasterChange((isMasterTab) => {
+  subscribeToMasterChange((isMasterTab, isProvisional) => {
     getActions()
-      .switchMultitabRole({ isMasterTab }, { forceSyncOnIOs: true });
+      .switchMultitabRole({ isMasterTab, isProvisional }, { forceSyncOnIOs: true });
   });
   const shouldReestablishMasterToSelf = Boolean(getPendingWebLogin()) || !isAuthorized;
   establishMultitabRole(isFirstTab, shouldReestablishMasterToSelf);

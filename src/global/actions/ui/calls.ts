@@ -11,11 +11,15 @@ import { copyTextToClipboard } from '../../../util/clipboard';
 import { isUserId } from '../../../util/entities/ids';
 import { getCurrentTabId } from '../../../util/establishMultitabRole';
 import { omit } from '../../../util/iteratees';
+import { Bundles, loadBundle } from '../../../util/moduleLoader';
+import requestActionTimeout from '../../../util/requestActionTimeout';
 import safePlay from '../../../util/safePlay';
+import { getServerTime } from '../../../util/serverTime';
 import { callApi } from '../../../api/gramjs';
 import { getMainUsername } from '../../helpers';
+import { getPhoneCallDeadline } from '../../helpers/calls';
 import {
-  addActionHandler, getGlobal,
+  addActionHandler, getActions, getGlobal,
   setGlobal,
 } from '../../index';
 import { removeGroupCall, updateGroupCall } from '../../reducers/calls';
@@ -24,16 +28,22 @@ import {
   selectChat, selectChatFullInfo, selectIsCurrentUserFrozen,
   selectTabState, selectUser,
 } from '../../selectors';
-import { selectActiveGroupCall, selectChatGroupCall, selectGroupCall } from '../../selectors/calls';
+import {
+  selectActiveGroupCall, selectChatGroupCall, selectGroupCall, selectIsInPhoneCall,
+} from '../../selectors/calls';
 import { fetchChatByUsername, loadFullChat } from '../api/chats';
 
 // This is a tiny MP3 file that is silent - retrieved from https://bigsoundbank.com and then modified
 // eslint-disable-next-line @stylistic/max-len
 const silentSound = 'data:audio/mpeg;base64,SUQzBAAAAAABEVRYWFgAAAAtAAADY29tbWVudABCaWdTb3VuZEJhbmsuY29tIC8gTGFTb25vdGhlcXVlLm9yZwBURU5DAAAAHQAAA1N3aXRjaCBQbHVzIMKpIE5DSCBTb2Z0d2FyZQBUSVQyAAAABgAAAzIyMzUAVFNTRQAAAA8AAANMYXZmNTcuODMuMTAwAAAAAAAAAAAAAAD/80DEAAAAA0gAAAAATEFNRTMuMTAwVVVVVVVVVVVVVUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQsRbAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQMSkAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV';
 
+const MS_IN_SECOND = 1000;
+
 let audioElement: HTMLAudioElement | undefined;
 let audioContext: AudioContext | undefined;
+let phoneCallAudioElement: HTMLAudioElement | undefined;
 let sounds: Record<CallSound, HTMLAudioElement>;
+let isRinging = false;
 
 // Workaround: this function is called once on the first user interaction.
 // After that, it will be possible to play the notification on iOS without problems.
@@ -224,7 +234,7 @@ addActionHandler('joinVoiceChatByLink', async (global, actions, payload): Promis
   }
 
   global = getGlobal();
-  if (groupCall.id === global.groupCalls.activeGroupCallId || global.phoneCall) {
+  if (groupCall.id === global.groupCalls.activeGroupCallId || selectIsInPhoneCall(global)) {
     actions.requestMasterAndJoinGroupCall({
       id: groupCall.id,
       accessHash: groupCall.accessHash,
@@ -267,7 +277,9 @@ addActionHandler('requestMasterAndJoinGroupCall', (global, actions, payload): Ac
 });
 
 addActionHandler('requestMasterAndAcceptCall', (global, actions, payload): ActionReturnType => {
-  sounds?.incoming.pause();
+  stopPhoneCallRinging();
+  wakePhoneCallAudioElement();
+  void checkNavigatorUserMediaPermissions(global, actions, false, payload?.tabId || getCurrentTabId());
 
   actions.requestMasterAndCallAction({
     action: 'acceptCall',
@@ -289,7 +301,7 @@ addActionHandler('joinGroupCall', async (global, actions, payload): Promise<void
     return;
   }
 
-  if (global.phoneCall) {
+  if (selectIsInPhoneCall(global)) {
     actions.toggleGroupCallPanel({ tabId });
     return;
   }
@@ -375,9 +387,8 @@ addActionHandler('joinGroupCall', async (global, actions, payload): Promise<void
 addActionHandler('playGroupCallSound', (global, actions, payload): ActionReturnType => {
   const { sound } = payload;
 
-  if (!sounds?.[sound]) {
-    return;
-  }
+  // A tab that inherits a ringing call has not prepared the sounds for it
+  initializeSounds();
 
   const doPlay = () => {
     if (sound !== 'connecting') {
@@ -393,6 +404,7 @@ addActionHandler('playGroupCallSound', (global, actions, payload): ActionReturnT
   };
 
   doPlay();
+  isRinging = sound === 'incoming' || sound === 'ringing';
 });
 
 addActionHandler('loadMoreGroupCallParticipants', (global): ActionReturnType => {
@@ -404,7 +416,31 @@ addActionHandler('loadMoreGroupCallParticipants', (global): ActionReturnType => 
   void requestGroupCallParticipants(groupCall, groupCall.nextOffset);
 });
 
+// Deadlines are counted in server time: a tab in the background may run this late, never early
+addActionHandler('checkPhoneCallTimeout', (global, actions): ActionReturnType => {
+  const { phoneCall, currentUserId, config } = global;
+  const tabId = getCurrentTabId();
+  if (!phoneCall || !selectTabState(global, tabId).isMasterTab) return;
+
+  const deadline = getPhoneCallDeadline(phoneCall, phoneCall.adminId === currentUserId, config);
+  if (!deadline) return;
+
+  const secondsLeft = deadline - getServerTime();
+  if (secondsLeft > 0) {
+    requestActionTimeout({ action: 'checkPhoneCallTimeout', payload: undefined }, secondsLeft * MS_IN_SECOND);
+    return;
+  }
+
+  if ('hangUp' in actions) {
+    actions.hangUp({ reason: 'missed', callId: phoneCall.id, tabId });
+  } else {
+    void loadBundle(Bundles.Calls).then(() => getActions().checkPhoneCallTimeout());
+  }
+});
+
 addActionHandler('requestMasterAndRequestCall', (global, actions, payload): ActionReturnType => {
+  wakePhoneCallAudioElement();
+
   actions.requestMasterAndCallAction({
     action: 'requestCall',
     payload,
@@ -415,7 +451,7 @@ addActionHandler('requestMasterAndRequestCall', (global, actions, payload): Acti
 addActionHandler('requestCall', (global, actions, payload): ActionReturnType => {
   const { userId, isVideo, tabId = getCurrentTabId() } = payload;
 
-  if (global.phoneCall) {
+  if (selectIsInPhoneCall(global)) {
     actions.toggleGroupCallPanel({ tabId });
     return;
   }
@@ -439,12 +475,15 @@ addActionHandler('requestCall', (global, actions, payload): ActionReturnType => 
       participantId: userId,
       isVideo,
       adminId: global.currentUserId,
-      isKeyExchangeOwner: true,
+      ownerTabId: tabId,
     },
   };
   setGlobal(global);
 
   actions.toggleGroupCallPanel({ force: false, tabId });
+
+  // Placed from here and not by the call screen: a tab that inherits this state shows the screen too
+  void loadBundle(Bundles.Calls).then(() => getActions().connectToActivePhoneCall());
 });
 
 function createAudioContext() {
@@ -466,6 +505,26 @@ function createAudioElement() {
   safePlay(audioElement);
 }
 
+// Safari lets an element play later only if `play()` was first called on it from a user gesture
+function wakePhoneCallAudioElement() {
+  safePlay(getPhoneCallAudioElement());
+}
+
+// The call screen stops a ringing sound by asking for the next one, which it cannot do for a call that is gone.
+// Sounds that are not ringing stay untouched: a pause breaks their preparation for Safari.
+export function stopPhoneCallRinging() {
+  if (!isRinging) return;
+
+  isRinging = false;
+  sounds.incoming.pause();
+  sounds.ringing.pause();
+}
+
+export function getPhoneCallAudioElement() {
+  phoneCallAudioElement ||= new Audio();
+  return phoneCallAudioElement;
+}
+
 export function getGroupCallAudioElement() {
   return audioElement;
 }
@@ -483,7 +542,7 @@ export function removeGroupCallAudioElement() {
 // This method is used instead of a navigator.permissions.query to determine permission to use a microphone,
 // because Firefox does not have support for 'microphone' and 'camera' permissions
 // https://github.com/mozilla/standards-positions/issues/19#issuecomment-370158947
-export function checkNavigatorUserMediaPermissions<T extends GlobalState>(
+function checkNavigatorUserMediaPermissions<T extends GlobalState>(
   global: T,
   actions: RequiredGlobalActions, isVideo?: boolean,
   ...[tabId = getCurrentTabId()]: TabArgs<T>

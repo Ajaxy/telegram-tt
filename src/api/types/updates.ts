@@ -1,16 +1,16 @@
 import type { TabState } from '../../global/types';
+import type { P2pConnectionState } from '../../lib/calls/p2p/connectionMonitor';
+import type { P2pVideoRotation, P2pVideoState } from '../../lib/calls/p2p/messages';
 import type {
   GroupCallConnectionData,
   GroupCallConnectionState,
   GroupCallParticipant,
-  VideoRotation,
-  VideoState,
 } from '../../lib/vibecalls';
 import type { ThreadId, ThreadReadState, TranslationTone } from '../../types';
 import type { RegularLangFnParameters } from '../../util/localization';
 import type { ApiBotCommand, ApiBotMenuButton } from './bots';
 import type {
-  ApiGroupCall, ApiPhoneCall,
+  ApiGroupCall, ApiPhoneCall, ApiPhoneCallLocalMedia,
 } from './calls';
 import type {
   ApiChat,
@@ -804,15 +804,20 @@ export type ApiUpdatePhoneCallSignalingData = {
 export type ApiUpdatePhoneCallMediaState = {
   '@type': 'updatePhoneCallMediaState';
   isMuted: boolean;
-  videoState: VideoState;
-  videoRotation: VideoRotation;
-  screencastState: VideoState;
+  videoState: P2pVideoState;
+  videoRotation: P2pVideoRotation;
+  screencastState: P2pVideoState;
   isBatteryLow: boolean;
+};
+
+export type ApiUpdatePhoneCallLocalMedia = {
+  '@type': 'updatePhoneCallLocalMedia';
+  localMedia: ApiPhoneCallLocalMedia;
 };
 
 export type ApiUpdatePhoneCallConnectionState = {
   '@type': 'updatePhoneCallConnectionState';
-  connectionState: RTCPeerConnectionState;
+  connectionState: P2pConnectionState;
 };
 
 export type ApiUpdateWebViewResultSent = {
@@ -1143,7 +1148,8 @@ export type ApiUpdate = (
   ApiUpdateGroupCallConnectionState | ApiUpdateGroupCallLeavePresentation | ApiUpdateGroupCallChatId |
   ApiUpdatePendingJoinRequests | ApiUpdatePaymentStateCompleted |
   ApiUpdatePhoneCall | ApiUpdatePhoneCallSignalingData | ApiUpdatePhoneCallMediaState |
-  ApiUpdatePhoneCallConnectionState | ApiUpdateBotMenuButton | ApiUpdateTranscribedAudio | ApiUpdateUserEmojiStatus |
+  ApiUpdatePhoneCallConnectionState | ApiUpdatePhoneCallLocalMedia |
+  ApiUpdateBotMenuButton | ApiUpdateTranscribedAudio | ApiUpdateUserEmojiStatus |
   ApiUpdateMessageExtendedMedia | ApiUpdateConfig | ApiUpdateTopicNotifySettings | ApiUpdatePinnedTopic |
   ApiUpdatePinnedTopicsOrder | ApiUpdateTopic | ApiUpdateTopicEdit | ApiUpdateTopics | ApiUpdateRecentEmojiStatuses |
   ApiUpdateRecentReactions | ApiUpdateStory | ApiUpdateReadStories | ApiUpdateDeleteStory | ApiUpdateSentStoryReaction |

@@ -259,12 +259,13 @@
 "Participants_one" = "{count} participant";
 "Participants_other" = "{count} participants";
 "VoipChatJoin" = "Join";
-"CallStatusHanging" = "hanging up...";
 "CallStatusRequesting" = "requesting...";
 "CallStatusRinging" = "ringing...";
 "CallStatusIncoming" = "is calling you...";
 "CallStatusWaiting" = "waiting...";
 "CallStatusExchanging" = "exchanging encryption keys...";
+"CallStatusConnecting" = "connecting...";
+"CallStatusReconnecting" = "reconnecting...";
 "CallEmojiKeyTooltip" = "If the emoji on {user}’s screen are the same, this call is 100% secure.";
 "CallMuteAudio" = "Mute";
 "CallUnmuteAudio" = "Unmute";

@@ -1,12 +1,15 @@
+import type { P2pVideoSource } from '../../lib/calls/p2p/mediaController';
+import type { P2pVideoRotation, P2pVideoState } from '../../lib/calls/p2p/messages';
 import type {
   ApiCallProtocol, ApiPhoneCallConnection,
   GroupCallConnectionState,
   GroupCallParticipant,
-  VideoRotation,
-  VideoState,
 } from '../../lib/vibecalls';
 export type ApiPhoneCallConfig = {
-  shouldUseSctp: boolean;
+  shouldUseSctp?: boolean;
+  sctpInitTimeoutMs?: number;
+  sctpCookieTimeoutMs?: number;
+  sctpMaxBackoffMs?: number;
 };
 
 export type ApiPhoneCallCustomParameters = ApiPhoneCallConfig;
@@ -38,9 +41,15 @@ export interface ApiGroupCall {
   isSpeakerDisabled?: boolean;
 }
 
+export type ApiPhoneCallLocalMedia = {
+  isMuted: boolean;
+  videoSource: P2pVideoSource;
+};
+
 export interface ApiPhoneCall {
   state?: 'active' | 'waiting' | 'discarded' | 'requested' | 'accepted' | 'requesting';
   isConnected?: boolean;
+  isReconnecting?: boolean;
   id: string;
   accessHash?: string;
   adminId?: string;
@@ -48,8 +57,8 @@ export interface ApiPhoneCall {
   isVideo?: boolean;
   isP2pAllowed?: boolean;
   date?: number;
-  startDate?: number;
   receiveDate?: number;
+  connectedDate?: number;
   p2pAllowed?: boolean;
   connections?: ApiPhoneCallConnection[];
   protocol?: ApiCallProtocol;
@@ -58,8 +67,8 @@ export interface ApiPhoneCall {
   reason?: 'missed' | 'disconnect' | 'hangup' | 'busy';
   duration?: number;
   customParameters?: ApiPhoneCallCustomParameters;
-  // Set when this session requested or accepted the call and therefore drives its key exchange
-  isKeyExchangeOwner?: boolean;
+  // The tab of this session that requested or accepted the call and therefore drives its key exchange
+  ownerTabId?: number;
 
   emojis?: string;
   gA?: number[];
@@ -70,11 +79,14 @@ export interface ApiPhoneCall {
   gAHash?: number[];
   keyFingerprint?: string;
 
+  // The peer's media
   isMuted?: boolean;
-  videoState?: VideoState;
-  videoRotation?: VideoRotation;
-  screencastState?: VideoState;
+  videoState?: P2pVideoState;
+  videoRotation?: P2pVideoRotation;
+  screencastState?: P2pVideoState;
   isBatteryLow?: boolean;
+
+  localMedia?: ApiPhoneCallLocalMedia;
 }
 
 export type ApiPhoneCallDiscardReason = 'missed' | 'disconnect' | 'hangup' | 'busy';

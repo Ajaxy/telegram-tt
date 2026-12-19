@@ -7,42 +7,14 @@ import type {
   GroupCallParticipantVideo,
   SsrcGroup,
 } from '../../../lib/vibecalls';
-import type {
-  ApiGroupCall, ApiPhoneCall, ApiPhoneCallConfig, ApiPhoneCallCustomParameters,
-} from '../../types';
+import type { ApiGroupCall, ApiPhoneCall, ApiPhoneCallConfig } from '../../types';
 
 import { CALL_PROTOCOL_LIBRARY_VERSIONS } from '../../../config';
 import { getApiChatIdFromMtpPeer, isMtpPeerUser } from './peers';
 
 const SDP_TOKEN_REGEX = /^[\x21-\x7E]*$/;
 
-type ParsedPhoneCallParameters = {
-  shouldDisableSctp?: boolean;
-};
-
-export function buildApiPhoneCallConfig(data: GramJs.TypeDataJSON): ApiPhoneCallConfig | undefined {
-  const parameters = parseCallParameters(data);
-  if (!parameters) {
-    return undefined;
-  }
-
-  return {
-    shouldUseSctp: !parameters.shouldDisableSctp,
-  };
-}
-
-function buildApiPhoneCallCustomParameters(data?: GramJs.TypeDataJSON): ApiPhoneCallCustomParameters | undefined {
-  const parameters = parseCallParameters(data);
-  if (!parameters || parameters.shouldDisableSctp === undefined) {
-    return undefined;
-  }
-
-  return {
-    shouldUseSctp: !parameters.shouldDisableSctp,
-  };
-}
-
-function parseCallParameters(data?: GramJs.TypeDataJSON): ParsedPhoneCallParameters | undefined {
+export function buildApiPhoneCallConfig(data?: GramJs.TypeDataJSON): ApiPhoneCallConfig | undefined {
   if (!data?.data) {
     return undefined;
   }
@@ -53,12 +25,16 @@ function parseCallParameters(data?: GramJs.TypeDataJSON): ParsedPhoneCallParamet
       return undefined;
     }
 
-    const shouldDisableSctp = 'network_signaling_nosctp' in parsed
-      ? parsed.network_signaling_nosctp
-      : undefined;
+    const shouldDisableSctp = 'network_signaling_nosctp' in parsed ? parsed.network_signaling_nosctp : undefined;
+    const sctpInitTimeoutMs = 'network_sctp_t1_init_ms' in parsed ? parsed.network_sctp_t1_init_ms : undefined;
+    const sctpCookieTimeoutMs = 'network_sctp_t1_cookie_ms' in parsed ? parsed.network_sctp_t1_cookie_ms : undefined;
+    const sctpMaxBackoffMs = 'network_sctp_max_backoff_ms' in parsed ? parsed.network_sctp_max_backoff_ms : undefined;
 
     return {
-      shouldDisableSctp: typeof shouldDisableSctp === 'boolean' ? shouldDisableSctp : undefined,
+      shouldUseSctp: typeof shouldDisableSctp === 'boolean' ? !shouldDisableSctp : undefined,
+      sctpInitTimeoutMs: typeof sctpInitTimeoutMs === 'number' ? sctpInitTimeoutMs : undefined,
+      sctpCookieTimeoutMs: typeof sctpCookieTimeoutMs === 'number' ? sctpCookieTimeoutMs : undefined,
+      sctpMaxBackoffMs: typeof sctpMaxBackoffMs === 'number' ? sctpMaxBackoffMs : undefined,
     };
   } catch {
     return undefined;
@@ -194,7 +170,7 @@ export function buildPhoneCall(call: GramJs.TypePhoneCall): ApiPhoneCall {
 
   if (call instanceof GramJs.PhoneCall) {
     const {
-      p2pAllowed, gAOrB, keyFingerprint, connections, startDate, customParameters,
+      p2pAllowed, gAOrB, keyFingerprint, connections, customParameters,
     } = call;
 
     phoneCall = {
@@ -202,10 +178,9 @@ export function buildPhoneCall(call: GramJs.TypePhoneCall): ApiPhoneCall {
       state: 'active',
       gAOrB: Array.from(gAOrB),
       keyFingerprint: keyFingerprint.toString(),
-      startDate,
       isP2pAllowed: Boolean(p2pAllowed),
       connections: connections.map(buildApiCallConnection).filter(Boolean),
-      customParameters: buildApiPhoneCallCustomParameters(customParameters),
+      customParameters: buildApiPhoneCallConfig(customParameters),
     };
   }
 

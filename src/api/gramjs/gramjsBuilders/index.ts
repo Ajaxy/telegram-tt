@@ -29,6 +29,7 @@ import type {
   ApiNewMediaTodo,
   ApiNewPoll,
   ApiPhoneCall,
+  ApiPhoneCallDiscardReason,
   ApiPremiumGiftCodeOption,
   ApiPrivacyKey,
   ApiProfileTab,
@@ -739,6 +740,19 @@ export function buildInputPhoneCall({ id, accessHash }: ApiPhoneCall) {
     id: BigInt(id),
     accessHash: BigInt(accessHash!),
   });
+}
+
+export function buildInputPhoneCallDiscardReason(reason: ApiPhoneCallDiscardReason) {
+  switch (reason) {
+    case 'missed':
+      return new GramJs.PhoneCallDiscardReasonMissed();
+    case 'busy':
+      return new GramJs.PhoneCallDiscardReasonBusy();
+    case 'disconnect':
+      return new GramJs.PhoneCallDiscardReasonDisconnect();
+    default:
+      return new GramJs.PhoneCallDiscardReasonHangup();
+  }
 }
 
 export function buildInputStorePaymentPurpose(

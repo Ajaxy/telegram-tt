@@ -1,3 +1,4 @@
+import type { ApiPhoneCall } from '../../api/types';
 import type { GlobalState } from '../types';
 
 import { getHasAdminRight, getMainUsername } from '../helpers';
@@ -39,6 +40,28 @@ export function selectActiveGroupCall<T extends GlobalState>(global: T) {
   }
 
   return selectGroupCall(global, activeGroupCallId);
+}
+
+// A call the peer has ended stays in the state only until the call screen has shown how it ended
+export function selectActivePhoneCall<T extends GlobalState>(global: T) {
+  const { phoneCall } = global;
+  return phoneCall?.state !== 'discarded' ? phoneCall : undefined;
+}
+
+export function selectIsInPhoneCall<T extends GlobalState>(global: T) {
+  return Boolean(selectActivePhoneCall(global));
+}
+
+export function selectIsActivePhoneCall<T extends GlobalState>(global: T, callId: string) {
+  return selectActivePhoneCall(global)?.id === callId;
+}
+
+export function selectIsInOtherPhoneCall<T extends GlobalState>(global: T, call: ApiPhoneCall) {
+  const phoneCall = selectActivePhoneCall(global);
+  if (!phoneCall || call.id === phoneCall.id) return false;
+
+  // A call being placed has no id yet, so an own outgoing call may be the same one
+  return Boolean(phoneCall.id) || call.adminId !== global.currentUserId;
 }
 
 export function selectPhoneCallUser<T extends GlobalState>(global: T) {

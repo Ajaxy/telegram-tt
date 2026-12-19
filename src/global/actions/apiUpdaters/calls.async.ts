@@ -1,27 +1,41 @@
+import { addCallback } from '../../../lib/teact/teactn';
+
 import type {
   ApiPhoneCall, ApiPhoneCallConfig, ApiPhoneCallCustomParameters,
 } from '../../../api/types';
 import type { ApiCallProtocol } from '../../../lib/vibecalls';
 import type { RequiredGlobalActions } from '../../index';
-import type { ActionReturnType } from '../../types';
+import type { ActionReturnType, GlobalState } from '../../types';
 
 import { CALL_PROTOCOL_LIBRARY_VERSIONS, DEBUG_CALLS } from '../../../config';
 import {
   handleUpdateGroupCallConnection,
   handleUpdateGroupCallParticipants,
-  joinPhoneCall, processSignalingMessage,
 } from '../../../lib/vibecalls';
 import { ARE_CALLS_SUPPORTED } from '../../../util/browser/windowEnvironment';
 import { logDebugMessage } from '../../../util/debugConsole';
 import { getCurrentTabId } from '../../../util/establishMultitabRole';
 import { omit } from '../../../util/iteratees';
+import { reportActivity } from '../../../util/passcode/autolock';
 import { EMOJI_DATA, EMOJI_OFFSETS } from '../../../util/phoneCallEmojiConstants';
-import { callApi } from '../../../api/gramjs';
+import { getIsPhoneCallEnded, takeHungUpPhoneCall } from '../../../util/phoneCallEnded';
+import {
+  createPhoneCallEngine, getPhoneCallEngineCallId, receivePhoneCallMessage, startPhoneCallEngine,
+  stopPhoneCallEngine,
+} from '../../../util/phoneCallEngine';
+import { getServerTime } from '../../../util/serverTime';
+import { callApi, callApiLocal } from '../../../api/gramjs';
 import { runForAllTabs } from '../../helpers';
 import { addActionHandler, getGlobal, setGlobal } from '../../index';
 import { updateGroupCall, updateGroupCallParticipant } from '../../reducers/calls';
 import { updateTabState } from '../../reducers/tabs';
-import { selectActiveGroupCall, selectGroupCallParticipant, selectPhoneCallUser } from '../../selectors/calls';
+import { selectTabState } from '../../selectors';
+import {
+  selectActiveGroupCall, selectActivePhoneCall, selectGroupCallParticipant, selectIsActivePhoneCall,
+  selectIsInOtherPhoneCall, selectIsInPhoneCall, selectPhoneCallUser,
+} from '../../selectors/calls';
+import { deferPhoneCallUpdate } from '../api/calls.async';
+import { getPhoneCallAudioElement, stopPhoneCallRinging } from '../ui/calls';
 
 let phoneCallSignalingDataPromise = Promise.resolve();
 let groupCallNegotiationPromise = Promise.resolve();
@@ -30,11 +44,6 @@ let startedPhoneCallId: string | undefined;
 
 const DEFAULT_PHONE_CALL_CONFIG: ApiPhoneCallConfig = {
   shouldUseSctp: true,
-};
-
-type QueuedPhoneCallSignalingData = {
-  callId?: string;
-  data: number[];
 };
 
 function enqueueGroupCallNegotiation(callback: () => Promise<void>) {
@@ -47,6 +56,19 @@ function enqueueGroupCallNegotiation(callback: () => Promise<void>) {
       });
     });
 }
+
+// Another tab can remove the call from the shared state, and it cannot reach what this tab runs for that call
+export function releaseOrphanedPhoneCall(global: GlobalState) {
+  if (!selectIsInPhoneCall(global)) stopPhoneCallRinging();
+
+  const callId = getPhoneCallEngineCallId();
+  if (callId === undefined || selectIsActivePhoneCall(global, callId)) return;
+
+  stopPhoneCallEngine(callId);
+  callApiLocal('destroyPhoneCallState', { callId });
+}
+
+addCallback(releaseOrphanedPhoneCall);
 
 addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
   const { activeGroupCallId } = global.groupCalls;
@@ -100,32 +122,73 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
       break;
     }
     case 'updatePhoneCallMediaState':
+      if (!global.phoneCall) return undefined;
+
       return {
         ...global,
         phoneCall: {
           ...global.phoneCall,
           ...omit(update, ['@type']),
-        } as ApiPhoneCall,
+        },
+      };
+    case 'updatePhoneCallLocalMedia':
+      if (!global.phoneCall) return undefined;
+
+      return {
+        ...global,
+        phoneCall: {
+          ...global.phoneCall,
+          localMedia: update.localMedia,
+        },
       };
     case 'updatePhoneCall': {
       if (!ARE_CALLS_SUPPORTED) return undefined;
-      const { phoneCall, currentUserId } = global;
+      const { currentUserId } = global;
+
+      if (update.call.state === 'discarded') {
+        const tabId = getCurrentTabId();
+        if (global.phoneCall?.id !== update.call.id) {
+          const hungUpCall = takeHungUpPhoneCall(update.call.id);
+          return hungUpCall && update.call.needRating
+            ? updateTabState(global, { ratingPhoneCall: hungUpCall }, tabId) : undefined;
+        }
+
+        actions.releasePhoneCall();
+        return updateTabState(global, {
+          ratingPhoneCall: update.call.needRating ? global.phoneCall : selectTabState(global, tabId).ratingPhoneCall,
+          isCallPanelVisible: undefined,
+        }, tabId);
+      }
+
+      if (getIsPhoneCallEnded(update.call.id)) return undefined;
+
+      const phoneCall = selectActivePhoneCall(global);
+
+      // A tab that has claimed the master role by timeout also gets the updates of a call that another tab runs
+      if (phoneCall?.ownerTabId !== undefined && phoneCall.ownerTabId !== getCurrentTabId()) return undefined;
 
       // Another call (P2P or group) is already active - ignore here so we don't show the popup;
       // the non-async handler discards the new call as busy.
-      const isInOtherPhoneCall = Boolean(phoneCall?.id) && update.call.id !== phoneCall?.id;
+      const isInOtherPhoneCall = selectIsInOtherPhoneCall(global, update.call);
       const isInGroupCall = Boolean(global.groupCalls.activeGroupCallId) && !phoneCall;
       if (isInOtherPhoneCall || isInGroupCall) {
         return undefined;
       }
 
-      // Keys and media are set up once per call, so later updates may only end it
-      if (update.call.id === startedPhoneCallId && update.call.state !== 'discarded') {
+      if (phoneCall && !phoneCall.id) {
+        deferPhoneCallUpdate(update.call);
+        return undefined;
+      }
+
+      // An own call that is not in the state may have been placed on another device
+      if (update.call.adminId === currentUserId && !phoneCall) return undefined;
+
+      if (update.call.id === startedPhoneCallId) {
         return undefined;
       }
 
       const isCallSetupUpdate = update.call.state === 'accepted' || update.call.state === 'active';
-      if (isCallSetupUpdate && !phoneCall?.isKeyExchangeOwner) {
+      if (isCallSetupUpdate && phoneCall?.ownerTabId === undefined) {
         if (!phoneCall) return undefined;
 
         global = {
@@ -146,7 +209,7 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
       };
 
       const isOutgoing = phoneCall?.adminId === currentUserId;
-      const isKeyExchangeOwner = Boolean(phoneCall?.isKeyExchangeOwner);
+      const isKeyExchangeOwner = phoneCall?.ownerTabId !== undefined;
 
       global = {
         ...global,
@@ -154,6 +217,7 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
       };
       setGlobal(global);
       global = getGlobal();
+      actions.checkPhoneCallTimeout();
 
       const {
         accessHash, state, connections, gB,
@@ -162,7 +226,7 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
       if (state === 'active' || state === 'accepted') {
         if (!verifyPhoneCallProtocol(call.protocol)) {
           const user = selectPhoneCallUser(global);
-          if ('hangUp' in actions) actions.hangUp({ tabId: getCurrentTabId() });
+          if ('hangUp' in actions) actions.hangUp({ callId: call.id, tabId: getCurrentTabId() });
           actions.showNotification({
             message: {
               key: 'VoipPeerIncompatible',
@@ -177,15 +241,10 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
         }
       }
 
-      if (state === 'discarded') {
-        // Discarded from other device
-        if (!phoneCall) return undefined;
+      // The answer of the peer comes without any input from the user, and the engine reports only once it runs
+      if (isKeyExchangeOwner && (state === 'accepted' || state === 'active')) reportActivity();
 
-        return updateTabState(global, {
-          ...(call.needRating && { ratingPhoneCall: call }),
-          isCallPanelVisible: undefined,
-        }, getCurrentTabId());
-      } else if (
+      if (
         state === 'accepted' && isOutgoing && isKeyExchangeOwner && accessHash && gB && confirmedPhoneCallId !== call.id
       ) {
         confirmedPhoneCallId = call.id;
@@ -193,6 +252,7 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
         (async () => {
           try {
             const result = await callApi('confirmPhoneCall', {
+              callId: activeCallId,
               gAOrB: gB,
               emojiData: EMOJI_DATA,
               emojiOffsets: EMOJI_OFFSETS,
@@ -203,7 +263,7 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
             const { gA, keyFingerprint, emojis } = result;
 
             global = getGlobal();
-            if (global.phoneCall?.id !== activeCallId) {
+            if (!selectIsActivePhoneCall(global, activeCallId)) {
               return;
             }
 
@@ -215,12 +275,12 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
             }
 
             global = getGlobal();
-            if (global.phoneCall?.id !== activeCallId) {
+            if (!selectIsActivePhoneCall(global, activeCallId)) {
               return;
             }
 
             const newCall = {
-              ...global.phoneCall,
+              ...global.phoneCall!,
               emojis,
             };
 
@@ -249,24 +309,24 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
 
             const customParameters: ApiPhoneCallCustomParameters = {
               shouldUseSctp: call.customParameters?.shouldUseSctp ?? callConfig.shouldUseSctp,
+              sctpInitTimeoutMs: call.customParameters?.sctpInitTimeoutMs ?? callConfig.sctpInitTimeoutMs,
+              sctpCookieTimeoutMs: call.customParameters?.sctpCookieTimeoutMs ?? callConfig.sctpCookieTimeoutMs,
+              sctpMaxBackoffMs: call.customParameters?.sctpMaxBackoffMs ?? callConfig.sctpMaxBackoffMs,
             };
             call.customParameters = customParameters;
             global = getGlobal();
-            if (global.phoneCall?.id === call.id) {
-              global = {
-                ...global,
-                phoneCall: {
-                  ...global.phoneCall,
-                  customParameters,
-                },
-              };
-              setGlobal(global);
+            if (!selectIsActivePhoneCall(global, activeCallId)) {
+              return;
             }
 
-            global = getGlobal();
-            if (global.phoneCall?.id === call.id) {
-              await callApi('setPhoneCallSctpEnabled', customParameters.shouldUseSctp);
-            }
+            global = {
+              ...global,
+              phoneCall: {
+                ...global.phoneCall!,
+                customParameters,
+              },
+            };
+            setGlobal(global);
 
             if (isOutgoing) {
               if (!call.keyFingerprint) {
@@ -279,12 +339,6 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
             }
 
             if (!isOutgoing) {
-              await callApi('receivedCall', { call });
-              global = getGlobal();
-              if (global.phoneCall?.id !== activeCallId) {
-                return;
-              }
-
               if (!call.keyFingerprint) {
                 throw new Error('Missing phone call key fingerprint');
               }
@@ -292,6 +346,7 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
               const result = await callApi(
                 'confirmPhoneCall',
                 {
+                  callId: activeCallId,
                   gAOrB: call.gAOrB!,
                   emojiData: EMOJI_DATA,
                   emojiOffsets: EMOJI_OFFSETS,
@@ -304,12 +359,12 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
               const { emojis } = result;
 
               global = getGlobal();
-              if (global.phoneCall?.id !== activeCallId) {
+              if (!selectIsActivePhoneCall(global, activeCallId)) {
                 return;
               }
 
               const newCall = {
-                ...global.phoneCall,
+                ...global.phoneCall!,
                 emojis,
               };
 
@@ -321,18 +376,30 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
             }
 
             global = getGlobal();
-            if (global.phoneCall?.id !== activeCallId) {
+            if (!selectIsActivePhoneCall(global, activeCallId)) {
               return;
             }
 
-            await joinPhoneCall(
-              connections,
-              actions.sendSignalingData,
+            // Activation hands over the packets that were waiting, so their receiver has to exist by then
+            createPhoneCallEngine({
+              callId: activeCallId,
               isOutgoing,
-              Boolean(call?.isVideo),
-              Boolean(call.isP2pAllowed),
-              actions.apiUpdate,
-            );
+              isVideo: isOutgoing && call.isVideo,
+              isP2pAllowed: call.isP2pAllowed,
+              connections,
+              audio: getPhoneCallAudioElement(),
+              onMessage: actions.sendSignalingData,
+              onUpdate: actions.apiUpdate,
+            });
+            await callApi('activatePhoneCall', { call, customParameters });
+
+            global = getGlobal();
+            if (!selectIsActivePhoneCall(global, activeCallId)) {
+              stopPhoneCallEngine(activeCallId);
+              return;
+            }
+
+            await startPhoneCallEngine(activeCallId);
           } catch (err) {
             hangUpFailedPhoneCall(actions, activeCallId, 'Failed to start phone call', err);
           }
@@ -346,38 +413,36 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
 
       if (!global.phoneCall) return global;
 
-      if (connectionState === 'closed' || connectionState === 'failed') {
-        if ('hangUp' in actions) actions.hangUp({ tabId: getCurrentTabId() });
+      if (connectionState === 'failed') {
+        if ('hangUp' in actions) {
+          actions.hangUp({ reason: 'disconnect', callId: global.phoneCall.id, tabId: getCurrentTabId() });
+        }
         return undefined;
       }
 
+      const isConnected = connectionState === 'connected';
       return {
         ...global,
         phoneCall: {
           ...global.phoneCall,
-          isConnected: connectionState === 'connected',
+          isConnected,
+          isReconnecting: connectionState === 'reconnecting',
+          connectedDate: global.phoneCall.connectedDate ?? (isConnected ? getServerTime() : undefined),
         },
       };
     }
     case 'updatePhoneCallSignalingData': {
-      const { phoneCall } = global;
-
-      if (!phoneCall) {
+      const { callId, data } = update;
+      if (global.phoneCall?.id !== callId) {
         break;
       }
 
-      const queued: QueuedPhoneCallSignalingData = {
-        callId: phoneCall.id,
-        data: update.data,
-      };
-
       phoneCallSignalingDataPromise = phoneCallSignalingDataPromise
-        .then(() => processPhoneCallSignalingData(queued))
+        .then(() => processPhoneCallSignalingData(callId, data))
         .catch((err) => {
           logPhoneCallDebug('Failed to process phone call signaling data', {
             error: err instanceof Error ? err.message : String(err),
-            isSctp: isSctpSignalingData(queued.data),
-            length: queued.data.length,
+            length: data.length,
           });
         });
       break;
@@ -400,66 +465,15 @@ function hangUpFailedPhoneCall(actions: RequiredGlobalActions, callId: string, m
     error: err instanceof Error ? err.message : String(err),
   });
 
-  const global = getGlobal();
-  if (global.phoneCall?.id !== callId) return;
-
-  if ('hangUp' in actions) actions.hangUp({ tabId: getCurrentTabId() });
+  if ('hangUp' in actions) actions.hangUp({ callId, tabId: getCurrentTabId() });
 }
 
-async function processPhoneCallSignalingData(queued: QueuedPhoneCallSignalingData) {
-  const { data } = queued;
-  let global = getGlobal();
-  if (global.phoneCall?.id !== queued.callId) {
-    return;
-  }
+async function processPhoneCallSignalingData(callId: string, data: number[]) {
+  const messages = await callApi('decodePhoneCallData', { callId, data });
+  if (!messages) return;
 
-  let message;
-  try {
-    message = await callApi('decodePhoneCallData', { data });
-  } catch (err) {
-    logPhoneCallDebug('Failed to decode phone call signaling data', {
-      error: err instanceof Error ? err.message : String(err),
-      isSctp: isSctpSignalingData(data),
-      length: data.length,
-    });
-    return;
-  }
-
-  global = getGlobal();
-  const activeCall = global.phoneCall;
-  if (activeCall?.id !== queued.callId) {
-    return;
-  }
-
-  let packetCount = 0;
-  if (activeCall) {
-    try {
-      const packets = await callApi('drainPhoneCallSignalingData');
-      packetCount = packets?.length || 0;
-      if (packets) {
-        for (const packetData of packets) {
-          await callApi('sendSignalingData', { data: packetData, call: activeCall });
-        }
-      }
-    } catch (err) {
-      logPhoneCallDebug('Failed to drain phone call signaling data', {
-        error: err instanceof Error ? err.message : String(err),
-        isSctp: isSctpSignalingData(data),
-        length: data.length,
-      });
-    }
-  }
-
-  if (Array.isArray(message)) {
-    for (const item of message) {
-      await processSignalingMessage(item);
-    }
-  } else if (message) {
-    await processSignalingMessage(message);
-  } else if (!packetCount && !isSctpSignalingData(data)) {
-    logPhoneCallDebug('Failed to decode phone call signaling data', {
-      length: data.length,
-    });
+  for (const message of messages) {
+    receivePhoneCallMessage(callId, message);
   }
 }
 
@@ -467,12 +481,4 @@ function logPhoneCallDebug<Data extends object>(message: string, data: Data) {
   if (!DEBUG_CALLS) return;
 
   logDebugMessage('warn', `[PhoneCall] ${message}`, data);
-}
-
-function isSctpSignalingData(data: number[]) {
-  return data.length >= 12
-    && data[0] === 0x13
-    && data[1] === 0x88
-    && data[2] === 0x13
-    && data[3] === 0x88;
 }

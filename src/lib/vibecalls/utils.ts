@@ -1,6 +1,3 @@
-import type { P2PPayloadType } from './phone/signalingMessages';
-import type { PayloadType } from './types';
-
 /// NOTE: telegram returns sign source, while webrtc uses unsign source internally
 /// unsign => sign
 export function toTelegramSource(source: number) {
@@ -24,17 +21,6 @@ export function getAmplitude(array: Uint8Array, scale = 3) {
   const rms = Math.sqrt(total / length) / 255;
 
   return Math.min(1, rms * scale);
-}
-
-export function p2pPayloadTypeToConference(p: P2PPayloadType): PayloadType {
-  return {
-    id: p.id,
-    name: p.name,
-    'rtcp-fbs': p.feedbackTypes,
-    clockrate: p.clockrate,
-    parameters: p.parameters,
-    channels: p.channels,
-  };
 }
 
 export function isRelayAddress(candidate: string) {

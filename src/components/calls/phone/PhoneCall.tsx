@@ -7,9 +7,7 @@ import { getActions, withGlobal } from '../../../global';
 
 import type { ApiPhoneCall, ApiUser } from '../../../api/types';
 
-import {
-  getStreams, IS_SCREENSHARE_SUPPORTED, switchCameraInputP2p, toggleStreamP2p,
-} from '../../../lib/vibecalls';
+import { IS_SCREENSHARE_SUPPORTED } from '../../../lib/vibecalls';
 import { selectTabState } from '../../../global/selectors';
 import { selectPhoneCallUser } from '../../../global/selectors/calls';
 import {
@@ -19,6 +17,9 @@ import {
 } from '../../../util/browser/windowEnvironment';
 import buildClassName from '../../../util/buildClassName';
 import { formatMediaDuration } from '../../../util/dates/duration';
+import {
+  getPhoneCallLocalMedia, getPhoneCallStreams, setPhoneCallMuted, setPhoneCallVideoSource, switchPhoneCallCamera,
+} from '../../../util/phoneCallEngine';
 import { getServerTime } from '../../../util/serverTime';
 import { LOCAL_TGS_URLS } from '../../common/helpers/animatedAssets';
 import renderText from '../../common/helpers/renderText';
@@ -51,7 +52,7 @@ const PhoneCall = ({
   isCallPanelVisible,
 }: StateProps) => {
   const {
-    hangUp, requestMasterAndAcceptCall, playGroupCallSound, toggleGroupCallPanel, connectToActivePhoneCall,
+    hangUp, requestMasterAndAcceptCall, playGroupCallSound, toggleGroupCallPanel, showNotification,
   } = getActions();
   const lang = useLang();
   const containerRef = useRef<HTMLDivElement>();
@@ -117,17 +118,14 @@ const PhoneCall = ({
   const isOutgoingRequested = (phoneCall?.state === 'requested' || phoneCall?.state === 'waiting') && isOutgoing;
   const isActive = phoneCall?.state === 'active';
   const isConnected = phoneCall?.isConnected;
+  const isReconnecting = phoneCall?.isReconnecting;
 
-  const [isHangingUp, startHangingUp, stopHangingUp] = useFlag();
   const handleHangUp = useCallback(() => {
-    startHangingUp();
     hangUp();
-  }, [hangUp, startHangingUp]);
+  }, [hangUp]);
 
   useEffect(() => {
-    if (isHangingUp) {
-      playGroupCallSound({ sound: 'end' });
-    } else if (isIncomingRequested) {
+    if (isIncomingRequested) {
       playGroupCallSound({ sound: 'incoming' });
     } else if (isBusy) {
       playGroupCallSound({ sound: 'busy' });
@@ -138,15 +136,9 @@ const PhoneCall = ({
     } else if (isConnected) {
       playGroupCallSound({ sound: 'connect' });
     }
-  }, [isBusy, isDiscarded, isIncomingRequested, isOutgoingRequested, isConnected, playGroupCallSound, isHangingUp]);
+  }, [isBusy, isDiscarded, isIncomingRequested, isOutgoingRequested, isConnected, playGroupCallSound]);
 
-  useEffect(() => {
-    if (phoneCall?.id) {
-      stopHangingUp();
-    } else {
-      connectToActivePhoneCall();
-    }
-  }, [connectToActivePhoneCall, phoneCall?.id, stopHangingUp]);
+  const callId = phoneCall?.id;
 
   const forceUpdate = useForceUpdate();
 
@@ -154,9 +146,6 @@ const PhoneCall = ({
 
   const callStatus = useMemo(() => {
     const state = phoneCall?.state;
-    if (isHangingUp) {
-      return lang('CallStatusHanging');
-    }
     if (isBusy) return 'busy';
     if (state === 'requesting') {
       return lang('CallStatusRequesting');
@@ -166,18 +155,24 @@ const PhoneCall = ({
       return lang('CallStatusWaiting');
     } else if (state === 'active' && isConnected) {
       return undefined;
+    } else if (state === 'active' && isReconnecting) {
+      return lang('CallStatusReconnecting');
+    } else if (state === 'active') {
+      return lang('CallStatusConnecting');
     } else {
       return lang('CallStatusExchanging');
     }
-  }, [isBusy, isConnected, isHangingUp, isOutgoing, lang, phoneCall?.state]);
+  }, [isBusy, isConnected, isOutgoing, isReconnecting, lang, phoneCall?.state]);
 
   const hasVideo = phoneCall?.videoState === 'active';
   const hasPresentation = phoneCall?.screencastState === 'active';
 
-  const streams = getStreams();
-  const hasOwnAudio = streams?.ownAudio?.getTracks()?.[0]?.enabled ?? false;
-  const hasOwnPresentation = streams?.ownPresentation?.getTracks()?.[0]?.enabled ?? false;
-  const hasOwnVideo = streams?.ownVideo?.getTracks()?.[0]?.enabled ?? false;
+  const streams = getPhoneCallStreams();
+  // The shared state only signals a change here: another tab can write an older value back into it
+  const localMedia = getPhoneCallLocalMedia();
+  const hasOwnAudio = Boolean(localMedia && !localMedia.isMuted);
+  const hasOwnPresentation = localMedia?.videoSource === 'screen';
+  const hasOwnVideo = localMedia?.videoSource === 'camera';
 
   const [isHidingPresentation, startHidingPresentation, stopHidingPresentation] = useFlag();
   const [isHidingVideo, startHidingVideo, stopHidingVideo] = useFlag();
@@ -190,7 +185,7 @@ const PhoneCall = ({
       startHidingVideo();
     }
     setTimeout(async () => {
-      await toggleStreamP2p('presentation');
+      await setPhoneCallVideoSource(hasOwnPresentation ? 'none' : 'screen');
       stopHidingPresentation();
       stopHidingVideo();
     }, 250);
@@ -206,17 +201,26 @@ const PhoneCall = ({
       startHidingPresentation();
     }
     setTimeout(async () => {
-      await toggleStreamP2p('video');
+      const isSwitched = await setPhoneCallVideoSource(hasOwnVideo ? 'none' : 'camera');
       stopHidingPresentation();
       stopHidingVideo();
+      if (!isSwitched) {
+        showNotification({
+          message: {
+            key: 'CallCameraAccessNeeded',
+            options: { withNodes: true, withMarkdown: true, renderTextFilters: ['br', 'links'] },
+          },
+        });
+      }
     }, 250);
   }, [
-    hasOwnPresentation, hasOwnVideo, startHidingPresentation, startHidingVideo, stopHidingPresentation, stopHidingVideo,
+    hasOwnPresentation, hasOwnVideo, showNotification, startHidingPresentation, startHidingVideo,
+    stopHidingPresentation, stopHidingVideo,
   ]);
 
   const handleToggleAudio = useCallback(() => {
-    void toggleStreamP2p('audio');
-  }, []);
+    void setPhoneCallMuted(hasOwnAudio);
+  }, [hasOwnAudio]);
 
   const [isEmojiOpen, openEmoji, closeEmoji] = useFlag();
 
@@ -224,21 +228,22 @@ const PhoneCall = ({
 
   const handleFlipCamera = useCallback(() => {
     startFlipping();
-    switchCameraInputP2p();
+    void switchPhoneCallCamera();
     setTimeout(stopFlipping, 250);
   }, [startFlipping, stopFlipping]);
 
-  const timeElapsed = phoneCall?.startDate && (getServerTime() - phoneCall.startDate);
+  const timeElapsed = phoneCall?.connectedDate && (getServerTime() - phoneCall.connectedDate);
 
+  // A new call can take the place of the ended one before this effect is cleaned up, so the call is closed by its id
   useEffect(() => {
     if (phoneCall?.state === 'discarded') {
-      const timeout = setTimeout(hangUp, 250);
+      const timeout = setTimeout(() => hangUp({ callId }), 250);
       return () => {
         clearTimeout(timeout);
       };
     }
     return undefined;
-  }, [phoneCall?.reason, phoneCall?.state]);
+  }, [callId, phoneCall?.reason, phoneCall?.state]);
 
   return (
     <Modal
@@ -256,10 +261,8 @@ const PhoneCall = ({
         size="jumbo"
         className={hasVideo || hasPresentation ? styles.blurred : ''}
       />
-      {phoneCall?.screencastState === 'active' && streams?.presentation
-        && <video className={styles.mainVideo} muted autoPlay playsInline srcObject={streams.presentation} />}
-      {phoneCall?.videoState === 'active' && streams?.video
-        && <video className={styles.mainVideo} muted autoPlay playsInline srcObject={streams.video} />}
+      {(hasVideo || hasPresentation) && streams?.remoteVideo
+        && <video className={styles.mainVideo} muted autoPlay playsInline srcObject={streams.remoteVideo} />}
       <video
         className={buildClassName(
           styles.secondVideo,
@@ -269,7 +272,7 @@ const PhoneCall = ({
         muted
         autoPlay
         playsInline
-        srcObject={hasOwnPresentation ? streams?.ownPresentation : undefined}
+        srcObject={hasOwnPresentation ? streams?.ownVideo : undefined}
       />
       <video
         className={buildClassName(

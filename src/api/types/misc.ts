@@ -472,6 +472,8 @@ export interface ApiConfig {
   editTimeLimit: number;
   maxForwardedCount: number;
   ratingEDecay: number;
+  callReceiveTimeoutMs?: number;
+  callRingTimeoutMs?: number;
 }
 
 export type ApiTopPeerCategory = 'correspondents' | 'botsInline' | 'botsApp' | 'botsGuestChat';

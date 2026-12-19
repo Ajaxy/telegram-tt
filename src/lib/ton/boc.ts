@@ -1,6 +1,7 @@
 import type { Cell } from './cell';
 
 import { bufferFromBase64, bufferToHex } from '../../util/encoding/buffer';
+import { crc32c } from '../../util/encoding/crc32c';
 import { buildAugmentedData, buildDescriptors, Builder } from './cell';
 
 const BOC_MAGIC = [0xb5, 0xee, 0x9c, 0x72];
@@ -333,31 +334,4 @@ function toBytesBe(value: number, byteLength: number): number[] {
   }
 
   return bytes;
-}
-
-let crc32cTable: Uint32Array | undefined;
-
-// CRC-32C (Castagnoli); the plain CRC-32 elsewhere in the codebase uses a different polynomial
-function crc32c(data: Uint8Array): number {
-  if (!crc32cTable) {
-    crc32cTable = new Uint32Array(256);
-
-    for (let i = 0; i < 256; i++) {
-      let value = i;
-
-      for (let bit = 0; bit < 8; bit++) {
-        value = value & 1 ? (value >>> 1) ^ 0x82f63b78 : value >>> 1;
-      }
-
-      crc32cTable[i] = value >>> 0;
-    }
-  }
-
-  let crc = 0xffffffff;
-
-  for (const byte of data) {
-    crc = (crc >>> 8) ^ crc32cTable[(crc ^ byte) & 0xff];
-  }
-
-  return (crc ^ 0xffffffff) >>> 0;
 }

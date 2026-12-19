@@ -6,7 +6,7 @@ import Deferred from './Deferred';
 
 const ESTABLISH_TIMEOUT = 100;
 
-const { addCallback, runCallbacks } = createCallbackManager();
+const { addCallback, runCallbacks } = createCallbackManager<(isMasterTab: boolean, isProvisional?: boolean) => void>();
 const { addCallback: addCallbackTokenDied, runCallbacks: runCallbacksTokenDied } = createCallbackManager();
 const token = Number(Math.random().toString().substring(2));
 const collectedTokens = new Set([token]);
@@ -145,7 +145,7 @@ export function establishMultitabRole(isFirstTab: boolean, shouldReestablishMast
     if (masterToken === undefined) {
       masterToken = token;
       initialEstablishment.resolve();
-      runCallbacks(true);
+      runCallbacks(true, true);
     } else if (shouldReestablishMasterToSelf) {
       reestablishMasterToSelf();
     }

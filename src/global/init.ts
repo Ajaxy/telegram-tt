@@ -13,6 +13,7 @@ import { batchMessageStoreUpdates, updateMessageStore } from './reducers/message
 import { initializeChatMediaSearchResults } from './reducers/middleSearch';
 import { updateTabState } from './reducers/tabs';
 import { replaceTabThreadParam, replaceThreadLocalStateParam } from './reducers/threads';
+import { selectActivePhoneCall } from './selectors/calls';
 import { selectThreadLocalStateParam } from './selectors/threads';
 import { initSharedState } from './shared/sharedStateConnector';
 import { initCache } from './cache';
@@ -144,6 +145,26 @@ addActionHandler('requestMasterAndCallAction', async (
 ): Promise<void> => {
   const { tabId = getCurrentTabId() } = payload;
 
+  const requestedPhoneCall = selectActivePhoneCall(global);
+  const groupCallId = global.groupCalls.activeGroupCallId;
+  if (!selectTabState(global, tabId).isMasterTab && (requestedPhoneCall || groupCallId)) {
+    await loadBundle(Bundles.Calls);
+    global = getGlobal();
+  }
+
+  // The call this tab was about to end can be over by now, and another one can be in its place.
+  // A call that is being placed has an empty id and gets the real one meanwhile, while its tab and its peer stay.
+  const phoneCall = selectActivePhoneCall(global);
+  const { activeGroupCallId } = global.groupCalls;
+  const isSamePhoneCall = requestedPhoneCall && (requestedPhoneCall.id
+    ? phoneCall?.id === requestedPhoneCall.id
+    : phoneCall?.ownerTabId === requestedPhoneCall.ownerTabId
+      && phoneCall?.adminId === requestedPhoneCall.adminId
+      && phoneCall?.participantId === requestedPhoneCall.participantId);
+  if (phoneCall && !isSamePhoneCall) return;
+  if (activeGroupCallId && activeGroupCallId !== groupCallId) return;
+
+  // The master role can also come to this tab while the bundle is loading
   if (selectTabState(global, tabId).isMasterTab) {
     const { action, payload: actionPayload } = payload;
     // @ts-ignore
@@ -151,8 +172,7 @@ addActionHandler('requestMasterAndCallAction', async (
     return;
   }
 
-  if (global.phoneCall || global.groupCalls.activeGroupCallId) {
-    await loadBundle(Bundles.Calls);
+  if (phoneCall || activeGroupCallId) {
     if ('hangUp' in actions) actions.hangUp({ tabId });
     if ('leaveGroupCall' in actions) actions.leaveGroupCall({ tabId });
   } else {

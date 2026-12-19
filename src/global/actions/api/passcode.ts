@@ -585,6 +585,9 @@ addActionHandler('onPasscodeStateChangedRemotely', async (global, actions, paylo
     }
 
     if (meta.isLocked || !dek) {
+      // The tab that locks the app clears the shared state soon, and it can already say that the screen is locked,
+      // in which case the lock of this tab is skipped below
+      hangUpOwnPhoneCall();
       if (
         meta.isLocked
         && !global.passcode.isScreenLocked
@@ -1044,7 +1047,18 @@ async function applyUnlockedState(
   forceUpdateCache();
 }
 
+// The lock closes the API, so the call this tab runs is ended for the peer first, the way a closing tab does it
+function hangUpOwnPhoneCall() {
+  const { phoneCall } = getGlobal();
+  const actions = getActions();
+  const tabId = getCurrentTabId();
+  if (phoneCall?.ownerTabId === tabId && 'hangUp' in actions) {
+    actions.hangUp({ callId: phoneCall.id, isPageUnload: true, tabId });
+  }
+}
+
 async function lockCurrentTab() {
+  hangUpOwnPhoneCall();
   interruptWebLogin();
   cancelAllStoryUploads();
   setPasscodeSettings({

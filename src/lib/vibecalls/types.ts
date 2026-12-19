@@ -1,5 +1,3 @@
-import type { P2PPayloadType } from './phone/signalingMessages';
-
 export type StreamType = 'audio' | 'video' | 'presentation';
 
 export interface GroupCallParticipant {
@@ -72,15 +70,6 @@ export type JoinGroupCallPayload = {
   fingerprints: Fingerprint[];
   ssrc?: number;
   'ssrc-groups'?: SsrcGroup[];
-};
-
-export type P2pParsedSdp = JoinGroupCallPayload & {
-  audioExtmap: RTPExtension[];
-  videoExtmap: RTPExtension[];
-  screencastExtmap: RTPExtension[];
-  audioPayloadTypes: P2PPayloadType[];
-  videoPayloadTypes: P2PPayloadType[];
-  screencastPayloadTypes: P2PPayloadType[];
 };
 
 export interface RTPExtension {

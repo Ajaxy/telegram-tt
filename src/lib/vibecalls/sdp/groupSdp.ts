@@ -1,19 +1,11 @@
-import type { JoinGroupCallPayload, P2pParsedSdp, SsrcGroup } from '../types';
+import type { JoinGroupCallPayload, SsrcGroup } from '../types';
 import type { SdpSection } from './common';
 
 import { toTelegramSource } from '../utils';
-import {
-  findSdpLineValue,
-  parseExtmaps as parseSectionExtmaps,
-  parsePayloadTypes as parseSectionPayloadTypes,
-  parseSdpSections,
-} from './common';
+import { findSdpLineValue, parseSdpSections } from './common';
 
 // Returns undefined when the SDP is missing or malformed.
-export default (
-  sessionDescription: RTCSessionDescriptionInit,
-  isP2p = false,
-): JoinGroupCallPayload | P2pParsedSdp | undefined => {
+export default (sessionDescription: RTCSessionDescriptionInit): JoinGroupCallPayload | undefined => {
   if (!sessionDescription.sdp) {
     return undefined;
   }
@@ -35,14 +27,10 @@ export default (
       .map((line) => line.slice(prefix.length)) || [];
   };
 
-  const parseExtmaps = (sectionName: string) => parseSectionExtmaps(sections[sectionName]);
-  const parsePayloadTypes = (sectionName: string) => parseSectionPayloadTypes(sections[sectionName]);
-
   const rawSource = lookup('a=ssrc:', 'audio');
   const sourceAudio = rawSource && Number(rawSource.split(' ')[0]);
 
   const rawSourceVideo = lookupAll('a=ssrc-group:', 'video').map((line) => line.split(' '));
-  const rawSourceScreencast = lookupAll('a=ssrc-group:', 'screencast').map((line) => line.split(' '));
 
   if (!rawSourceVideo.length) {
     return undefined;
@@ -83,31 +71,9 @@ export default (
     return undefined;
   }
 
-  if (isP2p && rawSourceScreencast.length) {
-    ssrcGroups.push(...parseSourceGroups(rawSourceScreencast));
-  }
-
   payload['ssrc-groups'] = ssrcGroups;
 
-  if (!isP2p) {
-    return payload;
-  }
-
-  const hasScreencast = Boolean(sections.screencast);
-
-  try {
-    return {
-      ...payload,
-      audioExtmap: parseExtmaps('audio'),
-      videoExtmap: parseExtmaps('video'),
-      screencastExtmap: hasScreencast ? parseExtmaps('screencast') : [],
-      audioPayloadTypes: parsePayloadTypes('audio'),
-      videoPayloadTypes: parsePayloadTypes('video'),
-      screencastPayloadTypes: hasScreencast ? parsePayloadTypes('screencast') : [],
-    };
-  } catch {
-    return undefined;
-  }
+  return payload;
 };
 
 function parseSourceGroups(rawGroups: string[][]): SsrcGroup[] {

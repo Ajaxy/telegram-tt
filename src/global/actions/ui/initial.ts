@@ -1,6 +1,6 @@
 import { addCallback } from '../../../lib/teact/teactn';
 
-import type { ApiNotification } from '../../../api/types';
+import type { ApiNotification, ApiPhoneCall } from '../../../api/types';
 import type { ActionReturnType, GlobalState } from '../../types';
 
 import { requestMutation } from '../../../lib/fasterdom/fasterdom';
@@ -14,6 +14,8 @@ import generateUniqueId from '../../../util/generateUniqueId';
 import { setTimeFormat } from '../../../util/localization';
 import { subscribe } from '../../../util/notifications';
 import { applyPerformanceSettings } from '../../../util/perfomanceSettings';
+import { markPhoneCallEnded } from '../../../util/phoneCallEnded';
+import { getServerTime } from '../../../util/serverTime';
 import { hasStoredSession } from '../../../util/sessions';
 import switchTheme from '../../../util/switchTheme';
 import { getSystemTheme, setSystemThemeChangeCallback } from '../../../util/systemTheme';
@@ -21,7 +23,10 @@ import { buildThemeColorOverrides } from '../../../util/theme';
 import { startWebsync, stopWebsync } from '../../../util/websync';
 import { callApi } from '../../../api/gramjs';
 import { clearCaching, setupCaching } from '../../cache';
-import { addActionHandler, getGlobal, setGlobal } from '../../index';
+import { getPhoneCallOutcome } from '../../helpers/calls';
+import {
+  addActionHandler, getActions, getGlobal, setGlobal,
+} from '../../index';
 import { updateSharedSettings } from '../../reducers';
 import { updateAuth } from '../../reducers/auth';
 import { updateTabState } from '../../reducers/tabs';
@@ -32,10 +37,15 @@ import {
   selectTabState,
   selectTheme,
 } from '../../selectors';
+import { selectActivePhoneCall } from '../../selectors/calls';
 import { selectSharedSettings } from '../../selectors/sharedState';
 import { destroySharedStatePort, initSharedState } from '../../shared/sharedStateConnector';
 
 const HISTORY_ANIMATION_DURATION = 450;
+
+let isApiPending = false;
+let lastSeenOrphanedPhoneCall: GlobalState['orphanedPhoneCall'];
+const discardedOrphanedCallIds = new Set<string>();
 
 setSystemThemeChangeCallback((theme) => {
   let global = getGlobal();
@@ -46,8 +56,73 @@ setSystemThemeChangeCallback((theme) => {
   setGlobal(global);
 });
 
+// Registered with the initial actions: a tab can become the master one before it has loaded the calls bundle
+addActionHandler('takeOverPhoneCall', (global, actions, payload): ActionReturnType => {
+  const { hasLostMasterRole, tabId = getCurrentTabId() } = payload || {};
+  const phoneCall = selectActivePhoneCall(global);
+  if (!phoneCall || phoneCall.ownerTabId === undefined) return;
+  // The call of this tab goes on, unless the tab has been without the master role: it released the call then
+  if (phoneCall.ownerTabId === tabId && !hasLostMasterRole) return;
+  if (!selectTabState(global, tabId).isMasterTab) return;
+
+  global = orphanPhoneCall(global, phoneCall);
+  setGlobal(global);
+  if ('toggleGroupCallPanel' in actions) actions.toggleGroupCallPanel({ force: undefined, tabId });
+});
+
+// The request waits in the shared state: a tab that has been the master one before talks to its destroyed client
+// until the API is initialized again, and a tab that loses the role by then leaves the request to its successor
+addActionHandler('discardOrphanedPhoneCall', (global, actions, payload): ActionReturnType => {
+  const { isApiReady, tabId = getCurrentTabId() } = payload || {};
+  if (isApiReady) isApiPending = false;
+
+  const { orphanedPhoneCall } = global;
+  if (!orphanedPhoneCall || isApiPending || !selectTabState(global, tabId).isMasterTab) return undefined;
+
+  // Another tab can write a request that is already sent back into the shared state
+  if (!discardedOrphanedCallIds.has(orphanedPhoneCall.call.id)) {
+    discardedOrphanedCallIds.add(orphanedPhoneCall.call.id);
+    callApi('discardCall', orphanedPhoneCall);
+  }
+  return { ...global, orphanedPhoneCall: undefined };
+});
+
+function orphanPhoneCall<T extends GlobalState>(global: T, phoneCall: ApiPhoneCall): T {
+  if (!phoneCall.accessHash) return { ...global, phoneCall: undefined };
+
+  markPhoneCallEnded(phoneCall.id);
+  return {
+    ...global,
+    phoneCall: undefined,
+    orphanedPhoneCall: {
+      call: phoneCall,
+      ...getPhoneCallOutcome(phoneCall, phoneCall.adminId === global.currentUserId, getServerTime()),
+    },
+  };
+}
+
+// The owner tab can close or lose the master role before or after this tab gets it, and a request to end
+// a call can arrive after the API of this tab got ready, so both are checked on every change of the shared state
+export function checkOrphanedPhoneCalls(global: GlobalState) {
+  const tabId = getCurrentTabId();
+  if (!selectTabState(global, tabId)?.isMasterTab) return;
+
+  const { phoneCall, orphanedPhoneCall } = global;
+  const ownerTabId = phoneCall?.ownerTabId;
+  if (ownerTabId !== undefined && ownerTabId !== tabId && !global.byTabId[ownerTabId]?.isMasterTab) {
+    getActions().takeOverPhoneCall({ tabId });
+  }
+
+  if (orphanedPhoneCall && orphanedPhoneCall !== lastSeenOrphanedPhoneCall) {
+    getActions().discardOrphanedPhoneCall({ tabId });
+  }
+  lastSeenOrphanedPhoneCall = orphanedPhoneCall;
+}
+
+addCallback(checkOrphanedPhoneCalls);
+
 addActionHandler('switchMultitabRole', (global, actions, payload): ActionReturnType => {
-  const { isMasterTab, tabId = getCurrentTabId() } = payload;
+  const { isMasterTab, isProvisional, tabId = getCurrentTabId() } = payload;
 
   if (isMasterTab === selectTabState(global, tabId).isMasterTab) {
     callApi('broadcastLocalDbUpdateFull');
@@ -60,12 +135,15 @@ addActionHandler('switchMultitabRole', (global, actions, payload): ActionReturnT
   setGlobal(global, { forceSyncOnIOs: true });
 
   if (!isMasterTab) {
+    // The call lives in the tab that started it, and this tab can no longer reach the API
+    if ('releasePhoneCall' in actions) actions.releasePhoneCall();
     actions.destroyConnection();
     stopWebsync();
     destroySharedStatePort();
     clearCaching();
     actions.onSomeTabSwitchedMultitabRole();
   } else {
+    isApiPending = true;
     if (hasStoredSession()) {
       setupCaching();
     }
@@ -81,6 +159,9 @@ addActionHandler('switchMultitabRole', (global, actions, payload): ActionReturnT
       }
       actions.initApi();
     }
+
+    // A tab that has only claimed the role by timeout may still hear from a slower master tab that runs the call
+    if (!isProvisional) actions.takeOverPhoneCall({ hasLostMasterRole: true, tabId });
 
     startWebsync();
     if (IS_MULTIACCOUNT_SUPPORTED) {

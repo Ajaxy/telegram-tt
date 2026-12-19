@@ -31,6 +31,7 @@ import type {
   ApiPeerPhotos,
   ApiPeerStories,
   ApiPhoneCall,
+  ApiPhoneCallDiscardReason,
   ApiPrivacyKey,
   ApiPrivacySettings,
   ApiPromoData,
@@ -368,6 +369,12 @@ export type GlobalState = {
   };
 
   phoneCall?: ApiPhoneCall;
+  // A call of a tab that is gone, which the master tab still has to end for the peer
+  orphanedPhoneCall?: {
+    call: ApiPhoneCall;
+    reason: ApiPhoneCallDiscardReason;
+    duration: number;
+  };
 
   fileUploads: {
     byMessageKey: Record<string, {
