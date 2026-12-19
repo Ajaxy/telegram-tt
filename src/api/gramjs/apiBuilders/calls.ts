@@ -14,6 +14,8 @@ import type {
 import { CALL_PROTOCOL_LIBRARY_VERSIONS } from '../../../config';
 import { getApiChatIdFromMtpPeer, isMtpPeerUser } from './peers';
 
+const SDP_TOKEN_REGEX = /^[\x21-\x7E]*$/;
+
 type ParsedPhoneCallParameters = {
   shouldDisableSctp?: boolean;
 };
@@ -94,10 +96,16 @@ export function buildApiGroupCallParticipant(participant: GramJs.GroupCallPartic
 
 function buildApiGroupCallParticipantVideo(
   participantVideo: GramJs.GroupCallParticipantVideo,
-): GroupCallParticipantVideo {
+): GroupCallParticipantVideo | undefined {
   const {
     audioSource, endpoint, paused, sourceGroups,
   } = participantVideo;
+
+  // The call engine writes these strings into SDP lines as they are
+  if (!SDP_TOKEN_REGEX.test(endpoint) || sourceGroups.some(({ semantics }) => !SDP_TOKEN_REGEX.test(semantics))) {
+    return undefined;
+  }
+
   return {
     audioSource,
     endpoint,
