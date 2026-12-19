@@ -75,7 +75,7 @@ export function selectIsChatWithSelf<T extends GlobalState>(global: T, chatId: s
 
 export function selectCanSetVideoCover<T extends GlobalState>(global: T, chatId: string) {
   const chat = selectChat(global, chatId);
-  return selectIsChatWithSelf(global, chatId) || Boolean(chat && isChatChannel(chat))
+  return selectIsChatWithSelf(global, chatId) || Boolean(chat && (isChatChannel(chat) || isChatSuperGroup(chat)))
     || Boolean(selectIsChatWithBot(global, chatId));
 }
 
