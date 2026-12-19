@@ -179,12 +179,15 @@ export function batchMessageStoreUpdates<T extends GlobalState>(global: T, fn: (
   }
 }
 
+export function createMessageStore(): MessageStoreSections {
+  return { byId: {}, ephemeralById: {}, anchoredById: {}, threadsById: {}, summaryById: {} };
+}
+
 export function updateMessageStore<T extends GlobalState>(
   global: T, chatId: string, update: Partial<MessageStoreSections>,
 ): T {
   const { byChatId } = global.messages;
-  const current = byChatId[chatId]
-    || { byId: {}, ephemeralById: {}, anchoredById: {}, threadsById: {}, summaryById: {} };
+  const current = byChatId[chatId] || createMessageStore();
   const newStore = {
     ...current,
     ...update,

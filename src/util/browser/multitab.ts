@@ -7,6 +7,7 @@ import type { MethodArgs, Methods } from '../../api/gramjs/methods/types';
 import type { ApiError, ApiInitialArgs } from '../../api/types';
 import type { GlobalState } from '../../global/types';
 
+import { createMessageStore } from '../../global/reducers/messages';
 import { selectTabState } from '../../global/selectors';
 import {
   callApiLocal,
@@ -225,7 +226,7 @@ export function handleMessage({ data }: { data: BroadcastChannelMessage }) {
       const { diff } = data;
       const oldGlobal = getGlobal();
       if (!oldGlobal.isInited) return;
-      const global = deepMerge(oldGlobal, diff);
+      const global = mergeGlobalDiff(oldGlobal, diff);
 
       // @ts-ignore
       global.DEBUG_randomId = oldGlobal.DEBUG_randomId;
@@ -332,6 +333,29 @@ export function handleMessage({ data }: { data: BroadcastChannelMessage }) {
       break;
     }
   }
+}
+
+function mergeGlobalDiff(global: GlobalState, diff: BroadcastChannelGlobalDiff['diff']) {
+  const merged = deepMerge(global, diff);
+  const chatDiffs = diff.messages?.byChatId;
+
+  // The disk cache can omit entire chats or individual messages that another tab still has
+  for (const chatId in chatDiffs) {
+    const store = merged.messages.byChatId[chatId];
+    if (!store) continue;
+
+    if (!global.messages.byChatId[chatId]) {
+      merged.messages.byChatId[chatId] = { ...createMessageStore(), ...store };
+    }
+
+    for (const messageId in chatDiffs[chatId].byId) {
+      const id = Number(messageId);
+      const message = store.byId[id];
+      if (message && (message.id === undefined || !message.content)) delete store.byId[id];
+    }
+  }
+
+  return merged;
 }
 
 function handleLocalDbMessage(e: MessageEvent<LocalDbBroadcastChannelMessage>) {
