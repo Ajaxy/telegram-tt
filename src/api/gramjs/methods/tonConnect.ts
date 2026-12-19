@@ -10,6 +10,7 @@ import type {
   ApiTonConnectRequest,
   ApiTonConnectRequestPreview,
   ApiTonConnectResult,
+  ApiTonConnectReview,
   ApiTonConnectSentTransfer,
   ApiTonConnectSession,
   ApiTonConnectTransaction,
@@ -41,7 +42,6 @@ import {
   parseTonConnectRequest,
   parseTonConnectSignData,
   parseTonConnectTransaction,
-  readTonConnectComment,
   validateProofDomain,
 } from '../../../lib/ton/tonConnect';
 import {
@@ -58,12 +58,14 @@ import {
   buildApiTonConnectRequest, buildApiTonConnectSession, buildApiWalletSentTransfer,
 } from '../apiBuilders/wallet';
 import { deserializeBytes, serializeBytes } from '../helpers/misc';
+import { buildTonConnectReview } from '../helpers/tonConnectReview';
 import { invokeBotWidgetQuery } from './bots';
 import { invokeRequest } from './client';
 import {
   checkIsAddressActive, deriveWalletSeeds, emulateTransfer, estimateFee, exportWalletSecretPhrase,
-  fetchToncenterWalletState, forgetRefusedTransfer, getIsServerRefusal, isTransferPending, isTransferUnanswered,
-  loadSentTransfer, markSentTransferAccepted, rememberSentTransfer, runWalletSend, sendTransferData,
+  fetchToncenterWalletState, fetchTonConnectAssets, forgetRefusedTransfer, getIsServerRefusal, isTransferPending,
+  isTransferUnanswered, loadSentTransfer, markSentTransferAccepted, rememberSentTransfer, runWalletSend,
+  sendTransferData,
 } from './wallet';
 
 type TonConnectCredentials = {
@@ -395,21 +397,14 @@ export function decryptTonConnectRequest({
       return { ...preview, isInvalid: true };
     }
 
-    preview.transaction.messages = await Promise.all(preview.transaction.messages.map(async (message) => ({
-      ...message, comment: message.payload ? await readTonConnectComment(message.payload) : undefined,
-    })));
-
-    // The dApp sends a signed message through its own relayer, which pays the gas
-    if (isSignMessage) return preview;
-
     const state = await fetchToncenterWalletState(credentials.ownAddress);
     if (!state?.isSupportedContract) throw new TonConnectError('UNSUPPORTED_WALLET');
 
-    const { fee, emulation } = await previewTransfer(
-      credentials.ownAddress, keys.anchorPublicKey, state, preview.transaction,
+    const { fee, review } = await previewTransfer(
+      credentials.ownAddress, keys.anchorPublicKey, state, preview.transaction, isSignMessage,
     );
 
-    return { ...preview, fee, emulation };
+    return { ...preview, fee, review };
   });
 }
 
@@ -540,6 +535,17 @@ async function processTonConnectRequest({
       if (size > maxBytes) {
         transaction = undefined;
         response = buildTonConnectError(appRequest.id, TON_CONNECT_BAD_REQUEST_ERROR_CODE, 'Transaction is too large');
+      } else if (!isExpired) {
+        const review = await reviewTransfer(credentials.ownAddress, transaction, params, {
+          isSignMessage, isConfirming: true,
+        });
+        if (isInvalidTransfer(review)) {
+          transaction = undefined;
+          response = buildTonConnectError(appRequest.id, TON_CONNECT_BAD_REQUEST_ERROR_CODE, 'Invalid transaction');
+        } else if (!review.canConfirm || (!isSignMessage && previewFee === undefined)) {
+          // A temporary lookup failure must leave the request unclaimed on every device
+          throw new TonConnectError('TONCONNECT_FAILED');
+        }
       }
     }
   } else if (appRequest.method === 'signData') {
@@ -625,11 +631,8 @@ async function processTonConnectRequest({
         const { validUntil } = params;
 
         // A heavy payload or state init can cost more than the fixed reserve, which stays as the floor
-        const fee = await estimateFee(
-          credentials.ownAddress,
-          await buildUnsignedBatchTransferBodyBoc(params),
-          current.isDeployed ? undefined : await buildWalletInitBocs(keys.anchorPublicKey),
-        );
+        const fee = await estimateBatchFee(credentials.ownAddress, params);
+        if (fee === undefined) throw new TonConnectError('TONCONNECT_FAILED');
         if (getBatchTransferCost(transaction.messages, fee) > current.balance) {
           throw new Error('Insufficient funds');
         }
@@ -749,15 +752,13 @@ export function previewWidgetWalletCall({
     }
 
     const transaction = await parseWidgetWalletTransaction(call, ownAddress);
-    transaction.messages = await Promise.all(transaction.messages.map(async (message) => ({
-      ...message, comment: message.payload ? await readTonConnectComment(message.payload) : undefined,
-    })));
-
     const state = await fetchToncenterWalletState(ownAddress);
     if (!state?.isSupportedContract) throw new TonConnectError('UNSUPPORTED_WALLET');
 
     // A wallet that is not deployed has never rotated its key, so its current key is the one of its state init
-    const { fee, emulation } = await previewTransfer(ownAddress, deserializeBytes(ownPublicKey), state, transaction);
+    const { fee, review } = await previewTransfer(
+      ownAddress, deserializeBytes(ownPublicKey), state, transaction,
+    );
 
     // A wallet that cannot pay is answered before the window, with the top-up offered over the chat (sdk-v1 §5.13)
     if (getBatchTransferCost(transaction.messages, fee) > state.balance) {
@@ -765,7 +766,7 @@ export function previewWidgetWalletCall({
     }
 
     return {
-      request, transaction, fee, emulation, expires: transaction.validUntil,
+      request, transaction, fee, review, expires: transaction.validUntil,
     };
   });
 }
@@ -836,6 +837,10 @@ export function respondWidgetWalletCall({
     // `valid_until` passed while the window was open
     if (params.validUntil <= params.now) throw new TonConnectError('INVALID_REQUEST');
 
+    const review = await reviewTransfer(ownAddress, transaction, params, { isConfirming: true });
+    if (isInvalidTransfer(review)) throw new TonConnectError('INVALID_REQUEST');
+    if (!review.canConfirm || previewFee === undefined) throw new TonConnectError('TONCONNECT_FAILED');
+
     if (getBatchTransferCost(transaction.messages, previewFee) > state.balance) {
       throw new TonConnectError('INSUFFICIENT_FUNDS');
     }
@@ -867,11 +872,8 @@ export function respondWidgetWalletCall({
         }
 
         const sendParams = buildBatchParams(ownAddress, { anchorPublicKey }, current, messages, transaction.validUntil);
-        const fee = await estimateFee(
-          ownAddress,
-          await buildUnsignedBatchTransferBodyBoc(sendParams),
-          current.isDeployed ? undefined : await buildWalletInitBocs(anchorPublicKey),
-        );
+        const fee = await estimateBatchFee(ownAddress, sendParams);
+        if (fee === undefined) throw new TonConnectError('TONCONNECT_FAILED');
         if (getBatchTransferCost(transaction.messages, fee) > current.balance) throw new Error('Insufficient funds');
 
         const signed = await buildSignedBatchTransferWithHash({ ...sendParams, secretSeed: seeds.signing });
@@ -1074,32 +1076,49 @@ function forgetTonConnectKeys(sessionId: string) {
   }
 }
 
-// The size check, the fee estimate and the signed message all use the same parameters, so they
-// describe the same message
 // A transfer without an answer may still go through: no other one goes until it expires, as in the plain transfer flow
 function isTransferBlocked(ownAddress: string, seqno: number, pendingSeqno?: number, pendingValidUntil?: number) {
   return isTransferPending(ownAddress, seqno, pendingSeqno, pendingValidUntil)
     || isTransferUnanswered(ownAddress, seqno);
 }
 
-// The fee and what the transaction would do (the native apps emulate it before the window opens); either is absent
-// when its request fails
+function isInvalidTransfer(review: ApiTonConnectReview) {
+  return review.issue === 'mismatch';
+}
+
 async function previewTransfer(
   ownAddress: string, anchorPublicKey: Uint8Array, state: WalletChainState, transaction: ApiTonConnectTransaction,
+  isSignMessage?: boolean,
 ) {
   const messages = await buildTonConnectTransferMessages(transaction);
-  const params = {
-    messages, seqno: state.seqno, now: getServerTime(), validUntil: transaction.validUntil,
-  };
-  const [fee, emulation] = await Promise.all([
-    estimateFee(ownAddress, await buildUnsignedBatchTransferBodyBoc(params),
-      state.isDeployed ? undefined : await buildWalletInitBocs(anchorPublicKey)),
-    buildUnsignedBatchTransferBoc({
-      ...params, ownAddress: parseAddress(ownAddress)!, anchorPublicKey, shouldDeploy: !state.isDeployed,
-    }).then((boc) => emulateTransfer(ownAddress, boc)).catch(() => undefined),
+  const params = buildBatchParams(ownAddress, { anchorPublicKey }, state, messages, transaction.validUntil);
+  const [review, fee] = await Promise.all([
+    reviewTransfer(ownAddress, transaction, params, { isSignMessage }),
+    isSignMessage ? undefined : estimateBatchFee(ownAddress, params),
+  ]);
+  if (!isSignMessage && fee === undefined) review.canConfirm = false;
+
+  return { fee, review };
+}
+
+async function reviewTransfer(
+  ownAddress: string, transaction: ApiTonConnectTransaction, params: ReturnType<typeof buildBatchParams>,
+  { isSignMessage, isConfirming }: { isSignMessage?: boolean; isConfirming?: boolean },
+) {
+  const [emulation, assets] = await Promise.all([
+    buildUnsignedBatchTransferBoc(params).then((boc) => emulateTransfer(ownAddress, boc)).catch(() => undefined),
+    fetchTonConnectAssets(transaction, !isConfirming),
   ]);
 
-  return { fee, emulation };
+  return buildTonConnectReview(transaction, ownAddress, assets, emulation, Boolean(isSignMessage));
+}
+
+async function estimateBatchFee(ownAddress: string, params: ReturnType<typeof buildBatchParams>) {
+  return estimateFee(
+    ownAddress,
+    await buildUnsignedBatchTransferBodyBoc(params),
+    params.shouldDeploy ? await buildWalletInitBocs(params.anchorPublicKey) : undefined,
+  );
 }
 
 function buildBatchParams(

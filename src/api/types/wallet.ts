@@ -1,3 +1,4 @@
+import type { TonConnectTransaction } from '../../lib/ton/tonConnect';
 import type { ApiWebDocument } from './bots';
 import type { ApiStarGiftUnique } from './stars';
 import type { ApiMediaAreaCoordinates } from './stories';
@@ -42,10 +43,7 @@ export interface ApiTonConnectAppRequest {
   params: string[];
 }
 
-export interface ApiTonConnectTransaction {
-  validUntil?: number;
-  messages: { address: string; amount: string; payload?: string; stateInit?: string; comment?: string }[];
-}
+export type ApiTonConnectTransaction = TonConnectTransaction;
 
 // `bytes` and `cell` are base64; `schema` is the cell's TL-B type
 export type ApiTonConnectSignData = { type: 'text'; text: string }
@@ -69,21 +67,42 @@ export type ApiTonConnectResult<T> = T | { error: ApiTonConnectError };
 
 // What an emulated action does to the wallet. All other actions from the emulator are `unknown`.
 export type ApiTonConnectEmulatedActionType = 'withdraw' | 'deposit' | 'transfer' | 'excess' | 'callContract'
-  | 'deployContract' | 'nftTransfer' | 'jettonTransfer' | 'unknown';
+  | 'deployContract' | 'nftTransfer' | 'jettonTransfer' | 'jettonBurn' | 'unknown';
+
+export interface ApiTonConnectAsset {
+  address: string;
+  collection?: string;
+  name?: string;
+  decimals?: number;
+}
 
 export interface ApiTonConnectEmulatedAction {
   type: ApiTonConnectEmulatedActionType;
   // Nanotons
   amount?: string;
+  asset?: ApiTonConnectAsset;
+  assetAmount?: string;
+  isOutgoing?: boolean;
+  comment?: string;
   // The other side of the action
   address?: string;
 }
 
 export interface ApiTonConnectEmulation {
   actions: ApiTonConnectEmulatedAction[];
+  messageCount?: number;
+  messages?: { address?: string; amount?: string }[];
   // The emulated trace failed, or did not run to its end
   isFailed?: boolean;
   isIncomplete?: boolean;
+}
+
+export interface ApiTonConnectReview {
+  actions: ApiTonConnectEmulatedAction[];
+  effects: ApiTonConnectEmulatedAction[];
+  hasUnknownCall: boolean;
+  canConfirm: boolean;
+  issue?: 'assetUnavailable' | 'mismatch' | 'unavailable' | 'failed' | 'incomplete';
 }
 
 export interface ApiTonConnectRequestPreview {
@@ -91,8 +110,7 @@ export interface ApiTonConnectRequestPreview {
   transaction?: ApiTonConnectTransaction;
   signData?: ApiTonConnectSignData;
   fee?: bigint;
-  // Absent when the emulation could not run
-  emulation?: ApiTonConnectEmulation;
+  review?: ApiTonConnectReview;
   // Absent for a widget's transaction without `valid_until`
   expires?: number;
   isInvalid?: boolean;

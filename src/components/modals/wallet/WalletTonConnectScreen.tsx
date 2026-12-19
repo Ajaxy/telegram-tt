@@ -1,25 +1,32 @@
 import {
   memo, useMemo, useState,
 } from '../../../lib/teact/teact';
-import { getActions, withGlobal } from '../../../global';
+import { addExtraClass, removeExtraClass } from '../../../lib/teact/teact-dom';
+import { getActions, getGlobal, withGlobal } from '../../../global';
 
 import type { ApiUser } from '../../../api/types';
 import type { ApiMessageActionGramTransfer } from '../../../api/types/messageActions';
-import type { ApiTonConnectEmulatedActionType, ApiTonConnectTransaction } from '../../../api/types/wallet';
+import type {
+  ApiTonConnectEmulatedAction, ApiTonConnectEmulatedActionType, ApiTonConnectReview, ApiTonConnectTransaction,
+} from '../../../api/types/wallet';
 import type { TabState } from '../../../global/types';
 import type { RegularLangKey } from '../../../types/language';
 
 import { TON_CONNECT_MANIFEST_CONTENT_ERROR_CODE } from '../../../config';
+import { requestMeasure, requestMutation } from '../../../lib/fasterdom/fasterdom';
 import { getMainUsername, getUserFullName } from '../../../global/helpers';
 import { WALLET_ERROR_LANG_KEYS } from '../../../global/helpers/wallet';
-import { selectWalletCurrency, selectWalletCurrencyRate } from '../../../global/selectors';
+import { selectCanAnimateInterface, selectWalletCurrency, selectWalletCurrencyRate } from '../../../global/selectors';
 import buildClassName from '../../../util/buildClassName';
 import { copyTextToClipboard } from '../../../util/clipboard';
 import { formatTonInFiat } from '../../../util/formatCurrency';
-import { formatTonTextFromNanos } from '../../../util/localization/format';
+import { animateShift } from '../../../util/layoutChangeAnimation';
+import { formatJettonAmount, formatTonTextFromNanos } from '../../../util/localization/format';
 import { getServerTime } from '../../../util/serverTime';
+import { shortenAddress } from '../../../util/tonAddress';
 import { getMessagesAmount } from '../../../util/walletTransferCost';
 import renderText from '../../common/helpers/renderText';
+import { sampleFrames } from './helpers/motion';
 
 import useInterval from '../../../hooks/schedulers/useInterval';
 import useLang from '../../../hooks/useLang';
@@ -39,6 +46,8 @@ import Control, { ControlDescription, ControlLabel } from '@gili/layout/Control'
 import Interactive from '@gili/layout/Interactive';
 import Island, { IslandDescription, IslandTitle } from '@gili/layout/Island';
 
+import modalStyles from '../../gili/modal/Modal.module.scss';
+import walletStyles from './WalletModal.module.scss';
 import styles from './WalletTonConnectScreen.module.scss';
 
 type OwnProps = {
@@ -62,6 +71,17 @@ type AppHostOwnProps = {
   url?: string;
 };
 
+type TransferMessage = ApiTonConnectTransaction['messages'][number];
+
+type TransferActionProps = {
+  action: ApiTonConnectEmulatedAction;
+  message?: TransferMessage;
+};
+
+const ADDRESS_EDGE_LENGTH = 6;
+const REVEAL_DURATION = 220;
+const REVEAL_TIMING = { duration: REVEAL_DURATION, easing: 'ease' };
+const activeReveals = new WeakMap<HTMLElement, Animation>();
 const CLOCK_INTERVAL = 1000;
 const EMULATED_ACTION_KEYS: Record<ApiTonConnectEmulatedActionType, RegularLangKey> = {
   withdraw: 'WalletConnectActionWithdraw',
@@ -72,7 +92,15 @@ const EMULATED_ACTION_KEYS: Record<ApiTonConnectEmulatedActionType, RegularLangK
   deployContract: 'WalletConnectActionDeployContract',
   nftTransfer: 'WalletConnectActionCollectible',
   jettonTransfer: 'WalletConnectActionToken',
+  jettonBurn: 'WalletConnectActionBurn',
   unknown: 'WalletConnectActionUnknown',
+};
+const REVIEW_ISSUE_KEYS: Record<NonNullable<ApiTonConnectReview['issue']>, RegularLangKey> = {
+  assetUnavailable: 'WalletConnectAssetMissing',
+  mismatch: 'WalletConnectMismatch',
+  unavailable: 'WalletTransactionSimulationFailed',
+  failed: 'WalletConnectEmulationFailed',
+  incomplete: 'WalletConnectEmulationIncomplete',
 };
 const DIGITS_REGEX = /^\d+$/;
 
@@ -104,26 +132,15 @@ const WalletTonConnectScreen = ({
   const appUrl = connectRequest?.manifestUrl ?? manifest?.url;
   const hasManifestError = Boolean(session?.manifestError);
 
-  // Confirm needs both parts of the preview. Without the fee estimate the cost is unknown, and a failed estimate
-  // usually means the transfer would fail on the chain. Without the emulation the user cannot see what the
-  // transaction does, for example that it moves an NFT. The native apps block Confirm in this case too, and also when
-  // the emulation shows that the transaction fails. Android and iOS also block it for an emulation that did not run to
-  // its end.
-  const isSimulated = Boolean(
-    preview?.transaction && !preview.isInvalid && preview.fee !== undefined && preview.emulation
-    && !preview.emulation.isFailed && !preview.emulation.isIncomplete,
-  );
-
-  // Neither signing data nor a signed message is simulated: the dApp relays the message later and pays the gas
+  const review = preview?.review;
   const signData = preview?.signData;
   const isSignMessage = preview?.request.method === 'signMessage';
-  const canSignMessage = isSignMessage && Boolean(preview.transaction);
   const canUnlock = Boolean(request && !preview && !isExpired);
   // A widget's call shows its buttons while the preview loads, so the island keeps its size when it arrives
   const isPreviewLoading = Boolean(widget && isLoading && !preview);
   const canDecline = Boolean(session || widget) && !isClosed && !isExpired;
   const canConfirm = !isClosed && !isExpired && !hasManifestError
-    && (Boolean(connectRequest && manifest) || isSimulated || Boolean(signData) || canSignMessage);
+    && (Boolean(connectRequest && manifest) || Boolean(signData) || review?.canConfirm);
   const errorKey = session?.manifestError === TON_CONNECT_MANIFEST_CONTENT_ERROR_CODE ? 'WalletConnectManifestInvalid'
     : hasManifestError ? 'WalletConnectManifestError'
       : isClosed ? 'WalletConnectSessionClosed'
@@ -140,13 +157,10 @@ const WalletTonConnectScreen = ({
     return shown && buildTransferCard(shown);
   }, [transaction, widget]);
   const recipientCount = transfer?.recipientCount ?? 0;
-  // The card shows a lone plain transfer whole; batches and contract calls list each message, as the other apps do
-  const hasDetails = transaction && (transaction.messages.length > 1
-    || transaction.messages.some(({ payload, comment, stateInit }) => (payload && comment === undefined) || stateInit));
-  const emulation = isSignMessage ? undefined : preview?.emulation;
-  const isEmulationMissing = Boolean(transaction && !isSignMessage && !preview.isInvalid && !emulation);
-  // The card shows a plain payment whole; anything else the transaction would do is listed, as the native apps do
-  const hasEmulatedActions = emulation?.actions.some(({ type }) => type !== 'withdraw');
+  const shouldShowCard = !review || (review.actions.length === 1 && review.actions[0].type === 'withdraw');
+  const hasMissingMetadata = review && (
+    review.actions.some(isMissingMetadata) || review.effects.some(isMissingMetadata)
+  );
   const fiatFee = preview?.fee !== undefined
     ? formatTonInFiat(preview.fee, tonUsdRate, currency, currencyRate, lang.code, { isPrecise: true })
     : undefined;
@@ -200,7 +214,7 @@ const WalletTonConnectScreen = ({
         className={styles.content}
         slideClassName={styles.contentSlide}
       >
-        {transfer && (
+        {transfer && shouldShowCard && (
           <GramTransfer
             action={transfer.action}
             peerName={recipientCount > 1
@@ -210,54 +224,39 @@ const WalletTonConnectScreen = ({
             isRequest
           />
         )}
-        {hasDetails && transaction.messages.map((message, index) => {
-          return (
-            <Island key={index} className={styles.message}>
-              <Control>
-                <ControlLabel>{formatTonTextFromNanos(lang, BigInt(message.amount))}</ControlLabel>
-                <ControlDescription className={styles.data}>{message.address}</ControlDescription>
-              </Control>
-              {message.comment !== undefined && (
-                <Control>
-                  <ControlLabel>{lang('WalletTransactionComment')}</ControlLabel>
-                  <ControlDescription className={styles.comment}>{renderText(message.comment)}</ControlDescription>
-                </Control>
-              )}
-              {message.payload && message.comment === undefined && (
-                <Control>
-                  <ControlLabel>{lang('WalletConnectContractData')}</ControlLabel>
-                  <ControlDescription className={styles.data}>{message.payload}</ControlDescription>
-                </Control>
-              )}
-              {message.stateInit && (
-                <Control>
-                  <ControlLabel>{lang('WalletConnectStateInit')}</ControlLabel>
-                  <ControlDescription className={styles.data}>{message.stateInit}</ControlDescription>
-                </Control>
-              )}
-            </Island>
-          );
-        })}
-        {hasEmulatedActions && (
+        {review && !shouldShowCard && (
+          <Island className={styles.preview} role="group" aria-label={lang('WalletConnectPreview')}>
+            {review.actions.map((action, index) => (
+              <TransferAction key={index} action={action} message={transaction!.messages[index]} />
+            ))}
+          </Island>
+        )}
+        {Boolean(review?.effects.length) && (
           <>
-            <IslandTitle className={styles.dataTitle}>{lang('WalletConnectPreview')}</IslandTitle>
-            <Island className={styles.message}>
-              {emulation!.actions.map(({ type, amount, address }, index) => (
-                <Control key={index}>
-                  <ControlLabel>
-                    {lang(EMULATED_ACTION_KEYS[type])}
-                    {amount && ` · ${formatTonTextFromNanos(lang, BigInt(amount))}`}
-                  </ControlLabel>
-                  {address && <ControlDescription className={styles.data}>{address}</ControlDescription>}
-                </Control>
-              ))}
+            <IslandTitle className={styles.dataTitle}>{lang('WalletConnectEffects')}</IslandTitle>
+            <Island className={styles.preview}>
+              {review.effects.map((action, index) => <TransferAction key={index} action={action} />)}
             </Island>
           </>
         )}
-        {(isEmulationMissing || emulation?.isFailed || emulation?.isIncomplete) && (
+        {review?.issue && (
           <IslandDescription className={buildClassName(styles.description, styles.dangerLabel)}>
-            {lang(isEmulationMissing ? 'WalletTransactionSimulationFailed'
-              : emulation!.isFailed ? 'WalletConnectEmulationFailed' : 'WalletConnectEmulationIncomplete')}
+            {lang(isSignMessage && review.canConfirm ? 'WalletConnectUnverified' : REVIEW_ISSUE_KEYS[review.issue])}
+          </IslandDescription>
+        )}
+        {review?.hasUnknownCall && review.canConfirm && (
+          <IslandDescription className={buildClassName(styles.description, styles.dangerLabel)}>
+            {lang('WalletConnectUnknownCall')}
+          </IslandDescription>
+        )}
+        {hasMissingMetadata && (
+          <IslandDescription className={buildClassName(styles.description, styles.dangerLabel)}>
+            {lang('WalletConnectNoMetadata')}
+          </IslandDescription>
+        )}
+        {isSignMessage && canConfirm && transfer && (
+          <IslandDescription className={styles.description}>
+            {lang('WalletConnectBalanceNote', { amount: formatTonTextFromNanos(lang, transfer.action.amount) })}
           </IslandDescription>
         )}
         {signData && <IslandTitle className={styles.dataTitle}>{lang('WalletConnectData')}</IslandTitle>}
@@ -279,11 +278,6 @@ const WalletTonConnectScreen = ({
         {signData && (
           <IslandDescription className={buildClassName(styles.description, blindData && styles.dangerLabel)}>
             {lang(blindData ? 'WalletConnectBlindSign' : 'WalletConnectReviewSign')}
-          </IslandDescription>
-        )}
-        {isSignMessage && (
-          <IslandDescription className={buildClassName(styles.description, styles.dangerLabel)}>
-            {lang('WalletConnectSignMessageNote')}
           </IslandDescription>
         )}
         {transfer && !isSignMessage && (
@@ -352,6 +346,206 @@ export const AppHost = memo(({ url }: AppHostOwnProps) => {
     </span>
   );
 });
+
+function isMissingMetadata({ asset, assetAmount }: ApiTonConnectEmulatedAction) {
+  return asset && (!asset.name || (assetAmount !== undefined && asset.decimals === undefined));
+}
+
+const TransferAction = memo(({ action, message }: TransferActionProps) => {
+  const lang = useLang();
+  const { type, amount, address, asset, assetAmount, isOutgoing, comment } = action;
+  const sign = type !== 'callContract' || isOutgoing === undefined ? '' : isOutgoing ? '−' : '+';
+  const tokenAmount = assetAmount !== undefined && (asset?.decimals === undefined
+    ? lang('WalletConnectRawUnits', { amount: formatJettonAmount(lang, assetAmount, 0) }, {
+      pluralValue: Number(assetAmount),
+    })
+    : formatJettonAmount(lang, assetAmount, asset.decimals));
+  const attached = message && asset && formatTonTextFromNanos(lang, BigInt(message.amount));
+  const isNamedTransfer = type === 'jettonTransfer' && message && asset?.name;
+  const addressLabel = isOutgoing === undefined || type === 'callContract' ? lang('WalletTransactionAddress')
+    : lang(isOutgoing ? 'WalletTransactionRecipient' : 'WalletTransactionSender');
+  const title = (
+    <span className={styles.line}>
+      {!isNamedTransfer && lang(EMULATED_ACTION_KEYS[type])}
+      {amount && <bdi className={styles.amount}>{`${sign}${formatTonTextFromNanos(lang, BigInt(amount))}`}</bdi>}
+      {(tokenAmount || asset?.name) && (
+        <bdi className={styles.amount}>
+          {tokenAmount}
+          {asset?.name && <bdi>{` ${asset.name}`}</bdi>}
+        </bdi>
+      )}
+      {attached && <bdi className={styles.attached}>{`+ ${attached}`}</bdi>}
+    </span>
+  );
+
+  if (!message && !asset && !address) return <div className={styles.row}>{title}</div>;
+
+  return (
+    <details className={styles.row}>
+      <summary className={styles.summary} onClick={handleSummaryClick}>
+        <span className={styles.summaryText}>
+          {title}
+          {address && (
+            <span className={styles.shortAddress}>
+              {`${addressLabel} `}
+              <bdi>{shortenAddress(address, ADDRESS_EDGE_LENGTH)}</bdi>
+            </span>
+          )}
+          {asset && (
+            <span className={styles.shortAddress}>
+              {`${lang('WalletConnectAssetAddress')} `}
+              <bdi>{shortenAddress(asset.address, ADDRESS_EDGE_LENGTH)}</bdi>
+            </span>
+          )}
+          {message?.stateInit && <span className={styles.info}>{lang('WalletConnectStateInit')}</span>}
+          {comment && (
+            <span className={styles.comment}>
+              {`${lang('WalletTransactionComment')}: `}
+              {renderText(comment)}
+            </span>
+          )}
+        </span>
+        <Icon name="down" className={styles.chevron} />
+      </summary>
+      <div className={buildClassName(styles.message, 'allow-selection')}>
+        {address && <AddressField label={addressLabel} address={address} />}
+        {asset && <AddressField label={lang('WalletConnectAssetAddress')} address={asset.address} />}
+        {asset?.collection && <AddressField label={lang('WalletConnectCollection')} address={asset.collection} />}
+        {attached && <span className={styles.info}>{lang('WalletConnectAttached', { amount: attached })}</span>}
+        {message && asset && type !== 'nftTransfer' && (
+          <AddressField label={lang('WalletTransactionAddress')} address={message.address} />
+        )}
+        {message && <ContractData message={message} />}
+      </div>
+    </details>
+  );
+});
+
+function handleSummaryClick(e: React.MouseEvent<HTMLElement>) {
+  const summary = e.currentTarget;
+  if (!selectCanAnimateInterface(getGlobal())
+    || summary.ownerDocument.defaultView?.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  const row = summary.closest<HTMLElement>(`.${styles.row}`)!;
+  const preview = row.parentElement!;
+  const panel = row.closest<HTMLElement>(`.${modalStyles.panel}`)!;
+  const slide = row.closest<HTMLElement>(`.${walletStyles.slide}`)!;
+  const prevPanelHeight = panel.getBoundingClientRect().height;
+  const prevHeight = preview.offsetHeight;
+  const prevScroll = slide.scrollTop;
+  const summaryBottom = summary.offsetTop + summary.offsetHeight;
+
+  // The native summary toggles after the click, before the next measure pass
+  requestMeasure(() => {
+    if (!row.isConnected) return;
+
+    const height = preview.offsetHeight;
+    const delta = prevHeight - height;
+    if (!delta || !height) return;
+
+    const scale = prevPanelHeight / panel.offsetHeight;
+    const scrollDelta = slide.scrollTop - prevScroll;
+    const content = row.closest<HTMLElement>(`.${walletStyles.slideContent}`)!;
+    const header = panel.querySelector<HTMLElement>(`.${walletStyles.header}`);
+    const chevron = summary.querySelector(`.${styles.chevron}`);
+
+    requestMutation(() => {
+      if (scale !== 1) {
+        panel.animate({ transform: [`scaleY(${scale})`, 'none'] }, REVEAL_TIMING);
+
+        // Counter-scale the text from the top edge of the centered panel
+        const frames = sampleFrames(REVEAL_DURATION, (_, t) => ({
+          transformOrigin: 'top', transform: `scaleY(${1 / (scale + (1 - scale) * t)})`,
+        }));
+        content.animate(frames, REVEAL_TIMING);
+        header?.animate(frames, REVEAL_TIMING);
+      }
+
+      if (scrollDelta) animateShift(content, 0, scrollDelta, REVEAL_DURATION);
+      preview.animate({ transform: [`scaleY(${prevHeight / height})`, 'none'] }, {
+        ...REVEAL_TIMING, pseudoElement: '::before', composite: 'add',
+      });
+
+      for (const element of [row, preview]) {
+        for (let next = element.nextElementSibling; next; next = next.nextElementSibling) {
+          animateShift(next as HTMLElement, 0, delta, REVEAL_DURATION);
+        }
+      }
+
+      const reveal = row.animate({ clipPath: [`inset(0 0 ${-delta}px)`, 'inset(0)'] }, REVEAL_TIMING);
+      hideScrollbarDuringReveal(slide, reveal);
+
+      if (chevron) {
+        chevron.animate({ rotate: [delta < 0 ? '-180deg' : '180deg', '0deg'] }, REVEAL_TIMING);
+        animateAddresses(row, delta < 0, summaryBottom);
+      }
+    });
+  });
+}
+
+function hideScrollbarDuringReveal(slide: HTMLElement, reveal: Animation) {
+  activeReveals.set(slide, reveal);
+  addExtraClass(slide, styles.revealing);
+
+  const restore = () => requestMutation(() => {
+    if (activeReveals.get(slide) !== reveal) return;
+
+    activeReveals.delete(slide);
+    removeExtraClass(slide, styles.revealing);
+  });
+  reveal.onfinish = restore;
+  reveal.oncancel = restore;
+}
+
+function animateAddresses(row: HTMLElement, isOpening: boolean, summaryBottom: number) {
+  if (isOpening) {
+    row.querySelector(`.${styles.message}`)?.animate({ opacity: [0, 1] }, REVEAL_TIMING);
+    return;
+  }
+
+  row.querySelectorAll(`.${styles.shortAddress}`).forEach((address) => {
+    address.animate({ opacity: [0, 0, 1] }, REVEAL_TIMING);
+  });
+
+  // Keep the outgoing details visible outside the collapsed layout while the card shrinks
+  if (CSS.supports('selector(::details-content)')) {
+    row.animate({
+      contentVisibility: ['visible', 'visible'],
+      top: [`${summaryBottom}px`, `${summaryBottom}px`],
+      opacity: [1, 0],
+    }, { ...REVEAL_TIMING, duration: REVEAL_DURATION / 2, pseudoElement: '::details-content' });
+  }
+}
+
+function AddressField({ label, address }: { label: string; address: string }) {
+  return (
+    <Control>
+      <ControlLabel>{label}</ControlLabel>
+      <ControlDescription className={styles.data}><bdi dir="ltr">{address}</bdi></ControlDescription>
+    </Control>
+  );
+}
+
+function ContractData({ message }: { message: TransferMessage }) {
+  const lang = useLang();
+
+  return (
+    <>
+      {message.payload && message.comment === undefined && (
+        <details className={styles.data} open={!message.asset}>
+          <summary onClick={handleSummaryClick}>{lang('WalletConnectContractData')}</summary>
+          {message.payload}
+        </details>
+      )}
+      {message.stateInit && (
+        <Control>
+          <ControlLabel>{lang('WalletConnectStateInit')}</ControlLabel>
+          <ControlDescription className={styles.data}>{message.stateInit}</ControlDescription>
+        </Control>
+      )}
+    </>
+  );
+}
 
 // The card shows the whole batch: its total, and its recipient or how many there are
 function buildTransferCard({ messages }: ApiTonConnectTransaction) {

@@ -3909,7 +3909,6 @@
 "WalletConnectContractData" = "Contract data";
 "WalletConnectSignData" = "Sign Data";
 "WalletConnectSign" = "Sign";
-"WalletConnectSignMessageNote" = "This transfer is signed but not sent. The app can send it later, and the funds will move then.";
 "WalletConnectReviewSign" = "Carefully review the message, and if you agree, sign data.";
 "WalletConnectBinaryData" = "Binary Data";
 "WalletConnectBlindSign" = "You are signing blindly. Sign only from trusted sources.";
@@ -3926,6 +3925,19 @@
 "WalletConnectActionDeployContract" = "Deploy Contract";
 "WalletConnectActionCollectible" = "Collectible Transfer";
 "WalletConnectActionToken" = "Token Transfer";
+"WalletConnectAssetAddress" = "Asset contract";
+"WalletConnectAttached" = "Attached to the message: {amount}";
+"WalletConnectEffects" = "Estimated changes";
+"WalletConnectActionBurn" = "Burn tokens";
+"WalletConnectAssetMissing" = "Couldn't verify this asset. Reopen the request to try again.";
+"WalletConnectMismatch" = "The simulated transfers don't match the request. You can't approve it.";
+"WalletConnectUnverified" = "The wallet couldn’t verify the outcome.";
+"WalletConnectUnknownCall" = "This contract call may move assets the wallet can't identify. Only approve it if you understand the call.";
+"WalletConnectRawUnits_one" = "{amount} base unit";
+"WalletConnectRawUnits_other" = "{amount} base units";
+"WalletConnectNoMetadata" = "Some asset details are unavailable. Check the contract address and amount before approving.";
+"WalletConnectCollection" = "Collection";
+"WalletConnectBalanceNote" = "The app can send this transfer later. Your balance may cover up to {amount} plus network fees.";
 "WalletConnectActionUnknown" = "Unknown Operation";
 "WalletConnectEmulationFailed" = "The preview shows that part of this transaction may fail.";
 "WalletConnectEmulationIncomplete" = "The preview of this transaction is incomplete.";

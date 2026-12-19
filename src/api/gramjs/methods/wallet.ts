@@ -11,9 +11,11 @@ import type {
   ApiFormattedText,
   ApiMessage,
   ApiPeer,
+  ApiTonConnectAsset,
   ApiTonConnectEmulatedAction,
   ApiTonConnectEmulatedActionType,
   ApiTonConnectEmulation,
+  ApiTonConnectTransaction,
   ApiUser,
   ApiWalletCardSticker,
   ApiWalletGiftDeposit,
@@ -87,6 +89,7 @@ import {
   bufferFromBase64, bufferFromHex, buffersEqual, bufferToBase64, bufferToHex,
 } from '../../../util/encoding/buffer';
 import { getReadableErrorKey } from '../../../util/getReadableErrorText';
+import { split } from '../../../util/iteratees';
 import { getBigIntMax, getBigIntMin } from '../../../util/numbers';
 import { pause } from '../../../util/schedulers';
 import { getServerTime } from '../../../util/serverTime';
@@ -123,9 +126,23 @@ type RunGetMethodResponse = ToncenterError & {
   exit_code?: number;
   stack?: { type?: string; value?: string }[];
 };
+type TokenMetadata = Record<string, {
+  token_info?: { name?: string; symbol?: string; extra?: { decimals?: string | number }; valid?: boolean }[];
+}>;
+type JettonWalletsResponse = ToncenterError & {
+  jetton_wallets?: { address: string; owner: string; jetton: string }[];
+  metadata?: TokenMetadata;
+};
+type JettonContent = { name?: string; symbol?: string; decimals?: string | number };
+type JettonMastersResponse = ToncenterError & {
+  jetton_masters?: { address: string; jetton_content?: JettonContent }[];
+  metadata?: TokenMetadata;
+};
 // An item under a sale or auction contract names that contract as its owner
 type NftItemsResponse = ToncenterError & {
+  metadata?: TokenMetadata;
   nft_items?: {
+    collection_address?: string;
     address: string;
     init?: boolean;
     owner_address?: string;
@@ -166,12 +183,14 @@ type WalletKeyChange = {
 };
 
 type EmulateTraceResponse = ToncenterError & {
+  metadata?: TokenMetadata;
   trace?: { tx_hash?: string };
   transactions?: Record<string, {
+    out_msgs?: { destination?: string; value?: string }[];
     description?: {
       aborted?: boolean;
       compute_ph?: { success?: boolean; exit_code?: number };
-      action?: { success?: boolean; result_code?: number };
+      action?: { success?: boolean; result_code?: number; msgs_created?: number };
     };
   }>;
   actions?: { type?: string; success?: boolean; details?: Record<string, unknown> }[];
@@ -610,9 +629,10 @@ const EXCESS_OPCODE = 0xd53276db;
 const EMULATED_TRANSFER_TYPES = new Set(['ton_transfer', 'extra_currency_transfer']);
 // For an item or a token transfer, Toncenter puts the two owners in these fields
 const EMULATED_ASSET_TRANSFERS = new Map<string, {
-  type: ApiTonConnectEmulatedActionType; sourceField: string; destinationField: string;
+  type: ApiTonConnectEmulatedActionType; sourceField: string; destinationField?: string;
 }>([
   ['nft_transfer', { type: 'nftTransfer', sourceField: 'old_owner', destinationField: 'new_owner' }],
+  ['jetton_burn', { type: 'jettonBurn', sourceField: 'owner' }],
   ['jetton_transfer', { type: 'jettonTransfer', sourceField: 'sender', destinationField: 'receiver' }],
 ]);
 
@@ -628,7 +648,7 @@ export async function emulateTransfer(
       ignore_chksig: true,
       include_code_data: false,
       include_address_book: false,
-      include_metadata: false,
+      include_metadata: true,
       with_actions: true,
     }),
     isPost: true,
@@ -638,7 +658,8 @@ export async function emulateTransfer(
 
   const own = toRawAddress(ownAddress);
   const rootHash = result.trace?.tx_hash;
-  const root = rootHash ? result.transactions?.[rootHash]?.description : undefined;
+  const rootTransaction = rootHash ? result.transactions?.[rootHash] : undefined;
+  const root = rootTransaction?.description;
   const isRootDone = Boolean(root && !root.aborted
     && root.compute_ph?.success && (root.compute_ph.exit_code === 0 || root.compute_ph.exit_code === 1)
     && root.action?.success && root.action.result_code === 0);
@@ -652,7 +673,8 @@ export async function emulateTransfer(
 
     const assetTransfer = type ? EMULATED_ASSET_TRANSFERS.get(type) : undefined;
     const source = readEmulatedAddress(details[assetTransfer?.sourceField ?? 'source']);
-    const destination = readEmulatedAddress(details[assetTransfer?.destinationField ?? 'destination']);
+    const destination = assetTransfer?.type === 'jettonBurn' ? undefined
+      : readEmulatedAddress(details[assetTransfer?.destinationField ?? 'destination']);
     const amount = typeof details.value === 'string' && /^\d+$/.test(details.value) ? details.value : undefined;
 
     if (type === 'contract_deploy') {
@@ -662,6 +684,7 @@ export async function emulateTransfer(
 
     const isOutgoing = Boolean(source && source === own);
     const isIncoming = !isOutgoing && Boolean(destination && destination === own);
+    const direction = isOutgoing || (isIncoming ? false : undefined);
     const raw = isIncoming ? source : destination;
     const counterparty = raw && toBounceableAddress(raw);
 
@@ -671,9 +694,24 @@ export async function emulateTransfer(
       });
     } else if (type === 'call_contract') {
       const opcode = readEmulatedOpcode(details.opcode);
-      actions.push({ type: opcode === EXCESS_OPCODE ? 'excess' : 'callContract', amount, address: counterparty });
+      actions.push({
+        type: opcode === EXCESS_OPCODE ? 'excess' : 'callContract',
+        amount,
+        address: counterparty,
+        isOutgoing: direction,
+      });
     } else if (assetTransfer) {
-      actions.push({ type: assetTransfer.type, address: counterparty });
+      const isNft = assetTransfer.type === 'nftTransfer';
+      const asset = readEmulatedAddress(isNft ? details.nft_item : details.asset);
+      const assetAmount = !isNft && typeof details.amount === 'string' && /^\d+$/.test(details.amount)
+        ? details.amount : undefined;
+      actions.push({
+        type: assetTransfer.type,
+        address: counterparty,
+        isOutgoing: direction,
+        asset: asset ? readAsset(asset, result.metadata, isNft, details.nft_collection) : undefined,
+        assetAmount,
+      });
     } else {
       actions.push({ type: 'unknown', address: counterparty });
     }
@@ -681,9 +719,128 @@ export async function emulateTransfer(
 
   return {
     actions,
+    messageCount: root?.action?.msgs_created,
+    messages: rootTransaction?.out_msgs?.map(({ destination, value }) => ({
+      address: readEmulatedAddress(destination), amount: value,
+    })),
     isFailed: !isRootDone || hasFailedAction,
     isIncomplete: Boolean(result.is_incomplete),
   };
+}
+
+const MAX_TOKEN_DECIMALS = 255;
+const MAX_ASSET_NAME_LENGTH = 64;
+const ASSET_QUERY_BATCH_SIZE = 30;
+
+function readAsset(
+  address: string, metadata: TokenMetadata | undefined, isNft: boolean, collection?: unknown, content?: JettonContent,
+): ApiTonConnectAsset {
+  const entry = metadata?.[address] ?? metadata?.[address.toUpperCase()];
+  const info = Array.isArray(entry?.token_info) ? entry.token_info.find((item) => item?.valid !== false) : undefined;
+  const name = isNft ? info?.name : info?.symbol || content?.symbol || info?.name || content?.name;
+  const displayName = typeof name === 'string' ? name.trim() : undefined;
+  const decimals = info?.extra?.decimals ?? content?.decimals;
+  const collectionAddress = readEmulatedAddress(collection);
+
+  return {
+    address: toBounceableAddress(address),
+    collection: collectionAddress && toBounceableAddress(collectionAddress),
+    name: displayName && displayName.length <= MAX_ASSET_NAME_LENGTH ? displayName : undefined,
+    decimals: !isNft && (typeof decimals === 'string' || typeof decimals === 'number')
+      && /^\d{1,3}$/.test(String(decimals)) && Number(decimals) <= MAX_TOKEN_DECIMALS ? Number(decimals) : undefined,
+  };
+}
+
+export async function fetchTonConnectAssets(transaction: ApiTonConnectTransaction, shouldLoadMetadata: boolean) {
+  const jettons = new Set<string>();
+  const nfts = new Set<string>();
+
+  for (const { address, asset } of transaction.messages) {
+    if (!asset) continue;
+    const addresses = asset.type === 'nftTransfer' ? nfts : jettons;
+    addresses.add(toRawAddress(address)!);
+  }
+
+  const wallets = new Map<string, { owner: string; asset: ApiTonConnectAsset }>();
+  const masters = new Map<string, ApiTonConnectAsset>();
+  const items = new Map<string, { owner: string; asset: ApiTonConnectAsset }>();
+  let isFailed = false;
+
+  await Promise.all([
+    ...split([...jettons], ASSET_QUERY_BATCH_SIZE).map(async (addresses) => {
+      const result = await invokeTonApiRequest<JettonWalletsResponse>({
+        endpoint: '/api/v3/jetton/wallets', query: buildAssetQuery(addresses),
+      });
+      if (result?.error || !Array.isArray(result?.jetton_wallets)) {
+        isFailed = true;
+        return;
+      }
+
+      for (const wallet of result.jetton_wallets) {
+        const address = readEmulatedAddress(wallet.address);
+        const owner = readEmulatedAddress(wallet.owner);
+        const master = readEmulatedAddress(wallet.jetton);
+        if (!address || !owner || !master) continue;
+
+        const asset = masters.get(master) ?? readAsset(master, result.metadata, false);
+        masters.set(master, asset);
+        wallets.set(address, { owner, asset });
+      }
+    }),
+    ...split([...nfts], ASSET_QUERY_BATCH_SIZE).map(async (addresses) => {
+      const result = await invokeTonApiRequest<NftItemsResponse>({
+        endpoint: '/api/v3/nft/items', query: buildAssetQuery(addresses),
+      });
+      if (result?.error || !Array.isArray(result?.nft_items)) {
+        isFailed = true;
+        return;
+      }
+
+      for (const item of result.nft_items) {
+        const address = readEmulatedAddress(item.address);
+        const owner = readEmulatedAddress(item.owner_address);
+        if (!address || !owner || item.init === false) continue;
+
+        items.set(address, { owner, asset: readAsset(address, result.metadata, true, item.collection_address) });
+      }
+    }),
+  ]);
+
+  if (shouldLoadMetadata) await fillMissingJettonMetadata(masters);
+
+  return { wallets, items, isFailed };
+}
+
+async function fillMissingJettonMetadata(masters: Map<string, ApiTonConnectAsset>) {
+  const missing: string[] = [];
+  for (const [address, asset] of masters) {
+    if (!asset.name || asset.decimals === undefined) missing.push(address);
+  }
+
+  await Promise.all(split(missing, ASSET_QUERY_BATCH_SIZE).map(async (addresses) => {
+    const result = await invokeTonApiRequest<JettonMastersResponse>({
+      endpoint: '/api/v3/jetton/masters', query: buildAssetQuery(addresses),
+    });
+    if (result?.error || !Array.isArray(result?.jetton_masters)) return;
+
+    for (const master of result.jetton_masters) {
+      const address = readEmulatedAddress(master.address);
+      if (!address || !addresses.includes(address)) continue;
+
+      const asset = masters.get(address)!;
+      const details = readAsset(address, result.metadata, false, undefined, master.jetton_content);
+      asset.name ||= details.name;
+      asset.decimals ??= details.decimals;
+    }
+  }));
+}
+
+function buildAssetQuery(addresses: string[]) {
+  const query = new URLSearchParams();
+  for (const address of addresses) query.append('address', address);
+  query.set('limit', String(addresses.length));
+
+  return query.toString();
 }
 
 function readEmulatedAddress(value: unknown) {

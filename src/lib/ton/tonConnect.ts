@@ -14,7 +14,7 @@ import { isRecord, MAINNET, MAX_BODY_BYTES } from './connectRequest';
 import { clampX25519Scalar, getEd25519PublicKey, getX25519, getX25519PublicKey } from './ed25519';
 import { hmacSha512 } from './encryption';
 import { signOwnershipProof } from './proof';
-import { buildWalletStateInit, WALLET_MAX_BATCH_MESSAGES } from './wallet';
+import { buildWalletStateInit, parseTonConnectAsset, WALLET_MAX_BATCH_MESSAGES } from './wallet';
 
 const SESSION_CONTEXT = 'tonconnect/session/v1';
 const KEY_BYTES = 32;
@@ -46,6 +46,13 @@ export type TonConnectMessage = {
   amount: string;
   payload?: string;
   stateInit?: string;
+  comment?: string;
+  asset?: {
+    type: 'jettonTransfer' | 'nftTransfer' | 'jettonBurn';
+    amount?: string;
+    recipient?: string;
+    comment?: string;
+  };
 };
 
 export type TonConnectTransaction = {
@@ -169,11 +176,19 @@ export async function parseTonConnectTransaction(
       if (!buffersEqual(stateInit.hash, address.hash)) throw new Error('State init does not match the recipient');
     }
 
+    const asset = payload && parseTonConnectAsset(payload);
     messages.push({
       // The user-friendly form keeps the bounce flag the transfer builder reads; a raw address is bounceable
       address: formatAddress(address.workchain, address.hash, address.isBounceable),
       amount: message.amount,
       payload: payload ? bufferToBase64(serializeBoc(payload)) : undefined,
+      comment: payload && readTonConnectComment(payload),
+      asset: asset && {
+        type: asset.type,
+        amount: asset.amount,
+        recipient: asset.recipient,
+        comment: asset.forwardPayload && readTonConnectComment(asset.forwardPayload),
+      },
       stateInit: stateInit ? bufferToBase64(serializeBoc(stateInit)) : undefined,
     });
   }
@@ -321,9 +336,8 @@ export function buildTonConnectConnectError(id: number, code: number, message: s
   return { event: 'connect_error', id, payload: { code, message } };
 }
 
-export async function readTonConnectComment(payload: string): Promise<string | undefined> {
-  let cell = await parseBoc(payload);
-
+function readTonConnectComment(payload: Pick<Cell, 'bits' | 'refs'>) {
+  let cell = payload;
   if (cell.bits.length < TEXT_COMMENT_OPCODE_BITS || cell.bits.slice(0, TEXT_COMMENT_OPCODE_BITS).some(Boolean)) {
     return undefined;
   }

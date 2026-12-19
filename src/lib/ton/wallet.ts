@@ -2,7 +2,7 @@ import type { TonAddress } from './address';
 import type { Cell } from './cell';
 
 import { bufferToBase64 } from '../../util/encoding/buffer';
-import { formatAddress } from './address';
+import { formatAddress, toRawAddress } from './address';
 import { parseBoc, serializeBoc } from './boc';
 import { Builder } from './cell';
 import { signEd25519 } from './ed25519';
@@ -46,6 +46,7 @@ const SEND_ALL_MODE = SEND_MODE_CARRY_ALL_BALANCE | SEND_MODE_IGNORE_ERRORS;
 const TEXT_COMMENT_OPCODE = 0;
 // TEP-62 `transfer`
 const NFT_TRANSFER_OPCODE = 0x5fcc3d14;
+const JETTON_TRANSFER_OPCODE = 0x0f8a7ea5;
 // TEP-74 `burn`
 const JETTON_BURN_OPCODE = 0x595f07bc;
 const QUERY_ID_BITS = 64;
@@ -405,8 +406,43 @@ export function parseJettonBurnPayload(cell: Cell) {
   }
 }
 
+// A known but truncated operation must not fall back to an opaque contract call
+export function parseTonConnectAsset(cell: Cell) {
+  if (cell.bits.length < UINT32_BITS) return undefined;
+
+  const { readUint, readAddress, readCoins, readTail } = createCellReader(cell);
+  const opcode = Number(readUint(UINT32_BITS));
+  if (opcode !== NFT_TRANSFER_OPCODE && opcode !== JETTON_TRANSFER_OPCODE && opcode !== JETTON_BURN_OPCODE) {
+    return undefined;
+  }
+
+  readUint(QUERY_ID_BITS);
+  const amount = opcode === NFT_TRANSFER_OPCODE ? undefined : readCoins().toString();
+  const isBurn = opcode === JETTON_BURN_OPCODE;
+  const recipient = isBurn ? undefined : readAddress();
+  if (!isBurn && (!recipient || !toRawAddress(recipient))) throw new Error('Invalid asset recipient');
+
+  const responseDestination = readAddress();
+  // Some jetton wallets end a burn at `response_destination` without the empty `custom_payload` flag
+  const customRefs = isBurn && !readTail(0).bits.length ? 0 : Number(readUint(1));
+  const forwardAmount = isBurn ? undefined : readCoins().toString();
+  const isByRef = !isBurn && Boolean(readUint(1));
+  const tail = readTail(customRefs);
+  if ((isBurn || isByRef) && (tail.bits.length || tail.refs.length !== Number(isByRef))) {
+    throw new Error('Invalid asset payload');
+  }
+
+  const type = isBurn ? 'jettonBurn' as const
+    : opcode === NFT_TRANSFER_OPCODE ? 'nftTransfer' as const : 'jettonTransfer' as const;
+
+  return {
+    type, amount, recipient, responseDestination, forwardAmount,
+    forwardPayload: isBurn ? undefined : isByRef ? tail.refs[0] : tail,
+  };
+}
+
 // Reads the bits of a cell in order; a read past the end or an unsupported address throws
-function createCellReader({ bits }: Cell) {
+function createCellReader({ bits, refs }: Cell) {
   let offset = 0;
 
   function readUint(bitCount: number) {
@@ -443,7 +479,12 @@ function createCellReader({ bits }: Cell) {
     return readUint(Number(readUint(COINS_LENGTH_BITS)) * UINT8_BITS);
   }
 
-  return { readUint, readAddress, readCoins };
+  function readTail(usedRefs: number) {
+    if (usedRefs > refs.length) throw new Error('Cell refs underflow');
+    return { bits: bits.slice(offset), refs: refs.slice(usedRefs) };
+  }
+
+  return { readUint, readAddress, readCoins, readTail };
 }
 
 export async function buildSignedKeyRotation({

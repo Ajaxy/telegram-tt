@@ -2897,7 +2897,6 @@ export interface LangPair {
   'WalletConnectContractData': undefined;
   'WalletConnectSignData': undefined;
   'WalletConnectSign': undefined;
-  'WalletConnectSignMessageNote': undefined;
   'WalletConnectReviewSign': undefined;
   'WalletConnectBinaryData': undefined;
   'WalletConnectBlindSign': undefined;
@@ -2913,6 +2912,15 @@ export interface LangPair {
   'WalletConnectActionDeployContract': undefined;
   'WalletConnectActionCollectible': undefined;
   'WalletConnectActionToken': undefined;
+  'WalletConnectAssetAddress': undefined;
+  'WalletConnectEffects': undefined;
+  'WalletConnectActionBurn': undefined;
+  'WalletConnectAssetMissing': undefined;
+  'WalletConnectMismatch': undefined;
+  'WalletConnectUnverified': undefined;
+  'WalletConnectUnknownCall': undefined;
+  'WalletConnectNoMetadata': undefined;
+  'WalletConnectCollection': undefined;
   'WalletConnectActionUnknown': undefined;
   'WalletConnectEmulationFailed': undefined;
   'WalletConnectEmulationIncomplete': undefined;
@@ -6143,6 +6151,12 @@ export interface LangPairWithVariables<V = LangVariable> {
   'WalletConnectFee': {
     'amount': V;
   };
+  'WalletConnectAttached': {
+    'amount': V;
+  };
+  'WalletConnectBalanceNote': {
+    'amount': V;
+  };
   'WalletStakingEarn': {
     'percent': V;
   };
@@ -7224,6 +7238,9 @@ export interface LangPairPluralWithVariables<V = LangVariable> {
   'WalletConnectExpiresIn': {
     'count': V;
   };
+  'WalletConnectRawUnits': {
+    'amount': V;
+  };
   'WalletConnectRecipients': {
     'count': V;
   };
@@ -8136,6 +8153,8 @@ export interface LangKeyGroups {
       | 'WalletAlsoHaveOldWallets'
       | 'WalletAlsoHaveEarnings'
       | 'WalletConnectFee'
+      | 'WalletConnectAttached'
+      | 'WalletConnectBalanceNote'
       | 'WalletStakingUnlocking'
       | 'WalletStakingProcessing'
       | 'WalletStakeButton'
@@ -9459,6 +9478,7 @@ export interface LangPluralKeyGroups {
       | 'GramAmountText'
       | 'GramWithdrawTitle'
       | 'GramWithdrawSent'
+      | 'WalletConnectRawUnits'
       | 'WalletStakingStaked'
       | 'WalletStakeYearlyTitle'
       | 'WalletStakeBalance'
