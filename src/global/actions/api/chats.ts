@@ -1928,18 +1928,25 @@ addActionHandler('openTelegramLink', async (global, actions, payload): Promise<v
   }
 
   const uri = new URL(url.toLowerCase().startsWith('http') ? url : `https://${url}`);
-  if (TME_WEB_DOMAINS.has(uri.hostname) && uri.pathname === '/') {
-    window.open(uri.toString(), '_blank', 'noopener');
-    return;
-  }
-
   const hostname = TME_WEB_DOMAINS.has(uri.hostname) ? 't.me' : uri.hostname;
   const hostParts = hostname.split('.');
   if (hostParts.length > 3) return;
 
   const adaptedPathname = uri.pathname.replace(/^\/?s\//, '');
   const pathname = hostParts.length === 3 ? `${hostParts[0]}/${adaptedPathname}` : adaptedPathname;
-  const [part1, part2, part3] = pathname.split('/').filter(Boolean).map((part) => decodeURI(part));
+  let pathParts: string[] = [];
+  try {
+    pathParts = pathname.split('/').filter(Boolean).map((part) => decodeURI(part));
+  } catch (err) {
+    // Malformed percent-encoding
+  }
+
+  if (!pathParts.length) {
+    window.open(uri.toString(), '_blank', 'noopener');
+    return;
+  }
+
+  const [part1, part2, part3] = pathParts;
   const params = Object.fromEntries(uri.searchParams);
 
   let hash: string | undefined;

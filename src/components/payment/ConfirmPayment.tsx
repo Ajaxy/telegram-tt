@@ -1,8 +1,7 @@
 import { memo, useCallback, useEffect, useRef } from '../../lib/teact/teact';
 import { getActions } from '../../global';
 
-import { TME_LINK_PREFIX } from '../../config';
-import { isMessageFromIframe } from '../../util/browser/iframe';
+import { buildTelegramLinkFromPath, isMessageFromIframe } from '../../util/browser/iframe';
 
 import useLang from '../../hooks/useLang';
 
@@ -51,8 +50,7 @@ const ConfirmPayment = ({
       switch (eventType) {
         case 'web_app_open_tg_link':
           if (!noRedirect) {
-            const linkUrl = TME_LINK_PREFIX + eventData.path_full!;
-            openTelegramLink({ url: linkUrl });
+            openTelegramLink({ url: buildTelegramLinkFromPath(eventData.path_full) });
           }
           onClose();
           break;

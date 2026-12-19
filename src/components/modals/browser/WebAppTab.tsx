@@ -14,7 +14,7 @@ import type {
 } from '../../../types/webapp';
 import type { ThemePalette } from '../../../util/theme';
 
-import { TME_LINK_PREFIX, VERIFY_AGE_MIN_DEFAULT } from '../../../config';
+import { VERIFY_AGE_MIN_DEFAULT } from '../../../config';
 import { getLuminance, mixColors } from '../../../lib/color';
 import { requestMeasure } from '../../../lib/fasterdom/fasterdom';
 import { convertToApiChatType, getUserFullName } from '../../../global/helpers';
@@ -28,7 +28,7 @@ import {
   selectUser,
   selectUserFullInfo,
 } from '../../../global/selectors';
-import { WEB_APP_SANDBOX_ATTRIBUTES } from '../../../util/browser/iframe';
+import { buildTelegramLinkFromPath, WEB_APP_SANDBOX_ATTRIBUTES } from '../../../util/browser/iframe';
 import { getGeolocationStatus, IS_GEOLOCATION_SUPPORTED } from '../../../util/browser/windowEnvironment';
 import buildClassName from '../../../util/buildClassName';
 import buildStyle from '../../../util/buildStyle.ts';
@@ -694,7 +694,7 @@ const WebAppTab = ({
       if (!isInForeground || !tryOpenPopup(false)) return;
       changeBrowserModalState({ state: 'minimized' });
 
-      const linkUrl = TME_LINK_PREFIX + eventData.path_full;
+      const linkUrl = buildTelegramLinkFromPath(eventData.path_full);
       openTelegramLink({ url: linkUrl, shouldIgnoreCache: eventData.force_request });
     }
 

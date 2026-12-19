@@ -117,6 +117,16 @@ function useWebAppMediaAccess(
   const handleAccessUpdate = useLastCallback((
     prevCamera?: boolean, prevMicrophone?: boolean, prevIsModalOpen?: boolean,
   ) => {
+    // The frame can navigate on its own after a grant, so revoking always reloads, whatever `appliedPermissionsRef` says
+    const prevPermissions: BotAppPermissions = { camera: prevCamera, microphone: prevMicrophone };
+    const revokedKinds = WEB_APP_MEDIA_KINDS.filter((kind) => prevPermissions[kind] && !permissions?.[kind]);
+    if (webApp && revokedKinds.length) {
+      // The browser cannot stop a capture the frame already has, and a forced reload does not rely on the Mini App
+      forceReloadFrame(webApp.url);
+      markPermissionsApplied();
+      showNotification({ message: { key: getRevokedNotificationKey(revokedKinds) } });
+    }
+
     if (isRequestPendingRef.current) {
       if (prevIsModalOpen && !isModalOpen) {
         isRequestPendingRef.current = false;
@@ -125,18 +135,8 @@ function useWebAppMediaAccess(
       return;
     }
 
-    if (!webApp || (prevCamera === permissions?.camera && prevMicrophone === permissions?.microphone)) return;
-
-    const revokedKinds = WEB_APP_MEDIA_KINDS.filter(
-      (kind) => appliedPermissionsRef.current?.[kind] && !permissions?.[kind],
-    );
-    if (revokedKinds.length) {
-      // The browser cannot stop a capture the frame already has, and a forced reload does not rely on the Mini App
-      forceReloadFrame(webApp.url);
-      markPermissionsApplied();
-      showNotification({ message: { key: getRevokedNotificationKey(revokedKinds) } });
-      return;
-    }
+    if (!webApp || revokedKinds.length) return;
+    if (prevCamera === permissions?.camera && prevMicrophone === permissions?.microphone) return;
 
     sendEvent({ eventType: 'media_access_changed', eventData: buildAccessState() });
   });

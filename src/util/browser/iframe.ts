@@ -1,6 +1,8 @@
 import type { BotAppPermissions } from '../../types';
 import type { WebAppMediaKind } from '../../types/webapp';
 
+import { TME_LINK_PREFIX } from '../../config';
+
 export const IFRAME_SANDBOX_ATTRIBUTES = [
   'allow-scripts',
   'allow-popups',
@@ -43,6 +45,11 @@ export function buildWebAppAllowAttribute(permissions?: BotAppPermissions, origi
     .map((kind) => `${kind}${allowlist};`);
 
   return [WEB_APP_ALLOW_ATTRIBUTES, ...mediaFeatures].join(' ');
+}
+
+export function buildTelegramLinkFromPath(pathFull = '') {
+  // The SDK sends the path with a leading slash
+  return TME_LINK_PREFIX + pathFull.replace(/^\/+/, '');
 }
 
 export function getWebAppOrigin(url: string) {
