@@ -11,6 +11,7 @@ import { getMessageContent } from '../../../global/helpers';
 import { selectCanAutoPlayMedia, selectTheme } from '../../../global/selectors';
 import { selectSharedSettings } from '../../../global/selectors/sharedState';
 import buildClassName from '../../../util/buildClassName';
+import buildStyle from '../../../util/buildStyle';
 import renderText from '../../common/helpers/renderText';
 import { renderTextWithEntities } from '../../common/helpers/renderTextWithEntities';
 
@@ -42,6 +43,7 @@ type OwnProps = {
   isActive: boolean;
   isSeen?: boolean;
   containerRef: ElementRef<HTMLDivElement>;
+  appearIndex?: number;
   withFadeIn?: boolean;
   observeIntersectionForMedia?: ObserveFn;
 };
@@ -62,6 +64,7 @@ const NewsFeedAd = ({
   isActive,
   isSeen,
   containerRef,
+  appearIndex,
   withFadeIn,
   observeIntersectionForMedia,
   isExpanded,
@@ -73,7 +76,7 @@ const NewsFeedAd = ({
   const lang = useLang();
   const ref = useRef<HTMLDivElement>();
   const mediaRef = useRef<HTMLDivElement>();
-  const entrance = useEntranceAnimation({ withFadeIn });
+  const entrance = useEntranceAnimation({ appearIndex, withFadeIn });
 
   const shouldObserveSeen = isActive && !isSeen;
   const { observe: observeSeen } = useIntersectionObserver({
@@ -168,7 +171,7 @@ const NewsFeedAd = ({
         isExpanded && styles.adExpanded,
         entrance.className,
       )}
-      style={buildVtnNames(`ad-${vtnId}`)}
+      style={buildStyle(entrance.style, buildVtnNames(`ad-${vtnId}`))}
       data-feed-ad-id={ad.randomId}
       aria-label={[lang('SponsoredMessageAd'), ad.title, text?.text].filter(Boolean).join(', ')}
       {...clickableProps}

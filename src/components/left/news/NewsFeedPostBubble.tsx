@@ -26,6 +26,9 @@ import styles from './NewsFeedPost.module.scss';
 type OwnProps = {
   page: NewsFeedPageType;
   messageKeys: SearchResultKey[];
+  // The post's message with a translation to show, see `useNewsFeedTranslation`
+  translatedMessageId?: number;
+  translateToLanguage?: string;
   isTextExpanded?: boolean;
   isCut?: boolean;
   observeIntersectionForMedia?: ObserveFn;
@@ -35,6 +38,8 @@ type OwnProps = {
 const NewsFeedPostBubble = ({
   page,
   messageKeys,
+  translatedMessageId,
+  translateToLanguage,
   isTextExpanded,
   isCut,
   observeIntersectionForMedia,
@@ -65,7 +70,7 @@ const NewsFeedPostBubble = ({
       const isOverflown = Array.from(texts || []).some((text) => text.scrollHeight > text.clientHeight);
       onCutChange(isOverflown);
     });
-  }, [isTextExpanded, messages, onCutChange]);
+  }, [isTextExpanded, messages, translatedMessageId, translateToLanguage, onCutChange]);
 
   const handleClickCapture = useLastCallback(() => {
     const [chatId, messageId] = parseSearchResultKey(messageKeys[0]);
@@ -89,6 +94,8 @@ const NewsFeedPostBubble = ({
         noComments
         noReplies
         isNewsFeedPost
+        newsFeedTranslationLanguage={(album?.captionMessage || message).id === translatedMessageId
+          ? translateToLanguage : undefined}
         appearanceOrder={0}
         isJustAdded={false}
         isFirstInGroup

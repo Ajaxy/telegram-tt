@@ -17,6 +17,7 @@ import type {
   ApiCountryCode,
   ApiEmojiGroup,
   ApiEmojiStatusType,
+  ApiFeedSettings,
   ApiGroupCall,
   ApiInterestCategory,
   ApiMessage,
@@ -616,6 +617,15 @@ export type GlobalState = {
     isSavedInSession?: boolean;
     hasCategoriesError?: boolean;
     isSavingInterests?: boolean;
+    settings?: ApiFeedSettings;
+    hasSettingsError?: boolean;
+    hiddenChannels?: {
+      chatIds: string[];
+      count: number;
+      nextOffset?: string;
+      isLoading?: boolean;
+      hasError?: boolean;
+    };
   };
 
   // Against USD

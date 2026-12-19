@@ -31,13 +31,15 @@ import useLang from '../../../hooks/useLang';
 import useLastCallback from '../../../hooks/useLastCallback';
 
 import Button from '../../ui/Button';
+import DropdownMenu from '../../ui/DropdownMenu';
+import MenuItem from '../../ui/MenuItem';
 import SearchInput from '../../ui/SearchInput';
 import TabList from '../../ui/TabList';
 import Transition from '../../ui/Transition';
 import { NEWS_EMPTY_STICKER_SET_INFO } from './NewsFeedEmpty';
 import NewsFeedList from './NewsFeedList';
-import NewsRefreshButton from './NewsRefreshButton';
 import NewsSaveInterestsButton from './NewsSaveInterestsButton';
+import NewsSettings from './NewsSettings';
 
 import styles from './NewsFeed.module.scss';
 
@@ -53,14 +55,16 @@ type StateProps = {
   selectedInterestIds?: number[];
   hasInterestsError?: boolean;
   isSavingInterests?: boolean;
-  isForYouRefreshing?: boolean;
-  isAddedRefreshing?: boolean;
+  isAddedOpen?: boolean;
+  isSettingsLoaded: boolean;
   animationLevel: AnimationLevel;
   shouldSkipHistoryAnimations?: boolean;
   isExpanded?: boolean;
 };
 
 const PAGES = ['forYou', 'added'] as const;
+const FEED_SCREEN = 0;
+const SETTINGS_SCREEN = 1;
 // Only posts on screen before or after the switch get view transition names, see `NewsFeedPost.module.scss`
 const IN_VIEW_ATTRIBUTE = 'data-in-view';
 const COMPACT_POST_MIN_HEIGHT = 90;
@@ -73,8 +77,8 @@ const NewsFeed = ({
   selectedInterestIds = MEMO_EMPTY_ARRAY,
   hasInterestsError,
   isSavingInterests,
-  isForYouRefreshing,
-  isAddedRefreshing,
+  isAddedOpen,
+  isSettingsLoaded,
   animationLevel,
   shouldSkipHistoryAnimations,
   isExpanded,
@@ -82,14 +86,18 @@ const NewsFeed = ({
 }: OwnProps & StateProps) => {
   const {
     loadNewsFeed, refreshNewsFeed, setNewsFeedSearchQuery, loadNewsInterestCategories, saveNewsInterests, loadStickers,
-    setSharedSettingOption, rateNewsFeedPost,
+    setSharedSettingOption, rateNewsFeedPost, loadNewsFeedSettings, setNewsFeedSelectedTab, setNewsFeedExpanded,
+    toggleNewsChannelHidden,
   } = getActions();
   const lang = useLang();
 
   const bodyRef = useRef<HTMLDivElement>();
   const pagesRef = useRef<HTMLDivElement>();
   const searchInputRef = useRef<HTMLInputElement>();
-  const [activeTab, setActiveTab] = useState(0);
+  // The feeds wait for the saved tab, so that the other one is not loaded in vain
+  const [activeTab, setActiveTab] = useState(isAddedOpen ? 1 : 0);
+  const [isTabResolved, setIsTabResolved] = useState(isSettingsLoaded);
+  const [isSettingsOpen, openSettings, closeSettings] = useFlag();
   const [reselectCounts, setReselectCounts] = useState([0, 0]);
   const [isSearchOpen, openSearch, closeSearch] = useFlag();
   const [interestDraft, setInterestDraft] = useState<number[] | undefined>();
@@ -102,13 +110,35 @@ const NewsFeed = ({
   );
   const isSaveButtonShown = isInterestDraftChanged || Boolean(isSavingInterests);
 
+  // Saved interests, also from elsewhere, replace the draft, while a reload of the same ones keeps it
+  const selectedInterestsKey = [...selectedInterestIds].sort().join();
   useEffect(() => {
+    setInterestDraft(undefined);
+  }, [selectedInterestsKey]);
+
+  useEffect(() => {
+    loadNewsFeedSettings();
     loadNewsInterestCategories();
 
     if (!selectStickerSet(getGlobal(), NEWS_EMPTY_STICKER_SET_INFO)?.stickers) {
       loadStickers({ stickerSetInfo: NEWS_EMPTY_STICKER_SET_INFO });
     }
   }, []);
+
+  useEffect(() => {
+    if (isTabResolved || !isSettingsLoaded) return;
+
+    setActiveTab(isAddedOpen ? 1 : 0);
+    setIsTabResolved(true);
+  }, [isAddedOpen, isSettingsLoaded, isTabResolved]);
+
+  // Only a choice of the user is saved, not loading or searching
+  const switchTab = useLastCallback((index: number) => {
+    setActiveTab(index);
+    // A choice made before the settings load is kept over the saved tab
+    setIsTabResolved(true);
+    setNewsFeedSelectedTab({ isAdded: PAGES[index] === 'added' });
+  });
 
   const handleCloseSearch = useLastCallback(() => {
     setNewsFeedSearchQuery({ query: '' });
@@ -141,12 +171,12 @@ const NewsFeed = ({
         }
 
         if (direction === SwipeDirection.Left && activeTab < PAGES.length - 1) {
-          setActiveTab(activeTab + 1);
+          switchTab(activeTab + 1);
           return true;
         }
 
         if (direction === SwipeDirection.Right && activeTab > 0) {
-          setActiveTab(activeTab - 1);
+          switchTab(activeTab - 1);
           return true;
         }
 
@@ -162,7 +192,7 @@ const NewsFeed = ({
 
   const handleSwitchTab = useLastCallback((index: number) => {
     if (index !== activeTab) {
-      setActiveTab(index);
+      switchTab(index);
       return;
     }
 
@@ -199,6 +229,7 @@ const NewsFeed = ({
   });
 
   const handleRefresh = useLastCallback(() => {
+    if (!isTabResolved) return;
     refreshNewsFeed({ page: PAGES[activeTab], isReload: true });
   });
 
@@ -224,6 +255,7 @@ const NewsFeed = ({
           // Parts are named once the old state is captured, while it is still on screen; posts ahead show the new one
           oldParts = measureMediaParts(postsInView);
           setSharedSettingOption({ isNewsFeedExpanded: !isExpanded }, { forceOnHeavyAnimation: true });
+          setNewsFeedExpanded({ isExpanded: !isExpanded });
         }, undefined, (transition) => composeDisplayModeTransition(
           transition, pages, oldParts, measureMediaParts(posts),
         ));
@@ -231,21 +263,20 @@ const NewsFeed = ({
     });
   });
 
-  const pendingHidesRef = useRef<Parameters<typeof handleNotInterested>[]>([]);
+  const pendingHidesRef = useRef<{ selector: string; hide: NoneToVoidFunction }[]>([]);
   const isHidingRef = useRef(false);
 
   const runNextHide = useLastCallback(() => {
     const next = pendingHidesRef.current.shift();
-    if (next) handleNotInterested(...next);
+    if (next) hidePosts(next.selector, next.hide);
   });
 
-  const handleNotInterested = useLastCallback((
-    page: NewsFeedPageType, chatId: string, messageId: number, groupMessageIds?: number[],
-  ) => {
+  // The posts matching the selector fade out while the posts after them close the gap
+  const hidePosts = useLastCallback((selector: string, onHide: NoneToVoidFunction) => {
     // Mid-transition, `startViewTransition` runs the hide at once, which shifts the posts under the running one.
     // Hides also go one at a time, as a second transition started before the first renders would replace it
     if (isTransitionActive || isHidingRef.current) {
-      pendingHidesRef.current.push([page, chatId, messageId, groupMessageIds]);
+      pendingHidesRef.current.push({ selector, hide: onHide });
       return;
     }
     isHidingRef.current = true;
@@ -255,24 +286,21 @@ const NewsFeed = ({
     // The transition must not wait for the request
     const hide = () => {
       isHidden = true;
-      rateNewsFeedPost({
-        chatId, messageId, isLike: false, groupMessageIds,
-      });
+      onHide();
     };
 
     requestMeasure(() => {
-      // A group's post holds its last id, so each of the group's ids is tried
-      const post = pages.querySelector<HTMLElement>((groupMessageIds || [messageId]).map((id) => (
-        `[data-feed-chat-id="${chatId}"][data-feed-message-id="${id}"]`
-      )).join(', '));
+      const list = pages.querySelector('.Transition_slide-active') || pages;
+      const posts = Array.from(list.querySelectorAll<HTMLElement>(selector));
       // Posts that move up into the gap travel too
-      const postsInView = post ? getPostsInView(pages, post.offsetHeight) : [];
+      const hiddenHeight = posts.reduce((height, post) => height + post.offsetHeight, 0);
+      const postsInView = posts.length ? getPostsInView(pages, hiddenHeight) : [];
       requestMutation(() => {
         if (!postsInView.length) {
           hide();
         } else {
           markPostsInView(pages, postsInView);
-          post!.setAttribute(IN_VIEW_ATTRIBUTE, 'hidden');
+          posts.forEach((post) => post.setAttribute(IN_VIEW_ATTRIBUTE, 'hidden'));
           startViewTransition(VTT_NEWS_HIDE_POST, hide, undefined, (transition) => (
             composeDisplayModeTransition(transition, pages, {}, {})
           ));
@@ -287,6 +315,25 @@ const NewsFeed = ({
     });
   });
 
+  const handleNotInterested = useLastCallback((
+    page: NewsFeedPageType, chatId: string, messageId: number, groupMessageIds?: number[],
+  ) => {
+    // A group's post holds its last id, so each of the group's ids is tried
+    const selector = (groupMessageIds || [messageId]).map((id) => (
+      `[data-feed-chat-id="${chatId}"][data-feed-message-id="${id}"]`
+    )).join(', ');
+
+    hidePosts(selector, () => rateNewsFeedPost({
+      chatId, messageId, isLike: false, groupMessageIds,
+    }));
+  });
+
+  const handleHideChannel = useLastCallback((chatId: string) => {
+    hidePosts(`[data-feed-chat-id="${chatId}"][data-feed-message-id]`, () => (
+      toggleNewsChannelHidden({ chatId, isHidden: true })
+    ));
+  });
+
   useEffect(() => {
     if (isTransitionActive) return;
 
@@ -298,14 +345,14 @@ const NewsFeed = ({
     saveNewsInterests({ categoryIds: interestDraft! });
   });
 
-  function renderPage(isPageActive: boolean, isFrom: boolean, currentKey: number) {
+  function renderPage(isScreenActive: boolean, isPageActive: boolean, currentKey: number) {
     const page = PAGES[currentKey];
     const isForYou = page === 'forYou';
 
     return (
       <NewsFeedList
         page={page}
-        isActive={isActive && isPageActive && !isSearchShown}
+        isActive={isActive && isScreenActive && isPageActive && !isSearchShown && isTabResolved}
         reselectCount={reselectCounts[currentKey]}
         interestCategories={isForYou ? interestCategories : undefined}
         interestIds={isForYou ? interestIds : undefined}
@@ -314,108 +361,128 @@ const NewsFeed = ({
         onToggleInterest={isForYou ? handleToggleInterest : undefined}
         onRetryInterests={isForYou ? handleRetryInterests : undefined}
         onNotInterested={handleNotInterested}
+        onHideChannel={handleHideChannel}
       />
     );
   }
 
-  return (
-    <div className={styles.root}>
-      <div className="left-header">
-        <Button
-          round
-          size="smaller"
-          color="translucent"
-          iconName="arrow-left"
-          ariaLabel={lang('AriaBackToChatList')}
-          onClick={isSearchOpen ? handleCloseSearch : onReset}
-        />
-        <Transition
-          className={styles.headerTransition}
-          name="slideFade"
-          activeKey={isSearchOpen ? 1 : 0}
-          shouldCleanup
+  function renderScreen(isScreenActive: boolean, isFrom: boolean, currentKey: number) {
+    if (currentKey === SETTINGS_SCREEN) {
+      return <NewsSettings isActive={isActive && isScreenActive} onClose={closeSettings} />;
+    }
+
+    // The feed keeps its last render under the settings, so only this flag is current there
+    return renderFeed(isScreenActive);
+  }
+
+  function renderFeed(isScreenActive: boolean) {
+    return (
+      <div className={styles.root}>
+        <div className="left-header">
+          <Button
+            round
+            size="smaller"
+            color="translucent"
+            iconName="arrow-left"
+            ariaLabel={lang('AriaBackToChatList')}
+            onClick={isSearchOpen ? handleCloseSearch : onReset}
+          />
+          <Transition
+            className={styles.headerTransition}
+            name="slideFade"
+            activeKey={isSearchOpen ? 1 : 0}
+            shouldCleanup
+          >
+            {isSearchOpen ? (
+              <div className={styles.headerContent}>
+                <SearchInput
+                  ref={searchInputRef}
+                  className={styles.searchInput}
+                  value={searchQuery}
+                  isLoading={isSearchLoading}
+                  autoFocusSearch
+                  onChange={handleSearchChange}
+                  onReset={handleClearSearch}
+                />
+              </div>
+            ) : (
+              <div className={styles.headerContent}>
+                <h3>{lang('NewsTitle')}</h3>
+                <Button
+                  round
+                  size="smaller"
+                  color="translucent"
+                  iconName={isExpanded ? 'collapse' : 'expand'}
+                  ariaLabel={lang(isExpanded ? 'NewsDisplayCompact' : 'NewsDisplayExpanded')}
+                  onClick={handleToggleExpanded}
+                />
+                <DropdownMenu positionX="right">
+                  <MenuItem icon="search" onClick={openSearch}>{lang('Search')}</MenuItem>
+                  <MenuItem icon="reload-arrows" onClick={handleRefresh}>{lang('NewsRefresh')}</MenuItem>
+                  <MenuItem icon="settings" onClick={openSettings}>{lang('Settings')}</MenuItem>
+                </DropdownMenu>
+              </div>
+            )}
+          </Transition>
+        </div>
+        <div
+          ref={bodyRef}
+          className={buildClassName(styles.body, (isSearchOpen || activeTab > 0) && 'no-swipe-back')}
         >
-          {isSearchOpen ? (
-            <div className={styles.headerContent}>
-              <SearchInput
-                ref={searchInputRef}
-                className={styles.searchInput}
-                value={searchQuery}
-                isLoading={isSearchLoading}
-                autoFocusSearch
-                onChange={handleSearchChange}
-                onReset={handleClearSearch}
-              />
-            </div>
-          ) : (
-            <div className={styles.headerContent}>
-              <h3>{lang('NewsTitle')}</h3>
-              <Button
-                round
-                size="smaller"
-                color="translucent"
-                iconName={isExpanded ? 'collapse' : 'expand'}
-                ariaLabel={lang(isExpanded ? 'NewsDisplayCompact' : 'NewsDisplayExpanded')}
-                onClick={handleToggleExpanded}
-              />
-              <NewsRefreshButton
-                isRefreshing={activeTab === 0 ? isForYouRefreshing : isAddedRefreshing}
-                onClick={handleRefresh}
-              />
-              <Button
-                round
-                size="smaller"
-                color="translucent"
-                iconName="search"
-                ariaLabel={lang('Search')}
-                onClick={openSearch}
+          <div className={styles.tabs} inert={isSearchShown}>
+            <TabList
+              className={styles.tabList}
+              tabs={tabs}
+              activeTab={activeTab}
+              stretched
+              withFadeMask
+              onSwitchTab={handleSwitchTab}
+            />
+          </div>
+          <div ref={pagesRef} className={styles.pages} inert={isSearchShown}>
+            <Transition
+              className={styles.transition}
+              name={resolveTransitionName('slideOptimized', animationLevel, shouldSkipHistoryAnimations, lang.isRtl)}
+              activeKey={activeTab}
+              renderCount={PAGES.length}
+            >
+              {(isPageActive: boolean, isFrom: boolean, currentKey: number) => (
+                renderPage(isScreenActive, isPageActive, currentKey)
+              )}
+            </Transition>
+          </div>
+          {isSearchShown && (
+            <div className={styles.searchResults}>
+              <NewsFeedList
+                page="search"
+                isActive={isActive}
+                searchQuery={searchQuery}
+                onScroll={handleSearchScroll}
               />
             </div>
           )}
-        </Transition>
-      </div>
-      <div
-        ref={bodyRef}
-        className={buildClassName(styles.body, (isSearchOpen || activeTab > 0) && 'no-swipe-back')}
-      >
-        <div className={styles.tabs} inert={isSearchShown}>
-          <TabList
-            className={styles.tabList}
-            tabs={tabs}
-            activeTab={activeTab}
-            stretched
-            withFadeMask
-            onSwitchTab={handleSwitchTab}
+          <NewsSaveInterestsButton
+            isShown={isSaveButtonShown && activeTab === 0 && !isSearchShown}
+            count={interestIds.length}
+            isLoading={isSavingInterests}
+            onClick={handleSaveInterests}
           />
         </div>
-        <div ref={pagesRef} className={styles.pages} inert={isSearchShown}>
-          <Transition
-            className={styles.transition}
-            name={resolveTransitionName('slideOptimized', animationLevel, shouldSkipHistoryAnimations, lang.isRtl)}
-            activeKey={activeTab}
-            renderCount={PAGES.length}
-          >
-            {renderPage}
-          </Transition>
-        </div>
-        {isSearchShown && (
-          <div className={styles.searchResults}>
-            <NewsFeedList
-              page="search"
-              isActive={isActive}
-              searchQuery={searchQuery}
-              onScroll={handleSearchScroll}
-            />
-          </div>
-        )}
-        <NewsSaveInterestsButton
-          isShown={isSaveButtonShown && activeTab === 0 && !isSearchShown}
-          count={interestDraft?.length ?? 0}
-          isLoading={isSavingInterests}
-          onClick={handleSaveInterests}
-        />
       </div>
-    </div>
+    );
+  }
+
+  return (
+    <Transition
+      className={styles.transition}
+      name={resolveTransitionName('layers', animationLevel, shouldSkipHistoryAnimations)}
+      activeKey={isSettingsOpen ? SETTINGS_SCREEN : FEED_SCREEN}
+      renderCount={2}
+      shouldCleanup
+      cleanupExceptionKey={FEED_SCREEN}
+    >
+      {renderScreen}
+    </Transition>
   );
 };
 
@@ -432,8 +499,8 @@ export default memo(withGlobal<OwnProps>(
       selectedInterestIds: interests?.selectedInterestIds,
       hasInterestsError: interests?.hasCategoriesError,
       isSavingInterests: interests?.isSavingInterests,
-      isForYouRefreshing: selectNewsFeedPage(global, 'forYou').isRefreshing,
-      isAddedRefreshing: selectNewsFeedPage(global, 'added').isRefreshing,
+      isAddedOpen: interests?.settings?.isAddedOpen,
+      isSettingsLoaded: Boolean(interests?.settings || interests?.hasSettingsError),
       animationLevel,
       shouldSkipHistoryAnimations,
       isExpanded: isNewsFeedExpanded,

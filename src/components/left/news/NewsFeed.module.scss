@@ -24,10 +24,6 @@
   flex: 1 1 auto;
 }
 
-.refreshButton {
-  margin-inline-end: 0.25rem;
-}
-
 .body {
   position: relative;
 
@@ -299,7 +295,6 @@
   fill: currentColor;
 }
 
-.refreshIconSpinning,
 .listPullRefreshing .pullSpinner {
   animation: refresh-spin 1s linear infinite;
 }

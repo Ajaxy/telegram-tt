@@ -1112,7 +1112,6 @@ async function checkFutureCreatorAndOpenModal(
 
 function cleanupAfterLeave(chatId: string, tabId: number, shouldKeepChatOpen?: boolean) {
   let global = getGlobal();
-  global = updateChat(global, chatId, { isInNews: undefined });
   global = leaveChat(global, chatId);
   setGlobal(global);
 
@@ -1164,12 +1163,34 @@ addActionHandler('leaveChannel', async (global, actions, payload): Promise<void>
     if (!result) return;
   }
 
+  if (isFromNews) {
+    global = getGlobal();
+    global = updateChat(global, chatId, { isInNews: undefined });
+    setGlobal(global);
+  }
+
   cleanupAfterLeave(chatId, tabId, isFromNews);
 
-  if (!isFromNews) return;
+  if (isFromNews) {
+    global = getGlobal();
+    showChannelNewsNotification(global, chatId, 'ChannelRemovedFromNewsBulletin', tabId);
+  }
+
+  if (!result || !isChatChannel(chat)) return;
+
+  // The server may keep a channel left from Chats in News, and the leave result can carry an outdated `in_news`
+  global = getGlobal();
+  const before = selectChat(global, chatId);
+  const isInNews = await callApi('fetchIsChannelInNews', { chat });
+  if (isInNews === undefined) return;
 
   global = getGlobal();
-  showChannelNewsNotification(global, chatId, 'ChannelRemovedFromNewsBulletin', tabId);
+  // A join or a News action made meanwhile is newer than this answer
+  const current = selectChat(global, chatId);
+  if (current?.isInNews !== before?.isInNews || current?.isNotJoined !== before?.isNotJoined) return;
+
+  global = updateChat(global, chatId, { isInNews: isInNews || undefined });
+  setGlobal(global);
 });
 
 addActionHandler('leaveBasicGroup', async (global, actions, payload): Promise<void> => {

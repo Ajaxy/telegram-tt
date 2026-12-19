@@ -129,7 +129,8 @@ function buildApiChatFieldsFromPeerEntity(
     linkedCommunityId: linkedCommunityId !== undefined
       ? buildApiPeerId(linkedCommunityId, 'channel') : undefined,
     isCollapsedInDialogs: community?.collapsedInDialogs,
-    isInNews: channel?.inNews,
+    // The server keeps `in_news` while the user is also a member, and only a left channel is in News
+    isInNews: (channel?.inNews && channel.left) || undefined,
     areChannelMessagesAllowed: channel?.broadcastMessagesAllowed,
     areStoriesHidden,
     maxStoryId,

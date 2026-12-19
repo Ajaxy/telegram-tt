@@ -19,6 +19,7 @@ import type {
   ApiEmojiStatusType,
   ApiExportedInvite,
   ApiFeedPosition,
+  ApiFeedSourcesSettings,
   ApiFormattedText,
   ApiGeoPoint,
   ApiGlobalMessageSearchType,
@@ -633,6 +634,32 @@ export interface ActionPayloads {
     isInNews: boolean;
   } & WithTabId;
   invalidateNewsFeedAdded: undefined;
+  loadNewsFeedSettings: undefined;
+  setNewsFeedSelectedTab: {
+    isAdded: boolean;
+  };
+  setNewsFeedExpanded: {
+    isExpanded: boolean;
+  };
+  saveNewsFeedSettings: {
+    interestIds?: number[];
+    forYou?: {
+      translateToLang?: string;
+      doNotTranslateLangs?: string[];
+    };
+    sources?: ApiFeedSourcesSettings;
+  } & WithTabId;
+  loadNewsHiddenChannels: {
+    isRefresh?: boolean;
+  };
+  toggleNewsChannelHidden: {
+    chatId: string;
+    isHidden: boolean;
+  } & WithTabId;
+  translateNewsFeedPosts: {
+    posts: { chatId: string; messageId: number }[];
+    toLanguageCode: string;
+  };
 
   // global search
   setGlobalSearchQuery: {

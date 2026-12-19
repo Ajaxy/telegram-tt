@@ -479,6 +479,13 @@ function LeftColumn({
     openLeftColumnContent({ contentKey: LeftColumnContent.Archived });
   });
 
+  const handleHotkeyNews = useLastCallback(() => {
+    if (!isNewsFeedAvailable) return false;
+
+    openLeftColumnContent({ contentKey: LeftColumnContent.News });
+    return true;
+  });
+
   const handleHotkeySettings = useLastCallback(() => {
     openLeftColumnContent({ contentKey: LeftColumnContent.Settings });
   });
@@ -495,6 +502,7 @@ function LeftColumn({
     quickChatPicker: handleQuickChatPicker,
     savedMessages: handleHotkeySavedMessages,
     archivedChats: handleArchivedChats,
+    openNews: handleHotkeyNews,
     openSettings: handleHotkeySettings,
   }), []));
 

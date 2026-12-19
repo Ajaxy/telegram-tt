@@ -1,0 +1,66 @@
+@use "../../../styles/mixins";
+
+.root {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background-color: var(--color-background-secondary);
+}
+
+.screens {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+// Sliding screens cover each other with the surface they lie on instead of the transition's default
+.root .screens {
+  --slide-background-color: var(--color-background-secondary);
+}
+
+.content {
+  overflow-y: auto;
+  height: 100%;
+  padding: 0.5rem 1rem 1rem;
+
+  @include mixins.adapt-padding-to-scrollbar(1rem);
+}
+
+.languages {
+  display: flex;
+  flex-direction: column;
+}
+
+.languagesPicker {
+  overflow: hidden;
+  flex: 1 1 auto;
+  padding-block: 0;
+}
+
+.hiddenChannel {
+  margin: 0;
+}
+
+.retry {
+  display: flex;
+  justify-content: center;
+  padding: 0.5rem;
+}
+
+// The row is inactive, which turns off pointer events for everything in it
+.unhideButton {
+  pointer-events: auto;
+}
+
+.channelInfo {
+  overflow: hidden;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-inline-start: 0.75rem;
+}
+
+.currentValue {
+  padding-inline-start: 0.5rem;
+  font-size: 0.9375rem;
+  line-height: 1rem;
+  color: var(--color-text-secondary);
+}

@@ -59,3 +59,20 @@ export interface ApiInterestCategory {
   emoji?: string;
   emojiDocumentId?: string;
 }
+
+export interface ApiFeedSettings {
+  // Archived channels are in Added unless excluded
+  shouldExcludeArchive?: boolean;
+  isAddedOpen?: boolean;
+  isExpandedView?: boolean;
+  // Empty means every channel
+  filterIds: number[];
+  forYouTranslateToLang?: string;
+  forYouDoNotTranslateLangs?: string[];
+}
+
+export interface ApiFeedSourcesSettings {
+  shouldExcludeArchive: boolean;
+  // Omitted to keep the saved folders
+  filterIds?: number[];
+}

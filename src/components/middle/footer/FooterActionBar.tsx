@@ -1,6 +1,6 @@
 import { beginHeavyAnimation } from '../../../lib/teact/heavyAnimation';
 import type { ElementRef } from '../../../lib/teact/teact';
-import { memo } from '../../../lib/teact/teact';
+import { memo, useEffect, useRef } from '../../../lib/teact/teact';
 import { getActions, getGlobal, withGlobal } from '../../../global';
 
 import type { IconName } from '../../../types/icons';
@@ -12,7 +12,6 @@ import { getChatTitle, isChatArchived } from '../../../global/helpers';
 import {
   selectChat,
   selectIsChannelActionPending,
-  selectIsChatOpenedFromFeed,
   selectIsCurrentUserFrozen,
   selectIsNewsFeedAvailable,
 } from '../../../global/selectors';
@@ -20,11 +19,12 @@ import { IS_TOUCH_ENV, MouseButton } from '../../../util/browser/windowEnvironme
 import buildClassName from '../../../util/buildClassName';
 
 import { useTransitionActiveKey } from '../../../hooks/animations/useTransitionActiveKey';
-import useCurrentOrPrev from '../../../hooks/useCurrentOrPrev';
 import useEffectWithPrevDeps from '../../../hooks/useEffectWithPrevDeps';
 import useFlag from '../../../hooks/useFlag';
+import useForceUpdate from '../../../hooks/useForceUpdate';
 import useLang from '../../../hooks/useLang';
 import useLastCallback from '../../../hooks/useLastCallback';
+import usePreviousDeprecated from '../../../hooks/usePreviousDeprecated';
 import useShowTransition from '../../../hooks/useShowTransition';
 
 import Icon from '../../common/icons/Icon';
@@ -49,7 +49,6 @@ type OwnProps = {
   canUnblock?: boolean;
   isChannelMuteBar?: boolean;
   isMuted?: boolean;
-  isClosing?: boolean;
   linkedMonoforumId?: string;
   areGiftsAvailable?: boolean;
   canUnpinAll?: boolean;
@@ -63,7 +62,6 @@ type StateProps = {
   isInNews?: boolean;
   isNewsFeedAvailable?: boolean;
   isArchived?: boolean;
-  isOpenedFromFeed?: boolean;
   isChannelActionPending?: boolean;
 };
 
@@ -79,6 +77,7 @@ type MainButton = {
 
 const MENU_BUBBLE_STYLE = '--offset-x: 50%';
 const SIDE_SLOT_TRANSITION_DURATION = 200;
+const CHATS_OFFER_DURATION = 3000;
 
 type ChannelNotificationKey = Extract<RegularLangKeyWithVariables,
   'ChannelNotifyBulletin' | 'ChannelDoNotNotifyBulletin' | 'ChannelArchivedBulletin' | 'ChannelUnarchivedBulletin'>;
@@ -95,7 +94,6 @@ const FooterActionBar = ({
   canUnblock,
   isChannelMuteBar,
   isMuted,
-  isClosing,
   linkedMonoforumId,
   areGiftsAvailable,
   canUnpinAll,
@@ -106,7 +104,6 @@ const FooterActionBar = ({
   isInNews,
   isNewsFeedAvailable,
   isArchived,
-  isOpenedFromFeed,
   isChannelActionPending,
 }: OwnProps & StateProps) => {
   const {
@@ -127,13 +124,42 @@ const FooterActionBar = ({
   const lang = useLang();
 
   const [isChannelMenuOpen, openChannelMenu, closeChannelMenu] = useFlag();
+  const forceUpdate = useForceUpdate();
 
-  // The origin clears as the chat closes, so it is kept to avoid the label flipping during the close animation
-  const renderingIsOpenedFromFeed = useCurrentOrPrev(isClosing ? undefined : isOpenedFromFeed, true);
-  // An origin in News outlives News itself, which the server can turn off meanwhile
-  const isJoinForNews = Boolean(isChannel && renderingIsOpenedFromFeed && isNewsFeedAvailable);
+  const isJoinForNews = Boolean(isChannel && isNewsFeedAvailable);
+
+  // A channel just added to News offers to move it to Chats for a while, as on desktop. The offer is decided while
+  // rendering, so the bar goes from the spinner straight to it instead of passing through "Added to News"
+  const chatsOfferRef = useRef<{ chatId: string; isAdding?: boolean; isOffered?: boolean }>();
+  if (chatsOfferRef.current?.chatId !== chatId) {
+    chatsOfferRef.current = { chatId };
+  }
+  const chatsOffer = chatsOfferRef.current;
+  const prevIsChannelActionPending = usePreviousDeprecated(isChannelActionPending);
+  if (chatsOffer.isAdding && isInNews) {
+    chatsOffer.isAdding = false;
+    chatsOffer.isOffered = true;
+  } else if (chatsOffer.isAdding && prevIsChannelActionPending && !isChannelActionPending) {
+    chatsOffer.isAdding = false;
+  }
+  if (!isInNews) {
+    chatsOffer.isOffered = false;
+  }
+  const isChatsOffered = Boolean(chatsOffer.isOffered);
+
+  // The countdown waits for a request started from the offer, so its result is shown before the bar moves on
+  useEffect(() => {
+    if (!isChatsOffered || isChannelActionPending) return undefined;
+
+    const timeout = window.setTimeout(() => {
+      chatsOffer.isOffered = false;
+      forceUpdate();
+    }, CHATS_OFFER_DURATION);
+    return () => window.clearTimeout(timeout);
+  }, [chatsOffer, isChatsOffered, isChannelActionPending]);
 
   const handleSubscribeClick = useLastCallback(() => {
+    chatsOffer.isAdding = isJoinForNews;
     joinChannel({ chatId, isForNews: isJoinForNews || undefined });
   });
 
@@ -263,6 +289,16 @@ const FooterActionBar = ({
     if (canUnblock) {
       return { key: 'Unblock', label: lang('Unblock'), isPrimary: true, onClick: handleUnblock };
     }
+    if (isChannelMuteBar && isInNews && isChatsOffered) {
+      return {
+        key: 'ChannelAddToChats',
+        label: lang('ChannelAddToChats'),
+        iconName: 'chats-add',
+        iconClassName: styles.bellIcon,
+        isPrimary: true,
+        onClick: handleAddToChats,
+      };
+    }
     // Without News a joined channel only mutes, while one already in News keeps its menu to move back to chats
     if (isChannelMuteBar && !isNewsFeedAvailable && !isInNews) {
       return {
@@ -330,7 +366,10 @@ const FooterActionBar = ({
     runMainAction();
   });
 
-  const contentKey = useTransitionActiveKey([isChannelActionPending, mainButton?.key, mainButton?.iconName]);
+  // The spinner stays put while the request settles, as the label behind it can change more than once meanwhile
+  const contentKey = useTransitionActiveKey(
+    isChannelActionPending ? [true, undefined, undefined] : [false, mainButton?.key, mainButton?.iconName],
+  );
 
   if (!mainButton) {
     return undefined;
@@ -380,7 +419,12 @@ const FooterActionBar = ({
             onMouseDown={handleCenterMouseDown}
             onClick={handleCenterClick}
           >
-            <Transition name="fade" activeKey={contentKey} shouldCleanup slideClassName={styles.centerContent}>
+            <Transition
+              name="slideVerticalFade"
+              activeKey={contentKey}
+              shouldCleanup
+              slideClassName={styles.centerContent}
+            >
               {isChannelActionPending ? (
                 <Spinner className={styles.spinner} color={mainButton.isPrimary ? 'white' : 'blue'} />
               ) : (
@@ -450,7 +494,6 @@ export default memo(withGlobal<OwnProps>(
       isInNews: chat?.isInNews,
       isNewsFeedAvailable: selectIsNewsFeedAvailable(global),
       isArchived: Boolean(chat && isChatArchived(chat)),
-      isOpenedFromFeed: selectIsChatOpenedFromFeed(global, chatId),
       isChannelActionPending: selectIsChannelActionPending(global, chatId),
     };
   },

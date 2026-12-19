@@ -57,14 +57,6 @@ export function selectNewsFeedRecommendation<T extends GlobalState>(
   return selectNewsFeedPage(global, page, tabId).recommendationByKey?.[key];
 }
 
-export function selectIsChatOpenedFromFeed<T extends GlobalState>(
-  global: T,
-  chatId: string,
-  ...[tabId = getCurrentTabId()]: TabArgs<T>
-) {
-  return selectTabState(global, tabId).newsFeed.openedFromFeedChatId === chatId;
-}
-
 export function selectIsChannelActionPending<T extends GlobalState>(
   global: T,
   chatId: string,

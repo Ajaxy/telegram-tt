@@ -1,41 +1,77 @@
 import { Api as GramJs } from '../../../lib/gramjs';
+import { RPCError } from '../../../lib/gramjs/errors';
 import { generateRandomBytes, readBigIntFromBuffer } from '../../../lib/gramjs/Helpers';
 
 import type {
-  ApiChat, ApiFeedAttribution, ApiFeedEvent, ApiFeedEventVia, ApiFeedPosition, ApiPeer,
+  ApiChat, ApiFeedAttribution, ApiFeedEvent, ApiFeedEventVia, ApiFeedPosition, ApiFeedSourcesSettings,
+  ApiPeer,
 } from '../../types';
 
-import { buildApiFeedItem, buildApiFeedPosition, buildApiInterestCategory } from '../apiBuilders/feed';
-import { buildApiMessage, buildApiSponsoredMessage } from '../apiBuilders/messages';
+import { buildApiFormattedText } from '../apiBuilders/common';
 import {
-  buildInputFeedPosition, buildInputPeer, buildInputPeerFromLocalDb, buildMtpPeerId, DEFAULT_PRIMITIVES,
+  buildApiFeedItem, buildApiFeedPosition, buildApiFeedSettings, buildApiInterestCategory,
+} from '../apiBuilders/feed';
+import { buildApiMessage, buildApiSponsoredMessage } from '../apiBuilders/messages';
+import { getApiChatIdFromMtpPeer } from '../apiBuilders/peers';
+import {
+  buildInputChannel, buildInputChannelFromLocalDb, buildInputFeedPosition, buildInputPeer, buildInputPeerFromLocalDb,
+  buildMtpPeerId, DEFAULT_PRIMITIVES,
 } from '../gramjsBuilders';
 import { invokeRequest } from './client';
 
 export async function fetchFeed({
   offsetPosition,
   limit,
+  sources,
 }: {
   offsetPosition?: ApiFeedPosition;
   limit: number;
+  // Saves the sources of Added
+  sources?: ApiFeedSourcesSettings;
 }) {
   const result = await invokeRequest(new GramJs.feed.GetFeed({
+    // The saved `filter_ids` replace it
     filterId: 0,
+    settings: sources && new GramJs.FeedSourcesSettings({
+      excludeArchive: sources.shouldExcludeArchive || undefined,
+      filterIds: sources.filterIds,
+    }),
     offsetPosition: offsetPosition && buildInputFeedPosition(offsetPosition),
     addOffset: DEFAULT_PRIMITIVES.INT,
     limit,
     hash: DEFAULT_PRIMITIVES.BIGINT,
   }));
 
-  if (!result || result instanceof GramJs.feed.FeedMessagesNotModified) {
-    return undefined;
+  if (!result) return undefined;
+
+  const settings = buildApiFeedSettings(result.settings);
+  if (result instanceof GramJs.feed.FeedMessagesNotModified) {
+    return { settings, messages: [] };
   }
 
   return {
+    settings,
     messages: result.messages.map(buildApiMessage).filter(Boolean),
     minPosition: result.minPosition && buildApiFeedPosition(result.minPosition),
     readMaxPosition: result.readMaxPosition && buildApiFeedPosition(result.readMaxPosition),
   };
+}
+
+// A left channel is in News while the server still lists the user in it. Undefined when the server can't tell
+export async function fetchIsChannelInNews({ chat }: { chat: ApiChat }) {
+  try {
+    const result = await invokeRequest(new GramJs.channels.GetParticipant({
+      channel: buildInputChannel(chat.id, chat.accessHash),
+      participant: new GramJs.InputPeerSelf(),
+    }), {
+      shouldThrow: true,
+    });
+
+    return result ? true : undefined;
+  } catch (err) {
+    if (err instanceof RPCError && err.errorMessage === 'USER_NOT_PARTICIPANT') return false;
+    return undefined;
+  }
 }
 
 export function readFeed({ maxPosition }: { maxPosition: ApiFeedPosition }) {
@@ -90,6 +126,72 @@ export async function fetchInterestCategories() {
 
 export function setInterestCategories({ categoryIds }: { categoryIds: number[] }) {
   return invokeRequest(new GramJs.feed.SetInterestCategories({ categoryIds }));
+}
+
+export async function fetchFeedSettings() {
+  const result = await invokeRequest(new GramJs.feed.GetSettings());
+
+  return result && buildApiFeedSettings(result);
+}
+
+export async function setFeedSelectedTab({ isAdded }: { isAdded: boolean }) {
+  const result = await invokeRequest(new GramJs.feed.SetSelectedTab({ openAdded: isAdded }));
+
+  return result && buildApiFeedSettings(result);
+}
+
+export async function setFeedExpandedView({ isExpanded }: { isExpanded: boolean }) {
+  const result = await invokeRequest(new GramJs.feed.SetExpandedView({ expandedView: isExpanded }));
+
+  return result && buildApiFeedSettings(result);
+}
+
+// Without a target language the translation turns off, while omitted exceptions stay as saved
+export async function setFeedForYouSettings({
+  translateToLang, doNotTranslateLangs,
+}: {
+  translateToLang?: string;
+  doNotTranslateLangs?: string[];
+}) {
+  const result = await invokeRequest(new GramJs.feed.SetForYouSettings({ translateToLang, doNotTranslateLangs }));
+
+  return result && buildApiFeedSettings(result);
+}
+
+// Results keep the order of `posts`, with an empty text for a post that could not be translated
+export async function translateFeedPosts({
+  posts, toLanguageCode,
+}: {
+  posts: { chat: ApiChat; messageId: number }[];
+  toLanguageCode: string;
+}) {
+  const inputPosts = posts.map(({ chat, messageId }) => {
+    const peer = buildFeedInputPeer(chat);
+    return peer && new GramJs.InputFeedPost({ peer, msgId: messageId });
+  }).filter(Boolean);
+  if (inputPosts.length !== posts.length) return undefined;
+
+  const result = await invokeRequest(new GramJs.feed.TranslatePosts({ posts: inputPosts, toLang: toLanguageCode }));
+
+  return result?.result.map(buildApiFormattedText);
+}
+
+export async function fetchFeedHiddenChannels({ offset, limit }: { offset: string; limit: number }) {
+  const result = await invokeRequest(new GramJs.feed.GetHiddenChannels({ offset, limit }));
+  if (!result) return undefined;
+
+  return {
+    chatIds: result.items.map(({ peer }) => getApiChatIdFromMtpPeer(peer)),
+    count: result.count,
+    nextOffset: result.nextOffset || undefined,
+  };
+}
+
+export function setFeedChannelHidden({ chat, isHidden }: { chat: ApiChat; isHidden: boolean }) {
+  const channel = chat.accessHash ? buildInputChannel(chat.id, chat.accessHash) : buildInputChannelFromLocalDb(chat.id);
+  if (!channel) return undefined;
+
+  return invokeRequest(new GramJs.feed.SetChannelHidden({ channel, hidden: isHidden }));
 }
 
 export function rateFeedPost({ chat, messageId, isLike }: { chat: ApiChat; messageId: number; isLike: boolean }) {

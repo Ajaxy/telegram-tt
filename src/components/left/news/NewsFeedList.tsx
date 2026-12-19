@@ -15,7 +15,7 @@ import { forceMeasure, requestMeasure, requestMutation } from '../../../lib/fast
 import { isFeedPositionGreater } from '../../../global/helpers';
 import { placeNewsFeedAds } from '../../../global/helpers/feed';
 import {
-  selectAreAdsEnabled, selectCanAnimateInterface, selectIsNewsFeedItemShown, selectNewsFeedPage,
+  selectCanAnimateInterface, selectIsNewsFeedItemShown, selectNewsFeedPage,
 } from '../../../global/selectors';
 import { selectSharedSettings } from '../../../global/selectors/sharedState';
 import buildClassName from '../../../util/buildClassName';
@@ -60,12 +60,12 @@ type OwnProps = {
   onRetryInterests?: NoneToVoidFunction;
   onScroll?: NoneToVoidFunction;
   onNotInterested?: (page: NewsFeedPageType, chatId: string, messageId: number, groupMessageIds?: number[]) => void;
+  onHideChannel?: (chatId: string) => void;
 };
 
 type StateProps = {
   pageState: NewsFeedPage;
   canAnimate: boolean;
-  areAdsEnabled: boolean;
   isExpanded?: boolean;
 };
 
@@ -87,12 +87,12 @@ const NewsFeedList = ({
   withSaveButtonGap,
   pageState,
   canAnimate,
-  areAdsEnabled,
   isExpanded,
   onToggleInterest,
   onRetryInterests,
   onScroll,
   onNotInterested,
+  onHideChannel,
 }: OwnProps & StateProps) => {
   const { loadNewsFeed, refreshNewsFeed, markNewsFeedRead } = getActions();
   const lang = useLang();
@@ -111,11 +111,16 @@ const NewsFeedList = ({
   const { isAtBeginning, handleScroll: handleScrolledState } = useScrolledState();
 
   // Posts loaded before the mount or already shown don't animate, while a refresh animates its posts anew
-  const seenItemsRef = useRef<{ refreshCount: number; items: Set<NewsFeedPageItem> }>();
+  const seenItemsRef = useRef<{ refreshCount: number; items: Set<NewsFeedPageItem>; adIds: Set<string> }>();
   if (seenItemsRef.current?.refreshCount !== refreshCount) {
-    seenItemsRef.current = { refreshCount, items: new Set(seenItemsRef.current ? undefined : items) };
+    const isMount = !seenItemsRef.current;
+    seenItemsRef.current = {
+      refreshCount,
+      items: new Set(isMount ? items : undefined),
+      adIds: new Set(isMount ? ads?.messages.map(({ randomId }) => randomId) : undefined),
+    };
   }
-  const seenItems = seenItemsRef.current.items;
+  const { items: seenItems, adIds: seenAdIds } = seenItemsRef.current;
   const isMountedWithItems = Boolean(seenItems.size);
 
   const handleLoadMore = useLastCallback(({ offsetId }: { offsetId?: string | number }) => {
@@ -308,12 +313,17 @@ const NewsFeedList = ({
 
   const posts = useMemo(() => items.filter((item) => item !== 'interests'), [items]);
   const adByPostIndex = useMemo(() => (
-    ads && areAdsEnabled && page !== 'search' ? placeNewsFeedAds(posts, ads) : undefined
-  ), [ads, areAdsEnabled, page, posts]);
+    ads && page !== 'search' ? placeNewsFeedAds(posts, ads) : undefined
+  ), [ads, page, posts]);
 
-  function renderAd(postIndex: number) {
+  // An ad shown with its post enters one step after it, one loaded later fades in on its own
+  function renderAd(postIndex: number, postAppearIndex?: number) {
     const ad = adByPostIndex?.get(postIndex);
     if (!ad || page === 'search') return undefined;
+
+    const isAppearing = canAnimate && !seenAdIds.has(ad.randomId);
+    seenAdIds.add(ad.randomId);
+    const appearIndex = isAppearing && postAppearIndex !== undefined ? postAppearIndex + 1 : undefined;
 
     return (
       <NewsFeedAd
@@ -324,7 +334,8 @@ const NewsFeedList = ({
         isActive={isActive}
         isSeen={ads?.anchorByRandomId?.[ad.randomId]?.key === posts[postIndex]}
         containerRef={containerRef}
-        withFadeIn={canAnimate}
+        appearIndex={appearIndex}
+        withFadeIn={isAppearing && appearIndex === undefined}
         observeIntersectionForMedia={observeIntersectionForMedia}
       />
     );
@@ -417,6 +428,7 @@ const NewsFeedList = ({
                   selectedIds={interestIds}
                   hasError={hasInterestsError}
                   appearIndex={appearIndex}
+                  withFadeIn={withFadeIn}
                   observeIntersection={observeIntersectionForMedia}
                   onToggle={onToggleInterest!}
                   onRetry={onRetryInterests!}
@@ -440,8 +452,9 @@ const NewsFeedList = ({
                 observeIntersectionForReading={page === 'added' ? observeIntersectionForReading : undefined}
                 observeIntersectionForMedia={observeIntersectionForMedia}
                 onNotInterested={onNotInterested}
+                onHideChannel={onHideChannel}
               />,
-              renderAd(postIndex),
+              renderAd(postIndex, appearIndex),
             ].filter(Boolean);
           })}
           {isLoading && !isRefreshing && isViewportAtEnd && <NewsFeedPostSkeleton key="loadMoreSkeleton" />}
@@ -461,7 +474,6 @@ export default memo(withGlobal<OwnProps>(
   (global, { page }): Complete<StateProps> => ({
     pageState: selectNewsFeedPage(global, page),
     canAnimate: selectCanAnimateInterface(global),
-    areAdsEnabled: selectAreAdsEnabled(global),
     isExpanded: selectSharedSettings(global).isNewsFeedExpanded,
   }),
 )(NewsFeedList));

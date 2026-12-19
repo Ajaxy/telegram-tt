@@ -64,6 +64,9 @@ const SharedCanvasInner = ({
 
   useSharedCanvasRecalculation(isGpu ? canvasRef : undefined, ({ parent }) => {
     const canvas = canvasRef.current!;
+    // A hidden slide is scaled to zero, where every spoiler measures empty, so the particles stay as they were
+    if (!canvas.getBoundingClientRect().width) return;
+
     getGpuCanvas(canvas)?.setSpoilers(measureSpoilers(canvas, parent, `.${spoilerStyles.concealed}`));
   });
 

@@ -568,5 +568,12 @@
     "feed.getInterestCategories",
     "feed.setInterestCategories",
     "feed.likePost",
-    "feed.dislikePost"
+    "feed.dislikePost",
+    "feed.getSettings",
+    "feed.setSelectedTab",
+    "feed.setExpandedView",
+    "feed.setForYouSettings",
+    "feed.translatePosts",
+    "feed.getHiddenChannels",
+    "feed.setChannelHidden"
 ]

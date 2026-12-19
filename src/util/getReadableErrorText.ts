@@ -55,6 +55,7 @@ const READABLE_ERROR_KEYS: Record<string, RegularLangKey> = {
   INVITE_HASH_EXPIRED: 'ErrorInviteHashExpired',
   INVITE_HASH_INVALID: 'ErrorInviteHashInvalid',
   CHANNELS_TOO_MUCH: 'ErrorChannelsTooMuch',
+  HIDDEN_CHANNELS_LIMIT: 'ErrorNewsHiddenChannelsLimit',
   USER_ALREADY_PARTICIPANT: 'ErrorUserAlreadyParticipant',
   SCHEDULE_DATE_INVALID: 'ErrorScheduleDateInvalid',
   WALLPAPER_DIMENSIONS_INVALID: 'ErrorWallpaperDimensionsInvalid',

@@ -9,6 +9,7 @@ import type {
 } from '../../../api/types';
 import type { GlobalState, NewsFeedPageType } from '../../../global/types';
 import type { ObserveFn } from '../../../hooks/useIntersectionObserver';
+import type { TranslatedMessage } from '../../../types';
 import { ApiMessageEntityTypes } from '../../../api/types';
 
 import {
@@ -18,13 +19,14 @@ import { NEWS_FEED_SURFACES } from '../../../global/helpers/feed';
 import { getPeerTitle } from '../../../global/helpers/peers';
 import { buildMessagePreview, previewToPlainText } from '../../../global/helpers/preview/messagePreview';
 import {
-  selectChat, selectChatMessage, selectForwardedSender, selectFullWebPageFromMessage, selectNewsFeedMessage,
-  selectNewsFeedRecommendation,
+  selectChat, selectChatMessage, selectForwardedSender, selectFullWebPageFromMessage, selectMessageTranslation,
+  selectNewsFeedMessage, selectNewsFeedRecommendation,
 } from '../../../global/selectors';
 import { selectSharedSettings } from '../../../global/selectors/sharedState';
 import buildClassName from '../../../util/buildClassName';
 import buildStyle from '../../../util/buildStyle';
 import { parseSearchResultKey, type SearchResultKey } from '../../../util/keys/searchResultKey';
+import { getTranslationCacheKey } from '../../../util/keys/translationKey';
 import { formatDateTime, secondsToDate } from '../../../util/localization/dateFormat';
 import { formatIntegerCompact } from '../../../util/text/textFormat';
 import renderText from '../../common/helpers/renderText';
@@ -39,6 +41,7 @@ import useLastCallback from '../../../hooks/useLastCallback';
 import useTextHighlight from '../../../hooks/useTextHighlight';
 import useMessageReadMetrics from '../../middle/message/hooks/useMessageReadMetrics';
 import useEntranceAnimation from './hooks/useEntranceAnimation';
+import useNewsFeedTranslation from './hooks/useNewsFeedTranslation';
 
 import Avatar from '../../common/Avatar';
 import Icon from '../../common/icons/Icon';
@@ -62,6 +65,7 @@ type OwnProps = {
   observeIntersectionForReading?: ObserveFn;
   observeIntersectionForMedia?: ObserveFn;
   onNotInterested?: (page: NewsFeedPageType, chatId: string, messageId: number, groupMessageIds?: number[]) => void;
+  onHideChannel?: (chatId: string) => void;
 };
 
 type StateProps = {
@@ -70,6 +74,9 @@ type StateProps = {
   forwardSender?: ApiPeer;
   recommendation?: ApiFeedRecommendation;
   isExpanded?: boolean;
+  translateToLanguage?: string;
+  doNotTranslateLanguages?: string[];
+  translation?: TranslatedMessage;
 };
 
 export const AVATAR_SIZE = 16;
@@ -99,11 +106,15 @@ const NewsFeedPost = ({
   observeIntersectionForReading,
   observeIntersectionForMedia,
   onNotInterested,
+  onHideChannel,
   message,
   chat,
   forwardSender,
   recommendation,
   isExpanded,
+  translateToLanguage,
+  doNotTranslateLanguages,
+  translation,
 }: OwnProps & StateProps) => {
   const { openNewsFeedPost, focusMessage } = getActions();
   const lang = useLang();
@@ -131,13 +142,17 @@ const NewsFeedPost = ({
   ), [groupKeys, messageKey]);
   const thumbKeys = useShallowSelector(thumbKeysSelector);
 
+  const [isOriginalShown, setIsOriginalShown] = useState(false);
+  const postTranslation = useNewsFeedTranslation(message, translation, translateToLanguage, doNotTranslateLanguages);
+  const shownTranslation = isOriginalShown ? undefined : postTranslation;
+
   const text = useMemo(() => {
-    const formattedText = message?.content.text;
+    const formattedText = shownTranslation?.text || message?.content.text;
     if (!formattedText?.text) return undefined;
 
     const entities = formattedText.entities?.filter(({ type }) => PREVIEW_ENTITY_TYPES.has(type));
     return cutTextToHighlight(formattedText.text.replace(/\n/g, ' '), entities, searchQuery);
-  }, [message, searchQuery]);
+  }, [message, shownTranslation, searchQuery]);
 
   const titleRef = useRef<HTMLSpanElement>();
   const textRef = useRef<HTMLDivElement>();
@@ -247,6 +262,8 @@ const NewsFeedPost = ({
           <NewsFeedPostBubble
             page={page}
             messageKeys={groupKeys || [messageKey]}
+            translatedMessageId={shownTranslation?.text ? message.id : undefined}
+            translateToLanguage={translateToLanguage}
             isTextExpanded={isTextExpanded}
             isCut={isCut}
             observeIntersectionForMedia={observeIntersectionForMedia}
@@ -292,8 +309,12 @@ const NewsFeedPost = ({
           chatId={message.chatId}
           messageId={message.id}
           groupMessageIds={groupMessageIds}
+          isTranslated={Boolean(postTranslation?.text)}
+          isOriginalShown={isOriginalShown}
+          onToggleOriginal={() => setIsOriginalShown(!isOriginalShown)}
           getTriggerElement={getTriggerElement}
           onNotInterested={onNotInterested}
+          onHideChannel={onHideChannel}
           onClose={handleContextMenuClose}
           onCloseAnimationEnd={handleContextMenuHide}
         />
@@ -351,6 +372,9 @@ export default memo(withGlobal<OwnProps>(
     const [chatId, messageId] = parseSearchResultKey(messageKey);
 
     const message = selectChatMessage(global, chatId, messageId);
+    // Added is not translated
+    const { forYouTranslateToLang, forYouDoNotTranslateLangs } = page !== 'added'
+      ? global.newsFeed?.settings || {} : {};
 
     return {
       message,
@@ -358,6 +382,11 @@ export default memo(withGlobal<OwnProps>(
       forwardSender: message && selectForwardedSender(global, message),
       recommendation: selectNewsFeedRecommendation(global, page, messageKey),
       isExpanded: selectSharedSettings(global).isNewsFeedExpanded,
+      translateToLanguage: forYouTranslateToLang,
+      doNotTranslateLanguages: forYouDoNotTranslateLangs,
+      translation: forYouTranslateToLang
+        ? selectMessageTranslation(global, chatId, messageId, getTranslationCacheKey(forYouTranslateToLang))
+        : undefined,
     };
   },
 )(NewsFeedPost));

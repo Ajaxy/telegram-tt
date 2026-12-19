@@ -5,7 +5,7 @@ import type { RegularLangKey } from '../../types/language';
 import { IS_MAC_OS } from '../browser/windowEnvironment';
 
 export type KeyboardShortcutId =
-  'globalSearch' | 'quickChatPicker' | 'savedMessages' | 'archivedChats' | 'openSettings' | 'lockScreen'
+  'globalSearch' | 'quickChatPicker' | 'savedMessages' | 'archivedChats' | 'openNews' | 'openSettings' | 'lockScreen'
   | 'closeOrGoBack'
   | 'previousChat' | 'nextChat' | 'openChatByNumber' | 'openFolderByNumber'
   | 'searchInChat' | 'focusMessageInput' | 'editLastMessage' | 'replyToPreviousMessage' | 'replyToNextMessage'
@@ -105,6 +105,13 @@ export const KEYBOARD_SHORTCUTS: Record<KeyboardShortcutId, KeyboardShortcut> = 
     titleKey: 'ArchivedChats',
     isEditable: true,
     defaults: [{ combo: 'Mod+9', environment: 'app' }],
+  },
+  openNews: {
+    section: 'general',
+    scope: 'global',
+    titleKey: 'NewsTitle',
+    isEditable: true,
+    defaults: [],
   },
   openSettings: {
     section: 'general',

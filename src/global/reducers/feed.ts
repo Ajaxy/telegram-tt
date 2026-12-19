@@ -9,6 +9,7 @@ import { removeNewsFeedKeys } from '../helpers';
 import { selectChatMessage, selectNewsFeedMessage, selectTabState } from '../selectors';
 import { addMessages, replaceMessages } from './messages';
 import { updateTabState } from './tabs';
+import { clearMessageTranslation } from './translations';
 
 export function updateNewsFeed<T extends GlobalState>(
   global: T,
@@ -68,8 +69,14 @@ export function addNewsFeedMessages<T extends GlobalState>(global: T, messages: 
   });
 
   global = addMessages(global, messages);
+  if (!edited.length) return global;
 
-  return edited.length ? replaceMessages(global, edited) : global;
+  // A newer version of a post needs its translations made again
+  edited.forEach(({ chatId, id }) => {
+    global = clearMessageTranslation(global, chatId, id);
+  });
+
+  return replaceMessages(global, edited);
 }
 
 export function removeNewsFeedAd<T extends GlobalState>(
@@ -87,6 +94,17 @@ export function removeNewsFeedAd<T extends GlobalState>(
   });
 
   return global;
+}
+
+export function updateNewsHiddenChannels<T extends GlobalState>(
+  global: T,
+  update: Partial<NonNullable<NonNullable<GlobalState['newsFeed']>['hiddenChannels']>>,
+): T {
+  const current = global.newsFeed?.hiddenChannels;
+
+  return updateNewsInterests(global, {
+    hiddenChannels: { chatIds: [], count: 0, ...current, ...update },
+  });
 }
 
 export function updateNewsInterests<T extends GlobalState>(

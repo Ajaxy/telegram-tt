@@ -22,6 +22,8 @@
     border-radius: var(--border-radius-list-item);
 
     transition: background-color 150ms;
+
+    corner-shape: squircle;
   }
 
   &:focus-visible::before {
@@ -260,19 +262,9 @@
   border-radius: 0.5rem;
 }
 
-.postExpanded {
-  cursor: default;
-
-  > .avatar {
-    position: sticky;
-    top: 0.25rem;
-  }
-
-  @media (hover: hover) {
-    &:hover::before {
-      background-color: transparent;
-    }
-  }
+.postExpanded > .avatar {
+  position: sticky;
+  top: 0.25rem;
 }
 
 .headerExpanded {

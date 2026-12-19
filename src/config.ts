@@ -103,6 +103,7 @@ export const MESSAGE_SEARCH_SLICE = 42;
 export const GLOBAL_SEARCH_SLICE = 20;
 export const GLOBAL_TOPIC_SEARCH_SLICE = 5;
 export const NEWS_FEED_SLICE = 30;
+export const NEWS_HIDDEN_CHANNELS_SLICE = 50;
 export const NEWS_FEED_DEBOUNCE_MS = 500;
 export const MEMBERS_SLICE = 30;
 export const PROFILE_POLLS_SLICE = 20;

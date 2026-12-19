@@ -1,19 +1,24 @@
-import type { ApiFeedItem, ApiFeedRecommendation, ApiMessage } from '../../../api/types';
+import type {
+  ApiFeedItem, ApiFeedRecommendation, ApiFeedSettings, ApiMessage,
+} from '../../../api/types';
 import type { IconName } from '../../../types/icons';
 import type {
   ActionReturnType, GlobalState, NewsFeedPage, NewsFeedPageType,
 } from '../../types';
 
-import { NEWS_FEED_SLICE } from '../../../config';
+import { NEWS_FEED_SLICE, NEWS_HIDDEN_CHANNELS_SLICE } from '../../../config';
 import { getCurrentTabId } from '../../../util/establishMultitabRole';
-import { pickTruthy } from '../../../util/iteratees';
+import generateUniqueId from '../../../util/generateUniqueId';
+import { pickTruthy, unique } from '../../../util/iteratees';
 import {
   buildSearchResultKey, getSearchResultKey, type SearchResultKey,
 } from '../../../util/keys/searchResultKey';
+import { getTranslationCacheKey } from '../../../util/keys/translationKey';
 import { getTranslationFn } from '../../../util/localization';
 import { callApi } from '../../../api/gramjs';
 import {
-  buildFeedPositionFromMessage, buildNewsFeedGroupIds, getChatTitle, isFeedPositionGreater, mergeNewsFeedMessages,
+  areFeedSourcesEqual, buildFeedPositionFromMessage, buildNewsFeedGroupIds, getChatTitle, isFeedPositionGreater,
+  mergeNewsFeedMessages,
 } from '../../helpers';
 import { addActionHandler, getActions, getGlobal, setGlobal } from '../../index';
 import {
@@ -23,17 +28,21 @@ import {
   resetNewsFeedPage,
   updateChannelActionPending,
   updateChat,
+  updateMessageTranslation,
+  updateMessageTranslations,
   updateNewsFeedPage,
+  updateNewsHiddenChannels,
   updateNewsInterests,
 } from '../../reducers';
 import {
-  selectAreAdsEnabled,
   selectChat,
   selectIsChannelActionPending,
   selectIsCurrentUserFrozen,
+  selectMessageTranslations,
   selectNewsFeedMessage,
   selectNewsFeedPage,
 } from '../../selectors';
+import { selectSharedSettings } from '../../selectors/sharedState';
 
 type ChannelNewsNotificationKey = 'ChannelAddedToNewsBulletin' | 'ChannelAddedToChatsBulletin'
   | 'ChannelRemovedFromNewsBulletin' | 'ChannelRemovedFromChatsBulletin';
@@ -163,6 +172,17 @@ addActionHandler('loadNewsFeed', async (global, actions, payload): Promise<void>
 
   // A reset clears `isLoaded`, so both branches set it again
   if ('messages' in response) {
+    // Sources changed elsewhere make the loaded posts and offsets outdated, so they are not continued
+    const currentSettings = global.newsFeed?.settings;
+    const areSourcesChanged = !isRefresh && current.isLoaded && currentSettings
+      && !areFeedSourcesEqual(response.settings, currentSettings);
+    global = updateNewsInterests(global, { settings: response.settings });
+    if (areSourcesChanged) {
+      setGlobal(global);
+      reloadNewsFeedAdded(global);
+      return;
+    }
+
     global = addFeedMessages(global, response.messages);
     const merged = mergeNewsFeedMessages(base, response.messages, (key) => selectNewsFeedMessage(global, key));
     const lastMessage = response.messages[response.messages.length - 1];
@@ -232,7 +252,7 @@ addActionHandler('refreshNewsFeed', (global, actions, payload): ActionReturnType
 
 addActionHandler('loadNewsFeedAds', async (global, actions, payload): Promise<void> => {
   const { page, tabId = getCurrentTabId() } = payload;
-  if (!selectAreAdsEnabled(global) || selectIsCurrentUserFrozen(global)) return;
+  if (selectIsCurrentUserFrozen(global)) return;
 
   // Only the latest request of a page counts, so an older one resolving after a reload can't replace its ads
   const requestKey = `${tabId}_${page}`;
@@ -325,6 +345,9 @@ addActionHandler('loadNewsInterestCategories', async (global): Promise<void> => 
     selectedInterestIds: isSelectionChanged ? selectedInterestIds : result.selectedIds,
     hasCategoriesError: undefined,
   } : { hasCategoriesError: true });
+  if (global.newsFeed?.selectedInterestIds?.length) {
+    global = removeNewsFeedInterestsItem(global);
+  }
   setGlobal(global);
 });
 
@@ -338,24 +361,11 @@ addActionHandler('saveNewsInterests', async (global, actions, payload): Promise<
   const result = await callApi('setInterestCategories', { categoryIds });
 
   global = getGlobal();
-  global = updateNewsInterests(global, {
-    isSavingInterests: undefined,
-    selectedInterestIds: result ? categoryIds : global.newsFeed?.selectedInterestIds,
-    isSavedInSession: result || global.newsFeed?.isSavedInSession,
-  });
+  global = updateNewsInterests(global, { isSavingInterests: undefined });
   if (result) {
-    global = removeNewsFeedInterestsItem(global);
+    global = applySavedInterests(global, categoryIds);
   }
   setGlobal(global);
-
-  if (result) {
-    Object.values(global.byTabId).forEach(({ id }) => {
-      const { isLoaded, isLoading, items } = selectNewsFeedPage(global, 'forYou', id);
-      if ((isLoaded || isLoading) && !items.length) {
-        actions.loadNewsFeed({ page: 'forYou', isRefresh: true, tabId: id });
-      }
-    });
-  }
 
   actions.showNotification({
     message: { key: result ? 'NewsInterestsSaved' : 'NewsInterestsError' },
@@ -363,6 +373,242 @@ addActionHandler('saveNewsInterests', async (global, actions, payload): Promise<
     tabId,
   });
 });
+
+addActionHandler('loadNewsFeedSettings', async (global, actions): Promise<void> => {
+  const wasExpanded = selectSharedSettings(global).isNewsFeedExpanded;
+  const settings = await callApi('fetchFeedSettings');
+
+  global = getGlobal();
+  const previousSettings = global.newsFeed?.settings;
+  global = updateNewsInterests(global, settings
+    ? { settings, hasSettingsError: undefined }
+    : { hasSettingsError: true });
+  setGlobal(global);
+
+  // Sources changed elsewhere make the loaded Added posts and their offsets outdated
+  if (
+    settings && previousSettings && !areFeedSourcesEqual(settings, previousSettings)
+  ) {
+    reloadNewsFeedAdded(global);
+  }
+
+  // A mode chosen while the request ran is newer than its response
+  const isExpanded = selectSharedSettings(global).isNewsFeedExpanded;
+  if (
+    settings && isExpanded === wasExpanded && Boolean(settings.isExpandedView) !== Boolean(isExpanded)
+  ) {
+    actions.setSharedSettingOption({ isNewsFeedExpanded: settings.isExpandedView });
+  }
+});
+
+addActionHandler('setNewsFeedSelectedTab', async (global, actions, payload): Promise<void> => {
+  const { isAdded } = payload;
+  const { settings } = global.newsFeed || {};
+  // Without loaded settings the choice is still saved, and the response brings them
+  if (settings) {
+    if (Boolean(settings.isAddedOpen) === isAdded) return;
+
+    global = updateNewsInterests(global, { settings: { ...settings, isAddedOpen: isAdded || undefined } });
+    setGlobal(global);
+  }
+
+  const result = await callApi('setFeedSelectedTab', { isAdded });
+  if (!result) return;
+
+  global = getGlobal();
+  // The tab in loaded settings is the latest choice already, which an earlier choice's response must not replace
+  const currentSettings = settings && global.newsFeed?.settings;
+  global = updateNewsInterests(global, {
+    settings: currentSettings ? { ...result, isAddedOpen: currentSettings.isAddedOpen } : result,
+  });
+  setGlobal(global);
+});
+
+addActionHandler('setNewsFeedExpanded', async (global, actions, payload): Promise<void> => {
+  const { isExpanded } = payload;
+
+  const result = await callApi('setFeedExpandedView', { isExpanded });
+  if (!result) return;
+
+  global = getGlobal();
+  global = updateNewsInterests(global, { settings: result });
+  setGlobal(global);
+});
+
+// There is no single call to save all settings, so they are saved only when every changed part is
+addActionHandler('saveNewsFeedSettings', async (global, actions, payload): Promise<void> => {
+  const {
+    interestIds, forYou, sources, tabId = getCurrentTabId(),
+  } = payload;
+
+  // Sources go first, so the For You response holds both changes
+  const saveSettings = async () => {
+    let settings: ApiFeedSettings | undefined;
+    if (sources) {
+      settings = (await callApi('fetchFeed', { limit: 1, sources }))?.settings;
+      if (!settings) return { isSaved: false };
+    }
+    if (forYou) {
+      const result = await callApi('setFeedForYouSettings', forYou);
+      if (!result) return { isSaved: false, settings };
+      settings = result;
+    }
+
+    return { isSaved: true, settings };
+  };
+
+  const [isInterestsSaved, { isSaved: isSettingsSaved, settings }] = await Promise.all([
+    interestIds ? callApi('setInterestCategories', { categoryIds: interestIds }) : true,
+    saveSettings(),
+  ]);
+
+  global = getGlobal();
+  if (interestIds && isInterestsSaved) {
+    global = applySavedInterests(global, interestIds);
+  }
+  if (settings) {
+    global = updateNewsInterests(global, { settings });
+  }
+  setGlobal(global);
+
+  if (settings && sources) {
+    reloadNewsFeedAdded(global);
+  }
+
+  const isSaved = Boolean(isInterestsSaved) && isSettingsSaved;
+  actions.showNotification({
+    message: { key: isSaved ? 'NewsSettingsSaved' : 'NewsSettingsError' },
+    icon: isSaved ? 'check' : 'warning',
+    tabId,
+  });
+});
+
+addActionHandler('loadNewsHiddenChannels', async (global, actions, payload): Promise<void> => {
+  const { isRefresh } = payload;
+  const current = global.newsFeed?.hiddenChannels;
+  // Without a cursor the list is complete, unless its last request failed
+  if (current?.isLoading || (!isRefresh && current && !current.hasError && !current.nextOffset)) return;
+
+  global = updateNewsHiddenChannels(global, { isLoading: true });
+  setGlobal(global);
+
+  // Without a cursor the list starts over, so the rows of a failed refresh are not kept under it
+  const isFirstPage = isRefresh || !current?.nextOffset;
+  const result = await callApi('fetchFeedHiddenChannels', {
+    offset: (!isFirstPage && current?.nextOffset) || '',
+    limit: NEWS_HIDDEN_CHANNELS_SLICE,
+  });
+
+  global = getGlobal();
+  const listedIds = global.newsFeed?.hiddenChannels?.chatIds || [];
+  // Channels unhidden while the request ran may still be in its response
+  const unhiddenIds = current?.chatIds.filter((id) => !listedIds.includes(id));
+  const resultIds = result?.chatIds.filter((id) => !unhiddenIds?.includes(id)) || [];
+  global = updateNewsHiddenChannels(global, result ? {
+    chatIds: unique([...(isFirstPage ? [] : listedIds), ...resultIds]),
+    count: Math.max(result.count - (result.chatIds.length - resultIds.length), 0),
+    nextOffset: result.nextOffset,
+    isLoading: undefined,
+    hasError: undefined,
+  } : { isLoading: undefined, hasError: true });
+  setGlobal(global);
+});
+
+addActionHandler('toggleNewsChannelHidden', async (global, actions, payload): Promise<void> => {
+  const { chatId, isHidden, tabId = getCurrentTabId() } = payload;
+  const chat = selectChat(global, chatId);
+  if (!chat) return;
+
+  // Only For You leaves out hidden channels. Their posts leave at once, inside the view transition that hides them,
+  // and come back if the request fails
+  const removedPages = isHidden ? removeHiddenChannelPosts(chatId) : undefined;
+
+  const result = await callApi('setFeedChannelHidden', { chat, isHidden });
+  global = getGlobal();
+  if (!result) {
+    if (removedPages) {
+      global = restoreHiddenChannelPosts(global, removedPages);
+      setGlobal(global);
+    }
+    return;
+  }
+
+  const hiddenChannels = global.newsFeed?.hiddenChannels;
+  if (hiddenChannels) {
+    const isListed = hiddenChannels.chatIds.includes(chatId);
+    global = updateNewsHiddenChannels(global, isHidden ? {
+      chatIds: isListed ? hiddenChannels.chatIds : [chatId, ...hiddenChannels.chatIds],
+      count: hiddenChannels.count + (isListed ? 0 : 1),
+    } : {
+      chatIds: hiddenChannels.chatIds.filter((id) => id !== chatId),
+      count: Math.max(hiddenChannels.count - (isListed ? 1 : 0), 0),
+    });
+    setGlobal(global);
+  }
+
+  if (isHidden) {
+    actions.showNotification({
+      message: {
+        key: 'NewsChannelHidden',
+        variables: { title: getChatTitle(getTranslationFn(), chat) },
+        options: { withNodes: true, withMarkdown: true },
+      },
+      icon: 'eye-crossed-outline',
+      tabId,
+    });
+  }
+});
+
+addActionHandler('translateNewsFeedPosts', async (global, actions, payload): Promise<void> => {
+  const { toLanguageCode } = payload;
+  // A post without its chat is left out, so that it doesn't hold back the others
+  const posts = payload.posts.filter(({ chatId }) => selectChat(global, chatId));
+  if (!posts.length) return;
+  const chats = posts.map(({ chatId }) => selectChat(global, chatId)!);
+
+  const requestId = generateUniqueId();
+  posts.forEach(({ chatId, messageId }) => {
+    global = updateMessageTranslation(global, chatId, messageId, toLanguageCode, { isPending: true, requestId });
+  });
+  setGlobal(global);
+
+  const texts = await callApi('translateFeedPosts', {
+    posts: posts.map(({ messageId }, index) => ({ chat: chats[index], messageId })),
+    toLanguageCode,
+  });
+
+  global = getGlobal();
+  posts.forEach(({ chatId, messageId }, index) => {
+    const text = texts?.[index];
+    if (text?.text) {
+      global = updateMessageTranslations(global, chatId, [messageId], toLanguageCode, [{ text }], requestId);
+      return;
+    }
+
+    // A failed or empty result is not kept, so that Translate in the channel can still ask for it
+    const entry = selectMessageTranslations(global, chatId, getTranslationCacheKey(toLanguageCode))[messageId];
+    if (entry?.requestId === requestId) {
+      global = updateMessageTranslation(
+        global, chatId, messageId, toLanguageCode, { isPending: undefined, requestId: undefined },
+      );
+    }
+  });
+  setGlobal(global);
+});
+
+function applySavedInterests<T extends GlobalState>(global: T, categoryIds: number[]) {
+  global = updateNewsInterests(global, { selectedInterestIds: categoryIds, isSavedInSession: true });
+  global = removeNewsFeedInterestsItem(global);
+
+  Object.values(global.byTabId).forEach(({ id }) => {
+    const { isLoaded, isLoading, items } = selectNewsFeedPage(global, 'forYou', id);
+    if ((isLoaded || isLoading) && !items.length) {
+      getActions().loadNewsFeed({ page: 'forYou', isRefresh: true, tabId: id });
+    }
+  });
+
+  return global;
+}
 
 function addFeedMessages<T extends GlobalState>(global: T, messages: ApiMessage[]) {
   global = addNewsFeedMessages(global, messages);
@@ -378,6 +624,42 @@ function addFeedMessages<T extends GlobalState>(global: T, messages: ApiMessage[
   return global;
 }
 
+type RemovedPage = {
+  tabId: number;
+  page: NewsFeedPageType;
+  before: Pick<NewsFeedPage, 'items' | 'groupKeysByKey'>;
+  after: NewsFeedPage['items'];
+};
+
+function removeHiddenChannelPosts(chatId: string): RemovedPage[] {
+  const pages = ['forYou', 'search'] as const;
+  let global = getGlobal();
+  const pagesBefore = Object.values(global.byTabId).flatMap(({ id: tabId }) => pages.map((page) => {
+    const { items, groupKeysByKey } = selectNewsFeedPage(global, page, tabId);
+    return { tabId, page, before: { items, groupKeysByKey } };
+  }));
+
+  global = removeNewsFeedPosts(global, [...pages], (postChatId) => postChatId === chatId);
+  setGlobal(global, { forceOnHeavyAnimation: true });
+
+  return pagesBefore.map((removed) => ({
+    ...removed, after: selectNewsFeedPage(global, removed.page, removed.tabId).items,
+  }));
+}
+
+// Only a page left as the removal made it gets its posts back, as a reload or another change is newer
+function restoreHiddenChannelPosts<T extends GlobalState>(global: T, removedPages: RemovedPage[]) {
+  removedPages.forEach(({
+    tabId, page, before, after,
+  }) => {
+    if (before.items === after || selectNewsFeedPage(global, page, tabId).items !== after) return;
+
+    global = updateNewsFeedPage(global, page, before, tabId);
+  });
+
+  return global;
+}
+
 function omitDislikedPosts(items: ApiFeedItem[]): ApiFeedItem[] {
   if (!dislikedKeys.size) return items;
 
@@ -386,6 +668,14 @@ function omitDislikedPosts(items: ApiFeedItem[]): ApiFeedItem[] {
 
     const messages = item.messages.filter((message) => !dislikedKeys.has(getSearchResultKey(message)));
     return messages.length ? [{ ...item, messages }] : [];
+  });
+}
+
+// Added is reloaded at once, also when shown, as its posts no longer match the sources
+function reloadNewsFeedAdded<T extends GlobalState>(global: T) {
+  Object.values(global.byTabId).forEach(({ id }) => {
+    const { isLoaded, isLoading } = selectNewsFeedPage(global, 'added', id);
+    if (isLoaded || isLoading) getActions().loadNewsFeed({ page: 'added', isRefresh: true, tabId: id });
   });
 }
 
@@ -421,7 +711,9 @@ function mergeNewsFeedItems<T extends GlobalState>(
 ) {
   const getMessage = (key: SearchResultKey) => selectNewsFeedMessage(global, key);
   const groupIdByKey = buildNewsFeedGroupIds(feedItems.map(getFeedItemMessages));
-  const canShowInterests = page === 'forYou' && !global.newsFeed?.isSavedInSession;
+  // Chosen interests are changed in News Settings, so the feed asks only those who have none, as Telegram Desktop
+  const canShowInterests = page === 'forYou' && !global.newsFeed?.isSavedInSession
+    && !global.newsFeed?.selectedInterestIds?.length;
   let { items, groupKeysByKey } = pageState;
   let addedCount = 0;
 

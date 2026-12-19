@@ -3749,6 +3749,7 @@ export interface LangPair {
   'ErrorInviteHashExpired': undefined;
   'ErrorInviteHashInvalid': undefined;
   'ErrorChannelsTooMuch': undefined;
+  'ErrorNewsHiddenChannelsLimit': undefined;
   'ErrorUserAlreadyParticipant': undefined;
   'ErrorScheduleDateInvalid': undefined;
   'ErrorWallpaperDimensionsInvalid': undefined;
@@ -3876,6 +3877,22 @@ export interface LangPair {
   'NewsCaughtUpSubtitleHeadlines': undefined;
   'NewsLoadErrorTitle': undefined;
   'NewsLoadErrorSubtitle': undefined;
+  'NewsSettings': undefined;
+  'NewsSettingsInterests': undefined;
+  'NewsSettingsInterestsAbout': undefined;
+  'NewsSettingsTranslate': undefined;
+  'NewsSettingsTranslateTo': undefined;
+  'NewsSettingsTranslateAbout': undefined;
+  'NewsSettingsArchive': undefined;
+  'NewsSettingsArchiveAbout': undefined;
+  'NewsSettingsFolders': undefined;
+  'NewsSettingsFoldersAbout': undefined;
+  'NewsSettingsSaved': undefined;
+  'NewsSettingsError': undefined;
+  'NewsHiddenChannels': undefined;
+  'NewsHiddenChannelsAbout': undefined;
+  'NewsHiddenChannelsUnhide': undefined;
+  'NewsHideChannel': undefined;
   'ChannelAddToNews': undefined;
   'ChannelAddedToNews': undefined;
   'ChannelAddedToChats': undefined;
@@ -6587,6 +6604,9 @@ export interface LangPairWithVariables<V = LangVariable> {
     'language': V;
     'percent': V;
   };
+  'NewsChannelHidden': {
+    'title': V;
+  };
   'ChannelAddedToNewsBulletin': {
     'title': V;
   };
@@ -8403,6 +8423,7 @@ export interface LangKeyGroups {
       | 'ActionChangedTitleChannel'
       | 'ActionCreatedChatYou'
       | 'AiToneCreated'
+      | 'NewsChannelHidden'
       | 'ChannelAddedToNewsBulletin'
       | 'ChannelAddedToChatsBulletin'
       | 'ChannelRemovedFromNewsBulletin'

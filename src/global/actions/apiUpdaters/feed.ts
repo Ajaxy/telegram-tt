@@ -1,15 +1,33 @@
 import type { SearchResultKey } from '../../../util/keys/searchResultKey';
 import type { ActionReturnType } from '../../types';
 
+import { getChatFolderIds } from '../../../util/folderManager';
 import { isLocalMessageId } from '../../../util/keys/messageKey';
 import {
-  getIsNewsFeedAddedChannel, isChatChannel, isFeedPositionGreater, mergeNewsFeedMessages,
+  areFeedSourcesEqual, getIsNewsFeedAddedChannel, isChatArchived, isChatChannel, isFeedPositionGreater,
+  mergeNewsFeedMessages,
 } from '../../helpers';
-import { addActionHandler } from '../../index';
-import { removeNewsFeedPosts, updateNewsFeedPage } from '../../reducers';
+import { addActionHandler, setGlobal } from '../../index';
+import { removeNewsFeedPosts, updateNewsFeedPage, updateNewsInterests } from '../../reducers';
 import { selectChat, selectNewsFeedMessage, selectNewsFeedPage } from '../../selectors';
 
 addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
+  // Translation settings apply to the posts already shown, while the tab is not switched
+  if (update['@type'] === 'updateNewsFeedSettings') {
+    const current = global.newsFeed?.settings;
+    global = updateNewsInterests(global, { settings: update.settings });
+    setGlobal(global);
+
+    // Sources changed elsewhere make the loaded Added posts and their offsets outdated, so it is reloaded at once
+    if (current && !areFeedSourcesEqual(current, update.settings)) {
+      Object.values(global.byTabId).forEach(({ id: tabId }) => {
+        const { isLoaded, isLoading } = selectNewsFeedPage(global, 'added', tabId);
+        if (isLoaded || isLoading) actions.loadNewsFeed({ page: 'added', isRefresh: true, tabId });
+      });
+    }
+    return undefined;
+  }
+
   if (update['@type'] === 'updateReadFeed') {
     if (update.filterId !== 0) return undefined;
 
@@ -39,6 +57,15 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
     !getIsNewsFeedAddedChannel(chat) || message.content.action || isLocalMessageId(message.id)
   ) {
     return undefined;
+  }
+
+  // Joined channels are in Added only when they match the chosen sources, unlike ones added to News
+  const settings = global.newsFeed?.settings;
+  if (!chat!.isInNews && settings) {
+    if (settings.shouldExcludeArchive && isChatArchived(chat!)) return undefined;
+
+    const folderIds = getChatFolderIds(chat!.id);
+    if (settings.filterIds.length && !settings.filterIds.some((id) => folderIds?.includes(id))) return undefined;
   }
 
   const getMessage = (key: SearchResultKey) => selectNewsFeedMessage(global, key);

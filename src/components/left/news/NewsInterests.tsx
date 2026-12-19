@@ -20,7 +20,9 @@ type OwnProps = {
   categories?: ApiInterestCategory[];
   selectedIds: number[];
   hasError?: boolean;
+  noTitle?: boolean;
   appearIndex?: number;
+  withFadeIn?: boolean;
   observeIntersection?: ObserveFn;
   onToggle: (id: number) => void;
   onRetry: NoneToVoidFunction;
@@ -29,10 +31,10 @@ type OwnProps = {
 const EMOJI_SIZE = 19;
 
 const NewsInterests = ({
-  categories, selectedIds, hasError, appearIndex, observeIntersection, onToggle, onRetry,
+  categories, selectedIds, hasError, noTitle, appearIndex, withFadeIn, observeIntersection, onToggle, onRetry,
 }: OwnProps) => {
   const lang = useLang();
-  const entrance = useEntranceAnimation({ appearIndex });
+  const entrance = useEntranceAnimation({ appearIndex, withFadeIn });
 
   const handleChipClick = useLastCallback((e: React.MouseEvent<HTMLButtonElement>) => {
     const chip = e.currentTarget;
@@ -63,7 +65,7 @@ const NewsInterests = ({
       style={entrance.style}
       onAnimationEnd={entrance.handleAnimationEnd}
     >
-      <h3 className={styles.title}>{lang('NewsInterests')}</h3>
+      {!noTitle && <h3 className={styles.title}>{lang('NewsInterests')}</h3>}
       <div className={styles.chips}>
         {categories.map(({ id, title, emoji, emojiDocumentId }) => {
           const isSelected = selectedIds.includes(id);

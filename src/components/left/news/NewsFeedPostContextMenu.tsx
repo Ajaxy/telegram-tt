@@ -25,8 +25,12 @@ type OwnProps = {
   chatId: string;
   messageId: number;
   groupMessageIds?: number[];
+  isTranslated?: boolean;
+  isOriginalShown?: boolean;
+  onToggleOriginal: NoneToVoidFunction;
   getTriggerElement: () => HTMLElement | undefined;
   onNotInterested?: (page: NewsFeedPageType, chatId: string, messageId: number, groupMessageIds?: number[]) => void;
+  onHideChannel?: (chatId: string) => void;
   onClose: NoneToVoidFunction;
   onCloseAnimationEnd: NoneToVoidFunction;
 };
@@ -42,14 +46,18 @@ const NewsFeedPostContextMenu = ({
   chatId,
   messageId,
   groupMessageIds,
+  isTranslated,
+  isOriginalShown,
   canForward,
   getTriggerElement,
   onNotInterested,
+  onHideChannel,
+  onToggleOriginal,
   onClose,
   onCloseAnimationEnd,
 }: OwnProps & StateProps) => {
   const {
-    rateNewsFeedPost, focusMessage, openForwardMenu, copyMessageLink, reportNewsFeedEvent,
+    rateNewsFeedPost, focusMessage, openForwardMenu, copyMessageLink, reportNewsFeedEvent, toggleNewsChannelHidden,
   } = getActions();
   const lang = useLang();
   const menuRef = useRef<HTMLDivElement>();
@@ -78,6 +86,20 @@ const NewsFeedPostContextMenu = ({
 
   const handleForward = useLastCallback(() => {
     openForwardMenu({ fromChatId: chatId, messageIds: groupMessageIds || [messageId] });
+    onClose();
+  });
+
+  const handleToggleOriginal = useLastCallback(() => {
+    onToggleOriginal();
+    onClose();
+  });
+
+  const handleHideChannel = useLastCallback(() => {
+    if (onHideChannel) {
+      onHideChannel(chatId);
+    } else {
+      toggleNewsChannelHidden({ chatId, isHidden: true });
+    }
     onClose();
   });
 
@@ -121,8 +143,16 @@ const NewsFeedPostContextMenu = ({
       )}
       <div className="MessageContextMenu_items">
         <MenuItem icon="eye-outline" onClick={handleQuickPreview}>{lang('QuickPreview')}</MenuItem>
+        {isTranslated && (
+          <MenuItem icon="language" onClick={handleToggleOriginal}>
+            {lang(isOriginalShown ? 'AiMessageEditorTranslate' : 'ShowOriginalButton')}
+          </MenuItem>
+        )}
         {canForward && <MenuItem icon="forward" onClick={handleForward}>{lang('Forward')}</MenuItem>}
         <MenuItem icon="link" onClick={handleCopyLink}>{lang('CopyLink')}</MenuItem>
+        {page !== 'added' && (
+          <MenuItem icon="eye-crossed-outline" onClick={handleHideChannel}>{lang('NewsHideChannel')}</MenuItem>
+        )}
       </div>
     </Menu>
   );

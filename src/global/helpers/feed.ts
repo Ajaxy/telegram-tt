@@ -1,5 +1,5 @@
 import type {
-  ApiChat, ApiFeedPosition, ApiFeedSurface, ApiMessage, ApiSponsoredMessage, ApiWebPage,
+  ApiChat, ApiFeedPosition, ApiFeedSettings, ApiFeedSurface, ApiMessage, ApiSponsoredMessage, ApiWebPage,
 } from '../../api/types';
 import type {
   NewsFeedAds, NewsFeedPage, NewsFeedPageType, TabState,
@@ -13,6 +13,13 @@ import { isChatChannel } from './chats';
 
 export function getIsNewsFeedAddedChannel(chat?: ApiChat) {
   return Boolean(chat && isChatChannel(chat) && (!chat.isNotJoined || chat.isInNews));
+}
+
+// The sources decide which posts Added holds
+export function areFeedSourcesEqual(settings: ApiFeedSettings, other: ApiFeedSettings) {
+  return Boolean(settings.shouldExcludeArchive) === Boolean(other.shouldExcludeArchive)
+    && settings.filterIds.length === other.filterIds.length
+    && settings.filterIds.every((id) => other.filterIds.includes(id));
 }
 
 export function buildFeedPositionFromMessage(message: ApiMessage): ApiFeedPosition {

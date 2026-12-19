@@ -691,7 +691,6 @@ function MiddleColumn({
                     canUnblock={renderingCanUnblock}
                     isChannelMuteBar={renderingIsChannelMuteBar}
                     isMuted={renderingIsMuted}
-                    isClosing={!chatId}
                     linkedMonoforumId={renderingLinkedMonoforumId}
                     areGiftsAvailable={renderingAreGiftsAvailable}
                     canUnpinAll={Boolean(isPinnedMessageList && canUnpin)}

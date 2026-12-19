@@ -143,7 +143,7 @@ import buildClassName from '../../../util/buildClassName';
 import buildStyle from '../../../util/buildStyle';
 import { isUserId } from '../../../util/entities/ids';
 import { getMessageKey } from '../../../util/keys/messageKey';
-import { parseTranslationCacheKey } from '../../../util/keys/translationKey';
+import { getTranslationCacheKey, parseTranslationCacheKey } from '../../../util/keys/translationKey';
 import { getServerTime } from '../../../util/serverTime';
 import stopEvent from '../../../util/stopEvent';
 import { getRichQuoteTexts } from '../../../util/text/richQuote';
@@ -257,6 +257,8 @@ type OwnProps = {
   // A message not sent yet (a bot's prepared message): its widget runs as a preview
   isPreview?: boolean;
   isNewsFeedPost?: boolean;
+  // Set only once the translation is there, so the message does not request one itself
+  newsFeedTranslationLanguage?: string;
   memoFirstUnreadIdRef?: { current: number | undefined };
   getIsMessageListReady?: Signal<boolean>;
   containerRef?: ElementRef<HTMLDivElement>;
@@ -911,7 +913,9 @@ const Message = ({
     [contextMenuAnchor, getDetectedLanguage],
   );
 
-  const shouldTranslate = isMessageTranslatable(message, !requestedChatTranslationLanguage);
+  // A News post translates the caption of its album, which may be in another message than the main one
+  const translationMessage = isNewsFeedPost && album?.captionMessage ? album.captionMessage : message;
+  const shouldTranslate = isMessageTranslatable(translationMessage, !requestedChatTranslationLanguage);
 
   const isManualMessageTranslation = !requestedChatTranslationLanguage && requestedTranslationLanguage;
   const parsedManualTranslation = isManualMessageTranslation
@@ -920,7 +924,7 @@ const Message = ({
   const translationToneForHook = parsedManualTranslation?.tone || requestedTranslationTone;
 
   const { isPending: isTranslationPending, translatedText, translatedRichMessage } = useMessageTranslation(
-    messageTranslation, chatId, shouldTranslate ? messageId : undefined, translationLanguageForHook,
+    messageTranslation, chatId, shouldTranslate ? translationMessage.id : undefined, translationLanguageForHook,
     translationToneForHook,
   );
   const isSummaryPending = Boolean(summary?.isPending);
@@ -2240,7 +2244,7 @@ export default memo(withGlobal<OwnProps>(
     } = selectTabState(global);
     const {
       message, album, documentGroup, withSenderName, withAvatar, threadId, messageListType,
-      isLastInDocumentGroup, shouldIgnoreSendFocus, isNewsFeedPost,
+      isLastInDocumentGroup, shouldIgnoreSendFocus, isNewsFeedPost, newsFeedTranslationLanguage,
     } = ownProps;
     const {
       id, chatId, viaBotId, guestChatViaId, isOutgoing, forwardInfo, transcriptionId, isPinned,
@@ -2357,7 +2361,8 @@ export default memo(withGlobal<OwnProps>(
     const messageTopic = selectTopicFromMessage(global, message);
 
     const requestedTranslationLanguage = !isNewsFeedPost
-      ? selectRequestedMessageTranslationLanguage(global, chatId, message.id) : undefined;
+      ? selectRequestedMessageTranslationLanguage(global, chatId, message.id)
+      : newsFeedTranslationLanguage && getTranslationCacheKey(newsFeedTranslationLanguage);
     const requestedChatTranslationLanguage = !isNewsFeedPost
       ? selectRequestedChatTranslationLanguage(global, chatId) : undefined;
     const requestedTranslationTone = selectRequestedChatTranslationTone(global, chatId);
@@ -2473,7 +2478,10 @@ export default memo(withGlobal<OwnProps>(
       senderRank: senderChatMember?.rank,
       messageTopic,
       messageTranslation: selectMessageTranslation(
-        global, chatId, id, selectMessageTranslationCacheKey(global, chatId, id),
+        global,
+        chatId,
+        isNewsFeedPost && album?.captionMessage ? album.captionMessage.id : id,
+        isNewsFeedPost ? requestedTranslationLanguage : selectMessageTranslationCacheKey(global, chatId, id),
       ),
       replyMessageTranslation: replyMessage
         && selectMessageTranslation(global, chatId, replyMessage.id, selectChatTranslationCacheKey(global, chatId)),
