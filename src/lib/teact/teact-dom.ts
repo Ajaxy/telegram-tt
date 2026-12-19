@@ -27,6 +27,10 @@ import {
   unmountComponent,
   VirtualType,
 } from './teact';
+import {
+  endScanOperation, enterScanActions, getIsScanRecording, getScanRenderActions, markScanReason,
+  restoreScanActions, startScanOperation,
+} from './teactScan';
 
 interface VirtualDomHead {
   children: [VirtualElement] | [];
@@ -308,6 +312,11 @@ function updateComponent($current: VirtualElementComponent, $new: VirtualElement
     return componentInstance.$element;
   }
 
+  if (import.meta.env.DEV && getIsScanRecording() && componentInstance.props !== newProps) {
+    const keys = new Set([...Object.keys(componentInstance.props), ...Object.keys(newProps)]);
+    const changed = Array.from(keys).filter((key) => componentInstance.props[key] !== newProps[key]);
+    markScanReason(componentInstance, changed.length ? `Props: ${changed.join(', ')}` : 'Parent render');
+  }
   componentInstance.props = newProps;
 
   return renderComponent(componentInstance);
@@ -323,18 +332,26 @@ function setupComponentUpdateListener(
   const { componentInstance } = $element;
 
   componentInstance.onUpdate = (replacement) => {
-    $parent.children[index] = renderWithVirtual(
-      parentEl,
-      $parent.children[index],
-      (import.meta.hot && replacement) || componentInstance.$element,
-      $parent,
-      currentContext,
-      index,
-      {
-        skipComponentUpdate: true,
-        namespace: componentInstance.lastMountNamespace,
-      },
-    );
+    const scanToken = import.meta.env.DEV ? startScanOperation('DOM', 'Reconcile component') : undefined;
+    const previousActions = import.meta.env.DEV && getIsScanRecording()
+      ? enterScanActions(getScanRenderActions(componentInstance)) : undefined;
+    try {
+      $parent.children[index] = renderWithVirtual(
+        parentEl,
+        $parent.children[index],
+        (import.meta.hot && replacement) || componentInstance.$element,
+        $parent,
+        currentContext,
+        index,
+        {
+          skipComponentUpdate: true,
+          namespace: componentInstance.lastMountNamespace,
+        },
+      );
+    } finally {
+      if (previousActions) restoreScanActions(previousActions);
+      if (import.meta.env.DEV) endScanOperation(scanToken);
+    }
   };
 }
 

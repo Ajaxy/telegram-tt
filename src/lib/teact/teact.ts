@@ -11,6 +11,9 @@ import { createSignal, isSignal, type Signal } from '../../util/signals';
 import { requestMeasure, requestMutation } from '../fasterdom/fasterdom';
 import { getIsBlockingAnimating } from './heavyAnimation';
 import { logHotUpdate } from './teactHmrDiagnostics';
+import {
+  endScanOperation, getIsScanRecording, markScanReason, recordScanRender, startScanOperation,
+} from './teactScan';
 
 export { getIsHeavyAnimating, beginHeavyAnimation, onFullyIdle } from './heavyAnimation';
 
@@ -466,18 +469,23 @@ const runUpdatePassOnRaf = throttleWith(requestMeasure, () => {
   runEffectsMap(currentEffects);
 
   requestMutation(() => {
-    instancesToUpdate.forEach(prepareComponentForFrame);
-    instancesToUpdate.forEach((instance) => {
-      // Skip instances already rendered since this pass started
-      if (instance.renderPassId === updatePassId) {
-        return;
-      }
+    const scanToken = import.meta.env.DEV ? startScanOperation('Scheduler', 'Update pass') : undefined;
+    try {
+      instancesToUpdate.forEach(prepareComponentForFrame);
+      instancesToUpdate.forEach((instance) => {
+        // Skip instances already rendered since this pass started
+        if (instance.renderPassId === updatePassId) {
+          return;
+        }
 
-      forceUpdateComponent(instance);
-    });
+        forceUpdateComponent(instance);
+      });
 
-    runImmediateEffects?.();
-    currentRenderCallbacks.forEach((cb) => safeExec(cb));
+      runImmediateEffects?.();
+      currentRenderCallbacks.forEach((cb) => safeExec(cb));
+    } finally {
+      if (import.meta.env.DEV) endScanOperation(scanToken);
+    }
   });
 });
 
@@ -565,20 +573,31 @@ export function renderComponent(componentInstance: ComponentInstance) {
       DEBUG_startAt = performance.now();
     }
 
-    if (import.meta.hot) {
-      isRenderingHotComponent = true;
-      try {
+    const scanToken = import.meta.env.DEV && getIsScanRecording()
+      ? startScanOperation('Render', DEBUG_resolveComponentName(Component)) : undefined;
+    if (scanToken) {
+      recordScanRender(
+        scanToken, componentInstance, componentInstance.id, () => getScanElements(componentInstance.$element),
+      );
+    }
+    try {
+      if (import.meta.hot) {
+        isRenderingHotComponent = true;
+        try {
+          newRenderedValue = Component(props);
+          failedHotInstances!.delete(componentInstance);
+        } catch (error) {
+          failedHotInstances!.add(componentInstance);
+          logHotUpdate(`Render error in ${DEBUG_resolveComponentName(Component)}`, error);
+          throw error;
+        } finally {
+          isRenderingHotComponent = false;
+        }
+      } else {
         newRenderedValue = Component(props);
-        failedHotInstances!.delete(componentInstance);
-      } catch (error) {
-        failedHotInstances!.add(componentInstance);
-        logHotUpdate(`Render error in ${DEBUG_resolveComponentName(Component)}`, error);
-        throw error;
-      } finally {
-        isRenderingHotComponent = false;
       }
-    } else {
-      newRenderedValue = Component(props);
+    } finally {
+      if (import.meta.env.DEV) endScanOperation(scanToken);
     }
 
     if (DEBUG) {
@@ -620,6 +639,14 @@ export function renderComponent(componentInstance: ComponentInstance) {
   componentInstance.$element = buildComponentElement(componentInstance, children);
 
   return componentInstance.$element;
+}
+
+function getScanElements($element: VirtualElement): Element[] {
+  if ($element.type === VirtualType.Tag) return $element.target ? [$element.target] : [];
+  if ($element.type === VirtualType.Component || $element.type === VirtualType.Fragment) {
+    return $element.children.flatMap(getScanElements);
+  }
+  return [];
 }
 
 export function hasElementChanged($old: VirtualElement, $new: VirtualElement) {
@@ -746,6 +773,7 @@ export function mountComponent(componentInstance: ComponentInstance) {
     }
   }
   componentInstance.id = ++lastComponentId;
+  if (import.meta.env.DEV) markScanReason(componentInstance, 'Mount');
   componentInstance.mountState = MountState.Mounting;
   renderComponent(componentInstance);
   componentInstance.mountState = MountState.Mounted;
@@ -895,6 +923,7 @@ export function useState<T>(initial?: T | (() => T), debugKey?: string): [T, Sta
         }
 
         byCursor[cursor].nextValue = newValue;
+        if (import.meta.env.DEV) markScanReason(componentInstance, `State hook #${cursor}`);
 
         instancesPendingUpdate.add(componentInstance);
         runUpdatePassOnRaf();
@@ -1263,7 +1292,13 @@ export function getIsMemoHit(componentInstance: ComponentInstance, newProps: Pro
     if (version && Component !== version.family.Component) return false;
   }
 
+  const scanToken = import.meta.env.DEV && getIsScanRecording()
+    ? startScanOperation('Memo', DEBUG_resolveComponentName(Component)) : undefined;
   const isHit = areRecordsShallowEqual(componentInstance.props, newProps);
+  if (scanToken) {
+    scanToken.name += isHit ? ' · hit' : ' · miss';
+    endScanOperation(scanToken);
+  }
 
   if (DEBUG && (DEBUG_MORE || Component.DEBUG_memoKey)) {
     DEBUG_trackMemoCheck(componentInstance, newProps, isHit);

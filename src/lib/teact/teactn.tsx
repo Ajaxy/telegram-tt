@@ -9,6 +9,9 @@ import { throttleWithTickEnd } from '../../util/schedulers';
 import React, {
   DEBUG_resolveComponentName, getIsHeavyAnimating, getIsRefreshing, useUnmountCleanup,
 } from './teact';
+import {
+  endScanOperation, queueScanActions, startScanOperation, takeScanActions, withScanActions,
+} from './teactScan';
 
 import useForceUpdate from '../../hooks/useForceUpdate';
 import useUniqueId from '../../hooks/useUniqueId';
@@ -149,6 +152,7 @@ export function setUntypedGlobal(newGlobal?: GlobalState, options?: ActionOption
     }
 
     currentGlobal = newGlobal;
+    if (import.meta.env.DEV) queueScanActions();
 
     if (options?.forceSyncOnIOs) {
       forceOnHeavyAnimation = true;
@@ -196,21 +200,26 @@ function handleAction(name: string, payload?: ActionPayload, options?: ActionOpt
   const runAction = () => {
     const results: Promise<unknown>[] = [];
 
-    actionHandlers[name]?.forEach((handler) => {
-      try {
-        const result = handler(DEBUG ? getUntypedGlobal() : currentGlobal, actions, payload);
-        if (!result) return;
+    const scanToken = import.meta.env.DEV ? startScanOperation('Action', name) : undefined;
+    try {
+      actionHandlers[name]?.forEach((handler) => {
+        try {
+          const result = handler(DEBUG ? getUntypedGlobal() : currentGlobal, actions, payload);
+          if (!result) return;
 
-        if (typeof result.then === 'function') {
-          results.push(result as Promise<void>);
-          return;
+          if (typeof result.then === 'function') {
+            results.push(result as Promise<void>);
+            return;
+          }
+
+          setUntypedGlobal(result, options);
+        } catch (err) {
+          results.push(Promise.reject(err));
         }
-
-        setUntypedGlobal(result, options);
-      } catch (err) {
-        results.push(Promise.reject(err));
-      }
-    });
+      });
+    } finally {
+      if (import.meta.env.DEV) endScanOperation(scanToken);
+    }
 
     void Promise.allSettled(results).then((outcomes) => {
       const failures = outcomes.filter((outcome) => outcome.status === 'rejected');
@@ -273,66 +282,80 @@ export function execAfterActions(fn: NoneToVoidFunction) {
 }
 
 function updateContainers() {
-  let DEBUG_startAt: number | undefined;
-  if (DEBUG) {
-    DEBUG_startAt = performance.now();
-  }
-
-  for (const container of containers.values()) {
-    const {
-      mapStateToProps, ownProps, mappedProps, forceUpdate,
-    } = container;
-
-    if (!activateContainer(container, currentGlobal, ownProps)) {
-      continue;
+  const scanToken = import.meta.env.DEV ? startScanOperation('Containers', 'updateContainers') : undefined;
+  const actionIds = import.meta.env.DEV ? takeScanActions() : [];
+  try {
+    let DEBUG_startAt: number | undefined;
+    if (DEBUG) {
+      DEBUG_startAt = performance.now();
     }
 
-    let newMappedProps;
+    for (const container of containers.values()) {
+      const {
+        mapStateToProps, ownProps, mappedProps, forceUpdate,
+      } = container;
 
-    try {
-      newMappedProps = mapStateToProps(currentGlobal, ownProps);
-    } catch (err: any) {
-      handleError(err);
+      if (!activateContainer(container, currentGlobal, ownProps)) {
+        continue;
+      }
 
-      return;
+      let newMappedProps;
+
+      const selectorToken = import.meta.env.DEV
+        ? startScanOperation('Selector', container.DEBUG_componentName) : undefined;
+      try {
+        newMappedProps = mapStateToProps(currentGlobal, ownProps);
+      } catch (err: any) {
+        handleError(err);
+
+        return;
+      } finally {
+        if (import.meta.env.DEV) endScanOperation(selectorToken);
+      }
+
+      if (DEBUG) {
+        if (Object.values(newMappedProps).some(Number.isNaN)) {
+          // eslint-disable-next-line no-console
+          console.warn(
+            // eslint-disable-next-line @stylistic/max-len
+            `[TeactN] Some of \`${container.DEBUG_componentName}\` mappers contain NaN values. This may cause redundant updates because of incorrect equality check.`,
+          );
+        }
+      }
+
+      // An empty map keeps the previous props
+      if (
+        (!mappedProps || !areRecordsShallowEqual(mappedProps, newMappedProps))
+        && Object.keys(newMappedProps).length
+      ) {
+        if (DEBUG_MORE && mappedProps) {
+          logUnequalProps(
+            mappedProps,
+            newMappedProps,
+            `[TeactN] Will update ${container.DEBUG_componentName} caused by:`,
+          );
+        }
+
+        container.mappedProps = newMappedProps;
+        container.DEBUG_updates++;
+
+        if (import.meta.env.DEV && actionIds.length) {
+          withScanActions(actionIds, forceUpdate);
+        } else {
+          forceUpdate();
+        }
+      }
     }
 
     if (DEBUG) {
-      if (Object.values(newMappedProps).some(Number.isNaN)) {
+      const updateTime = performance.now() - DEBUG_startAt!;
+      if (updateTime > 7) {
         // eslint-disable-next-line no-console
-        console.warn(
-          // eslint-disable-next-line @stylistic/max-len
-          `[TeactN] Some of \`${container.DEBUG_componentName}\` mappers contain NaN values. This may cause redundant updates because of incorrect equality check.`,
-        );
+        console.warn(`[TeactN] Slow containers update: ${Math.round(updateTime)} ms`);
       }
     }
-
-    // An empty map keeps the previous props
-    if (
-      (!mappedProps || !areRecordsShallowEqual(mappedProps, newMappedProps))
-      && Object.keys(newMappedProps).length
-    ) {
-      if (DEBUG_MORE && mappedProps) {
-        logUnequalProps(
-          mappedProps,
-          newMappedProps,
-          `[TeactN] Will update ${container.DEBUG_componentName} caused by:`,
-        );
-      }
-
-      container.mappedProps = newMappedProps;
-      container.DEBUG_updates++;
-
-      forceUpdate();
-    }
-  }
-
-  if (DEBUG) {
-    const updateTime = performance.now() - DEBUG_startAt!;
-    if (updateTime > 7) {
-      // eslint-disable-next-line no-console
-      console.warn(`[TeactN] Slow containers update: ${Math.round(updateTime)} ms`);
-    }
+  } finally {
+    if (import.meta.env.DEV) endScanOperation(scanToken);
   }
 }
 
