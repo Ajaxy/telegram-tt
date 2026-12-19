@@ -69,6 +69,7 @@ const selectionStates = new WeakMap<Element, SelectionState>();
 const controlledHandlersByProps = new WeakMap<AnyLiteral, AnyLiteral>();
 
 const uniqueChildKeysCache = new WeakMap<VirtualElementChildren, (keyof any)[]>();
+const listsWithExplicitKeys = new WeakSet<VirtualElementChildren>();
 
 let DEBUG_virtualTreeSize = 1;
 
@@ -210,6 +211,16 @@ function renderWithVirtual<T extends VirtualElement | undefined>(
   } else if ($current && !$new) {
     remount(parentEl, $current, currentContext, undefined);
   } else if ($current && $new) {
+    if ($current.type === VirtualType.Text && $new.type === VirtualType.Text
+        && $current.target && !nextSibling && !options.forceMoveToEnd) {
+      // Preserve the text node when only its contents change.
+      const target = $current.target;
+      if ($current.value !== $new.value) target.nodeValue = $new.value;
+      $new.target = target;
+      $current.target = undefined;
+      return $new;
+    }
+
     if (hasElementChanged($current, $new)) {
       if (!nextSibling) {
         nextSibling = getNextSibling($current);
@@ -385,7 +396,9 @@ function createNode($element: VirtualElementReal, currentContext: CurrentContext
   }
 
   const { tag, props, children } = $element;
-  const element = document.createElementNS(namespace, tag) as DOMElement;
+  const element = (namespace === HTML_NAMESPACE && document.contentType === 'text/html' && tag === tag.toLowerCase()
+                   ? document.createElement(tag)
+                   : document.createElementNS(namespace, tag)) as DOMElement;
 
   processControlled(element, props);
 
@@ -564,6 +577,8 @@ function renderChildren(
     nextSibling || (lastCurrentChild ? getNextSibling(lastCurrentChild) : undefined)
   );
 
+  const updateOptions = { nextSibling, forceMoveToEnd, namespace };
+  const mountOptions = { fragment, namespace };
   for (let i = 0; i < maxLength; i++) {
     const $renderedChild = renderWithVirtual(
       currentEl,
@@ -572,7 +587,7 @@ function renderChildren(
       $new,
       currentContext,
       i,
-      i >= currentChildrenLength ? { fragment, namespace } : { nextSibling, forceMoveToEnd, namespace },
+      i >= currentChildrenLength ? mountOptions : updateOptions,
     );
 
     if ($renderedChild && $renderedChild !== newChildren[i]) {
@@ -587,6 +602,202 @@ function renderChildren(
 
 // This function allows to prepend/append a bunch of new DOM nodes to the top/bottom of preserved ones.
 // It also allows to selectively move particular preserved nodes within their DOM list.
+// Resolve only single-node children. Multi-node components and fragments use the
+// general reconciler, which handles their complete DOM ranges.
+function getSingleListNode($child: VirtualElement): Node | undefined {
+  if ($child.type === VirtualType.Fragment) return undefined;
+  if ($child.type === VirtualType.Component) {
+    return $child.children.length === 1 ? getSingleListNode($child.children[0]) : undefined;
+  }
+  return $child.target;
+}
+
+// Common updates keep the same keys, or exchange exactly two keyed children.
+// Avoid building lookup tables for the unchanged-order case.
+function tryRenderSimpleKeyedList(
+  $current: VirtualElementParent,
+  $new: VirtualElementParent,
+  currentContext: CurrentContext,
+  currentEl: DOMElement,
+  namespace?: string,
+): boolean {
+  const oldChildren = $current.children;
+  const newChildren = $new.children;
+  if (oldChildren.length !== newChildren.length) return false;
+
+  let first = -1;
+  let second = -1;
+  const changedIndices: number[] = [];
+  const oldKeysValidated = listsWithExplicitKeys.has(oldChildren);
+  for (let i = 0; i < oldChildren.length; i++) {
+    const oldChild = oldChildren[i];
+    const newChild = newChildren[i];
+    if (oldChild === newChild && newChild.type !== VirtualType.Component) {
+      if (!oldKeysValidated && isNullable(getElementKey(oldChild))) return false;
+      continue;
+    }
+
+    changedIndices.push(i);
+    const oldKey = getElementKey(oldChild);
+    const newKey = getElementKey(newChild);
+    if (isNullable(oldKey) || isNullable(newKey)) return false;
+    if (oldKey !== newKey) {
+      if (first < 0) first = i;
+      else if (second < 0) second = i;
+      else return false;
+    }
+  }
+
+  if (first >= 0) {
+    if (
+      second < 0
+      || getElementKey(oldChildren[first]) !== getElementKey(newChildren[second])
+      || getElementKey(oldChildren[second]) !== getElementKey(newChildren[first])
+    ) return false;
+
+    // Preserve the existing teactOrderKey behavior and duplicate-key handling.
+    const keys = getChildKeysByIndex(oldChildren);
+    const newKeys = getChildKeysByIndex(newChildren);
+    if (keys[first] !== newKeys[second] || keys[second] !== newKeys[first]) return false;
+
+    const seenKeys = new Set<keyof any>();
+    for (let i = 0; i < keys.length; i++) {
+      const oldChild = oldChildren[i];
+      const newChild = newChildren[i];
+      if (
+        seenKeys.has(keys[i])
+        || ('props' in oldChild && oldChild.props.teactOrderKey)
+        || ('props' in newChild && newChild.props.teactOrderKey)
+      ) return false;
+      seenKeys.add(keys[i]);
+    }
+
+    const firstNode = getSingleListNode(oldChildren[first]);
+    const secondNode = getSingleListNode(oldChildren[second]);
+    if (!firstNode || !secondNode || firstNode === secondNode
+        || firstNode.parentNode !== currentEl || secondNode.parentNode !== currentEl) return false;
+
+    if (firstNode.nextSibling === secondNode) {
+      insertBefore(currentEl, secondNode, firstNode as ChildNode);
+    } else {
+      const afterSecond = secondNode.nextSibling;
+      insertBefore(currentEl, secondNode, firstNode as ChildNode);
+      insertBefore(currentEl, firstNode, afterSecond || undefined);
+    }
+  }
+
+  // Only reconcile positions that changed or contain a component whose update
+  // listener must be rebound. A swap also appears in this list at both indices.
+  const options = { namespace };
+  for (const i of changedIndices) {
+    const oldIndex = i === first ? second : i === second ? first : i;
+    const $newChild = newChildren[i];
+    // Reused elements already own their mounted DOM. Component updates still
+    // need their listener rebound to the new parent and index after a move.
+    if ($newChild === oldChildren[oldIndex] && $newChild.type !== VirtualType.Component) continue;
+    const $renderedChild = renderWithVirtual(
+      currentEl, oldChildren[oldIndex], $newChild, $new, currentContext, i, options,
+    );
+    if ($renderedChild !== $newChild) newChildren[i] = $renderedChild;
+  }
+
+  listsWithExplicitKeys.add(newChildren);
+  return true;
+}
+
+// Mark the positions of a longest increasing subsequence of old indices.
+function getIncreasingSubsequencePositions(indices: number[]): Uint8Array {
+  const tails: number[] = [];
+  const previous = new Int32Array(indices.length);
+  previous.fill(-1);
+
+  for (let i = 0; i < indices.length; i++) {
+    let low = 0;
+    let high = tails.length;
+    while (low < high) {
+      const middle = (low + high) >>> 1;
+      if (indices[tails[middle]] < indices[i]) low = middle + 1;
+      else high = middle;
+    }
+    if (low > 0) previous[i] = tails[low - 1];
+    tails[low] = i;
+  }
+
+  const keep = new Uint8Array(indices.length);
+  for (let i = tails[tails.length - 1]; i !== undefined && i >= 0; i = previous[i]) {
+    keep[i] = 1;
+  }
+  return keep;
+}
+
+// Handle permutations of single-node keyed children. Other changes retain the
+// general reconciler's handling of mounts, fragments and teactOrderKey.
+function tryRenderKeyedPermutation(
+  $current: VirtualElementParent,
+  $new: VirtualElementParent,
+  currentContext: CurrentContext,
+  currentEl: DOMElement,
+  namespace?: string,
+): boolean {
+  const oldChildren = $current.children;
+  const newChildren = $new.children;
+  const length = oldChildren.length;
+  if (length !== newChildren.length || length < 3) return false;
+
+  const oldIndexByKey = new Map<string, number>();
+  const nodes: Node[] = [];
+  for (let i = 0; i < length; i++) {
+    const child = oldChildren[i];
+    const key = getElementKey(child);
+    if (
+      (typeof key !== 'string' && typeof key !== 'number')
+      || String(key).startsWith(INDEX_KEY_PREFIX)
+      || Object.prototype.hasOwnProperty.call(Object.prototype, String(key))
+      || oldIndexByKey.has(String(key))
+      || ('props' in child && child.props.teactOrderKey)
+    ) return false;
+
+    const node = getSingleListNode(child);
+    if (!node || node.parentNode !== currentEl || (i > 0 && nodes[i - 1].nextSibling !== node)) return false;
+    oldIndexByKey.set(String(key), i);
+    nodes.push(node);
+  }
+
+  const indices: number[] = [];
+  const seen = new Uint8Array(length);
+  for (let i = 0; i < length; i++) {
+    const child = newChildren[i];
+    const key = getElementKey(child);
+    if (typeof key !== 'string' && typeof key !== 'number') return false;
+    const index = oldIndexByKey.get(String(key));
+    if (
+      index === undefined || seen[index] || getElementKey(oldChildren[index]) !== key
+      || ('props' in child && child.props.teactOrderKey)
+    ) return false;
+    seen[index] = 1;
+    indices.push(index);
+  }
+
+  const keep = getIncreasingSubsequencePositions(indices);
+  let anchor = nodes[length - 1].nextSibling;
+  for (let i = length - 1; i >= 0; i--) {
+    const node = nodes[indices[i]];
+    if (!keep[i] && node.nextSibling !== anchor) {
+      insertBefore(currentEl, node, anchor || undefined);
+    }
+    anchor = node as ChildNode;
+  }
+
+  for (let i = 0; i < length; i++) {
+    const child = newChildren[i];
+    const rendered = renderWithVirtual(
+      currentEl, oldChildren[indices[i]], child, $new, currentContext, i, { namespace },
+    );
+    if (rendered !== child) newChildren[i] = rendered;
+  }
+  return true;
+}
+
 function renderFastListChildren(
   $current: VirtualElementParent,
   $new: VirtualElementParent,
@@ -594,6 +805,14 @@ function renderFastListChildren(
   currentEl: DOMElement,
   namespace?: string,
 ) {
+  if (!DEBUG && tryRenderSimpleKeyedList($current, $new, currentContext, currentEl, namespace)) {
+    return;
+  }
+
+  if (!DEBUG && tryRenderKeyedPermutation($current, $new, currentContext, currentEl, namespace)) {
+    return;
+  }
+
   const currentChildren = $current.children;
   const newChildren = $new.children;
 
@@ -885,12 +1104,13 @@ function processUncontrolledOnMount(element: DOMElement, props: AnyLiteral) {
 function updateAttributes(
   $current: VirtualElementTag, $new: VirtualElementTag, element: DOMElement, namespace?: string,
 ) {
-  processControlled(element, $new.props);
+  if ($current.props.teactExperimentControlled || $new.props.teactExperimentControlled) {
+    processControlled(element, $new.props);
+  }
 
-  const currentEntries = Object.entries($current.props);
-  const newEntries = Object.entries($new.props);
-
-  for (const [key, currentValue] of currentEntries) {
+  for (const key in $current.props) {
+    if (!Object.prototype.hasOwnProperty.call($current.props, key)) continue;
+    const currentValue = $current.props[key];
     const newValue = $new.props[key];
 
     if (
@@ -904,7 +1124,9 @@ function updateAttributes(
     }
   }
 
-  for (const [key, newValue] of newEntries) {
+  for (const key in $new.props) {
+    if (!Object.prototype.hasOwnProperty.call($new.props, key)) continue;
+    const newValue = $new.props[key];
     const currentValue = $current.props[key];
 
     if (
