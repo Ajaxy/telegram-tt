@@ -30,10 +30,10 @@ $seam-radius-transition: border-radius 0.3s ease-out;
 
   &:hover:where(:not(:has([data-nested-control]:hover))) {
     background-color: var(--color-chat-hover);
-  }
 
-  &:hover > .plate::after {
-    opacity: 1;
+    > .plate::after {
+      opacity: 1;
+    }
   }
 }
 
