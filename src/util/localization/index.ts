@@ -119,7 +119,7 @@ async function cacheLangData(data: CachedLangData) {
 }
 
 let fallbackLoadPromise: Promise<CachedLangData | undefined> | undefined;
-function loadFallbackPack() {
+export function loadFallbackPack() {
   fallbackLoadPromise ||= readFallbackStrings().then((fallbackData) => {
     fallbackLangPack = fallbackData.langPack;
 
@@ -274,12 +274,9 @@ export function initLocalization(langCode: string, canLoadFromServer?: boolean) 
 
 async function initializeLocalization(langCode: string, canLoadFromServer?: boolean) {
   const requestId = ++languageRequestId;
-  const cachedDataPromise = loadCachedLangData(langCode);
-  await loadFallbackPack();
-  // Initial strings keep startup usable if the full fallback asset is unavailable
+  const cachedData = await loadCachedLangData(langCode);
   localizationReady.resolve();
 
-  const cachedData = await cachedDataPromise;
   if (requestId !== languageRequestId) return;
   if (cachedData && hasRequiredPacks(cachedData)) {
     activateLanguage(cachedData);
@@ -308,12 +305,13 @@ export function loadAndChangeLanguage(langCode: string): Promise<boolean> {
   return selectLanguage(langCode);
 }
 
-export function retryLocalization(langCode: string): Promise<boolean> {
+export async function retryLocalization(langCode: string): Promise<boolean> {
+  await initializationPromise;
   void loadFallbackPack();
   if (selectionPromise) return selectionPromise;
   if (langPack && language?.langCode === langCode) {
     requestActivePackDifferences();
-    return Promise.resolve(true);
+    return true;
   }
   return loadAndChangeLanguage(langCode);
 }

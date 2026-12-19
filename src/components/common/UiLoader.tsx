@@ -20,7 +20,7 @@ import { selectSharedSettings } from '../../global/selectors/sharedState';
 import buildClassName from '../../util/buildClassName';
 import { preloadImage } from '../../util/files';
 import preloadFonts from '../../util/fonts';
-import { localizationReadyPromise } from '../../util/localization';
+import { loadFallbackPack, localizationReadyPromise } from '../../util/localization';
 import * as mediaLoader from '../../util/mediaLoader';
 import { Bundles, loadModule } from '../../util/moduleLoader';
 import { pause } from '../../util/schedulers';
@@ -67,6 +67,7 @@ type StateProps = Pick<TabState, 'uiReadyState' | 'shouldSkipHistoryAnimations'>
 };
 
 const MAX_PRELOAD_DELAY = 700;
+const MAX_LANGUAGE_CACHE_DELAY = 2000;
 const SECOND_STATE_DELAY = 1000;
 const SKELETON_SAVE_DELAY = 1000;
 const AVATARS_TO_PRELOAD = 10;
@@ -110,7 +111,7 @@ const preloadTasks = {
     preloadImage(starIconPath),
     preloadImage(playPreviewPath),
     preloadImage(pausePreviewPath),
-    localizationReadyPromise,
+    loadFallbackPack(),
   ]),
   authPhoneNumber: () => Promise.all([
     preloadFonts(),
@@ -147,15 +148,15 @@ const UiLoader = ({
   // An account switch reveals the page through a view transition, which already cross-fades it
   const [isRevealedByTransition] = useState(() => Boolean(document.activeViewTransition));
   const isReloading = isReady && uiReadyState === 0;
+  const canRevealCachedChats = page === 'main' && hasCachedChats;
   const {
     shouldRender: shouldRenderMask, transitionClassNames,
   } = useShowTransitionDeprecated(
     !isReady || isReloading,
     undefined,
     true,
-    // The islands skeleton dissolves into the loaded ones slowly enough to be seen
-    page === 'main' && !isReloading ? 'slow' : 'fast',
-    isRevealedByTransition && page === 'main' && hasCachedChats,
+    page === 'main' && !hasCachedChats && !isReloading ? 'slow' : 'fast',
+    isRevealedByTransition && canRevealCachedChats,
   );
   const canSaveSkeleton = page === 'main' && uiReadyState === 2;
 
@@ -175,6 +176,7 @@ const UiLoader = ({
 
     Promise.all([
       loadRequiredBundle(page),
+      page === 'main' ? Promise.race([localizationReadyPromise, pause(MAX_LANGUAGE_CACHE_DELAY)]) : undefined,
       Promise.race([
         pause(MAX_PRELOAD_DELAY),
         page ? safePreload(page) : Promise.resolve(),
@@ -232,7 +234,10 @@ const UiLoader = ({
     <>
       {children}
       {shouldRenderMask && (isReloading || !shouldSkipHistoryAnimations) && Boolean(page) && (
-        <div className={buildClassName(styles.mask, isReloading && styles.outgoing, transitionClassNames)}>
+        <div
+          className={buildClassName(styles.mask, isReloading && styles.outgoing, transitionClassNames)}
+          inert={canRevealCachedChats && isReady && !isReloading}
+        >
           {page === 'main' && <div className={buildClassName('wallpaper-snapshot', styles.wallpaper)} aria-hidden />}
           {page === 'main' ? (
             <div className={buildClassName(styles.main, isFoldersSidebarShown && styles.foldersSidebarVisible)}>

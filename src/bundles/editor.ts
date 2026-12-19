@@ -1,4 +1,5 @@
 export { default as MessageInput } from '../components/middle/composer/MessageInput';
+export { default as VoiceTranscription } from '../components/middle/composer/VoiceTranscription';
 export {
   __createRichEditor as createRichEditor,
   __getRichEditorCanRedo as getRichEditorCanRedo,

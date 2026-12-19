@@ -202,8 +202,9 @@ class TelegramClient {
   private _config?: Api.Config;
 
   private _exportedSenderPromises: Record<number, Record<number, Promise<MTProtoSender> | undefined>> = {};
+  private _connectingSenders = new Set<MTProtoSender>();
   private _exportedSenderRefCounter: Record<number, Record<number, number>> = {};
-  private _waitingForAuthKey: Record<number, Promise<void> | undefined> = {};
+  private _waitingForAuthKey: Record<number, Deferred | undefined> = {};
   // Keyed by `dcId` for regular hosts and `-dcId` for media hosts, which only accept temporary keys created for them
   private _tempAuthKeys: Record<number, AuthKey | undefined> = {};
   private _tempAuthKeyPromises: Record<number, Promise<AuthKey> | undefined> = {};
@@ -367,9 +368,8 @@ class TelegramClient {
     this.session.setAuthKey(this._sender.authKey);
     // `_initWith` is used to announce our API layer to the server
     const langCode = this._args.langCode;
-    await this._sender.send(this._initWith(
-      new Api.help.GetConfig(),
-    ));
+    const config = await this._sender.send(this._initWith(new Api.help.GetConfig()));
+    if (config instanceof Api.Config) this._config = config;
     this._announcedLangCode = langCode;
 
     if (!this._loopStarted) {
@@ -381,9 +381,10 @@ class TelegramClient {
 
     if (this._args.noMediaPreconnect) return;
 
-    // Prepare file connection on current DC to speed up initial media loading
-    const mediaSender = await this._borrowExportedSender(this.session.dcId, false, undefined, 0, this.isPremium);
-    if (mediaSender) this.releaseExportedSender(mediaSender);
+    // Media requests share this pending connection, but authorization and chat sync only need the main one
+    void this._borrowExportedSender(this.session.dcId, false, undefined, 0, this.isPremium)
+      .then((sender) => this.releaseExportedSender(sender))
+      .catch(() => undefined);
   }
 
   async _initSession() {
@@ -514,6 +515,14 @@ class TelegramClient {
   disconnect() {
     this._sender?.disconnect();
 
+    Object.values(this._waitingForAuthKey).forEach((pending) => pending?.resolve());
+    // A pending media connection can retry indefinitely, so teardown cannot wait for its promise
+    this._connectingSenders.forEach((sender) => {
+      sender.disconnect();
+      sender.destroy();
+    });
+    this._connectingSenders.clear();
+
     Object.values(this._exportedSenderPromises)
       .forEach((promises) => {
         Object.values(promises).forEach((promise) => {
@@ -641,13 +650,14 @@ class TelegramClient {
   }
 
   async _connectSender(sender: MTProtoSender, dcId: number, index?: number, isPremium = false) {
+    const pool = this._exportedSenderPromises;
     // if we don't already have an auth key we want to use normal DCs not -1
     let hasAuthKey = Boolean(sender.authKey.getKey());
-    let firstConnectResolver: (() => void) | undefined;
+    let firstConnection: Deferred | undefined;
 
     if (!hasAuthKey) {
       if (this._waitingForAuthKey[dcId]) {
-        await this._waitingForAuthKey[dcId];
+        await this._waitingForAuthKey[dcId].promise;
 
         const authKey = this.session.getAuthKey(dcId);
 
@@ -656,13 +666,12 @@ class TelegramClient {
           await sender.authKey.setKey(authKey);
         }
       } else {
-        this._waitingForAuthKey[dcId] = new Promise((resolve) => {
-          firstConnectResolver = resolve;
-        });
+        firstConnection = new Deferred();
+        this._waitingForAuthKey[dcId] = firstConnection;
       }
     }
 
-    while (true) {
+    while (pool === this._exportedSenderPromises) {
       const dc = getDC(dcId, hasAuthKey);
       try {
         await sender.connect(new this._connection({
@@ -684,19 +693,23 @@ class TelegramClient {
           isMediaDc: hasAuthKey,
         }));
 
+        if (pool !== this._exportedSenderPromises) break;
         if (this.session.dcId !== dcId && !sender._authenticated) {
           // Prevent another connection from trying to export the auth key while we're doing it
           await navigator.locks.request('GRAMJS_AUTH_EXPORT', async () => {
+            if (pool !== this._exportedSenderPromises) return;
             this._log.info(`Exporting authorization for data center ${dc.ipAddress}`);
             const auth = await this.invoke(new Api.auth.ExportAuthorization({ dcId }));
+            if (pool !== this._exportedSenderPromises) return;
 
             const req = this._initWith(new Api.auth.ImportAuthorization({
               id: auth.id,
               bytes: auth.bytes,
             }));
             await sender.send(req);
-            sender._authenticated = true;
           });
+          if (pool !== this._exportedSenderPromises) break;
+          sender._authenticated = true;
         } else {
           // Heads the queue, so later requests go out initialized; awaiting it would make its failure the connection's
           void sender.send(this._initWith(new Api.help.GetConfig()))?.catch(() => undefined);
@@ -705,8 +718,8 @@ class TelegramClient {
         sender._dcId = dcId;
         sender.userDisconnected = false;
 
-        if (firstConnectResolver) {
-          firstConnectResolver();
+        if (firstConnection) {
+          firstConnection.resolve();
           delete this._waitingForAuthKey[dcId];
         }
 
@@ -717,23 +730,24 @@ class TelegramClient {
 
         return sender;
       } catch (err: any) {
+        if (pool !== this._exportedSenderPromises) throw err;
         if (err instanceof PermAuthKeyInvalidError && this.session.dcId !== dcId) {
           const pendingAuthKey = this._waitingForAuthKey[dcId];
-          if (pendingAuthKey && !firstConnectResolver) {
-            await pendingAuthKey;
+          if (pendingAuthKey && !firstConnection) {
+            await pendingAuthKey.promise;
             const authKey = this.session.getAuthKey(dcId);
             if (authKey?.getKey() && authKey !== sender.authKey) {
               await sender.authKey.setKey(authKey);
             }
             hasAuthKey = Boolean(sender.authKey.getKey());
           } else if (sender.authKey.getKey()) {
-            if (!firstConnectResolver) {
-              this._waitingForAuthKey[dcId] = new Promise((resolve) => {
-                firstConnectResolver = resolve;
-              });
+            if (!firstConnection) {
+              firstConnection = new Deferred();
+              this._waitingForAuthKey[dcId] = firstConnection;
             }
 
             await sender.authKey.setKey(undefined);
+            if (pool !== this._exportedSenderPromises) throw err;
             this._resetAuthKey(dcId);
             sender._authenticated = false;
             hasAuthKey = false;
@@ -751,8 +765,8 @@ class TelegramClient {
         if (err instanceof RPCError && !(err instanceof ServerError || err instanceof TimedOutError)) {
           sender.disconnect();
 
-          if (firstConnectResolver) {
-            firstConnectResolver();
+          if (firstConnection) {
+            firstConnection.resolve();
             delete this._waitingForAuthKey[dcId];
           }
           throw err;
@@ -765,6 +779,7 @@ class TelegramClient {
         }
       }
     }
+    throw new Error('Disconnect');
   }
 
   releaseExportedSender(sender: MTProtoSender) {
@@ -797,8 +812,10 @@ class TelegramClient {
     dcId: number, shouldReconnect?: boolean, existingSender?: MTProtoSender, index?: number, isPremium?: boolean,
     abortSignal?: AbortSignal,
   ): Promise<MTProtoSender> {
+    if (this._destroyed) throw new Error('Disconnect');
     if (abortSignal?.aborted) throw new Error('Request aborted');
 
+    const pool = this._exportedSenderPromises;
     const i = index || 0;
 
     if (!this._exportedSenderPromises[dcId]) {
@@ -813,12 +830,10 @@ class TelegramClient {
           + ` ${shouldReconnect ? '(reconnect)' : ''}`);
       }
       this._exportedSenderRefCounter[dcId][i] = 0;
-      this._exportedSenderPromises[dcId][i] = this._connectSender(
-        existingSender || this._createExportedSender(dcId, i),
-        dcId,
-        index,
-        isPremium,
-      );
+      const sender = existingSender || this._createExportedSender(dcId, i);
+      this._connectingSenders.add(sender);
+      this._exportedSenderPromises[dcId][i] = this._connectSender(sender, dcId, index, isPremium)
+        .finally(() => this._connectingSenders.delete(sender));
     }
 
     const senderPromise = this._exportedSenderPromises[dcId][i];
@@ -832,6 +847,7 @@ class TelegramClient {
     let sender;
     try {
       sender = await senderPromise;
+      if (pool !== this._exportedSenderPromises) throw new Error('Disconnect');
       if (abortSignal?.aborted) throw new Error('Request aborted');
 
       // A retired connection must not acquire references in its replacement's pool entry
@@ -842,13 +858,14 @@ class TelegramClient {
       if (!sender?.isConnected()) {
         if (sender?.isConnecting) {
           await sleep(EXPORTED_SENDER_RECONNECT_TIMEOUT);
+          if (pool !== this._exportedSenderPromises) throw new Error('Disconnect');
           return this._borrowExportedSender(dcId, false, undefined, i, isPremium, abortSignal);
         } else {
           return this._borrowExportedSender(dcId, true, sender, i, isPremium, abortSignal);
         }
       }
     } catch (err) {
-      if (abortSignal?.aborted) throw err;
+      if (pool !== this._exportedSenderPromises || abortSignal?.aborted) throw err;
 
       // eslint-disable-next-line no-console
       console.error(err);
@@ -1427,11 +1444,8 @@ class TelegramClient {
     }
     onConnected?.();
 
-    this.loadConfig();
-
-    if (await checkAuthorization(this, authParams.shouldThrowIfUnauthorized)) {
-      return;
-    }
+    const state = await checkAuthorization(this, authParams.shouldThrowIfUnauthorized);
+    if (state) return state;
 
     const apiCredentials = {
       apiId: this.apiId,
@@ -1439,6 +1453,7 @@ class TelegramClient {
     };
 
     await authFlow(this, apiCredentials, authParams);
+    return undefined;
   }
 
   uploadFile(fileParams: UploadFileParams) {

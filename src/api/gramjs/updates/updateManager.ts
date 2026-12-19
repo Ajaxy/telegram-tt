@@ -77,11 +77,12 @@ const OPENED_CHANNEL_IDS = new Set<string>();
 const SEQ_QUEUE = new SortedQueue<SeqUpdate>(seqComparator);
 const PTS_QUEUE = new Map<string, SortedQueue<PtsUpdate>>();
 
-export async function init(invokeReq: typeof invokeRequest) {
+export async function init(invokeReq: typeof invokeRequest, initialState?: State) {
   invoke = invokeReq;
   failedDifferencesCount = 0;
 
-  await loadRemoteState();
+  const state = initialState || await invoke(new GramJs.updates.GetState());
+  if (state) applyState(state);
   isInited = true;
 
   scheduleGetDifference();
@@ -777,13 +778,6 @@ export function processAffectedHistory(
   const update = buildLocalUpdatePts(affected.pts, affected.ptsCount, channeId);
 
   processUpdate(update);
-}
-
-async function loadRemoteState() {
-  const remoteState = await invoke(new GramJs.updates.GetState());
-  if (!remoteState) return;
-
-  applyState(remoteState);
 }
 
 async function reloadRemoteState(isRetry?: boolean) {

@@ -163,6 +163,7 @@ import focusEditableElement from '../../util/focusEditableElement';
 import { formatStarsAsIcon } from '../../util/localization/format';
 import { fetch } from '../../util/mediaLoader';
 import { MEMO_EMPTY_ARRAY } from '../../util/memo';
+import { Bundles } from '../../util/moduleLoader';
 import { getServerTime } from '../../util/serverTime';
 import stopEvent from '../../util/stopEvent';
 import { getUtf8Length } from '../../util/text/textFormat';
@@ -200,6 +201,7 @@ import useForceUpdate from '../../hooks/useForceUpdate';
 import useKeyboardShortcutHint from '../../hooks/useKeyboardShortcutHint';
 import useLang from '../../hooks/useLang';
 import useLastCallback from '../../hooks/useLastCallback';
+import useModuleLoader from '../../hooks/useModuleLoader';
 import usePeerColor from '../../hooks/usePeerColor';
 import usePreviousDeprecated from '../../hooks/usePreviousDeprecated';
 import useResizeObserver from '../../hooks/useResizeObserver';
@@ -236,7 +238,6 @@ import SymbolMenuButton from '../middle/composer/SymbolMenuButton';
 import ToDoListModal from '../middle/composer/ToDoListModal.async';
 import VoiceLevelBars from '../middle/composer/VoiceLevelBars';
 import VoiceRecordBar from '../middle/composer/VoiceRecordBar';
-import VoiceTranscription from '../middle/composer/VoiceTranscription';
 import WebPagePreview from '../middle/composer/WebPagePreview';
 import MessageEffect from '../middle/message/MessageEffect';
 import ReactionSelector from '../middle/message/reactions/ReactionSelector';
@@ -3324,6 +3325,12 @@ const Composer = ({
     className: false,
   });
   const renderedVoiceRecording = useCurrentOrPrev(activeVoiceRecording);
+  const [hasTranscriptionLoadFailed, markTranscriptionLoadFailed] = useFlag();
+  const VoiceTranscription = useModuleLoader(
+    Bundles.Editor, 'VoiceTranscription', !isLiveVoiceTextEnabled, false, markTranscriptionLoadFailed,
+  );
+  const isWaitingForTranscription = mainButtonState === MainButtonState.Record
+    && !isRecordingVideoMode && isLiveVoiceTextEnabled && !VoiceTranscription && !hasTranscriptionLoadFailed;
 
   const {
     ref: roundVideoRecorderRef, shouldRender: shouldRenderRoundVideoRecorder,
@@ -3470,7 +3477,7 @@ const Composer = ({
               isEditing={Boolean(editingMessage)}
             />
           )}
-          {shouldRenderVoiceTranscription && renderedVoiceRecording && (
+          {shouldRenderVoiceTranscription && renderedVoiceRecording && VoiceTranscription && (
             <VoiceTranscription
               ref={voiceTranscriptionRef}
               chatId={chatId}
@@ -3863,8 +3870,8 @@ const Composer = ({
           Boolean(paidMessagesStars) && 'has-paid-stars',
           isPaidSend && 'paid',
         )}
-        disabled={areRecordingsNotAllowed || hasRichMediaBlocking}
-        allowDisabledClick
+        disabled={areRecordingsNotAllowed || hasRichMediaBlocking || isWaitingForTranscription}
+        allowDisabledClick={!isWaitingForTranscription}
         noFastClick
         withSparkleEffect={willRewriteOnSend
           && (mainButtonState === MainButtonState.Send || mainButtonState === MainButtonState.Schedule)}

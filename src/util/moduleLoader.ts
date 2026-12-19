@@ -46,7 +46,10 @@ export async function loadBundle<B extends Bundles>(bundleName: B) {
           console.log('>>> START LOAD MAIN BUNDLE');
         }
 
-        LOAD_PROMISES[Bundles.Main] = import('../bundles/main');
+        LOAD_PROMISES[Bundles.Main] = import('../bundles/main').catch((err) => {
+          delete LOAD_PROMISES[Bundles.Main];
+          throw err;
+        });
         break;
       case Bundles.Extra:
         LOAD_PROMISES[Bundles.Extra] = import('../bundles/extra');
@@ -67,14 +70,13 @@ export async function loadBundle<B extends Bundles>(bundleName: B) {
         LOAD_PROMISES[Bundles.Stories] = import('../bundles/stories');
         break;
     }
-
-    (LOAD_PROMISES[bundleName]!).then(runCallbacks);
   }
 
   const bundle = (await LOAD_PROMISES[bundleName]) as unknown as ImportedBundles[B];
 
   if (!MEMORY_CACHE[bundleName]) {
     MEMORY_CACHE[bundleName] = bundle;
+    runCallbacks(bundle);
   }
 
   return bundle;

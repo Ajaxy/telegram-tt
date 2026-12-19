@@ -98,13 +98,12 @@ function refreshPasskeyLoginOption(
 
 export async function checkAuthorization(client: TelegramClient, shouldThrow = false) {
   try {
-    await client.invoke(new Api.updates.GetState());
-    return true;
+    return await client.invoke(new Api.updates.GetState());
   } catch (err: unknown) {
     // A frozen session stays authorized until its SIM is confirmed
     if (err instanceof RPCError && err.errorMessage === 'SIM_BIND_REQUIRED') return true;
     if ((err instanceof Error && err.message === 'Disconnect') || shouldThrow) throw err;
-    return false;
+    return undefined;
   }
 }
 

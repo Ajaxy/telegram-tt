@@ -1,5 +1,5 @@
 import {
-  beginHeavyAnimation, memo, useEffect, useMemo, useRef,
+  beginHeavyAnimation, memo, useMemo, useRef,
 } from '../../lib/teact/teact';
 import { getActions, withGlobal } from '../../global';
 
@@ -13,6 +13,7 @@ import { compact } from '../../util/iteratees';
 import { animateClosing, animateOpening, ANIMATION_DURATION } from './helpers/ribbonAnimation';
 import { getLastStoryUploadByPeerId, mergeStoryUploadPeerIds } from './helpers/storyUploads';
 
+import useEffectWithPrevDeps from '../../hooks/useEffectWithPrevDeps';
 import useForceUpdate from '../../hooks/useForceUpdate';
 import useLang from '../../hooks/useLang';
 import useLastCallback from '../../hooks/useLastCallback';
@@ -136,16 +137,16 @@ function StoryToggler({
 
   useStoryPreloader(preloadPeerIds);
 
-  useEffect(() => {
-    if (!withAnimation || isForumPanelOpen) return;
+  useEffectWithPrevDeps(([prevIsVisible]) => {
+    if (!withAnimation || isForumPanelOpen || prevIsVisible === undefined || prevIsVisible === isVisible) return;
+
+    beginHeavyAnimation(ANIMATION_DURATION + ANIMATION_END_DELAY);
     if (isVisible) {
-      beginHeavyAnimation(ANIMATION_DURATION + ANIMATION_END_DELAY);
       animateClosing(isArchived);
     } else {
-      beginHeavyAnimation(ANIMATION_DURATION + ANIMATION_END_DELAY);
       animateOpening(isArchived);
     }
-  }, [isArchived, isVisible, withAnimation, isForumPanelOpen]);
+  }, [isVisible, isArchived, withAnimation, isForumPanelOpen]);
 
   if (!shouldRender) {
     return undefined;

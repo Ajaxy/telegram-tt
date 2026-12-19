@@ -147,9 +147,10 @@ export async function init(initialArgs: ApiInitialArgs, onConnected?: NoneToVoid
       (self as any).GramJs = GramJs;
     }
 
+    let initialState: GramJs.updates.State | undefined;
     try {
       client.setPingCallback(scheduleGetDifference);
-      await client.start({
+      initialState = await client.start({
         phoneNumber: onRequestPhoneNumber,
         phoneCode: onRequestCode,
         password: onRequestPassword,
@@ -189,7 +190,7 @@ export async function init(initialArgs: ApiInitialArgs, onConnected?: NoneToVoid
     onSessionUpdate(session.getSessionData());
     sendApiUpdate({ '@type': 'updateApiReady' });
 
-    initUpdatesManager(invokeRequest);
+    initUpdatesManager(invokeRequest, initialState);
 
     void fetchCurrentUser();
   } catch (err) {

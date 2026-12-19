@@ -243,8 +243,11 @@ async function readCache(initialState: GlobalState): Promise<GlobalState> {
   const cachedFromLocalStorage = json ? parseJsonWithBigInt<GlobalState>(json) : undefined;
   if (cachedFromLocalStorage) localStorage.removeItem(GLOBAL_STATE_CACHE_KEY);
 
-  let cached = cachedFromLocalStorage || await loadCachedGlobal();
-  const cachedSharedState = await loadCachedSharedState();
+  const [cachedGlobal, cachedSharedState] = await Promise.all([
+    cachedFromLocalStorage || loadCachedGlobal(),
+    loadCachedSharedState(),
+  ]);
+  let cached = cachedGlobal;
   const cachedAccountThemes = (cached as any)?.settings?.themes as (
     Partial<Record<ThemeKey, IThemeSettings>> | undefined
   );

@@ -18,6 +18,12 @@ let masterToken: number | undefined;
 let isWaitingForMaster = false;
 let reestablishToken: number | undefined;
 let isChannelClosed = false;
+let hasPendingElection = false;
+
+// Another tab can finish its election while this tab is still restoring its cache
+channel.onmessage = ({ data }: MessageEvent<EstablishMessage>) => {
+  if (data?.collectedTokens) hasPendingElection = true;
+};
 
 type EstablishMessage = {
   collectedTokens: Set<number>;
@@ -131,15 +137,11 @@ const handleMessage = ({ data }: { data: EstablishMessage }) => {
   }
 };
 
-export function establishMultitabRole(shouldReestablishMasterToSelf?: boolean) {
+export function establishMultitabRole(isFirstTab: boolean, shouldReestablishMasterToSelf?: boolean) {
   if (isChannelClosed) return;
-  channel.addEventListener('message', handleMessage);
+  channel.onmessage = handleMessage;
 
-  channel.postMessage({ collectedTokens });
-
-  // To make the connection faster, we can ignore the waiting and connect right away,
-  // and then if we realize we're not master, drop the connection
-  setTimeout(() => {
+  function finishEstablishment() {
     if (masterToken === undefined) {
       masterToken = token;
       initialEstablishment.resolve();
@@ -147,7 +149,15 @@ export function establishMultitabRole(shouldReestablishMasterToSelf?: boolean) {
     } else if (shouldReestablishMasterToSelf) {
       reestablishMasterToSelf();
     }
-  }, ESTABLISH_TIMEOUT);
+  }
+
+  // Older tabs can already own the session without holding the Web Lock
+  channel.postMessage({ collectedTokens });
+  if (isFirstTab && !hasPendingElection) {
+    finishEstablishment();
+  } else {
+    setTimeout(finishEstablishment, ESTABLISH_TIMEOUT);
+  }
 
   window.addEventListener('beforeunload', signalTokenDead);
   if (IS_TAURI) window.addEventListener('unload', signalTokenDead);
@@ -156,7 +166,6 @@ export function establishMultitabRole(shouldReestablishMasterToSelf?: boolean) {
 export function signalTokenDead() {
   if (isChannelClosed) return;
   runCallbacksTokenDied(token);
-  channel.removeEventListener('message', handleMessage);
   channel.postMessage({ tokenDied: token });
   channel.close();
   isChannelClosed = true;

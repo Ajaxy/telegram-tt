@@ -1,17 +1,20 @@
 import type { Api } from '../../../lib/gramjs';
 import type { TypedBroadcastChannel } from '../../../util/browser/multitab';
-import type { ApiError, ApiInitialArgs, ApiOnProgress, OnApiUpdate } from '../../types';
+import type { ApiError, ApiInitialArgs, ApiOnProgress, ApiUpdate, OnApiUpdate } from '../../types';
 import type { LocalDb } from '../localDb';
 import type { MethodArgs, MethodResponse, Methods } from '../methods/types';
 import type { OriginPayload, ThenArg, WorkerMessageEvent } from './types';
 
 import { DEBUG, IGNORE_UNHANDLED_ERRORS } from '../../../config';
 import { IS_TAURI } from '../../../util/browser/globalEnvironment';
-import { IS_SAFARI } from '../../../util/browser/windowEnvironment';
+import { IS_MAC_OS, IS_SAFARI } from '../../../util/browser/windowEnvironment';
 import { logDebugMessage } from '../../../util/debugConsole';
 import Deferred from '../../../util/Deferred';
 import { getCurrentTabId, subscribeToMasterChange } from '../../../util/establishMultitabRole';
 import generateUniqueId from '../../../util/generateUniqueId';
+import {
+  addLoadListener, Bundles, getModuleFromMemory, loadBundle,
+} from '../../../util/moduleLoader';
 import { ACCOUNT_SLOT, DATA_BROADCAST_CHANNEL_NAME } from '../../../util/multiaccount';
 import { pause, throttleWithTickEnd } from '../../../util/schedulers';
 
@@ -29,6 +32,10 @@ const HEALTH_CHECK_TIMEOUT = 150;
 const HEALTH_CHECK_MIN_DELAY = 5 * 1000; // 5 sec
 const API_DESTROY_TIMEOUT_MS = 3000; // 3 sec
 const NO_QUEUE_BEFORE_INIT = new Set(['destroy']);
+const AUTH_UPDATES = new Set<ApiUpdate['@type']>([
+  'updateAuthorizationState', 'updateSession', 'updateCurrentUser', 'updateAuthorizationError',
+  'updatePasskeyOption', 'updateUserAlreadyAuthorized', 'updateWebAuthTokenFailed',
+]);
 
 let worker: Worker | undefined;
 
@@ -42,6 +49,11 @@ let savedLocalDb = createSavedLocalDb();
 let isMasterTab = true;
 subscribeToMasterChange((isMasterTabNew) => {
   isMasterTab = isMasterTabNew;
+  if (isMasterTab) return;
+
+  pendingUpdates = undefined;
+  updateCallback = undefined;
+  if (!isInited && worker) destroyApi();
 });
 
 const channel = new BroadcastChannel(DATA_BROADCAST_CHANNEL_NAME) as TypedBroadcastChannel;
@@ -65,42 +77,48 @@ export function initApiOnMasterTab(initialArgs: ApiInitialArgs) {
   });
 }
 
-let updateCallback: OnApiUpdate;
+let updateCallback: OnApiUpdate | undefined;
+let pendingUpdates: ApiUpdate[] | undefined;
 
 let localApiRequestsQueue: { fnName: any; args: any; deferred: Deferred<any> }[] = [];
 let apiRequestsQueue: { fnName: any; args: any; deferred: Deferred<any> }[] = [];
 let isInited = false;
 
-export function initApi(onUpdate: OnApiUpdate, initialArgs: ApiInitialArgs) {
-  updateCallback = onUpdate;
+export function prepareApiWorker() {
+  // A demoted worker can finish teardown but must never deliver updates to the next session
+  if (isInited && !updateCallback) destroyApi();
+  if (worker) return;
 
+  if (DEBUG) {
+    // eslint-disable-next-line no-console
+    console.log('>>> START LOAD WORKER');
+  }
+
+  const params = new URLSearchParams();
+  if (ACCOUNT_SLOT) {
+    params.set('account', String(ACCOUNT_SLOT));
+  }
+
+  worker = new Worker(new URL('./worker.ts', import.meta.url), {
+    name: params.toString(),
+    type: 'module',
+  });
+  subscribeToWorker(worker);
+
+  if (IS_SAFARI || (IS_MAC_OS && IS_TAURI)) {
+    window.addEventListener('focus', handleWorkerFocus);
+  }
+}
+
+export function initApi(onUpdate: OnApiUpdate, initialArgs: ApiInitialArgs) {
   if (!isMasterTab) {
     initApiOnMasterTab(initialArgs);
     return Promise.resolve();
   }
 
-  if (!worker) {
-    if (DEBUG) {
-      // eslint-disable-next-line no-console
-      console.log('>>> START LOAD WORKER');
-    }
-
-    const params = new URLSearchParams();
-    if (ACCOUNT_SLOT) {
-      params.set('account', String(ACCOUNT_SLOT));
-    }
-
-    worker = new Worker(new URL('./worker.ts', import.meta.url), {
-      name: params.toString(),
-      type: 'module',
-    });
-    subscribeToWorker(onUpdate);
-
-    if (IS_SAFARI || (initialArgs.platform === 'macOS' && IS_TAURI)) {
-      setupHealthCheck();
-    }
-  }
-
+  prepareApiWorker();
+  updateCallback = onUpdate;
+  if (initialArgs.sessionData) waitForMainUpdaters();
   const currentWorker = worker;
   return makeRequest({
     type: 'initApi',
@@ -134,6 +152,8 @@ function destroyApi() {
 
 function resetApi() {
   isInited = false;
+  updateCallback = undefined;
+  pendingUpdates = undefined;
   pendingPayloads = [];
 
   requestStates.forEach(({ resolve }) => resolve(undefined));
@@ -169,9 +189,10 @@ export async function closeApi(shouldClearLocalDb: boolean) {
 }
 
 export async function reconnectApi() {
-  if (!await closeApi(false)) return;
+  const onUpdate = updateCallback;
+  if (!await closeApi(false) || !isMasterTab) return;
 
-  updateCallback({ '@type': 'requestReconnectApi' });
+  onUpdate?.({ '@type': 'requestReconnectApi' });
 }
 
 export function updateLocalDb(name: keyof LocalDb, prop: string, value: any) {
@@ -333,16 +354,48 @@ export function cancelApiProgressMaster(messageId: string) {
   });
 }
 
-function subscribeToWorker(onUpdate: OnApiUpdate) {
-  worker?.addEventListener('message', ({ data }: WorkerMessageEvent) => {
+// The UI can retry a failed `Main` import independently of the worker
+const stopListeningForMain = addLoadListener(() => {
+  if (!getModuleFromMemory(Bundles.Main, 'Main')) return;
+  stopListeningForMain();
+
+  const updates = pendingUpdates;
+  pendingUpdates = undefined;
+  if (updateCallback) updates?.forEach(updateCallback);
+});
+
+function waitForMainUpdaters(updates?: ApiUpdate[]) {
+  if (getModuleFromMemory(Bundles.Main, 'Main')) return;
+  if (updates && !updates.some(requiresMainUpdaters)) return;
+
+  pendingUpdates ??= [];
+  void loadBundle(Bundles.Main).catch((err) => {
+    // eslint-disable-next-line no-console
+    console.error('Failed to load API update handlers', err);
+  });
+}
+
+function subscribeToWorker(currentWorker: Worker) {
+  currentWorker.addEventListener('message', ({ data }: WorkerMessageEvent) => {
     data?.payloads.forEach((payload) => {
       if (payload.type === 'updates') {
+        const onUpdate = updateCallback;
+        if (worker !== currentWorker || !onUpdate) return;
+
         let DEBUG_startAt: number | undefined;
         if (DEBUG) {
           DEBUG_startAt = performance.now();
         }
 
-        payload.updates.forEach(onUpdate);
+        waitForMainUpdaters(payload.updates);
+        for (const update of payload.updates) {
+          // Auth registers login and session persistence handlers before Main loads
+          if (pendingUpdates && !AUTH_UPDATES.has(update['@type'])) {
+            pendingUpdates.push(update);
+          } else {
+            onUpdate(update);
+          }
+        }
 
         if (DEBUG) {
           const duration = performance.now() - DEBUG_startAt!;
@@ -366,6 +419,11 @@ function subscribeToWorker(onUpdate: OnApiUpdate) {
       }
     });
   });
+}
+
+function requiresMainUpdaters(update: ApiUpdate) {
+  return update['@type'] === 'requestSync' || update['@type'] === 'requestChatSync'
+    || (update['@type'] === 'updateAuthorizationState' && update.authorizationState === 'authorizationStateReady');
 }
 
 export function handleMethodResponse(data: {
@@ -478,15 +536,16 @@ function makeRequest(message: OriginPayload) {
 const startedAt = Date.now();
 
 // Workaround for iOS sometimes stops interacting with worker
-function setupHealthCheck() {
-  window.addEventListener('focus', () => {
-    void ensureWorkerPing();
-    // Sometimes a single check is not enough
-    setTimeout(() => ensureWorkerPing(), 1000);
-  });
+function handleWorkerFocus() {
+  void ensureWorkerPing();
+  // Sometimes a single check is not enough
+  setTimeout(() => ensureWorkerPing(), 1000);
 }
 
 async function ensureWorkerPing() {
+  const onUpdate = updateCallback;
+  if (!onUpdate || !worker) return;
+  const currentWorker = worker;
   let isResolved = false;
 
   try {
@@ -499,9 +558,9 @@ async function ensureWorkerPing() {
     // eslint-disable-next-line no-console
     console.error(err);
 
-    if (Date.now() - startedAt >= HEALTH_CHECK_MIN_DELAY) {
+    if (worker === currentWorker && updateCallback === onUpdate && Date.now() - startedAt >= HEALTH_CHECK_MIN_DELAY) {
       destroyApi();
-      updateCallback({ '@type': 'requestReconnectApi' });
+      onUpdate({ '@type': 'requestReconnectApi' });
     }
   } finally {
     isResolved = true;

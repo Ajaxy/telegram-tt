@@ -103,7 +103,7 @@ export function incrementLocalMessageCounter() {
   localMessageCounter++;
 }
 
-let currentUserId!: string;
+let currentUserId: string | undefined;
 
 export function setMessageBuilderCurrentUserId(_currentUserId: string) {
   currentUserId = _currentUserId;
@@ -195,7 +195,7 @@ export function buildApiMessageFromShort(mtpMessage: GramJs.UpdateShortMessage):
 
   return buildApiMessageWithChatId(chatId, {
     ...mtpMessage,
-    peerId: buildPeer(mtpMessage.out ? buildApiPeerId(mtpMessage.userId, 'user') : currentUserId),
+    peerId: buildPeer(chatId),
   });
 }
 

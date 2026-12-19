@@ -13,6 +13,7 @@ import type { TabState } from '../../global/types';
 
 import { BASE_EMOJI_KEYWORD_LANG, DEBUG, FOLDERS_POSITION_LEFT } from '../../config';
 import { requestNextMutation } from '../../lib/fasterdom/fasterdom';
+import { initGpuCanvas } from '../../lib/gpuCanvas/gpuCanvas';
 import {
   selectAreFoldersPresent,
   selectCanAnimateInterface,
@@ -291,6 +292,10 @@ const Main = ({
   }
 
   const lang = useLang();
+
+  useEffect(() => {
+    onFullyIdle(initGpuCanvas);
+  }, []);
 
   // Preload Calls bundle to initialize sounds for iOS
   useTimeout(() => {

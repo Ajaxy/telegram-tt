@@ -5,7 +5,7 @@ import type {
 import { IS_TEST } from '../../config';
 import { IS_MOBILE } from '../../util/browser/windowEnvironment';
 import launchMediaWorkers from '../../util/launchMediaWorkers';
-import { onIdle, throttleWithTickEnd } from '../../util/schedulers';
+import { throttleWithTickEnd } from '../../util/schedulers';
 import { createSignal } from '../../util/signals';
 import { getIsGpuAvailable } from '../gpu/device';
 
@@ -40,6 +40,10 @@ const flushCommands = throttleWithTickEnd(() => {
   pendingTransferables = [];
   ensureWorker().postMessage(commands, transferables);
 });
+
+export function initGpuCanvas() {
+  if (IS_SUPPORTED) ensureWorker();
+}
 
 export function createGpuCanvas(canvas: HTMLCanvasElement, kind: GpuCanvasKind) {
   const handle = createGpuCanvasHandle(canvas, kind);
@@ -174,5 +178,3 @@ function ensureIntersectionObserver() {
 
   return intersectionObserver;
 }
-
-if (IS_SUPPORTED) onIdle(ensureWorker);

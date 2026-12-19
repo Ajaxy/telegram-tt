@@ -7,7 +7,7 @@ import { addLoadListener, getModuleFromMemory, loadModule } from '../util/module
 import useForceUpdate from './useForceUpdate';
 
 const useModuleLoader = <B extends Bundles, M extends BundleModules<B>>(
-  bundleName: B, moduleName: M, noLoad = false, autoUpdate = false,
+  bundleName: B, moduleName: M, noLoad = false, autoUpdate = false, onError?: NoneToVoidFunction,
 ) => {
   const module = getModuleFromMemory(bundleName, moduleName);
   const forceUpdate = useForceUpdate();
@@ -26,9 +26,9 @@ const useModuleLoader = <B extends Bundles, M extends BundleModules<B>>(
         // eslint-disable-next-line no-console
         console.log('Module load triggered', bundleName, moduleName);
       }
-      loadModule(bundleName).then(forceUpdate);
+      loadModule(bundleName).then(forceUpdate, onError);
     }
-  }, [bundleName, forceUpdate, module, moduleName, noLoad]);
+  }, [bundleName, forceUpdate, module, moduleName, noLoad, onError]);
 
   return module;
 };

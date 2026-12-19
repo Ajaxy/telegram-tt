@@ -407,6 +407,7 @@ export default class MTProtoSender {
     let connectionError: unknown;
 
     for (let attempt = 0; attempt < this._retries + this._retriesToFallback; attempt++) {
+      if (this.userDisconnected) break;
       try {
         if (this._getShouldUseFallback && attempt < this._retriesToFallback) {
           // The first attempt keeps WebSocket, since the main connection may be on HTTP only for a moment
@@ -435,6 +436,7 @@ export default class MTProtoSender {
         break;
       } catch (err) {
         connectionError = err;
+        if (this.userDisconnected) break;
         if (err instanceof PermAuthKeyInvalidError) {
           if (!this._isExported) this._handleBadAuthKey();
           break;
@@ -550,6 +552,7 @@ export default class MTProtoSender {
     this.logWithIndex.warn('Disconnecting...');
     const connection = this.getConnection();
     if (!connection) return;
+    if (this.isConnecting && !connection.isConnected()) connection.socket.close();
     this._disconnect(connection);
   }
 
@@ -666,6 +669,11 @@ export default class MTProtoSender {
       this._log.info('Connecting to {0}...'.replace('{0}', connection._ip));
       await connection.connect();
       this._log.debug('Connection success!');
+    }
+
+    if (this.userDisconnected) {
+      connection.disconnect();
+      throw new Error('Disconnect');
     }
 
     const authTimeout = setTimeout(() => connection.disconnect(), AUTHENTICATION_TIMEOUT);
