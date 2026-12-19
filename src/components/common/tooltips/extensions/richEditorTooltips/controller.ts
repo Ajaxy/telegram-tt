@@ -16,6 +16,7 @@ import type {
 import { requestMeasure, requestMutation } from '../../../../../lib/fasterdom/fasterdom';
 import captureKeyboardListeners from '../../../../../util/captureKeyboardListeners';
 import cycleRestrict from '../../../../../util/cycleRestrict';
+import { clamp } from '../../../../../util/math';
 import TeactRenderer from '../../../../../util/tiptap/TeactRenderer';
 import { parseInlineBotQuery, PLUGIN_KEYS, TOOLTIP_GAP_PX } from './suggestion';
 
@@ -23,6 +24,8 @@ import RichEditorTooltipContainer from '../../RichEditorTooltipContainer';
 
 const FADE_DURATION_MS = 150;
 const FORMATTER_HOST_CLASS = 'is-formatter';
+// The editor's scroll container, from MessageInput
+const INPUT_SCROLLER_CLASS = 'input-scroller';
 const MAX_FORMATTER_POSITION_ATTEMPTS = 10;
 const SUGGESTION_HOST_CLASS = 'is-suggestion';
 const SURFACE_PRIORITY: RichEditorTooltipSurface[] = [
@@ -486,14 +489,24 @@ export class RichEditorTooltipsController {
         return;
       }
 
+      // Anchor to the part of the selection visible in the scroller, so the formatter sticks
+      // a gap away from its edge like other tooltips, and hide it while none of the selection is visible
+      const clipRect = this.editor.view.dom.closest(`.${INPUT_SCROLLER_CLASS}`)?.getBoundingClientRect();
+      const visibleTop = clipRect ? clamp(selectionRect.top, clipRect.top, clipRect.bottom) : selectionRect.top;
+      const visibleBottom = clipRect
+        ? clamp(selectionRect.bottom, clipRect.top, clipRect.bottom)
+        : selectionRect.bottom;
+      const isSelectionHidden = Boolean(clipRect
+        && (selectionRect.bottom <= clipRect.top || selectionRect.top >= clipRect.bottom));
+
       const centeredLeft = selectionRect.left - hostRect.left
         + (selectionRect.width - formatterRect.width) / 2;
       const maxLeft = Math.max(0, hostRect.width - formatterRect.width);
       const left = Math.max(0, Math.min(centeredLeft, maxLeft));
-      const shouldPlaceBelow = selectionRect.top < formatterRect.height + TOOLTIP_GAP_PX;
+      const shouldPlaceBelow = visibleTop < formatterRect.height + TOOLTIP_GAP_PX;
       const top = shouldPlaceBelow
-        ? selectionRect.bottom + TOOLTIP_GAP_PX
-        : selectionRect.top - TOOLTIP_GAP_PX - formatterRect.height;
+        ? visibleBottom + TOOLTIP_GAP_PX
+        : visibleTop - TOOLTIP_GAP_PX - formatterRect.height;
       const position = getLocalPosition(element, hostRect, hostRect.left + left, top);
 
       requestMutation(() => {
@@ -505,7 +518,7 @@ export class RichEditorTooltipsController {
         element.style.setProperty('--text-formatter-left', `${position.left}px`);
         element.style.top = `${position.top}px`;
         element.style.bottom = '';
-        element.style.visibility = '';
+        element.style.visibility = isSelectionHidden ? 'hidden' : '';
       });
     });
   }
@@ -615,6 +628,8 @@ export class RichEditorTooltipsController {
       || this.editor.isDestroyed
       || !(event.target instanceof Node)
       || this.renderer.element.contains(event.target)
+      // Dragging a scrollbar keeps the selection, like native inputs do
+      || isScrollbarPointerDown(event)
     ) {
       return;
     }
@@ -646,6 +661,22 @@ export class RichEditorTooltipsController {
       this.fadeTimeouts.delete(key);
     }
   }
+}
+
+// A scrollbar is the part of the box outside the client area; `clientLeft` covers RTL left-side scrollbars
+function isScrollbarPointerDown(event: PointerEvent) {
+  const target = event.target;
+  // Inline elements report a zero client area, so only overflowing elements can have a scrollbar
+  if (!(target instanceof HTMLElement)
+    || (target.scrollHeight <= target.clientHeight && target.scrollWidth <= target.clientWidth)) {
+    return false;
+  }
+
+  const rect = target.getBoundingClientRect();
+  const x = event.clientX - rect.left;
+  const y = event.clientY - rect.top;
+  return x < target.clientLeft || x >= target.clientLeft + target.clientWidth
+    || y >= target.clientTop + target.clientHeight;
 }
 
 function isSameRange(first?: TiptapRange, second?: TiptapRange) {

@@ -64,6 +64,7 @@ import {
   MEDIA_NODE_NAME,
   TABLE_TITLE_NODE_NAME,
 } from '../../../../util/tiptap/constants';
+import { moveCaretOutsideMention } from '../../../../util/tiptap/extensions/mention';
 import {
   isRichMarkdownWebLink,
   parseRichMarkdownLink,
@@ -80,6 +81,7 @@ import { RichEditorCaption } from './richEditorCaption';
 import { RichEditorKeyboardShortcuts } from './richEditorKeyboardShortcuts';
 import { RichEditorMarkdown, RichEditorReverseMarkdown } from './richEditorMarkdown';
 import { RichEditorPullquote } from './richEditorPullquote';
+import { isRichEditorQuoteNode } from './richEditorQuote';
 import {
   buildRichEditorTableExtensions,
   RichEditorTableControlsExtension,
@@ -138,7 +140,6 @@ import RichEditorButton from '../RichEditorButton';
 import RichEditorButtonRow from '../RichEditorButtonRow';
 
 const CODE_BLOCK_TAB_SIZE = 2;
-const TOP_LEVEL_PARAGRAPH_DEPTH = 1;
 const BULLET_LIST_CHECKLIST_ATTR = 'checklist';
 const LIST_ITEM_CHECKBOX_ATTR = 'checkbox';
 const LIST_ITEM_CHECKED_ATTR = 'checked';
@@ -570,6 +571,11 @@ function getRichEditorPlaceholder(
 }
 
 function handleRichEditorKeyDown(view: EditorView, event: KeyboardEvent) {
+  // Every Enter handler after this one, including the browser's, gets a caret outside a mention
+  if (event.key === 'Enter' && !event.isComposing) {
+    moveCaretOutsideMention(view);
+  }
+
   const { $from } = view.state.selection;
   if (
     event.key !== 'Enter'
@@ -577,8 +583,9 @@ function handleRichEditorKeyDown(view: EditorView, event: KeyboardEvent) {
     || event.altKey
     || event.ctrlKey
     || event.metaKey
-    || $from.depth !== TOP_LEVEL_PARAGRAPH_DEPTH
     || $from.parent.type.name !== 'paragraph'
+    // A quote holds the same blocks as the input, so its lines are paragraphs too
+    || !($from.depth === 1 || isRichEditorQuoteNode($from.node(-1)))
   ) {
     return false;
   }

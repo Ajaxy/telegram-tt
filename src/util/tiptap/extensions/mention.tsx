@@ -1,6 +1,7 @@
 import type { Editor } from '@tiptap/core';
 import { Node } from '@tiptap/core';
 import { TextSelection } from '@tiptap/pm/state';
+import type { EditorView } from '@tiptap/pm/view';
 import { useEffect } from '../../../lib/teact/teact';
 import { getGlobal } from '../../../global';
 
@@ -33,6 +34,8 @@ export const MentionNode = Node.create({
   content: 'text*',
   marks: '',
   selectable: false,
+  // A mention is a single unit: edits must not split it, e.g. with a line break inside
+  isolating: true,
 
   markdownTokenName: 'mention',
 
@@ -224,6 +227,19 @@ function moveCursorOutsideMention(editor: Editor, typeName: string, direction: '
 
   view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, targetPosition)));
   return true;
+}
+
+// A line break can't go inside a mention, so the caret moves to the mention side it is closer to
+export function moveCaretOutsideMention(view: EditorView) {
+  const { state } = view;
+  const { selection } = state;
+  const mentionRange = selection.empty ? getSelectedMentionRange(selection.$from, MentionNode.name) : undefined;
+  if (!mentionRange) {
+    return;
+  }
+
+  const position = selection.$from.pos <= mentionRange.contentStart ? mentionRange.before : mentionRange.after;
+  view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, position)));
 }
 
 function deleteMentionCharacter(editor: Editor, typeName: string, direction: 'backward' | 'forward') {

@@ -341,7 +341,7 @@ function buildTiptapNodesFromBlock(
         attrs: {
           [BLOCKQUOTE_COLLAPSED_ATTR]: block.canCollapse,
         },
-        content: buildTiptapQuoteContent([buildTiptapParagraphNode(block.text)], block.caption),
+        content: buildTiptapQuoteContent(buildTiptapParagraphNodes(block.text), block.caption),
       }];
     case 'blockquoteBlocks':
       return [buildTiptapBlockquoteBlocksNode(block, options)];
@@ -989,9 +989,23 @@ function buildFooterBlockFromTiptapNode(node: TiptapJsonContent): ApiPageBlock |
 }
 
 function buildBlockquoteBlockFromTiptapNode(node: TiptapJsonContent): ApiPageBlock | undefined {
-  const blocks = buildBlocksFromTiptapContent(getQuoteBodyContent(node));
+  const body = getQuoteBodyContent(node);
   const caption = buildQuoteCaptionFromTiptapNode(node);
   const canCollapse = getTiptapBooleanAttr(node, BLOCKQUOTE_COLLAPSED_ATTR) ? true : undefined;
+  // Each quote line is a paragraph, so blank lines at the quote edges are text and stay
+  const text = body?.every((child) => child.type === 'paragraph')
+    ? buildRichTextFromTiptapParagraphs(body)
+    : undefined;
+  if (text && getRichTextPlainText(text)) {
+    return {
+      type: 'blockquote',
+      text,
+      caption,
+      canCollapse,
+    };
+  }
+
+  const blocks = buildBlocksFromTiptapContent(body);
   if (isSimpleBlockquoteContent(blocks)) {
     return {
       type: 'blockquote',
@@ -1965,11 +1979,14 @@ function trimTelegramEntity(text: string, entity: ApiMessageEntity): ApiMessageE
     return undefined;
   }
 
-  let end = getEntityEnd(entity);
-  while (end > entity.offset && TRAILING_ENTITY_WHITESPACE_RE.test(text[end - 1])) {
-    end--;
+  // Like TDLib, only whitespace trimmed from the end of the whole text is cut off entities:
+  // whitespace inside the text is content, such as the spaces of inline code
+  let textEnd = text.length;
+  while (textEnd > 0 && TRAILING_ENTITY_WHITESPACE_RE.test(text[textEnd - 1])) {
+    textEnd--;
   }
 
+  const end = Math.min(getEntityEnd(entity), textEnd);
   return end > entity.offset ? { ...entity, length: end - entity.offset } : undefined;
 }
 
