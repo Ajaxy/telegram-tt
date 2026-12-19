@@ -28,7 +28,7 @@ $seam-radius-transition: border-radius 0.3s ease-out;
 
   corner-shape: squircle;
 
-  &:hover {
+  &:hover:where(:not(:has([data-nested-control]:hover))) {
     background-color: var(--color-chat-hover);
   }
 

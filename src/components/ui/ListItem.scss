@@ -147,7 +147,7 @@
       }
 
       @media (hover: hover) {
-        &:hover,
+        &:hover:where(:not(:has([data-nested-control]:hover))),
         &:focus-visible {
           --background-color: var(--color-chat-hover);
         }
@@ -343,6 +343,12 @@
         width: 100%;
       }
     }
+
+    @media (hover: hover) {
+      .Avatar.interactive:hover > .inner {
+        opacity: 0.85;
+      }
+    }
   }
 
   .multiline-item {
@@ -382,7 +388,7 @@
   @media (min-width: 600px) {
     &:not(.has-ripple):not(.is-static),
     body.no-page-transitions & {
-      .ListItem-button:active {
+      .ListItem-button:active:where(:not(:has([data-nested-control]:active))) {
         --background-color: var(--color-item-active) !important;
       }
     }

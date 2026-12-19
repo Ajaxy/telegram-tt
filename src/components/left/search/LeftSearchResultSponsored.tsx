@@ -1,4 +1,3 @@
-import type { FC } from '../../../lib/teact/teact';
 import { memo, useRef } from '../../../lib/teact/teact';
 import { getActions } from '../../../global';
 
@@ -26,10 +25,10 @@ type OwnProps = {
   observeIntersection?: ObserveFn;
 };
 
-const LeftSearchResultSponsored: FC<OwnProps> = ({
+const LeftSearchResultSponsored = ({
   sponsoredPeer,
   observeIntersection,
-}) => {
+}: OwnProps) => {
   const ref = useRef<HTMLDivElement>();
   const { clickSponsored, viewSponsored, openChat } = getActions();
   const lang = useLang();
@@ -91,7 +90,12 @@ const LeftSearchResultSponsored: FC<OwnProps> = ({
           storyViewerOrigin={StoryViewerOrigin.SearchResult}
         />
       )}
-      <BadgeButton className="search-sponsored-badge" onMouseDown={handleBadgeMouseDown} onClick={handleBadgeClick}>
+      <BadgeButton
+        className="search-sponsored-badge"
+        isNestedControl
+        onMouseDown={handleBadgeMouseDown}
+        onClick={handleBadgeClick}
+      >
         {lang('SponsoredPeerBadge')}
         <Icon name="more" />
       </BadgeButton>

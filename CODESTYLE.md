@@ -55,6 +55,7 @@ Follow nearby code and the repository's ESLint and Stylelint configurations; the
 - Prefer `rem` measurements (`N px = N / 16 rem`), with exceptions only when needed.
 - Give each styled element a class. Avoid broad, complex, and tag-based selectors; nest only for meaningful relationships such as `.parentModifier .child`.
 - Use existing font-weight variables, such as `var(--font-weight-medium)` and `var(--font-weight-semibold)`; never numeric weights, `bold`, or custom values.
+- Give every interactive element a hover style. Add a distinct pressed (`:active`) style only where the app has one for that kind of element: rows, list and menu items (a ripple, or a fill where the ripple is off), sliders, and drag handles. Small controls such as links, chips, badges, icons, and avatars react to hover only.
 
 ## Localization
 

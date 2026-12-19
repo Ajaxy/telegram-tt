@@ -18,6 +18,7 @@ type OwnProps = {
   ariaLabel?: string;
   character?: string;
   hasPremiumBadge?: boolean;
+  isNestedControl?: boolean;
   ref?: ElementRef<HTMLElement>;
   onClick?: (e: React.MouseEvent<HTMLDivElement>) => void;
 };
@@ -44,6 +45,7 @@ function renderIcon({
   role,
   ariaLabel,
   character,
+  isNestedControl,
   onClick,
 }: OwnProps, hasPremiumBadge?: boolean) {
   return (
@@ -54,6 +56,7 @@ function renderIcon({
       aria-hidden={!ariaLabel}
       aria-label={ariaLabel}
       data-char={character}
+      data-nested-control={isNestedControl || undefined}
       role={role}
       onClick={onClick}
     />

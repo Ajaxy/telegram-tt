@@ -41,6 +41,12 @@
   :global(html) &.gpu {
     animation: none;
   }
+
+  // The pulse animates `opacity` and would override the hover value
+  :global(.EmbeddedMessage) &:hover {
+    opacity: 0.75;
+    animation: none;
+  }
 }
 
 .content {

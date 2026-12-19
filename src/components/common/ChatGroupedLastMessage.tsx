@@ -48,6 +48,7 @@ const ChatGroupedLastMessage = ({
   const mainColumnRef = useRef<HTMLDivElement>();
 
   const [mainItem, ...otherItems] = items || [];
+  const isMainItemNestedControl = Boolean(onMainItemClick && mainItem?.isUnread);
 
   const lang = useLang();
 
@@ -112,6 +113,7 @@ const ChatGroupedLastMessage = ({
                     mainItem.isUnread && styles.unread,
                   )}
                   ref={mainColumnRef}
+                  data-nested-control={isMainItemNestedControl || undefined}
                   onClick={handleMainItemClick}
                   onMouseDown={handleMainItemMouseDown}
                 >
@@ -153,8 +155,10 @@ const ChatGroupedLastMessage = ({
         className={buildClassName(
           styles.lastMessage,
           mainItem?.isUnread && !hasTags && styles.unread,
+          isMainItemNestedControl && hasTags && styles.chipless,
         )}
         ref={lastMessageRef}
+        data-nested-control={isMainItemNestedControl || undefined}
         onClick={handleMainItemClick}
         onMouseDown={handleMainItemMouseDown}
       >

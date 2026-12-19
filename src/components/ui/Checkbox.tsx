@@ -1,5 +1,5 @@
 import type { ChangeEvent } from 'react';
-import type { FC, TeactNode } from '../../lib/teact/teact';
+import type { TeactNode } from '../../lib/teact/teact';
 import {
   memo,
   useRef,
@@ -57,7 +57,7 @@ type OwnProps = {
 };
 const AVATAR_SIZE = 1.25 * REM;
 
-const Checkbox: FC<OwnProps> = ({
+const Checkbox = ({
   id,
   name,
   value,
@@ -85,7 +85,7 @@ const Checkbox: FC<OwnProps> = ({
   onChange,
   onCheck,
   onClickLabel,
-}) => {
+}: OwnProps) => {
   const lang = useLang();
   const labelRef = useRef<HTMLLabelElement>();
   const inputRef = useRef<HTMLInputElement>();
@@ -184,7 +184,7 @@ const Checkbox: FC<OwnProps> = ({
         </div>
         {nestedCheckbox && (
           <span className="nestedButton" dir="auto">
-            <Button className="button" color="translucent" size="smaller" onClick={toggleNested}>
+            <Button className="button" color="translucent" size="smaller" isNestedControl onClick={toggleNested}>
               <Icon name="group-filled" className="group-icon" />
               {nestedCheckboxCount}
               <Icon name={showNested ? 'up' : 'down'} />

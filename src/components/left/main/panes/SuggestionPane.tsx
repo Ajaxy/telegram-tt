@@ -99,7 +99,7 @@ const SuggestionPane = ({ promoData, onPaneStateChange }: OwnProps) => {
     >
       <div className={buildClassName(paneStyles.title, styles.title)}>{title}</div>
       <div className={buildClassName(paneStyles.subtitle, styles.subtitle)}>{message}</div>
-      <Icon name="close" className={styles.closeIcon} onClick={handleDismiss} />
+      <Icon name="close" className={styles.closeIcon} isNestedControl onClick={handleDismiss} />
     </div>
   );
 };

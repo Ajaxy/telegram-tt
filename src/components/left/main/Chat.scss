@@ -46,7 +46,7 @@
   }
 
   // `--color-chat-hover` is translucent on the left column glass, and `--color-item-hover` is its opaque equivalent
-  &:hover,
+  &:hover:where(:not(:has([data-nested-control]:hover))),
   &.ListItem.has-menu-open {
     .avatar-badge {
       --_color-outline: var(--color-item-hover);
@@ -197,6 +197,12 @@
 
     .icon {
       font-size: 0.875rem;
+    }
+
+    @media (hover: hover) {
+      &:hover {
+        background-image: linear-gradient(var(--color-interactive-element-active) 0 100%);
+      }
     }
   }
 
@@ -368,7 +374,7 @@
   @media (min-width: 600px) {
     &:not(.has-ripple):not(.is-static),
     body.no-page-transitions & {
-      .ListItem-button:active {
+      .ListItem-button:active:where(:not(:has([data-nested-control]:active))) {
         --background-color: var(--color-chat-hover) !important;
       }
     }

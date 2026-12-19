@@ -13,6 +13,7 @@ interface Ripple {
 }
 
 const ANIMATION_DURATION_MS = 700;
+const NESTED_CONTROL_SELECTOR = 'button, [data-nested-control]';
 
 const RippleEffect = () => {
   const [ripples, setRipples] = useState<Ripple[]>([]);
@@ -29,6 +30,10 @@ const RippleEffect = () => {
 
     const parent = containerRef.current?.parentElement;
     if (!parent) return;
+
+    // This native listener runs before delegated Teact handlers, so `stopPropagation` in a nested control comes too late
+    const closestControl = (e.target as Element).closest(NESTED_CONTROL_SELECTOR);
+    if (closestControl !== parent && parent.contains(closestControl)) return;
 
     const position = parent.getBoundingClientRect();
     const rippleSize = parent.offsetWidth / 2;

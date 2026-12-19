@@ -171,6 +171,7 @@ const SavedWallet = memo(({
               size="tiny"
               className={styles.importButton}
               ariaLabel={lang('WalletSavedImport')}
+              isNestedControl
               noFastClick
               onClick={handleImport}
             >
@@ -182,6 +183,7 @@ const SavedWallet = memo(({
               size="tiny"
               className={styles.deleteButton}
               ariaLabel={lang('Delete')}
+              isNestedControl
               noFastClick
               onClick={handleRemoveClick}
             >

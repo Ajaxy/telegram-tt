@@ -206,6 +206,7 @@ const ChatBadge = ({
         className={buildClassName(baseClassName, styles.miniapp)}
         pill
         size="tiny"
+        isNestedControl
         onClick={handleOpenApp}
       >
         {lang('BotChatMiniAppOpen')}

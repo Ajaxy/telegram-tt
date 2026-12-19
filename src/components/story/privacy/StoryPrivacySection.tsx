@@ -87,6 +87,7 @@ const StoryPrivacySection = ({
               role="button"
               className={styles.action}
               aria-label={lang('Edit')}
+              data-nested-control
               onClick={(e) => {
                 stopEvent(e);
                 onEditList(option.value);

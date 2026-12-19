@@ -81,10 +81,7 @@ const ChatForumLastMessage = ({
   const handleMainItemClick = useLastCallback(() => {
     const lastActiveTopic = orderedTopics?.[0];
     if (!lastActiveTopic) return false;
-    if (topicsThreads[lastActiveTopic.id]?.readState?.unreadCount === 0
-      || (chat.isForumAsMessages && !chat.isBotForum)) {
-      return false;
-    }
+    if (topicsThreads[lastActiveTopic.id]?.readState?.unreadCount === 0) return false;
 
     openThread({
       chatId: chat.id,
@@ -101,7 +98,7 @@ const ChatForumLastMessage = ({
       items={items}
       hasTags={hasTags}
       renderLastMessage={renderLastMessage}
-      onMainItemClick={handleMainItemClick}
+      onMainItemClick={chat.isForumAsMessages && !chat.isBotForum ? undefined : handleMainItemClick}
     />
   );
 };

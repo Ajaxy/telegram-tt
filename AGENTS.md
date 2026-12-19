@@ -46,6 +46,13 @@ Teact and Fasterdom separate DOM measurement from mutation. The frame order is e
 - Components rendered through `Portal` can move into Document Picture-in-Picture. Use `useWindow()` in portable components for the current rendering window and its `document`, and rebind window and document listeners when it changes. In plain DOM utilities, derive `ownerDocument` and `ownerDocument.defaultView` from the element for queries, focus/`activeElement`, viewport measurements, and drag/menu listeners, or accept an explicit document. Prefer the element's owner when adoption timing matters. Global `document`/`window` remain appropriate for code intentionally managing the main app, its history, or shared playback.
 - Protect animation performance, especially in `Message`, `Chat`, and `Sticker`. Use `beginHeavyAnimation` to pause non-critical updates during heavy animations and `onFullyIdle` for work that can wait until animations and browser activity are idle.
 
+## Nested controls
+
+- A nested control is an element inside a clickable host (a row, list item, pane, card, or embed) that has its own action instead of the host's. Mark it with `data-nested-control`, or with `isNestedControl` on `Button`, `BadgeButton`, and `Icon`. When its action is conditional, set the attribute under the same condition, such as `onClick ? true : undefined`. Do not mark an element whose press runs the host's action, and do not detect controls by `role="button"`: `FullNameTitle` renders every chat name with it.
+- `RippleEffect` skips presses on nested controls and on any nested `<button>`. Its native `mousedown` listener runs before delegated Teact handlers, so `stopPropagation` in the control cannot stop the host ripple.
+- Host hover and pressed fills skip the host while the pointer is over a nested control: `&:hover:where(:not(:has([data-nested-control]:hover)))`, and the same with `:active`. Keep `:has()` inside `:where()` so the selector keeps its specificity. Apply the same condition to styles that follow the host state, such as chips or cut-out outlines colored for a hovered row.
+- A `<label>` without `for` passes `:hover` to the first labelable element inside it, so keep the input before nested buttons in a label host.
+
 ## Design variable documentation
 
 - Update [DESIGN.md](DESIGN.md) in the same change whenever CSS custom properties are added, removed, renamed, or changed, including runtime assignments and component overrides. Only document global and message list specific theming properties.

@@ -396,6 +396,7 @@ const ChatExtra = ({
           <a
             key={username.username}
             href={formatUsername(username.username, true)}
+            data-nested-control
             onMouseDown={stopEvent}
             onClick={(e) => {
               stopEvent(e);
@@ -422,6 +423,7 @@ const ChatExtra = ({
             size="smaller"
             color="translucent"
             ariaLabel={lang('QrCodeTitle')}
+            isNestedControl
             onClick={handleOpenQrCode}
           >
             <QrIcon />

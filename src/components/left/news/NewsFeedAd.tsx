@@ -127,7 +127,12 @@ const NewsFeedAd = ({
           <Avatar className={styles.avatar} photo={ad.photo} text={ad.title} size={AVATAR_SIZE} />
         )}
         <span className={styles.title} dir="auto">{renderText(ad.title)}</span>
-        <BadgeButton className={styles.adBadge} onMouseDown={handleBadgeMouseDown} onClick={handleBadgeClick}>
+        <BadgeButton
+          className={styles.adBadge}
+          isNestedControl
+          onMouseDown={handleBadgeMouseDown}
+          onClick={handleBadgeClick}
+        >
           {lang('SponsoredMessageAd')}
           <Icon name="more" className="in-text-icon" />
         </BadgeButton>

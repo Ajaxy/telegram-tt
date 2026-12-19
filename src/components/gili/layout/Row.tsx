@@ -181,6 +181,7 @@ export const RowMenuButton = ({ contextMenu, className }: RowMenuButtonProps) =>
       size="smaller"
       iconName="more"
       ariaLabel={lang('AccDescrMoreOptions')}
+      isNestedControl
       onClick={handleClick}
       onMouseDown={handleMouseDown}
     />

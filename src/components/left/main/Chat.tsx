@@ -524,6 +524,7 @@ const Chat = ({
               role="button"
               tabIndex={0}
               aria-label={lang('CommunityOpenPanel')}
+              data-nested-control
               onClick={handleChevronClick}
               onMouseDown={handleChevronMouseDown}
             >

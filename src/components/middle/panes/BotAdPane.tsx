@@ -130,7 +130,7 @@ const BotAdPane = ({
           <div className={styles.contentInner}>
             <span className={styles.info}>
               {lang('SponsoredMessageAd')}
-              <BadgeButton onClick={handleAboutClick} className={styles.aboutAd}>
+              <BadgeButton className={styles.aboutAd} isNestedControl onClick={handleAboutClick}>
                 {lang('SponsoredMessageAdWhatIsThis')}
               </BadgeButton>
             </span>

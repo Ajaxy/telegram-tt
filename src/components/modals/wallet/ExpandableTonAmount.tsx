@@ -46,7 +46,11 @@ const ExpandableTonAmount = ({
   const counterKey = isExpanded ? 'expanded' : 'collapsed';
 
   const amount = (
-    <span className={buildClassName(canExpand && styles.expandable, className)} {...clickableProps}>
+    <span
+      className={buildClassName(canExpand && styles.expandable, className)}
+      data-nested-control={canExpand || undefined}
+      {...clickableProps}
+    >
       {isAnimated ? <AnimatedCounter key={`whole-${counterKey}`} text={whole} /> : whole}
       {fraction && (isAnimated
         ? <AnimatedCounter key={`fraction-${counterKey}`} text={fraction} className={fractionClassName} />

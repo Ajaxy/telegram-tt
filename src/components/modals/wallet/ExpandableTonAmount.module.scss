@@ -1,3 +1,9 @@
 .expandable {
   cursor: var(--custom-cursor, pointer);
+
+  @media (hover: hover) {
+    &:hover {
+      opacity: 0.85;
+    }
+  }
 }

@@ -51,7 +51,7 @@
       }
 
       @media (hover: hover) {
-        &:hover,
+        &:hover:where(:not(:has([data-nested-control]:hover))),
         &:focus-visible {
           --background-color: var(--color-chat-hover);
         }
@@ -96,8 +96,8 @@
     }
 
     @media (min-width: 600px) {
-      &:where(:not(.withRipple, .static)):active,
-      :global(body.no-page-transitions) &:active {
+      &:where(:not(.withRipple, .static)):active:where(:not(:has([data-nested-control]:active))),
+      :global(body.no-page-transitions) &:active:where(:not(:has([data-nested-control]:active))) {
         --background-color: var(--color-item-active);
       }
     }

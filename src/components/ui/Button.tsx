@@ -31,6 +31,7 @@ export type OwnProps = {
   backgroundImage?: string;
   id?: string;
   testId?: string;
+  isNestedControl?: boolean;
   className?: string;
   round?: boolean;
   pill?: boolean;
@@ -88,6 +89,7 @@ const Button = ({
   type = 'button',
   id,
   testId,
+  isNestedControl,
   children,
   size = 'default',
   color = 'primary',
@@ -256,6 +258,7 @@ const Button = ({
         ref={elementRef as ElementRef<HTMLAnchorElement>}
         id={id}
         data-testid={testId}
+        data-nested-control={isNestedControl || undefined}
         className={fullClassName}
         href={href}
         title={ariaLabel}
@@ -282,6 +285,7 @@ const Button = ({
       ref={elementRef as ElementRef<HTMLButtonElement>}
       id={id}
       data-testid={testId}
+      data-nested-control={isNestedControl || undefined}
       type={type}
       className={fullClassName}
       onClick={IS_TOUCH_ENV || noFastClick ? handleClick : undefined}

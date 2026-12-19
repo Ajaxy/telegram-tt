@@ -6,7 +6,7 @@
   cursor: var(--custom-cursor, pointer);
   line-height: 1.25;
 
-  &:hover {
+  &:hover:where(:not(:has([data-nested-control]:hover))) {
     background-color: var(--color-chat-hover);
   }
 }

@@ -9,6 +9,7 @@ type OwnProps = {
   className?: string;
   isPlain?: boolean;
   inline?: boolean;
+  isNestedControl?: boolean;
   onClick?: (e: React.MouseEvent<HTMLDivElement>) => void;
   onMouseDown?: (e: React.MouseEvent<HTMLDivElement>) => void;
 };
@@ -18,6 +19,7 @@ const BadgeButton = ({
   className,
   isPlain,
   inline,
+  isNestedControl,
   onClick,
   onMouseDown,
 }: OwnProps) => {
@@ -30,6 +32,7 @@ const BadgeButton = ({
         inline && styles.inline,
         className,
       )}
+      data-nested-control={isNestedControl || undefined}
       onClick={onClick}
       onMouseDown={onMouseDown}
     >

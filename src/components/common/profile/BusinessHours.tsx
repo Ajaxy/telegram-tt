@@ -153,6 +153,7 @@ const BusinessHours = ({
             style={createVtnStyle('offsetTrigger')}
             role="button"
             tabIndex={isExpanded ? 0 : -1}
+            data-nested-control
             onMouseDown={!IS_TOUCH_ENV ? handleTriggerOffset : undefined}
             onClick={IS_TOUCH_ENV ? handleTriggerOffset : undefined}
           >

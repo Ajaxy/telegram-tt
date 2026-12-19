@@ -303,6 +303,7 @@ const ReactorListModal = ({
                                 className="reactors-list-delete"
                                 ariaLabel={lang('DeleteReactionTooltip')}
                                 iconName="delete"
+                                isNestedControl
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   handleDeleteReactionClick(peerId, peerReactions?.length || 1);

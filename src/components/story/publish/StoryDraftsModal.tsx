@@ -119,6 +119,7 @@ const StoryDraftsModal = ({ isOpen }: OwnProps) => {
             color="translucent"
             size="smaller"
             ariaLabel={lang('StoryDeleteDraft')}
+            isNestedControl
             onClick={(e) => handleDelete(e, id)}
           >
             <Icon name="delete" />

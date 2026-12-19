@@ -28,7 +28,7 @@
     --ripple-color: rgba(255, 255, 255, 0.08);
   }
 
-  &:hover {
+  &:hover:where(:not(:has([data-nested-control]:hover))) {
     background-color: var(--accent-background-active-color);
   }
 

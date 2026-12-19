@@ -74,7 +74,7 @@
   transition: background-color 0.2s ease-in-out;
 
   &:hover {
-    background-color: var(--color-primary-opacity);
+    background-color: var(--color-primary-opacity-hover);
   }
 
   @include mixins.with-vt-type('profileBusinessHours');

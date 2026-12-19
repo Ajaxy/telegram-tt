@@ -16,7 +16,7 @@
 
   text-align: left;
 
-  &:hover,
+  &:hover:where(:not(:has([data-nested-control]:hover))),
   &:focus-visible {
     border-radius: var(--border-radius-default);
     background-color: var(--color-chat-hover);
@@ -213,7 +213,7 @@
   }
 
   &.withSubLabel {
-    &:hover,
+    &:hover:where(:not(:has([data-nested-control]:hover))),
     &:focus-visible {
       border-radius: var(--border-radius-default);
       background-color: var(--color-chat-hover);
@@ -294,7 +294,7 @@
     margin-block: 0;
     padding: 0 0 0 3.25rem;
 
-    &:hover,
+    &:hover:where(:not(:has([data-nested-control]:hover))),
     &:focus-visible {
       border-radius: var(--border-radius-default);
       background-color: var(--color-chat-hover);
@@ -304,7 +304,7 @@
   &.withNestedList {
     margin: 0;
 
-    &:hover,
+    &:hover:where(:not(:has([data-nested-control]:hover))),
     &:focus-visible {
       border-radius: var(--border-radius-default);
       background-color: var(--color-chat-hover);

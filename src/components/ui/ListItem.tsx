@@ -212,6 +212,7 @@ const ListItem = ({
         {secondaryIcon && (
           <Button
             nonInteractive={nonInteractive}
+            isNestedControl={Boolean(onSecondaryIconClick || contextActions)}
             className={buildClassName('secondary-icon', secondaryIconClassName)}
             round
             color="translucent"

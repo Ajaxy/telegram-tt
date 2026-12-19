@@ -63,7 +63,7 @@
   }
 
   @media (hover: hover) {
-    &:hover,
+    &:hover:where(:not(:has([data-nested-control]:hover))),
     &:focus {
       background-color: var(--color-chat-hover);
     }

@@ -161,6 +161,7 @@ const LeftSearchResultChat = ({
           pill
           fluid
           size="tiny"
+          isNestedControl
           onClick={handleOpenApp}
         >
           {lang('BotChatMiniAppOpen')}

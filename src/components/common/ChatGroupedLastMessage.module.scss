@@ -25,7 +25,7 @@
   transition: 0.25s ease-out background-color;
 
   @media (hover: hover) {
-    :global(.ListItem-button:hover) & {
+    :global(.ListItem-button:hover:where(:not(:has([data-nested-control]:hover)))) & {
       @include mixins.without-glass {
         --first-column-background-color: var(--color-forum-unread-topic-hover);
       }
@@ -41,7 +41,7 @@
   }
 
   @media not (hover: hover) {
-    :global(.ListItem-button:active) & {
+    :global(.ListItem-button:active:where(:not(:has([data-nested-control]:active)))) & {
       @include mixins.without-glass {
         --first-column-background-color: var(--color-forum-unread-topic-hover);
       }
@@ -193,6 +193,20 @@
 
   :global(.last-message) {
     line-height: 1.25rem !important;
+  }
+}
+
+.chipless {
+  @media (hover: hover) {
+    &:hover {
+      opacity: 0.75;
+    }
+  }
+
+  @media not (hover: hover) {
+    &:active {
+      opacity: 0.75;
+    }
   }
 }
 

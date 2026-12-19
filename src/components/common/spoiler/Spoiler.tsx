@@ -127,6 +127,7 @@ const Spoiler = ({
         withGpuCanvas && styles.gpu,
         morphStyle && styles.revealing,
       )}
+      data-nested-control={containerId && !isRevealed ? true : undefined}
       onClick={containerId && !isRevealed ? handleClick : undefined}
       data-entity-type={ApiMessageEntityTypes.Spoiler}
     >

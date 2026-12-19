@@ -386,6 +386,7 @@ const Avatar = ({
       className={fullClassName}
       id={realPeer?.id && withStory ? getPeerStoryHtmlId(realPeer.id) : undefined}
       data-peer-id={realPeer?.id}
+      data-nested-control={isStoryClickable ? true : undefined}
       data-test-sender-id={IS_TEST ? realPeer?.id : undefined}
       aria-label={typeof content === 'string' ? author : undefined}
       style={fullStyle}

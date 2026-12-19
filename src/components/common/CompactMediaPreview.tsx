@@ -169,6 +169,7 @@ const CompactMediaPreview = ({
         onClick && styles.interactive,
       )}
       style={style}
+      data-nested-control={onClick ? true : undefined}
       onClick={onClick}
     >
       {thumbDataUri && (
