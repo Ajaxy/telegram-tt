@@ -1,0 +1,1 @@
+export{b as APEv2Parser,x as APEv2TagParser}from"./core-CQAFG1td.js";
