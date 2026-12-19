@@ -13,8 +13,8 @@ loading, WASM compilation, and same-origin fetches for its WASM file, nothing
 else. No server configuration is needed. Where the service worker does not
 control the load (the first visit before it activates, a hard reload, a browser
 without service workers, the dev server's source path), the Worker runs under
-whatever the server sends, the page's own policy in dev and preview. QuickJS
-guest code has no fetch, XHR, WebSocket or browser Worker APIs either way: the
+whatever the server sends, the page's own policy in dev and preview. Widget
+code in the engine has no fetch, XHR, WebSocket or browser Worker APIs either way: the
 policy only limits what an escape from the engine could do.
 
 Widgets render through a shadow root in the application page, with the validator

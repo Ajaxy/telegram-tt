@@ -32,8 +32,7 @@ export async function createWidgetSandbox(): Promise<{ plugin: Plugin; workerPlu
     generateBundle() {
       const licenseFiles = [
         'NOTICE.md',
-        'quickjs/LICENSE.quickjs',
-        'quickjs/LICENSE.quickjs-emscripten',
+        'nova/LICENSES.txt',
         ...readdirSync(path.join(ROOT, 'licenses')).map((file) => `licenses/${file}`),
       ];
       this.emitFile({

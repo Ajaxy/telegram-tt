@@ -17,7 +17,7 @@ import {
   DEFAULT_ENV, TEXT_ATTRS, TEXT_ATTR_PREFIXES, cssStringText, isTextAttr, rewriteMediaQuery, sanitizeCssValue, sanitizeFontValue,
   sanitizeStyleAttribute, sanitizeStyleProperty, sanitizeStylesheet, type CssEnv, type Diag,
 } from './css-sanitizer';
-import { checkUrl, IMAGE_MIME, isFragment, PLACEHOLDER_IMAGE } from './url-policy';
+import { checkUrl, collectImages, dataImageSize, IMAGE_MIME, isFragment, PLACEHOLDER_IMAGE } from './url-policy';
 import { DOCUMENT_ID, EVENT_TYPES, type AnimKeyframe, type AnimRecord, type CanvasCmd, type NodeId, type Query, type RenderOp } from '../shared/protocol';
 
 const MAX_NODES = 50_000;
@@ -84,15 +84,23 @@ const MAX_OPS_PER_BATCH = 10_000;
 const MAX_DOCUMENT_NODES = 2000;
 /**
  * The deepest chain of nested elements the renderer lays out. The web renders a widget through a shadow root in the
- * host chat page (no per-widget iframe, release plan D2), so the widget has no process of its own: Chromium kills the
- * page's renderer process at about 1,650–1,700 nested elements (a plain page, no widget code, under the 2000-node cap),
- * and with nothing to contain it the whole chat page goes down, not one frame. 1024 is well below that and ~79× the
+ * host chat page (no per-widget iframe, release plan D2), so the widget has no process of its own: Chromium runs out of
+ * stack laying out a deep chain and the whole chat page goes down, not one frame. Blink has no layout depth cap (WebKit
+ * stops rendering past 512, Firefox stops laying out past ~1000). What a level costs depends on its boxes: Chrome 158
+ * on Windows (headless, under 40 levels of page) died at ~1,570 plain `div`s, ~805 table cells, ~290 `inline-block`s
+ * or `<button>`s and ~250 `inline-table`s, the cheapest one the profile allows. 128 is about half that and ~10× the
  * deepest widget in the corpora (13 nested); past it the validator stops the widget with the fatal `limit` diagnostic
- * before any renderer sees the document, so one cap shields every client's renderer (the native renderers have their own
- * thresholds). Counted after each batch, like the node cap. The shim's deep-document loop fix is a separate concern (the
- * native QuickJS-glue stack, every platform); this cap is the renderer's.
+ * before any renderer sees the document. Counted after each batch, like the node cap. The shim's deep-document loop fix
+ * is a separate concern (the native QuickJS-glue stack, every platform); this cap is the renderer's.
  */
-const MAX_NESTING_DEPTH = 1024;
+const MAX_NESTING_DEPTH = 128;
+/**
+ * The nodes the browser clones for the document's SVG `<use>` elements, nested uses included. The node and depth caps
+ * count only what the widget sends: in Chrome 158, 69 elements in six levels of ten uses (~10 M clones), or a chain of
+ * 900 groups each using the previous one (the clones nest 900 deep, ~N²/2 of them), hung the page past 60 s. 2000 is
+ * the node cap again; the corpora's largest real use clones 41.
+ */
+const MAX_USE_EXPANSION = 2000;
 /**
  * Canvas commands in one `canvas` op (one canvas, one task): outside the projected 3D showcase no widget draws more than
  * 237, and the main-thread window (2 µs a command) already holds 4000 a frame to ~13 fps on every client the stress kit
@@ -107,6 +115,15 @@ const MAX_LIVE_ANIMS = 64;
  * corpora's largest 0.4 M. compat has none here; the renderer holds every widget to 4096 × 4096 (its own backstop).
  */
 const MAX_CANVAS_PIXELS = 2048 * 2048;
+/**
+ * The data: images a widget shows over its life, each distinct URL once: their pixels, and how many. A decoder holds a
+ * bitmap of an image's full size for every image the page paints, whatever size it is drawn at, and browsers keep
+ * decoded images past their elements: 1800 distinct 1024² PNGs of ~0.9 KB each, drawn a pixel each, are ~7 GB, and a
+ * fresh one every frame keeps the decoders busy. As tdesktop's renderer: 32 MB of decoded images (8 M pixels as RGBA)
+ * and 4096 images a widget. The corpora's largest image is 40 × 20.
+ */
+const MAX_IMAGE_PIXELS_TOTAL = 8 * 1024 * 1024;
+const MAX_IMAGES = 4096;
 // compat keeps the caps hosts had before (tests and tooling, the stress kit's measuring runs).
 const COMPAT_MAX_ATTR = 4 * 1024 * 1024; // data: URLs can be large
 const COMPAT_MAX_OPS_PER_BATCH = 200_000;
@@ -144,6 +161,9 @@ interface NodeInfo {
   textSlots?: Map<string, { length: number; complex: number }>;
   /** Renderer currently has this node attached under its parent. */
   attached: boolean;
+  /** The `id` the renderer holds, and an SVG `<use>`'s target id (its `#fragment`, decoded): the `<use>` count reads them. */
+  elementId?: string;
+  useRef?: string;
 }
 
 /**
@@ -161,12 +181,12 @@ export function policyLimits(policy: ValidatorPolicy) {
   return policy === 'strict'
     ? {
       maxText: MAX_TEXT, maxCanvasString: MAX_TEXT, maxAttr: MAX_ATTR, maxOps: MAX_OPS_PER_BATCH, maxCanvasCmds: MAX_CANVAS_CMDS,
-      maxNodes: MAX_DOCUMENT_NODES, maxDepth: MAX_NESTING_DEPTH, maxCssRules: MAX_CSS_RULES, maxKeyframes: MAX_KEYFRAMES, maxLiveAnims: MAX_LIVE_ANIMS, maxCanvasPixels: MAX_CANVAS_PIXELS,
+      maxNodes: MAX_DOCUMENT_NODES, maxDepth: MAX_NESTING_DEPTH, maxUseExpansion: MAX_USE_EXPANSION, maxCssRules: MAX_CSS_RULES, maxKeyframes: MAX_KEYFRAMES, maxLiveAnims: MAX_LIVE_ANIMS, maxCanvasPixels: MAX_CANVAS_PIXELS, maxImagePixels: MAX_IMAGE_PIXELS_TOTAL, maxImages: MAX_IMAGES,
       complexTextBudget: COMPLEX_TEXT_BUDGET, textBudget: TEXT_BUDGET, stop: true,
     }
     : {
       maxText: COMPAT_MAX_TEXT, maxCanvasString: COMPAT_MAX_ATTR, maxAttr: COMPAT_MAX_ATTR, maxOps: COMPAT_MAX_OPS_PER_BATCH,
-      maxCanvasCmds: COMPAT_MAX_CANVAS_CMDS, maxNodes: 0, maxDepth: 0, maxCssRules: 0, maxKeyframes: 0, maxLiveAnims: COMPAT_MAX_LIVE_ANIMS, maxCanvasPixels: 0,
+      maxCanvasCmds: COMPAT_MAX_CANVAS_CMDS, maxNodes: 0, maxDepth: 0, maxUseExpansion: 0, maxCssRules: 0, maxKeyframes: 0, maxLiveAnims: COMPAT_MAX_LIVE_ANIMS, maxCanvasPixels: 0, maxImagePixels: 0, maxImages: 0,
       complexTextBudget: 0, textBudget: 0, stop: false,
     };
 }
@@ -244,10 +264,17 @@ const LIVE_REGION_ROLES = new Set(['alert', 'alertdialog', 'status', 'log', 'mar
 export class Validator {
   private nodes = new Map<NodeId, NodeInfo>();
   private adopted = { html: false, head: false, body: false };
+  /** The adopted `<html>`, `<head>` and `<body>`: the renderer draws each from its creation, under the root or not. */
+  private adoptedNodes: NodeInfo[] = [];
   private dirtyStyles = new Set<NodeId>();
   private complexText = 0;
   private totalText = 0;
   private cssRules = 0;
+  /** A node went into a parent since the depth was last measured (checkTotals). */
+  private inserted = true;
+  /** The SVG `<use>` elements with a target, and whether the tree, an id or a target changed since they were counted. */
+  private uses = new Set<NodeId>();
+  private usesChanged = false;
   private cssKeyframes = 0;
   /** Each canvas's bitmap size (width, height), and their pixels together: the strict cap is on the sum. */
   private canvasSizes = new Map<NodeId, [number, number]>();
@@ -288,6 +315,32 @@ export class Validator {
     return false;
   }
 
+  /**
+   * The data: images the widget has shown, each distinct URL once for its life (browsers keep decoded images past their
+   * elements), and their pixels together. Kept under strict only: compat has no image caps.
+   */
+  private seenImages = new Set<string>();
+  private seenPixels = 0;
+
+  /** Counts the data: images a change let through, each new URL once. False when the widget stopped. */
+  private seeImages(images: readonly string[]): boolean {
+    const { maxImages, maxImagePixels } = this.limits;
+    if (!maxImages || !images.length) return true;
+    for (const url of images) {
+      if (this.seenImages.has(url)) continue;
+      this.seenImages.add(url);
+      const size = dataImageSize(url);
+      if (size) this.seenPixels += size[0] * size[1];
+    }
+    if (this.seenImages.size > maxImages) {
+      return this.stop(`Image limit exceeded: ${this.seenImages.size} distinct images (max ${maxImages})`);
+    }
+    if (this.seenPixels > maxImagePixels) {
+      return this.stop(`Image limit exceeded: images of ${this.seenPixels} pixels (max ${maxImagePixels})`);
+    }
+    return true;
+  }
+
   private policyName: ValidatorPolicy = 'compat';
   private limits = policyLimits('compat');
 
@@ -326,7 +379,7 @@ export class Validator {
     const root = this.nodes.get(DOCUMENT_ID);
     if (!root) return 0;
     let max = 0;
-    const stack: [NodeId, number][] = root.children.map((id) => [id, 1]);
+    const stack = this.drawnTops(root);
     while (stack.length) {
       const [id, depth] = stack.pop()!;
       if (depth > max) max = depth;
@@ -334,6 +387,88 @@ export class Validator {
       if (n) for (const c of n.children) stack.push([c, depth + 1]);
     }
     return max;
+  }
+
+  /**
+   * Where the drawn tree starts, with each start's depth: the root's children, and an adopted `<html>`, `<head>` or
+   * `<body>` not under it yet (a script's batch can fill `<body>` before `<html>` is inserted, drawn all the same).
+   */
+  private drawnTops(root: NodeInfo): [NodeId, number][] {
+    const tops: [NodeId, number][] = root.children.map((id) => [id, 1]);
+    for (const n of this.adoptedNodes) if (n.parent === null) tops.push([n.id, n.tag === 'html' ? 1 : 2]);
+    return tops;
+  }
+
+  /**
+   * The nodes the browser clones for the `<use>` elements of the attached document: each clones its target's subtree,
+   * and a `<use>` inside that subtree clones its own target too. Sizes are memoized per element, so a sprite or a chain
+   * is counted in one pass. An id that several SVG elements hold clones the largest of them: the browser takes the first
+   * in its tree order, which the model's can miss (the renderer never moves an adopted `<head>` or `<body>`). An unknown
+   * id or one of no SVG element clones nothing. A reference cycle through any of them is Infinity: SVG 2 makes it an
+   * error, Chrome draws nothing for it, and Firefox re-clones without end. Counting stops past `budget`. Explicit
+   * stacks: a chain of references can be as long as the node cap.
+   */
+  private useExpansion(budget: number): number {
+    const root = this.nodes.get(DOCUMENT_ID);
+    if (!root) return 0;
+    const live = (n: NodeInfo | undefined): n is NodeInfo => n !== undefined && n.rendered && (n.attached || n.adopted);
+    const byId = new Map<string, NodeInfo[]>();
+    const placed: NodeInfo[] = [];
+    const walk = this.drawnTops(root).map(([id]) => id).reverse();
+    while (walk.length) {
+      const n = this.nodes.get(walk.pop()!);
+      if (!live(n)) continue;
+      if (n.elementId !== undefined && n.ns === 'svg') {
+        const holders = byId.get(n.elementId);
+        if (holders) holders.push(n);
+        else byId.set(n.elementId, [n]);
+      }
+      if (n.useRef !== undefined) placed.push(n);
+      for (let i = n.children.length - 1; i >= 0; i--) walk.push(n.children[i]);
+    }
+    const targetsOf = (n: NodeInfo) => (n.useRef === undefined ? undefined : byId.get(n.useRef)) ?? [];
+    // A subtree's clone size with its uses expanded; -1 while it is being counted (seen again then: a cycle).
+    const size = new Map<NodeId, number>();
+    const sizeOf = (start: NodeInfo): number => {
+      const stack: [NodeInfo, boolean][] = [[start, false]];
+      while (stack.length) {
+        const [n, counted] = stack.pop()!;
+        const parts = n.children.map((id) => this.nodes.get(id)).filter(live);
+        const targets = targetsOf(n);
+        if (!counted) {
+          const known = size.get(n.id);
+          if (known === -1) return Infinity;
+          if (known !== undefined) continue;
+          size.set(n.id, -1);
+          stack.push([n, true]);
+          for (const p of [...parts, ...targets]) stack.push([p, false]);
+        } else {
+          const cloned = targets.reduce((most, t) => Math.max(most, size.get(t.id)!), 0);
+          size.set(n.id, Math.min(budget + 1, parts.reduce((sum, p) => sum + size.get(p.id)!, 1 + cloned)));
+        }
+      }
+      return size.get(start.id)!;
+    };
+    let total = 0;
+    for (const use of placed) {
+      total += targetsOf(use).reduce((most, target) => Math.max(most, sizeOf(target)), 0);
+      if (total > budget) break;
+    }
+    return total;
+  }
+
+  /** Keeps what the `<use>` count reads, as the renderer gets it: an element's `id`, an SVG `<use>`'s target. */
+  private noteRef(node: NodeInfo, name: string, value: string | null) {
+    if (name === 'id') {
+      node.elementId = value ?? undefined;
+    } else if (name === 'href' && node.ns === 'svg' && node.tag === 'use') {
+      node.useRef = value?.startsWith('#') ? decodeFragment(value.slice(1)) : undefined;
+      if (node.useRef === undefined) this.uses.delete(node.id);
+      else this.uses.add(node.id);
+    } else {
+      return;
+    }
+    this.usesChanged = true;
   }
 
   /**
@@ -345,10 +480,21 @@ export class Validator {
     if (this.limits.maxNodes && this.nodes.size - 1 > this.limits.maxNodes) {
       return this.stop(`Node limit exceeded: ${this.nodes.size - 1} nodes in the document (max ${this.limits.maxNodes})`);
     }
-    if (this.limits.maxDepth) {
+    // The tree gets deeper only by an insert: a batch without one (text, attributes, styles, a frame of an animation)
+    // leaves the depth the last walk found.
+    if (this.limits.maxDepth && this.inserted) {
+      this.inserted = false;
       const depth = this.deepestNode();
       if (depth > this.limits.maxDepth) {
         return this.stop(`Nesting depth limit exceeded: ${depth} levels (max ${this.limits.maxDepth})`);
+      }
+    }
+    if (this.limits.maxUseExpansion && this.usesChanged) {
+      this.usesChanged = false;
+      const clones = this.uses.size ? this.useExpansion(this.limits.maxUseExpansion) : 0;
+      if (clones > this.limits.maxUseExpansion) {
+        const what = Number.isFinite(clones) ? `more than ${this.limits.maxUseExpansion} cloned nodes` : 'a reference cycle';
+        return this.stop(`SVG use expansion limit exceeded: ${what} (max ${this.limits.maxUseExpansion})`);
       }
     }
     if (this.limits.textBudget && this.totalText > this.limits.textBudget) {
@@ -420,17 +566,18 @@ export class Validator {
     for (const n of this.nodes.values()) {
       if (n.kind === 'el' && n.isStyle && n.rendered) out.push({ op: 'css', id: n.id, text: this.styleText(n) });
     }
-    return this.checkTotals() ? out : [];
+    return this.stopReason === null && this.checkTotals() ? out : [];
   }
 
   private styleText(style: NodeInfo): string {
     const css = style.children.map((c) => this.nodes.get(c)?.data ?? '').join('');
-    const text = sanitizeStylesheet(css, this.diag, this.env);
+    const { value: text, images } = collectImages(() => sanitizeStylesheet(css, this.diag, this.env));
     // The raw text is charged as text nodes; the strings it draws are charged decoded.
     if (this.budgeted && !this.updateTextSlot(style, 'sheet', cssStringText(text))) {
       this.releaseTextSlot(style, 'sheet');
       return '';
     }
+    if (!this.seeImages(images)) return '';
     // Counted here, compared with the caps by checkTotals once every changed sheet of the batch is counted.
     if (this.limits.maxCssRules || this.limits.maxKeyframes) {
       const { rules, keyframes } = countCssRules(text);
@@ -623,6 +770,7 @@ export class Validator {
       adopted: adopt !== undefined,
     });
     if (!node) return false;
+    if (adopt) this.adoptedNodes.push(node);
     if (outTag === null) return true; // tracked, never rendered
 
     const outAttrs: [string, string][] = [...extra];
@@ -636,13 +784,18 @@ export class Validator {
           continue;
         }
         if (!this.sizeCanvasAttr(node, name, value)) return false;
-        for (const pair of this.sanitizeAttr(node, name, value)) {
+        const { value: pairs, images } = collectImages(() => this.sanitizeAttr(node, name, value), (kept) => kept.length > 0);
+        const before = outAttrs.length;
+        for (const pair of pairs) {
           const text = this.attrText(pair[0], pair[1]);
           if (text === null || this.updateTextSlot(node, 'attr:' + pair[0], text)) outAttrs.push(pair);
         }
+        // Only an attribute that goes out shows its images
+        if (outAttrs.length > before && !this.seeImages(images)) return false;
       }
     }
     // An SVG <style> goes out as an HTML one, whose sheet every renderer path watches (the limits, touch-action; local patch, NOTICE.md)
+    for (const [name, value] of outAttrs) this.noteRef(node, name, value);
     const outNs = node.ns === 'svg' && outTag !== 'style' ? { ns: 'svg' as const } : {};
     this.out.push({ op: 'el', id, tag: outTag, ...outNs, attrs: outAttrs, ...(adopt ? { adopt } : {}) });
     return true;
@@ -700,6 +853,9 @@ export class Validator {
     const node = this.nodes.get(id);
     const p = this.nodes.get(parent as NodeId);
     if (!node || !p || p.kind === 'text' || p.kind === 'comment') return false;
+    // The renderer never moves <html>, <head> or <body>, so the model must not either: under a detached element, the
+    // body's subtree would still be drawn but no longer counted from the root (the nesting-depth cap).
+    if (node.adopted && !(node.tag === 'html' ? p.id === DOCUMENT_ID : p.adopted && p.tag === 'html')) return false;
     // Reject cycles: parent must not be the node itself or one of its descendants.
     for (let a: NodeInfo | undefined = p; a; a = a.parent !== null ? this.nodes.get(a.parent) : undefined) {
       if (a === node) return false;
@@ -713,6 +869,8 @@ export class Validator {
     // Update the model.
     this.unlink(node);
     node.parent = p.id;
+    this.inserted = true;
+    this.usesChanged = true;
     if (ref) p.children.splice(p.children.indexOf(ref.id), 0, id);
     else p.children.push(id);
     if (p.isStyle) this.dirtyStyles.add(p.id);
@@ -731,13 +889,13 @@ export class Validator {
       node.attached = false;
       return true;
     }
-    // The reference node must itself be attached in the renderer; otherwise use
-    // the next sibling that is.
+    // The reference node must itself be attached in the renderer, as an adopted <head> or <body> always is there;
+    // otherwise use the next sibling that is (the `<use>` count reads the model's order as the renderer's).
     let refId: NodeId | null = null;
     const idx = p.children.indexOf(id);
     for (let i = idx + 1; i < p.children.length; i++) {
       const sib = this.nodes.get(p.children[i]);
-      if (sib && sib.attached) {
+      if (sib && (sib.attached || sib.adopted)) {
         refId = sib.id;
         break;
       }
@@ -786,6 +944,7 @@ export class Validator {
       }
       this.nodes.delete(n.id);
       this.dirtyStyles.delete(n.id);
+      if (this.uses.delete(n.id) || n.elementId !== undefined) this.usesChanged = true;
       for (const c of n.children) {
         const child = this.nodes.get(c);
         if (child) {
@@ -806,20 +965,26 @@ export class Validator {
     if (!node || node.kind !== 'el') return false;
     if (!node.rendered) return true;
     if (!this.sizeCanvasAttr(node, name, value)) return false;
-    const pairs = this.sanitizeAttr(node, name, value);
+    const { value: pairs, images } = collectImages(() => this.sanitizeAttr(node, name, value), (kept) => kept.length > 0);
     if (pairs.length === 0) {
       // The previous (possibly valid) value must not survive a rejected update.
       const canon = this.canonAttrName(node, name);
       if (canon) {
         this.releaseTextSlot(node, 'attr:' + canon);
         this.out.push({ op: 'rattr', id, name: canon });
+        this.noteRef(node, canon, null);
       }
       return true;
     }
     for (const [n, v] of pairs) {
       const text = this.attrText(n, v);
       if (text !== null && !this.updateTextSlot(node, 'attr:' + n, text)) return false;
+    }
+    // Only an attribute that goes out shows its images
+    if (!this.seeImages(images)) return false;
+    for (const [n, v] of pairs) {
       this.out.push({ op: 'attr', id, name: n, value: v });
+      this.noteRef(node, n, v);
     }
     return true;
   }
@@ -835,6 +1000,7 @@ export class Validator {
     if (!this.sizeCanvasAttr(node, canon, null)) return false;
     this.releaseTextSlot(node, 'attr:' + canon);
     this.out.push({ op: 'rattr', id, name: canon });
+    this.noteRef(node, canon, null);
     if (node.tag === 'a' && (canon === 'href' || canon === 'xlink:href')) this.out.push({ op: 'rattr', id, name: 'data-tg-link' });
     return true;
   }
@@ -950,13 +1116,14 @@ export class Validator {
     if (!node || node.kind !== 'el') return false;
     if (!node.rendered) return true;
     if (!/^-{0,2}[a-zA-Z_][\w-]*$/.test(name)) return false;
-    const clean = sanitizeStyleProperty(name, value, this.diag, this.env);
+    const { value: clean, images } = collectImages(() => sanitizeStyleProperty(name, value, this.diag, this.env));
     // A rejected value clears the property rather than leaving a stale one.
     let out = clean ? clean.value : '';
     if (this.budgeted && !this.updateTextSlot(node, 'style:' + name, cssStringText(out))) {
       this.releaseTextSlot(node, 'style:' + name);
       out = '';
     }
+    if (out && !this.seeImages(images)) return false;
     this.out.push({ op: 'style', id, name, value: out, important: important === true });
     return true;
   }
@@ -1240,6 +1407,8 @@ export class Validator {
       }
       const timing = t as Record<string, unknown>;
       const frames: AnimKeyframe[] = [];
+      // The data: images of its values, counted once the record is taken
+      const recordImages: string[] = [];
       let last = 0;
       let bad = false;
       for (const f of a.keyframes as unknown[]) {
@@ -1254,13 +1423,15 @@ export class Validator {
           if (typeof value !== 'string' || value.length > 4096 || !/^(?:--[\w-]{1,128}|-?[a-z][a-z-]{0,63})$/.test(name) || /^(?:-webkit-)?(?:animation|transition)(?:-|$)/.test(name)) continue;
           // Keyframe members, not CSS properties: a renderer that merges values into the keyframe object would let them override the checked fields.
           if (KEYFRAME_MEMBERS.has(name)) continue;
-          const clean = sanitizeStyleProperty(name, value, this.diag, this.env);
+          const { value: clean, images } = collectImages(() => sanitizeStyleProperty(name, value, this.diag, this.env), (kept) => !!kept?.value);
           if (clean && clean.value !== '') values[name] = clean.value;
+          for (const image of images) recordImages.push(image);
         }
         frames.push({ offset: f.offset as number, easing: f.easing as string, composite: f.composite as AnimKeyframe['composite'], values });
       }
       if (bad) { this.diag('protocol-violation', 'rejected anim keyframes'); drop(aid); continue; }
       if (!live.has(aid) && live.size >= this.limits.maxLiveAnims) { this.diag('animation-limit', 'more than ' + this.limits.maxLiveAnims + ' live script animations'); continue; }
+      if (!this.seeImages(recordImages)) return [];
       live.add(aid);
       out.push({
         aid, target: a.target as NodeId, keyframes: frames,
@@ -1306,6 +1477,15 @@ function animEasing(e: unknown): string | null {
 
 function finiteWithin(n: unknown, max: number): boolean {
   return typeof n === 'number' && Number.isFinite(n) && Math.abs(n) <= max;
+}
+
+/** A URL fragment as the element id it names: percent-decoded, as a browser resolves it. */
+function decodeFragment(fragment: string): string {
+  try {
+    return decodeURIComponent(fragment);
+  } catch {
+    return fragment;
+  }
 }
 
 /** At most `n` UTF-16 units plus an ellipsis, never ending on half a surrogate pair (JSONText.truncated in Swift). */

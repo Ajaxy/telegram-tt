@@ -23,7 +23,7 @@ declare module 'css-tree/generator' {
   export default generate;
 }
 declare module 'css-tree/tokenizer' {
-  export { tokenize } from 'css-tree';
+  export { tokenize, tokenTypes } from 'css-tree';
 }
 declare module 'css-tree/utils' {
   export { List } from 'css-tree';

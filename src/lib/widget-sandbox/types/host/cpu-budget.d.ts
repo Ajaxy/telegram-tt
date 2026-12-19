@@ -16,10 +16,13 @@ export declare const BUCKETS = 10;
 /** Kinds that may be postponed. `boot`, `event` and `visibility` always run. */
 export declare const DEFERRABLE: ReadonlySet<string>;
 /**
- * Events the page fires without input, which the widget can retrigger from their own listener (a `toggle` that flips
- * `open`, an `animationend` that restarts the animation): charged as `lifecycle`, so they wait for the quota (local patch, NOTICE.md).
+ * `lifecycle` events (every event that is no input, protocol.ts `isInput`) a widget may have waiting for the quota; past
+ * it one is dropped (`lifecycle-dropped`), first of those the page fires again (protocol.ts `eventToDrop`); an element's
+ * `load`, `error` and `toggle` are not counted (protocol.ts `STATE_EVENTS`): MAX_DEFERRED_STATE bounds those.
  */
-export declare const AUTONOMOUS_EVENTS: ReadonlySet<string>;
+export declare const MAX_DEFERRED_LIFECYCLE = 256;
+/** The elements whose state event (one each) may wait for the quota: as many as the images a widget may show (validator.ts). */
+export declare const MAX_DEFERRED_STATE = 4096;
 /** Layout queries the host may answer in one task (cached answers are free), whatever its slice (boot included). */
 export declare const QUERY_LIMIT = 128;
 /** What a task's layout queries may block the host in all: the hang guard behind the count. */
@@ -41,15 +44,22 @@ export declare const CANVAS_COMMAND_COST_MS = 0.002;
 export declare function opsCostMs(ops: number, canvasCommands: number): number;
 export declare class CpuBudget {
     private readonly cfg;
+    private readonly maxDebtMs;
     private readonly bucketMs;
     private readonly buckets;
-    /** Time spent past the quota, not in the window yet: at most one quota. */
+    /** Time spent past the quota, not in the window yet: at most `maxDebtMs`. */
     private debtMs;
     /** The last bucket the debt was settled at. */
     private settled;
     private throttledSince;
     private lastThrottleAt;
-    constructor(cfg: CpuBudgetConfig);
+    /** Windows in which the debt is paid at most: one more is forgiven. */
+    private readonly debtWindows;
+    /**
+     * `maxDebtMs`: the debt a task may leave, one quota by default. A glue whose slice is a wall-clock backstop well past
+     * the quota (the web worker's) passes Infinity, so all a task spent is paid back.
+     */
+    constructor(cfg: CpuBudgetConfig, maxDebtMs?: number);
     /** Bucket `b`'s slot, emptied when it still holds an older bucket. */
     private slot;
     /** Time in the window that ends with bucket `b` (the ten bucket slots cover exactly one window). */

@@ -123,7 +123,8 @@ export function setInPlaceText(enabled: boolean): void {
 {
   const sample = document.createElement('div');
   const tokens = sample.classList;
-  const classListKey = Object.getOwnPropertySymbols(sample).find((k) => sample[k] === tokens);
+  // A symbol in linkedom, a plain property once the build names its keys (scripts/sandbox-build.ts `staticNodeKeys`)
+  const classListKey = Reflect.ownKeys(sample).find((k) => sample[k] === tokens);
   const addToken = Set.prototype.add;
   const classProto = ownerOf(sample, 'className');
   const className = classProto && Object.getOwnPropertyDescriptor(classProto, 'className');
@@ -139,7 +140,8 @@ export function setInPlaceText(enabled: boolean): void {
         const a = s.length <= 256 && SINGLE.test(s) ? this.getAttributeNode('class') : null;
         if (!a) return set.call(this, v);
         const list = this[classListKey];
-        if (list && a.value !== s) {
+        // The cache, not the attribute: an Attr's value set directly leaves linkedom's cache behind
+        if (list && !(list.size === 1 && list.has(s))) {
           list.clear();
           addToken.call(list, s);
         }
@@ -258,7 +260,8 @@ export function setAttrFast(enabled: boolean): void {
 export function installAttributeFastPaths(): void {
   const sample = document.createElement('div');
   const tokens = sample.classList;
-  const classListKey = Object.getOwnPropertySymbols(sample).find((k) => sample[k] === tokens);
+  // A symbol in linkedom, a plain property once the build names its keys (scripts/sandbox-build.ts `staticNodeKeys`)
+  const classListKey = Reflect.ownKeys(sample).find((k) => sample[k] === tokens);
   if (!classListKey) return;
   const nodeProto = ownerOf(sample, 'getAttributeNode');
   const getNode = nodeProto && nodeProto.getAttributeNode;
@@ -292,7 +295,9 @@ export function installAttributeFastPaths(): void {
       'use strict';
       if (attrFast && typeof v === 'string' && SINGLE_TOKEN.test(v) && !domHooks.observing() && !this.attributeChangedCallback) {
         const a = getNode.call(this, 'class');
-        if (a && a.value === v) {
+        const list = this[classListKey];
+        // Nothing to write only when the cache holds the class too (an Attr's value set directly leaves it behind)
+        if (a && a.value === v && (!list || (list.size === 1 && list.has(v)))) {
           domHooks.markDirty(this);
           domHooks.markDirty(a);
           return;

@@ -484,6 +484,9 @@ const handlers: Record<string, (arg: string) => string | void> = {
     currentScript = s.el;
     return JSON.stringify({ id: s.id, type: s.type, code: s.code, src: s.src });
   },
+  scriptsQueued() {
+    return scriptQueue.length ? '1' : '';
+  },
   scriptDone(arg) {
     const [id, ok] = JSON.parse(arg) as [number, boolean];
     const el = running.get(id);

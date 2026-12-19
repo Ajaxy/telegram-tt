@@ -1,4 +1,4 @@
-// WidgetHost: one widget instance = one worker (QuickJS) + one validator + one
+// WidgetHost: one widget instance = one worker (Nova) + one validator + one
 // renderer (the Shadow DOM renderer unless a `rendererFactory` supplies another,
 // see renderer.ts). Trusted. This is the only place where the three meet:
 //
@@ -9,6 +9,7 @@
 // the Validator.
 
 import { finiteNumber, isTypedMessage } from './message-guards';
+import { compileNova } from './nova';
 import { ShadowDomRenderer } from './shadow-renderer';
 import { GestureCounter, HostActivationGate } from './user-activation';
 import {
@@ -329,9 +330,11 @@ export class WidgetHost {
       viewer: this.context.canQuery ? this.checkViewer(opts.context?.viewer) : null,
       wallet: this.context.wallet,
     };
+    // Holds the engine's compiled code for every widget's worker (nova.ts); the worker reports a failure itself.
+    compileNova().catch(() => {});
     let pooled: PooledWorker | null = null;
     if (opts.workerPool) {
-      // A warmed worker: QuickJS and the bundle are already there (or on their way), only the widget is left to load.
+      // A warmed worker: the engine and the bundle are already there (or on their way), only the widget is left to load.
       pooled = opts.workerPool.take();
       this.worker = pooled.worker;
     } else {
@@ -355,6 +358,10 @@ export class WidgetHost {
     this.renderer.setTheme(this.theme);
     this.toRenderer({ type: 'theme', theme: this.widgetTheme });
     const ops = this.validator.setTheme(this.theme);
+    if (this.validator.stopped) {
+      this.die(this.validator.stopped);
+      return;
+    }
     if (ops.length) this.toRenderer({ type: 'ops', ops });
     this.toWorker({ type: 'theme', theme: this.theme, themeParams: this.widgetTheme.params });
   }
@@ -635,6 +642,7 @@ export class WidgetHost {
         break;
       case 'anim': {
         const anims = this.validator.validateAnim(msg.anims);
+        if (this.validator.stopped) return this.die(this.validator.stopped);
         const now = finiteNumber(msg.now);
         if (anims.length && now !== undefined) this.toRenderer({ type: 'anim', now, anims });
         break;

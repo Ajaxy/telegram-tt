@@ -37,6 +37,108 @@ export const cssPseudoClassInProfile = (name: string) => PSEUDO_CLASSES.has(name
 export const cssPseudoElementInProfile = (name: string) => PSEUDO_ELEMENTS.has(name.toLowerCase());
 export const isGenericFont = (name: string) => GENERIC_FONTS.has(name.toLowerCase());
 
+// The syntax-depth cap (as tweb): a 32 KB stylesheet can nest `(`, `[` or `{` ten thousand deep. css-tree's walker and
+// generator, @supports and this file's tokenizer recurse once a level: they overflow the stack, and css-tree takes
+// ~200 ms per sheet on the main thread getting there. Real CSS nests under 6 (`@supports { @media { :is(:not([x])) } }`).
+export const CSS_MAX_NESTING = 32;
+
+const isHex = (c: number) => (c >= 0x30 && c <= 0x39) || ((c | 0x20) >= 0x61 && (c | 0x20) <= 0x66);
+const isCssSpace = (c: number) => c === 0x20 || c === 0x09 || c === 0x0a || c === 0x0c || c === 0x0d;
+const isNameChar = (c: number) => (c >= 0x30 && c <= 0x39) || ((c | 0x20) >= 0x61 && (c | 0x20) <= 0x7a) || c === 0x2d || c === 0x5f || c >= 0x80;
+
+/**
+ * The last index of the escape the `\` at `i` starts, as the CSS tokenizer reads it: up to six hex digits and the one
+ * whitespace after them, or the next character; CRLF is one newline (a string goes on past an escaped one).
+ */
+function escapeEnd(s: string, i: number): number {
+  let j = i + 1;
+  if (isHex(s.charCodeAt(j))) {
+    for (let n = 1; n < 6 && isHex(s.charCodeAt(j + 1)); n++) j++;
+    if (!isCssSpace(s.charCodeAt(j + 1))) return j;
+    j++;
+  }
+  return s.charCodeAt(j) === 0x0d && s.charCodeAt(j + 1) === 0x0a ? j + 1 : j;
+}
+
+/**
+ * How deep `(`, `[` and `{` nest in CSS text, in one linear scan as the CSS tokenizer reads it (css-tree's): strings,
+ * comments, escapes and the contents of an unquoted `url(` open nothing, and a block ends at its own closer only, so a
+ * `]` in a `{` closes nothing. A string ends at an unescaped newline. Stops counting once past `stopAbove`.
+ */
+export function cssNestingDepth(s: string, stopAbove = Infinity): number {
+  const closers: number[] = [];
+  let max = 0;
+  /** Where the name (an identifier's characters and escapes) that ends at `nameEnd` starts. */
+  let nameStart = -1, nameEnd = -1;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    // A `\` before a newline outside a string escapes nothing: it is a delimiter
+    const n = s.charCodeAt(i + 1);
+    if ((c === 0x5c && n !== 0x0a && n !== 0x0c && n !== 0x0d) || isNameChar(c)) {
+      if (nameEnd !== i) nameStart = i;
+      if (c === 0x5c) i = escapeEnd(s, i);
+      nameEnd = i + 1;
+      continue;
+    }
+    if (c === 0x22 || c === 0x27) { // " '
+      for (i++; i < s.length; i++) {
+        const d = s.charCodeAt(i);
+        if (d === c || d === 0x0a || d === 0x0c || d === 0x0d) break;
+        if (d === 0x5c) i = escapeEnd(s, i);
+      }
+      continue;
+    }
+    // `url(` not followed by a quote is one token up to its `)`, whatever it holds
+    // (a name after `#` or `@` is a hash or an at-keyword, whose `(` is a block)
+    const before = s.charCodeAt(i - 4);
+    if (c === 0x28 && nameStart === i - 3 && nameEnd === i && s.slice(i - 3, i).toLowerCase() === 'url'
+      && before !== 0x23 && before !== 0x40) {
+      let j = i + 1;
+      while (isCssSpace(s.charCodeAt(j))) j++;
+      const q = s.charCodeAt(j);
+      if (q !== 0x22 && q !== 0x27) {
+        // It turns bad at a quote, `(`, a control, an invalid escape or a space before more; css-tree then skips the
+        // character after each escape too
+        let bad = false;
+        for (; j < s.length; j++) {
+          const d = s.charCodeAt(j);
+          if (d === 0x29) break;
+          if (d === 0x5c) {
+            const e = s.charCodeAt(j + 1);
+            if (e === 0x0a || e === 0x0c || e === 0x0d) bad = true;
+            else j = escapeEnd(s, j) + (bad ? 1 : 0);
+          } else if (bad) {
+            continue;
+          } else if (isCssSpace(d)) {
+            let k = j;
+            while (isCssSpace(s.charCodeAt(k))) k++;
+            bad = k < s.length && s.charCodeAt(k) !== 0x29;
+            j = k - 1;
+          } else if (d === 0x22 || d === 0x27 || d === 0x28 || d <= 0x08 || d === 0x0b || (d >= 0x0e && d <= 0x1f)
+            || d === 0x7f) {
+            bad = true;
+          }
+        }
+        i = j;
+        continue;
+      }
+    }
+    if (c === 0x2f && s.charCodeAt(i + 1) === 0x2a) { // /*
+      const end = s.indexOf('*/', i + 2);
+      if (end < 0) break;
+      i = end + 1;
+      continue;
+    }
+    if (c === 0x28 || c === 0x5b || c === 0x7b) { // ( [ {
+      closers.push(c === 0x28 ? 0x29 : c + 2); // ) ] }
+      if (closers.length > max && (max = closers.length) > stopAbove) return max;
+    } else if (c === closers[closers.length - 1]) closers.pop();
+  }
+  return max;
+}
+
+export const cssTooDeep = (s: string) => cssNestingDepth(s, CSS_MAX_NESTING) > CSS_MAX_NESTING;
+
 // ───────────── a small CSS tokenizer (enough to judge a value) ─────────────
 
 type Tok =
@@ -177,7 +279,7 @@ function valueTokensSupported(toks: Tok[]): boolean {
 export function supportsDeclaration(property: string, value: string): boolean {
   const prop = String(property).trim().toLowerCase();
   const text = String(value).trim();
-  if (!prop || !text) return false;
+  if (!prop || !text || cssTooDeep(text)) return false;
   if (!cssPropertyInProfile(prop)) return false;
   const toks = tokenize(text);
   if (!toks || !toks.length) return false;
@@ -223,6 +325,7 @@ export function supportsSelector(selector: string): boolean {
  */
 export function supportsCondition(text: string): boolean {
   const s = String(text);
+  if (cssTooDeep(s)) return false; // condition() and inParens() recurse once a parenthesis
   let i = 0;
   const ws = () => { while (i < s.length && /\s/.test(s[i])) i++; };
   const word = (w: string) => {

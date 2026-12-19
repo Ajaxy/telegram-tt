@@ -227,6 +227,33 @@ export function dataImageSize(url: string): [number, number] | null {
 /** The last data: image checked, and the answer: elements in a row often show one image (a list's icon). */
 let lastImage: { url: string; checked: string | null } | null = null;
 
+/** The data: images `checkUrl` let through while a caller collects them (the validator counts what a document shows). */
+let collected: string[] | null = null;
+
+/**
+ * Runs `fn` and returns the data: images `checkUrl` let through meanwhile, those `keep` takes with its value (a value
+ * dropped after all shows none); nests (an outer collector gets them too).
+ */
+export function collectImages<T>(
+  fn: () => T, keep: (value: T, image: string) => boolean = () => true,
+): { value: T; images: string[] } {
+  const outer = collected;
+  collected = [];
+  try {
+    const value = fn();
+    const images = collected.filter((image) => keep(value, image));
+    if (outer) for (const image of images) outer.push(image); // a spread of 100k+ overflows the argument limit
+    return { value, images };
+  } finally {
+    collected = outer;
+  }
+}
+
+/** Adds images found earlier to the current collector: a cached result replays what its first run let through. */
+export function noteImages(images: readonly string[]): void {
+  if (collected) for (const image of images) collected.push(image);
+}
+
 /**
  * Returns the URL to use (normalized) if it is allowed for `kind`, else null.
  * Fragments are returned as-is. No relative URLs: there is nothing to resolve against.
@@ -244,10 +271,12 @@ export function checkUrl(raw: string, kind: UrlKind): string | null {
     if (kind !== 'image' || !IMAGE_MIME.has(mime)) return null;
     // An image of the profile's formats of a size its bitmap can be held in; bytes of none of them are broken, as
     // the browser would find them — unless a decoder outside the profile takes them, which they never reach
-    if (lastImage?.url === url) return lastImage.checked;
-    const size = dataImageSize(url);
-    const checked = !size ? BROKEN_IMAGE : size[0] * size[1] <= MAX_IMAGE_PIXELS ? url : null;
-    lastImage = { url, checked };
+    if (lastImage?.url !== url) {
+      const size = dataImageSize(url);
+      lastImage = { url, checked: !size ? BROKEN_IMAGE : size[0] * size[1] <= MAX_IMAGE_PIXELS ? url : null };
+    }
+    const { checked } = lastImage;
+    if (collected && checked && checked !== BROKEN_IMAGE) collected.push(checked);
     return checked;
   }
   if (/^blob:/i.test(url)) return hostBlobUrls.has(url) ? url : null;

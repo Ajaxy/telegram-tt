@@ -20,10 +20,13 @@ export declare function policyLimits(policy: ValidatorPolicy): {
     maxCanvasCmds: number;
     maxNodes: number;
     maxDepth: number;
+    maxUseExpansion: number;
     maxCssRules: number;
     maxKeyframes: number;
     maxLiveAnims: number;
     maxCanvasPixels: number;
+    maxImagePixels: number;
+    maxImages: number;
     complexTextBudget: number;
     textBudget: number;
     stop: boolean;
@@ -40,10 +43,17 @@ export declare function validatorTables(policy?: ValidatorPolicy): unknown;
 export declare class Validator {
     private nodes;
     private adopted;
+    /** The adopted `<html>`, `<head>` and `<body>`: the renderer draws each from its creation, under the root or not. */
+    private adoptedNodes;
     private dirtyStyles;
     private complexText;
     private totalText;
     private cssRules;
+    /** A node went into a parent since the depth was last measured (checkTotals). */
+    private inserted;
+    /** The SVG `<use>` elements with a target, and whether the tree, an id or a target changed since they were counted. */
+    private uses;
+    private usesChanged;
     private cssKeyframes;
     /** Each canvas's bitmap size (width, height), and their pixels together: the strict cap is on the sum. */
     private canvasSizes;
@@ -63,6 +73,14 @@ export declare class Validator {
     markLoaded(): void;
     private takeChurn;
     private overChurn;
+    /**
+     * The data: images the widget has shown, each distinct URL once for its life (browsers keep decoded images past their
+     * elements), and their pixels together. Kept under strict only: compat has no image caps.
+     */
+    private seenImages;
+    private seenPixels;
+    /** Counts the data: images a change let through, each new URL once. False when the widget stopped. */
+    private seeImages;
     private policyName;
     private limits;
     get policy(): ValidatorPolicy;
@@ -81,6 +99,23 @@ export declare class Validator {
      * Walks only the attached tree reachable from the root; a detached subtree in limbo is not laid out and does not count.
      */
     private deepestNode;
+    /**
+     * Where the drawn tree starts, with each start's depth: the root's children, and an adopted `<html>`, `<head>` or
+     * `<body>` not under it yet (a script's batch can fill `<body>` before `<html>` is inserted, drawn all the same).
+     */
+    private drawnTops;
+    /**
+     * The nodes the browser clones for the `<use>` elements of the attached document: each clones its target's subtree,
+     * and a `<use>` inside that subtree clones its own target too. Sizes are memoized per element, so a sprite or a chain
+     * is counted in one pass. An id that several SVG elements hold clones the largest of them: the browser takes the first
+     * in its tree order, which the model's can miss (the renderer never moves an adopted `<head>` or `<body>`). An unknown
+     * id or one of no SVG element clones nothing. A reference cycle through any of them is Infinity: SVG 2 makes it an
+     * error, Chrome draws nothing for it, and Firefox re-clones without end. Counting stops past `budget`. Explicit
+     * stacks: a chain of references can be as long as the node cap.
+     */
+    private useExpansion;
+    /** Keeps what the `<use>` count reads, as the renderer gets it: an element's `id`, an SVG `<use>`'s target. */
+    private noteRef;
     /**
      * The document's counted totals (its text, CSS rules, `@keyframes`) after a whole batch, not op by op: a subtree
      * replaced in one task (`innerHTML`, `replaceChildren`) or two sheets rewritten in one task pass through a sum of the

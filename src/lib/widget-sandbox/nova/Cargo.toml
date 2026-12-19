@@ -1,0 +1,34 @@
+[package]
+name = "nova_web"
+description = "Nova for the widget sandbox worker: one engine per wasm instance, host calls through wasm imports"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+# TelegramMessenger/nova-safe with the host clock and Math.random seed hooks
+# (TelegramMessenger/nova-safe#1, on js-sandbox-rust). Every nova-safe source
+# below names the same revision.
+[dependencies]
+nova_embed = { git = "https://github.com/zubiden/nova-safe.git", rev = "2dbb1b67e9bec89ef9e8ee0bef0370562352747b" }
+nova_meter = { git = "https://github.com/zubiden/nova-safe.git", rev = "2dbb1b67e9bec89ef9e8ee0bef0370562352747b" }
+
+# nova-safe's own [patch.crates-io] (its copies with `unsafe` removed), which a
+# dependent does not inherit.
+[patch.crates-io]
+bitflags = { git = "https://github.com/zubiden/nova-safe.git", rev = "2dbb1b67e9bec89ef9e8ee0bef0370562352747b" }
+cow-utils = { git = "https://github.com/zubiden/nova-safe.git", rev = "2dbb1b67e9bec89ef9e8ee0bef0370562352747b" }
+num-traits = { git = "https://github.com/zubiden/nova-safe.git", rev = "2dbb1b67e9bec89ef9e8ee0bef0370562352747b" }
+unicode-id-start = { git = "https://github.com/zubiden/nova-safe.git", rev = "2dbb1b67e9bec89ef9e8ee0bef0370562352747b" }
+
+[profile.release]
+# Against O2 and O3 in Chrome 152: 2/3 of the size, the same boot (O3's is slower),
+# 5-10% slower scripts, and smaller wasm frames, so V8's stack holds deeper recursion
+# (NOVA_STACK_LIMIT in src/host/widgetSandbox.worker.ts). simd128 gains nothing.
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+strip = "symbols"
+panic = "abort"

@@ -112,7 +112,6 @@
   },
   "dependencies": {
     "@cryptography/aes": "^0.1.1",
-    "@jitl/quickjs-ffi-types": "0.32.0",
     "@noble/ciphers": "2.4.0",
     "@tauri-apps/api": "^2.12.5",
     "@tauri-apps/plugin-notification": "^2.8.1",
@@ -152,7 +151,6 @@
     "opus-recorder": "github:Ajaxy/opus-recorder#116830a94120baad5ac60ac060c2ecd032b6107b",
     "parse5": "8.0.0",
     "qr-code-styling": "^1.9.2",
-    "quickjs-emscripten-core": "0.32.0",
     "temml": "^0.14.0"
   },
   "browserslist": [

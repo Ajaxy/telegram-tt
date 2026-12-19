@@ -1,23 +1,20 @@
-// Sandbox worker: trusted glue around one QuickJS runtime (invariants 1 and 5).
+// Sandbox worker: trusted glue around one Nova engine (invariants 1 and 5).
 //
-// Everything evaluated inside the QuickJS context — widget scripts, the DOM
-// library, our shim — is untrusted. The context gets exactly ONE capability:
-// the `__host(kind, payload)` function below, which takes and returns strings.
-// No fetch/XHR/WebSocket or any other browser API is exposed to it.
+// Everything evaluated inside the engine — widget scripts, the DOM library, our
+// shim — is untrusted. It gets exactly ONE capability: the `__host(kind,
+// payload)` function below, which takes and returns strings. No
+// fetch/XHR/WebSocket or any other browser API is exposed to it.
 //
-// On native clients this file corresponds to the thread that owns the QuickJS
-// runtime; `waitQuery` blocks on a semaphore there. Here the widget's code waits
-// for the host's answer without knowing (suspend.ts), so the page needs no
-// cross-origin isolation (local patch, NOTICE.md): a task is a generator that
-// yields only where a host call waits, and what arrives meanwhile waits for it.
+// On native clients this file corresponds to the thread that owns the engine;
+// `waitQuery` blocks on a semaphore there. Here the widget's code waits for the
+// host's answer without knowing (nova.ts), so the page needs no cross-origin
+// isolation (local patch, NOTICE.md): a task is a generator that yields where
+// code runs in the engine, and what arrives meanwhile waits for it.
 
-import type { QuickJSContext, QuickJSHandle, QuickJSRuntime } from 'quickjs-emscripten-core';
-// QuickJS built from the TelegramMessenger/quickjs fork (packages/quickjs-wasm, decisions.md).
-import wasmUrl from '../../quickjs/prebuilt/emscripten-module.wasm?url';
 import sandboxBundle from 'virtual:sandbox-bundle';
-import { AUTONOMOUS_EVENTS, CpuBudget, opsCostMs, queryLimitHit as queryLimitOf, queryLimitReason } from './cpu-budget';
-import { instantiateSuspendable, type RunExport, type Suspender } from './suspend';
-import { LIMIT_DEFAULTS, MAX_ANIM_BATCH_BYTES, MAX_TIMER_DELAY_MS, WASM_INITIAL_PAGES, WASM_PAGE_BYTES, type HostToWorker, type SandboxConfig, type Stats, type WorkerToHost } from '../shared/protocol';
+import { CpuBudget, MAX_DEFERRED_LIFECYCLE, MAX_DEFERRED_STATE, opsCostMs, queryLimitHit as queryLimitOf, queryLimitReason } from './cpu-budget';
+import { Nova, type HostArg, type HostValue, type NovaError, type NovaResult } from './nova';
+import { LIMIT_DEFAULTS, MOVE_EVENTS, STATE_EVENTS, dropMovesOf, eventToDrop, isInput, takeHoversOf, type NodeId, type WidgetEvent, MAX_ANIM_BATCH_BYTES, MAX_TIMER_DELAY_MS, WASM_BOOT_BYTES, WASM_INITIAL_PAGES, WASM_PAGE_BYTES, type HostToWorker, type SandboxConfig, type Stats, type WorkerToHost } from '../shared/protocol';
 
 import { STORAGE_QUOTA_BYTES } from '../shared/sdk-policy';
 import { formatIntl } from '../shared/intl';
@@ -25,24 +22,33 @@ import { formatIntl } from '../shared/intl';
 const post = (msg: WorkerToHost) => (self as unknown as Worker).postMessage(msg);
 
 const QUERY_TIMEOUT_MS = 3000;
+/**
+ * Wasm shadow stack the engine's JavaScript calls may use before a RangeError. V8's own stack (about 1 MB, the same
+ * under JSPI) holds the wasm frames and fills first on recursion through builtins: in Node 26 it overflowed at twice
+ * this (a dead engine instead of a RangeError), and `[].map` recursion gets about 130 deep. Native clients allow far more.
+ */
+const NOVA_STACK_LIMIT = 192 * 1024;
 const MAX_LOG = 4000;
 /** Two full areas of the quota at 12 JSON characters per byte (`\uXXXX` escapes plus the quotes, colon and comma of tiny pairs): a longer commit cannot be within the quota. */
 const MAX_STORAGE_COMMIT_CHARS = 2 * 12 * STORAGE_QUOTA_BYTES + 64;
 
-let rt: QuickJSRuntime;
-let vm: QuickJSContext;
-let suspender: Suspender;
+let nova: Nova;
+let wasmMemory: WebAssembly.Memory;
 let config: SandboxConfig;
 
-/** A task's work: yields the promise of a host call that waits, and goes on with what it settles to. */
+/** A task's work: yields the promise of a call into the engine, and goes on with what it settles to. */
 type Steps<T = void> = Generator<Promise<unknown>, T, unknown>;
-type QuickJSContextResult = ReturnType<QuickJSContext['evalCode']>;
 
 /** The features this runtime implements; the rest of what a host asks for is dropped (Swift: `runtimeFeatures`). */
 const WEB_FEATURES = new Set(['webAnimations', 'noInPlaceText', 'noAttrFast', 'noCanvasRect']);
 const withWebFeatures = (c: SandboxConfig): SandboxConfig => ({ ...c, features: (c.features ?? []).filter((f) => WEB_FEATURES.has(f)) });
 /** The memory limit the wasm Memory was sized for in `warm`; `start` cannot exceed it. */
 let warmedMemoryLimitBytes = 0;
+/**
+ * The engine heap the sandbox bundle holds once it is in: the widget's limit counts on top of it. Our shim takes
+ * ~5.4 MB on Nova (1.9 MB on QuickJS, for which the 8 MB limit was set), which left a widget ~2.6 MB.
+ */
+let shimHeapBytes = 0;
 let dead = false;
 let interrupted = false;
 let deadline = 0;
@@ -64,7 +70,6 @@ let excludeMs = 0;
 let lastThrottleDiag = -Infinity;
 const throttledSinceDiag: Record<string, number> = {};
 let lastBinary: Uint8Array | null = null;
-let twDispatch: QuickJSHandle;
 /** A task is running or waiting for a host call's answer; what comes meanwhile waits in `afterTask`, in order. */
 let busy = false;
 const afterTask: (() => void)[] = [];
@@ -89,14 +94,21 @@ const queue: HostToWorker[] = [];
 
 let visible = true;
 let frameWanted = false;
-interface Deferred { kind: string; arg: unknown }
+/** `budget`: the quota's kind when it is not `kind` (an event that is no input waits as `lifecycle`). */
+interface Deferred { kind: string; arg: unknown; budget?: string }
 const deferred: Deferred[] = [];
+/** The `lifecycle` events in `deferred` that `MAX_DEFERRED_LIFECYCLE` counts: all but the elements' states. */
+let waitingLifecycle = 0;
+/** The state event (protocol.ts `STATE_EVENTS`) that waits in `deferred` for each element, oldest first. */
+const waitingState = new Map<NodeId, Deferred>();
+let lifecycleDropped = 0;
+let lastLifecycleDiag = -Infinity;
 let wakeTimer: ReturnType<typeof setTimeout> | null = null;
 let wakeAt = Infinity;
 /** Next 1 Hz boundary at which hidden timers fire (0 = none scheduled). */
 let hiddenTickAt = 0;
 
-function defer(kind: string, arg: unknown) {
+function defer(kind: string, arg: unknown, budgetKind = kind) {
   if (kind === 'frame') {
     const f = deferred.find((d) => d.kind === 'frame');
     if (f) { f.arg = arg; return; }
@@ -104,8 +116,68 @@ function defer(kind: string, arg: unknown) {
     return; // intervals do not accumulate missed ticks
   } else if (kind === 'scripts' && deferred.some((d) => d.kind === 'scripts')) {
     return;
+  } else if (budgetKind === 'lifecycle') {
+    // A move that waits right after another of its pointer's takes its place, the movement of both summed
+    const ev = arg as WidgetEvent, last = deferred[deferred.length - 1];
+    if (MOVE_EVENTS.has(ev.type) && last?.budget === 'lifecycle') {
+      const was = last.arg as WidgetEvent;
+      if (was.type === ev.type && was.pointerId === ev.pointerId) {
+        last.arg = { ...ev, movementX: (was.movementX ?? 0) + (ev.movementX ?? 0), movementY: (was.movementY ?? 0) + (ev.movementY ?? 0) };
+        return;
+      }
+    }
+    if (STATE_EVENTS.has(ev.type)) {
+      // An element's newest state takes the place of the one that waits (protocol.ts `STATE_EVENTS`), behind what came
+      // before it, as HTML queues a coalesced `toggle` anew. Past MAX_DEFERRED_STATE elements the oldest goes, most
+      // likely a removed element's: ids are never reused.
+      const waiting = waitingState.get(ev.targetId);
+      if (waiting) {
+        waitingState.delete(ev.targetId);
+        deferred.splice(deferred.indexOf(waiting), 1);
+      } else if (waitingState.size >= MAX_DEFERRED_STATE) {
+        const [id, oldest] = waitingState.entries().next().value!;
+        waitingState.delete(id);
+        deferred.splice(deferred.indexOf(oldest), 1);
+        noteLifecycleDropped();
+      }
+      const item = { kind, arg, budget: budgetKind };
+      waitingState.set(ev.targetId, item);
+      deferred.push(item);
+      return;
+    }
+    // A thousand animations ending each frame pile up while the widget is throttled: at most MAX_DEFERRED_LIFECYCLE wait
+    const isState = (d: Deferred) => STATE_EVENTS.has((d.arg as WidgetEvent).type);
+    const drop = waitingLifecycle < MAX_DEFERRED_LIFECYCLE ? null
+      : eventToDrop(deferred, (d) => (d.budget === 'lifecycle' && !isState(d) ? (d.arg as WidgetEvent).type : undefined), ev.type);
+    if (drop !== null) {
+      if (drop >= 0) {
+        deferred.splice(drop, 1);
+        waitingLifecycle--;
+      }
+      noteLifecycleDropped();
+      if (drop < 0) return;
+    }
+    waitingLifecycle++;
   }
-  deferred.push({ kind, arg });
+  deferred.push(budgetKind === kind ? { kind, arg } : { kind, arg, budget: budgetKind });
+}
+
+function noteLifecycleDropped() {
+  lifecycleDropped++;
+  const now = performance.now();
+  if (now - lastLifecycleDiag >= 1000) {
+    lastLifecycleDiag = now;
+    post({ type: 'diag', kind: 'lifecycle-dropped', detail: `${lifecycleDropped} page events (load, toggle, animation, transition, a pointer's hover or move) dropped: at most ${MAX_DEFERRED_LIFECYCLE} wait for the CPU quota, and the states of ${MAX_DEFERRED_STATE} elements` });
+    lifecycleDropped = 0;
+  }
+}
+
+/** `item` left `deferred` to run, or was taken out of it. */
+function leftDeferred(item: Deferred) {
+  if (item.budget !== 'lifecycle') return;
+  const ev = item.arg as WidgetEvent;
+  if (waitingState.get(ev.targetId) === item) waitingState.delete(ev.targetId);
+  else waitingLifecycle--;
 }
 
 function scheduleWake(at: number) {
@@ -119,22 +191,24 @@ function wake() {
   wakeTimer = null;
   wakeAt = Infinity;
   hiddenTickAt = 0;
-  runDeferred(deferred.splice(0));
+  runDeferred();
 }
 
-/** Runs deferred tasks in order; stops (and re-queues the rest) if one is deferred again. */
-function runDeferred(items: Deferred[]) {
-  for (let i = 0; i < items.length; i++) {
+/**
+ * Runs deferred tasks in order; stops if one is deferred again, which goes back ahead of the rest. They stay in
+ * `deferred` until each runs, so what comes meanwhile goes behind them.
+ */
+function runDeferred() {
+  while (deferred.length) {
     if (dead) return;
     // the one before is waiting for an answer
-    if (busy) { afterTask.push(() => runDeferred(items.slice(i))); return; }
-    const queued = deferred.length;
-    if (!dispatch(items[i].kind, items[i].arg)) {
-      // dispatch() queued this task again; it goes back once, ahead of the rest, in order (local patch, NOTICE.md)
-      deferred.splice(queued);
-      deferred.unshift(...items.slice(i));
+    if (busy) { afterTask.push(runDeferred); return; }
+    const item = deferred.shift()!;
+    if (!dispatch(item.kind, item.arg, 0, item.budget ?? item.kind, false)) {
+      deferred.unshift(item);
       return;
     }
+    leftDeferred(item);
   }
 }
 
@@ -174,6 +248,17 @@ function exclusive(fn: () => void) {
   else fn();
 }
 
+/** Runs `steps` one after another, each once the task the one before started is done, ahead of what waits meanwhile. */
+function inOrder(steps: (() => void)[]) {
+  const next = () => {
+    while (steps.length && !dead) {
+      if (busy) { afterTask.unshift(next); return; }
+      steps.shift()!();
+    }
+  };
+  next();
+}
+
 // ───────────────────────── waiting query bridge ─────────────────────────
 
 /** The time a query waited is not widget CPU time. */
@@ -192,25 +277,18 @@ function queryDone(t0: number) {
 }
 
 /**
- * The host's renderer answers. This host call returns nothing now and is made again with the answer (suspend.ts);
- * a host that does not answer in QUERY_TIMEOUT_MS gets the widget an error, as the SAB's wait did.
+ * The host's renderer answers. The script waits for the promise (nova.ts); a host that does not answer in
+ * QUERY_TIMEOUT_MS gets the widget an error, as the SAB's wait did.
  */
-function waitQuery(queryJson: string): string | undefined {
-  const settled = suspender.takeAnswer();
-  if (settled) {
-    const answer = settled.value as Extract<HostToWorker, { type: 'answer' }> | undefined;
-    queryDone(askedAt);
-    lastBinary = answer?.binary ? new Uint8Array(answer.binary) : null;
-    return answer ? answer.json : '{"error":"timeout"}';
-  }
+function waitQuery(queryJson: string): string | Promise<string> {
   let query: unknown;
   try { query = JSON.parse(queryJson); } catch { return '{"error":"bad query"}'; }
   if (queryLimitHit) return '{"error":"query budget exceeded"}';
-  // Outside a call that can wait (widget code `vm.dump()` runs, a `toJSON` of what it threw): no layout, nothing asked
-  if (!suspender.canWait()) return '{"error":"no layout here"}';
+  // Outside a call that runs code (capturing the dispatcher): no layout, nothing asked
+  if (!nova.canWait()) return '{"error":"no layout here"}';
   askedAt = performance.now();
   const seq = ++querySeq;
-  suspender.wait(new Promise((resolve) => {
+  const answered = new Promise<Extract<HostToWorker, { type: 'answer' }> | undefined>((resolve) => {
     const timer = setTimeout(() => settle(undefined), QUERY_TIMEOUT_MS);
     const settle = (answer: Extract<HostToWorker, { type: 'answer' }> | undefined) => {
       clearTimeout(timer);
@@ -218,14 +296,18 @@ function waitQuery(queryJson: string): string | undefined {
       resolve(answer);
     };
     answerWaiter = (answer) => { if (answer?.seq === seq) settle(answer); };
-  }));
+  });
   post({ type: 'query', query, seq });
-  return undefined;
+  return answered.then((answer) => {
+    queryDone(askedAt);
+    lastBinary = answer?.binary ? new Uint8Array(answer.binary) : null;
+    return answer ? answer.json : '{"error":"timeout"}';
+  });
 }
 
 // ───────────────────────── the single host capability ─────────────────────────
 
-function hostCall(kind: string, arg: string): string | number | undefined {
+function hostCall(kind: string, arg: string): string | number | undefined | Promise<string> {
   switch (kind) {
     case 'ops': {
       let ops: unknown;
@@ -330,104 +412,54 @@ function kill(reason: string) {
   for (const t of timers.values()) clearTimeout(t);
   timers.clear();
   deferred.length = 0;
+  waitingLifecycle = 0;
+  waitingState.clear();
   if (wakeTimer) { clearTimeout(wakeTimer); wakeTimer = null; }
   post({ type: 'dead', reason });
 }
 
-function describeError(err: QuickJSHandle): string {
-  let text: string;
-  try {
-    const e = vm.dump(err);
-    text = e && typeof e === 'object' ? `${e.name ?? 'Error'}: ${e.message ?? ''}${e.stack ? '\n' + e.stack : ''}` : String(e);
-  } catch {
-    text = 'unknown error';
-  }
-  err.dispose();
-  return text;
-}
+/** Memory the instance holds once the sandbox bundle is in (protocol.ts). */
+const BOOTED_BYTES = WASM_INITIAL_PAGES * WASM_PAGE_BYTES + WASM_BOOT_BYTES;
+/** What the Memory may grow to: the engine's own count stops scripts at the limit, the rest is the allocator's slack. */
+const memoryCapBytes = (limit: number) => BOOTED_BYTES + 2 * limit;
 
-function handleError(err: QuickJSHandle, where: string) {
-  const text = describeError(err);
+function handleError({ error, text }: { error: NovaError; text: string }, where: string) {
   if (interrupted && queryLimitHit) {
     return kill(`${queryLimitReason(queryLimitHit, currentKind)} (${where})`);
   }
   if (interrupted) {
-    return kill(`CPU limit exceeded: more than ${currentSliceMs.toFixed(0)} ms of continuous execution (${where})`);
+    return kill(`CPU limit exceeded: more than ${wallSliceMs(currentSliceMs).toFixed(0)} ms of continuous execution (${where})`);
   }
-  if (/out of memory/i.test(text)) return kill(`Memory limit exceeded (${config.memoryLimitBytes >> 20} MB)`);
+  // A trap past the limit's worth of Memory: the allocator found no more room (Rust aborts on that)
+  const memoryTrap = error === 'dead' && wasmMemory.buffer.byteLength > BOOTED_BYTES + config.memoryLimitBytes;
+  if (error === 'outOfMemory' || memoryTrap) return kill(`Memory limit exceeded (${config.memoryLimitBytes >> 20} MB)`);
+  if (error === 'dead') return kill(`sandbox engine fault: ${text} (${where})`);
   post({ type: 'log', level: 'error', text: `Uncaught ${text}`.slice(0, MAX_LOG) });
 }
 
-/** quickjs-emscripten-core's callFunction / evalCode / executePendingJobs, through exports that can wait. */
-function* run(name: RunExport, args: number[]): Steps<number> {
-  return (yield suspender.run(name, args)) as number;
+/** The engine's result once the call (and any wait inside it) is done. */
+function* run(call: Promise<NovaResult>): Steps<NovaResult> {
+  return (yield call) as NovaResult;
 }
 
-function result(ptr: number): QuickJSContextResult {
-  const c = vm as any;
-  const ctx = c.ctx.value;
-  const errorPtr = c.ffi.QTS_ResolveException(ctx, ptr);
-  if (errorPtr) {
-    c.ffi.QTS_FreeValuePointer(ctx, ptr);
-    return c.fail(c.memory.heapValueHandle(errorPtr));
-  }
-  return c.success(c.memory.heapValueHandle(ptr));
+/**
+ * Between engine calls, past the task's deadline: stopped as a long script is. The engine polls inside a call only, so
+ * a chain of short jobs or ticks, each its own call, would never be stopped.
+ */
+function pastDeadline(where: string): boolean {
+  if (performance.now() <= deadline) return false;
+  interrupted = true;
+  handleError({ error: 'interrupted', text: '' }, where);
+  return true;
 }
 
-function* callFunction(fn: QuickJSHandle, thisVal: QuickJSHandle, args: QuickJSHandle[]): Steps<QuickJSContextResult> {
-  const c = vm as any;
-  const argv = c.memory.toPointerArray(args);
-  try {
-    return result(yield* run('_QTS_Call', [c.ctx.value, fn.value, thisVal.value, args.length, argv.value]));
-  } finally {
-    argv.dispose();
-  }
-}
-
-function* evalCode(code: string, filename: string, type: 'global' | 'module'): Steps<QuickJSContextResult> {
-  const c = vm as any;
-  const codeH = c.memory.newHeapCharPointer(code);
-  const nameH = c.memory.newHeapCharPointer(filename);
-  try {
-    // flags: JS_EVAL_TYPE_GLOBAL 0, JS_EVAL_TYPE_MODULE 1; no module detection
-    return result(yield* run('_QTS_Eval', [c.ctx.value, codeH.value.ptr, codeH.value.strlen, nameH.value.ptr, 0, type === 'module' ? 1 : 0]));
-  } finally {
-    codeH.dispose();
-    nameH.dispose();
-  }
-}
-
-/** Runs one pending job: 1 when one ran, 0 when none was left, or the error it threw. */
-function* executePendingJob(): Steps<{ value?: number; error?: QuickJSHandle }> {
-  const r = rt as any;
-  const out = r.memory.newMutablePointerArray(1);
-  let ptr: number;
-  let ctxPtr: number;
-  try {
-    ptr = yield* run('_QTS_ExecutePendingJob', [r.rt.value, -1, out.value.ptr]);
-    ctxPtr = out.value.typedArray[0];
-  } finally {
-    out.dispose();
-  }
-  if (ctxPtr === 0) {
-    r.ffi.QTS_FreeValuePointerRuntime(r.rt.value, ptr);
-    return { value: 0 };
-  }
-  const handle = (vm as any).memory.heapValueHandle(ptr);
-  if (vm.typeof(handle) === 'number') {
-    const n = vm.getNumber(handle);
-    handle.dispose();
-    return { value: n };
-  }
-  return { error: handle };
-}
-
+/** Every pending job, one a call: a task's promise work all runs in it, as the page's microtasks do. */
 function* drainJobs(): Steps {
-  for (let i = 0; i < 100 && !dead; i++) {
-    const r = yield* executePendingJob();
+  while (!dead && !pastDeadline('promise job')) {
+    const r = yield* run(nova.runJob());
     if (dead) return;
     if (r.error) {
-      handleError(r.error, 'promise job');
+      handleError(r, 'promise job');
       continue;
     }
     if (r.value === 0) break;
@@ -435,42 +467,31 @@ function* drainJobs(): Steps {
 }
 
 function* callTw(kind: string, arg: string): Steps<string | null> {
-  const k = vm.newString(kind);
-  const a = vm.newString(arg);
-  let r: QuickJSContextResult;
-  try {
-    r = yield* callFunction(twDispatch, vm.undefined, [k, a]);
-  } finally {
-    k.dispose();
-    a.dispose();
-  }
+  const r = yield* run(nova.call('__twDispatch', kind, arg));
   if (r.error) {
-    handleError(r.error, kind);
+    handleError(r, kind);
     return null;
   }
-  const out = vm.typeof(r.value) === 'string' ? vm.getString(r.value) : null;
-  r.value.dispose();
-  return out;
+  return typeof r.value === 'string' ? r.value : null;
 }
 
 /** End of a task: microtasks, flush mutations, observers; repeat until quiescent. */
 function* settle(): Steps {
-  for (let i = 0; i < 20 && !dead; i++) {
+  while (!dead && !pastDeadline('end of task')) {
     yield* drainJobs();
     if (dead) return;
     const more = yield* callTw('endTick', '');
     if (dead) return;
-    if (more !== '1' && !rt.hasPendingJob()) break;
+    if (more !== '1' && !nova.hasPendingJob()) break;
   }
 }
 
-function* evalScript(code: string, filename: string, type: 'global' | 'module'): Steps<boolean> {
-  const r = yield* evalCode(code, filename, type);
+function* evalScript(code: string, filename: string, type: 'global' | 'module' | 'bundle'): Steps<boolean> {
+  const r = yield* run(type === 'bundle' ? nova.evaluateBundle(code) : nova.evaluate(code, type === 'module'));
   if (r.error) {
-    handleError(r.error, filename);
+    handleError(r, filename);
     return false;
   }
-  r.value.dispose();
   return true;
 }
 
@@ -493,7 +514,15 @@ function* pumpScripts(): Steps {
     // Each script has its own slice, but together they keep to the quota: past it, or past 1000 in one task, the rest
     // wait for a later task (local patch, NOTICE.md)
     if (i >= 1000 || (i > 0 && budget.used(performance.now()) + performance.now() - taskStartedAt - excludeMs - taskQueryMs >= config.cpuQuotaMs)) {
-      deferScripts();
+      // Only a script that waits defers the rest: after the last one, `loaded` does not wait for the quota
+      const more = yield* callTw('scriptsQueued', '');
+      if (dead) return;
+      if (more) {
+        deferScripts();
+      } else {
+        scriptsPending = false;
+        fireLoadedOnce();
+      }
       break;
     }
     const next = yield* callTw('nextScript', '');
@@ -521,9 +550,17 @@ function* pumpScripts(): Steps {
   }
 }
 
+/**
+ * Desktop measures a task's slice in its JS thread's CPU time, with wall-clock time a backstop only (10× the slice), so a
+ * busy machine does not kill widgets. A worker has no CPU clock: its slice is that backstop, 5 s for the default 500 ms
+ * (LIMIT_DEFAULTS); the sandbox bundle's own boot has its allowance apart (`warm`). The quota is charged all of a
+ * task's time, however long: a handler and the inline scripts it adds each have a slice (`pumpScripts`).
+ */
+const wallSliceMs = (sliceMs: number) => sliceMs * 10;
+
 function resetDeadline() {
   interrupted = false;
-  deadline = performance.now() + currentSliceMs;
+  deadline = performance.now() + wallSliceMs(currentSliceMs);
 }
 
 /** Runs a task's steps: at once while no host call waits, else across the waits. */
@@ -588,11 +625,7 @@ function finishTask(kind: string, t0: number, q0: number) {
   stats.cpuWindowMs = budget.used(now);
   if (now - lastMemCheck > 1000 && !dead) {
     lastMemCheck = now;
-    try {
-      const h = rt.computeMemoryUsage();
-      stats.memoryBytes = (vm.dump(h) as any).memory_used_size ?? 0;
-      h.dispose();
-    } catch {}
+    stats.memoryBytes = Math.max(0, nova.memoryUsed() - shimHeapBytes);
   }
   if (now - lastStatsPost > 200) {
     lastStatsPost = now;
@@ -601,22 +634,27 @@ function finishTask(kind: string, t0: number, q0: number) {
 }
 
 /**
- * Runs one task for an input (event, timer, frame, …) if the CPU quota allows,
- * otherwise defers it (returns false). Input events and visibility always run.
+ * Runs one task for an input (event, timer, frame, …) if the CPU quota allows, otherwise defers it (returns false;
+ * `requeue` false: the caller puts it back). The user's input and visibility always run.
  */
-function dispatch(kind: string, arg: unknown, gesture = 0): boolean {
+function dispatch(kind: string, arg: unknown, gesture = 0, budgetKind = kind, requeue = true): boolean {
   if (dead) return true;
   const now = performance.now();
   // A deferrable task waits for both windows (the JS quota and the main thread's); the slice is the JS quota's.
-  const budgetKind = kind === 'event' && AUTONOMOUS_EVENTS.has((arg as { type?: string } | null)?.type!) ? 'lifecycle' : kind;
   const js = budget.decide(budgetKind, now);
   const main = mainBudget.decide(budgetKind, now);
+  // A page event that comes while others wait goes behind them, in order, and they run now
+  if (requeue && js.run && main.run && budgetKind === 'lifecycle' && (waitingLifecycle > 0 || waitingState.size > 0)) {
+    defer(kind, arg, budgetKind);
+    scheduleWake(now);
+    return false;
+  }
   if (!js.run || !main.run) {
     if (budget.shouldKill(now)) {
       kill(`CPU quota: throttled for ${(budget.throttledFor(now) / 1000).toFixed(1)} s (${config.cpuQuotaMs} ms per ${config.cpuQuotaWindowMs} ms, cpuKillAfterMs=${config.cpuKillAfterMs})`);
       return true;
     }
-    defer(kind, arg);
+    if (requeue) defer(kind, arg, budgetKind);
     stats.throttledTasks++;
     throttledSinceDiag[kind] = (throttledSinceDiag[kind] ?? 0) + 1;
     if (now - lastThrottleDiag >= 1000) {
@@ -641,64 +679,35 @@ function dispatch(kind: string, arg: unknown, gesture = 0): boolean {
 // ───────────────────────── boot ─────────────────────────
 
 /**
- * Phase 1 (pool `warm`, or the first half of `init`): the QuickJS runtime, the
- * host functions and the sandbox bundle. `config` is provisional here (the
- * pool's limits); the widget and its real config come with `start`.
+ * Phase 1 (pool `warm`, or the first half of `init`): the engine, the host
+ * functions and the sandbox bundle. `config` is provisional here (the pool's
+ * limits); the widget and its real config come with `start`.
  */
 async function warm(msg: Extract<HostToWorker, { type: 'warm' | 'init' }>) {
   config = withWebFeatures(msg.config);
   visible = config.visible !== false;
-  budget = new CpuBudget(config);
+  budget = new CpuBudget(config, Infinity);
   mainBudget = newMainBudget(config);
 
-  // The memory limit is enforced by the wasm linear memory's hard maximum, not
-  // by `rt.setMemoryLimit` alone. quickjs-ng tracks its heap as the sum of
-  // malloc_usable_size() over live blocks, and the emscripten build has no
-  // usable-size implementation (cutils.h knows Apple, Windows, glibc, wasi: not
-  // EMSCRIPTEN), so every allocation counts as 0 bytes. `setMemoryLimit` then
-  // only refuses a single allocation larger than the limit; a widget keeping
-  // 1 MB typed arrays grew the runtime to >1 GB (corpus/attacks/mem-*.html).
-  // One runtime owns this Memory; when dlmalloc cannot grow it any further,
-  // quickjs throws the same catchable `InternalError: out of memory` the native
-  // builds throw at JS_SetMemoryLimit, and the footprint of this worker is
-  // bounded by INITIAL + limit. Native glue (Swift, Kotlin, C++) needs nothing
-  // extra: Apple malloc_size and bionic malloc_usable_size count correctly.
-  // A pooled worker is warmed with the pool's limits: the Memory's maximum is fixed
-  // here, so `start` can only lower the limit, never raise it past the warmed cap.
+  // The engine counts its allocations (nova_meter) and ends a script past the
+  // memory limit, counted on top of the sandbox bundle's own heap (`shimHeapBytes`).
+  // The Memory's hard maximum bounds
+  // what the allocator's fragmentation adds on top: past it the instance traps
+  // and the widget is killed. A pooled worker is warmed with the pool's
+  // limits: the maximum is fixed here, so `start` can only lower the limit,
+  // never raise it past the warmed cap.
   warmedMemoryLimitBytes = config.memoryLimitBytes;
-  const wasmMemory = new WebAssembly.Memory({ initial: WASM_INITIAL_PAGES, maximum: WASM_INITIAL_PAGES + Math.ceil(config.memoryLimitBytes / WASM_PAGE_BYTES) });
-  const instance = await instantiateSuspendable(wasmUrl, wasmMemory);
-  const { QuickJS } = instance;
-  suspender = instance.suspender;
-  rt = QuickJS.newRuntime();
-  rt.setMemoryLimit(config.memoryLimitBytes); // still refuses one oversized allocation before dlmalloc even tries
-  rt.setMaxStackSize(1024 * 1024);
-  // No module loader is installed: static and dynamic import() of anything fails.
-  rt.setInterruptHandler(() => {
-    if (performance.now() > deadline) {
+  wasmMemory = new WebAssembly.Memory({ initial: WASM_INITIAL_PAGES, maximum: Math.ceil(memoryCapBytes(config.memoryLimitBytes) / WASM_PAGE_BYTES) });
+  // No module loader: static and dynamic import() of anything fails.
+  nova = await Nova.create(wasmMemory, {
+    call: hostFunction,
+    shouldInterrupt: () => {
+      if (performance.now() <= deadline) return false;
       interrupted = true;
       return true;
-    }
-    return false;
-  });
-  vm = rt.newContext();
-
-  const hostFn = vm.newFunction('__host', (kindH, argH) => {
-    const r = hostCall(vm.getString(kindH), argH ? vm.getString(argH) : '');
-    if (typeof r === 'string') return vm.newString(r);
-    if (typeof r === 'number') return vm.newNumber(r);
-    return vm.undefined;
-  });
-  vm.setProp(vm.global, '__host', hostFn);
-  hostFn.dispose();
-  const binFn = vm.newFunction('__hostBinary', () => {
-    if (!lastBinary) return vm.null;
-    const copy = lastBinary.buffer.slice(lastBinary.byteOffset, lastBinary.byteOffset + lastBinary.byteLength) as ArrayBuffer;
-    lastBinary = null;
-    return vm.newArrayBuffer(copy);
-  });
-  vm.setProp(vm.global, '__hostBinary', binFn);
-  binFn.dispose();
+    },
+  // No limit while our own bundle loads (the Memory's maximum still bounds it): its heap is ours, not the widget's
+  }, 0, NOVA_STACK_LIMIT);
 
   let bootMs = 0;
   let booted: () => void;
@@ -707,23 +716,20 @@ async function warm(msg: Extract<HostToWorker, { type: 'warm' | 'init' }>) {
     const t0 = performance.now();
     // Generous one-off budget for evaluating our own bundle; its time is ours, not the widget's.
     deadline = performance.now() + Math.max(config.cpuLimitMs, 5000);
-    const loaded = yield* evalScript(sandboxBundle, 'sandbox-bundle.js', 'global');
+    const loaded = yield* evalScript(sandboxBundle, 'sandbox-bundle.js', 'bundle');
     excludeMs = performance.now() - t0;
     if (dead) return;
     // Fail closed: a runtime whose shim did not load completely (its network
     // stubs and DOM capture may be missing) never runs widget code.
     if (!loaded) return kill('sandbox bundle failed to load');
-    const fn = vm.getProp(vm.global, '__twDispatch');
-    if (vm.typeof(fn) !== 'function') {
-      fn.dispose();
-      return kill('sandbox bundle failed to initialise');
-    }
-    twDispatch = fn;
+    if (!nova.capture('__twDispatch')) return kill('sandbox bundle failed to initialise');
     // The bundle holds private references to the host functions; widget code
     // must not reach them, nor the shim's dispatcher, through the global object.
     if (!(yield* evalScript(HIDE_HOST_GLOBALS, 'hide-host.js', 'global'))) return kill('sandbox bundle failed to load');
+    shimHeapBytes = nova.memoryUsed();
+    nova.setMemoryLimit(shimHeapBytes + config.memoryLimitBytes);
     bootMs = performance.now() - t0;
-    post({ type: 'diag', kind: 'boot', detail: `sandbox bundle eval ${bootMs.toFixed(0)} ms; wasm memory ${(wasmMemory.buffer.byteLength / 1048576).toFixed(1)} MB, cap ${((WASM_INITIAL_PAGES * WASM_PAGE_BYTES + config.memoryLimitBytes) / 1048576).toFixed(0)} MB${QuickJS.getWasmMemory() === wasmMemory ? '' : ' (module ignored the provided Memory)'}` });
+    post({ type: 'diag', kind: 'boot', detail: `sandbox bundle eval ${bootMs.toFixed(0)} ms; engine heap ${(nova.memoryUsed() / 1048576).toFixed(1)} MB; wasm memory ${(wasmMemory.buffer.byteLength / 1048576).toFixed(1)} MB, cap ${(memoryCapBytes(config.memoryLimitBytes) / 1048576).toFixed(0)} MB` });
   }, () => booted());
   await boot;
   if (!dead) post({ type: 'warmed', bootMs });
@@ -741,9 +747,9 @@ function start(msg: Extract<HostToWorker, { type: 'start' | 'init' }>) {
   if (dead) return;
   config = withWebFeatures({ ...msg.config, memoryLimitBytes: Math.min(msg.config.memoryLimitBytes, warmedMemoryLimitBytes) });
   visible = config.visible !== false;
-  budget = new CpuBudget(config);
+  budget = new CpuBudget(config, Infinity);
   mainBudget = newMainBudget(config);
-  rt.setMemoryLimit(config.memoryLimitBytes);
+  nova.setMemoryLimit(shimHeapBytes + config.memoryLimitBytes);
   task('boot', config.cpuLimitMs, () => callTw('boot', JSON.stringify({ html: msg.html, config })), () => {
     // `task` has run all scripts by now, unless they used up the quota: then the last of them fires it
     if (scriptsPending) loadedPending = true;
@@ -752,6 +758,15 @@ function start(msg: Extract<HostToWorker, { type: 'start' | 'init' }>) {
     ready = true;
     for (const m of queue.splice(0)) exclusive(() => handle(m));
   });
+}
+
+/** `__host(kind, arg)` and `__hostBinary()`, the functions the bundle keeps private references to. */
+function hostFunction(id: number, [kind, arg]: HostArg[]): HostValue | Promise<HostValue> {
+  if (id === 0) return hostCall(String(kind), arg === undefined ? '' : String(arg));
+  if (!lastBinary) return null;
+  const copy = lastBinary.buffer.slice(lastBinary.byteOffset, lastBinary.byteOffset + lastBinary.byteLength) as ArrayBuffer;
+  lastBinary = null;
+  return copy;
 }
 
 const HIDE_HOST_GLOBALS = "(function(g){for(const n of ['__host','__hostBinary','__hostCanvas','__hostOps','__twDispatch'])if(!delete g[n])throw new Error(n);})(globalThis);";
@@ -763,11 +778,26 @@ let activeGesture = 0;
 function handle(msg: HostToWorker) {
   if (dead) return;
   switch (msg.type) {
-    case 'event':
+    case 'event': {
       // The host's gesture number (trusted input only) rides along with bridge
       // calls made in this event's task; the host decides whether to honour them.
-      dispatch('event', msg.ev, typeof msg.gesture === 'number' ? msg.gesture : 0);
+      // Only the user's input runs whatever the quota says; every other event waits for it (protocol.ts `isInput`)
+      const ev = msg.ev as WidgetEvent;
+      const gesture = typeof msg.gesture === 'number' ? msg.gesture : 0;
+      if (!isInput(ev)) {
+        dispatch('event', ev, gesture, 'lifecycle');
+        return;
+      }
+      const eventOf = (d: Deferred) => (d.budget === 'lifecycle' ? d.arg as WidgetEvent : null);
+      // The waiting moves of its pointer would put the pointer back; its waiting crossings run first, in order, as the
+      // page fires them before the press: its handler reads the hover state they set
+      const waiting = deferred.length;
+      dropMovesOf(deferred, eventOf, ev);
+      const hovers = takeHoversOf(deferred, eventOf, ev);
+      waitingLifecycle -= waiting - deferred.length;
+      inOrder([...hovers.map((hover) => () => { dispatch('event', hover, 0, 'event'); }), () => { dispatch('event', ev, gesture, 'event'); }]);
       return;
+    }
     case 'frame':
       // A frame that arrives after the widget was hidden is dropped; the shim's callbacks wait for the next visible frame.
       if (!visible) { frameWanted = true; return; }

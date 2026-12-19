@@ -1,6 +1,6 @@
 // Pool of warmed sandbox workers (web host glue; the web twin of EnginePool in
 // ios/Sources/WidgetSandbox/Pools.swift). A warmed worker has instantiated
-// QuickJS and evaluated the sandbox bundle — the expensive part of a widget's
+// Nova and evaluated the sandbox bundle — the expensive part of a widget's
 // boot — and waits for `start` with the widget's HTML. The pool keeps `size`
 // of them ready, refills as they are taken (unless `canRefill` says the list is
 // scrolling), and `prewarm()` fills it at app start. Trusted code; the sandbox

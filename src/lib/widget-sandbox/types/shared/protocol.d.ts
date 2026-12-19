@@ -265,6 +265,43 @@ export interface WidgetEvent {
  * `touch-action: none` (gesture-policy.ts); the engine's own never reach the widget. Everything else is ignored.
  */
 export declare const EVENT_TYPES: readonly string[];
+/**
+ * What the user does to the widget (as tweb): a press, its release, a click and the renderer's gestures made of them,
+ * and a pointer's move with a button down (a drag). Only these run whatever the CPU quota says (`isInput`). Every
+ * other event is the page's: load, toggle, an animation's, a transition's, and a pointer's hover and moves with no
+ * button down, which the page fires for a resting pointer too as the widget's content moves under it. The widget sets
+ * those off itself, so they wait for the quota (`lifecycle` in widgetSandbox.worker.ts).
+ */
+export declare const INPUT_EVENTS: ReadonlySet<string>;
+/** A pointer's moves: the renderer sends one a frame for each pointer. */
+export declare const MOVE_EVENTS: ReadonlySet<string>;
+export declare const isInput: (ev: {
+    type: string;
+    buttons?: number;
+}) => boolean;
+/**
+ * What the shim keeps an element's state by (`img.complete` and its natural size, `<details>`' `open`): an element's
+ * newest takes the place of the one that waits (as the page, which fires `toggle` once for what is queued and `load`
+ * for the src that finished), and only past MAX_DEFERRED_STATE elements is one dropped (cpu-budget.ts).
+ */
+export declare const STATE_EVENTS: ReadonlySet<string>;
+/**
+ * The item a full `lifecycle` queue drops for one of type `incoming`: the oldest of the first kind that waits
+ * (`eventDropRank`), or the incoming one (-1) when it is of a kind before all that wait; `typeOf` gives an item's
+ * event type, undefined for one that is not counted (`STATE_EVENTS`, which are never dropped).
+ */
+export declare function eventToDrop<T>(queue: readonly T[], typeOf: (item: T) => string | undefined, incoming: string): number;
+/**
+ * Takes the waiting moves of `input`'s pointer out of `queue`: the input says where the pointer is, they where it was.
+ * A click and a press's mouse events take the mouse events' moves too (not the mouse's pointer events), as a touch's
+ * compatibility `mousemove` is one.
+ */
+export declare function dropMovesOf<T>(queue: T[], eventOf: (item: T) => WidgetEvent | null, input: WidgetEvent): void;
+/**
+ * Takes the waiting hovers of `input`'s pointer out of `queue` and returns them, in order: they go before it. A click
+ * and a press's mouse events take the mouse's too, which a touch's compatibility events are.
+ */
+export declare function takeHoversOf<T>(queue: T[], eventOf: (item: T) => WidgetEvent | null, input: WidgetEvent): WidgetEvent[];
 export type HostToRenderer = {
     type: 'ops';
     ops: RenderOp[];
@@ -521,13 +558,16 @@ export declare const LIMIT_DEFAULTS: {
 /** Timer delays are clamped to this on every platform (24 h, like Telegram). */
 export declare const MAX_TIMER_DELAY_MS = 86400000;
 /**
- * Web only: the QuickJS wasm module imports its memory, and the glue hands it one
- * whose `maximum` is INITIAL + memoryLimitBytes. INITIAL mirrors the variant's
- * INITIAL_MEMORY (16 MB: static data, C stack and dlmalloc's first arena); the
- * runtime's heap may grow memoryLimitBytes beyond it. See src/host/worker.ts.
+ * Web only: the Nova wasm module imports its memory, and the glue hands it one of
+ * WASM_INITIAL_PAGES (the module's static data and stack, at least what
+ * nova/prebuilt/nova.wasm declares) whose `maximum` adds WASM_BOOT_BYTES, which
+ * compiling and evaluating the sandbox bundle takes and Rust's allocator keeps
+ * (about 21 MB), and twice memoryLimitBytes: the engine stops the widget's heap at
+ * the limit, the rest is the allocator's slack. See src/host/widgetSandbox.worker.ts.
  */
 export declare const WASM_PAGE_BYTES = 65536;
 export declare const WASM_INITIAL_PAGES: number;
+export declare const WASM_BOOT_BYTES: number;
 export type HostToWorker = {
     type: 'init';
     html: string;

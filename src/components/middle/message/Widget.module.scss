@@ -47,6 +47,11 @@
   }
 }
 
+.booting {
+  // Clipped, not hidden: the renderer's `:host { all: initial }` takes visibility back, and layout must go on
+  clip-path: inset(50%);
+}
+
 .isSelecting .mount {
   pointer-events: none;
 }

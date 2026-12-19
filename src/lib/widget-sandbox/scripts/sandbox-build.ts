@@ -105,6 +105,51 @@ export function lazyEntityTables(): Plugin {
   };
 }
 
+/**
+ * linkedom keeps a node's links and state under Symbol keys (`this[NEXT]`, `this[VALUE]`, …). Nova caches the lookup
+ * of `o.name` at its site, but not of a computed `o[key]`, so they become plain properties named after the symbol
+ * (`o.__ld_NEXT`). A file's `[NAME]` is rewritten for the names it imports from shared/symbols.js; one left computed
+ * still reads the same property, the export being that name now.
+ */
+export function staticNodeKeys(root: string): Plugin {
+  const linkedomDir = path.dirname(require.resolve('linkedom/package.json', { paths: [root] }));
+  const symbolsFile = path.join(linkedomDir, 'esm/shared/symbols.js');
+  const key = (name: string) => `__ld_${name}`;
+  /** Local name → symbol name, of what a file imports from shared/symbols.js. */
+  const importsOf = (file: string, text: string) => {
+    const names = new Map<string, string>();
+    for (const [, list, from] of text.matchAll(/import\s*\{([^}]*)\}\s*from\s*'([^']+)'/g)) {
+      if (path.resolve(path.dirname(file), from) !== symbolsFile) continue;
+      for (const item of list.split(',').map((s) => s.trim()).filter(Boolean)) {
+        const [name, local = name] = item.split(/\s+as\s+/);
+        names.set(local, name);
+      }
+    }
+    return names;
+  };
+  return {
+    name: 'static-node-keys',
+    setup(build) {
+      build.onLoad({ filter: /[\\/]linkedom[\\/]esm[\\/].*\.js$/ }, (args) => {
+        const text = fs.readFileSync(args.path, 'utf8');
+        if (path.resolve(args.path) === symbolsFile) {
+          const out = text.replace(/^export const (\w+) = Symbol\('[^']*'\);$/gm, (_, name) => `export const ${name} = '${key(name)}';`);
+          if (out.includes('Symbol(')) throw new Error(`static-node-keys: ${args.path}: a symbol the rewrite does not expect`);
+          return { contents: out, loader: 'js' };
+        }
+        const names = importsOf(args.path, text);
+        if (!names.size) return undefined;
+        const alt = [...names.keys()].join('|');
+        const contents = text
+          .replace(new RegExp(`\\b(get|set|static) ?\\[(${alt})\\]`, 'g'), (_, kw, n) => `${kw} ${key(names.get(n)!)}`)
+          .replace(new RegExp(`([\\w$)\\]])\\[(${alt})\\]`, 'g'), (_, before, n) => `${before}.${key(names.get(n)!)}`)
+          .replace(new RegExp(`([{,]\\s*)\\[(${alt})\\](\\s*[:(])`, 'g'), (_, before, n, after) => `${before}${key(names.get(n)!)}${after}`);
+        return { contents, loader: 'js' };
+      });
+    },
+  };
+}
+
 export function sandboxBuildOptions(root: string): BuildOptions {
   return {
     entryPoints: [path.join(root, 'src/sandbox/index.ts')],
@@ -117,7 +162,7 @@ export function sandboxBuildOptions(root: string): BuildOptions {
     target: 'es2022',
     logLevel: 'warning',
     alias: { canvas: path.join(root, 'src/sandbox/canvas-stub.cjs') },
-    plugins: [cssSelectShim(root), lazyEntityTables()],
+    plugins: [cssSelectShim(root), lazyEntityTables(), staticNodeKeys(root)],
   };
 }
 

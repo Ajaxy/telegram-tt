@@ -1,0 +1,4 @@
+# nova-safe's toolchain.
+[toolchain]
+channel = "1.99.1"
+targets = ["wasm32-unknown-unknown"]

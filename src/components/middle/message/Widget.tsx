@@ -169,6 +169,9 @@ function Widget({
   const heightCommitTimeoutRef = useRef<number>();
   const [isDocumentVisible, setIsDocumentVisible] = useState(!document.hidden);
   const [hasRuntime, setHasRuntime] = useState(false);
+  // A first run is out of sight until it has loaded: its scripts' layout reads show the renderer every half-built
+  // state (as on iOS and desktop, which draw nothing of a run before then)
+  const [isBooting, setIsBooting] = useState(false);
   const [hasPicture, setHasPicture] = useState(false);
   const [hasFailed, setHasFailed] = useState(false);
   const [isWatchingPublicData, setIsWatchingPublicData] = useState(false);
@@ -465,7 +468,11 @@ function Widget({
         onWatchPublicData: (isWatching) => {
           if (!getIsCancelled()) setIsWatchingPublicData(isWatching);
         },
-        onDead,
+        // A run stopped before it loaded keeps its last render: the bubble takes that render's size, not the placeholder's
+        onDead: () => {
+          if (!getIsCancelled() && !isLoaded && pendingResize) handleResize(...pendingResize);
+          onDead();
+        },
       });
       host.element.setAttribute('role', 'group');
       host.element.setAttribute('aria-label', lang('Widget'));
@@ -546,6 +553,7 @@ function Widget({
         function handleDead() {
           if (isCancelled) return;
           isDead = true;
+          setIsBooting(false);
           // A dead host handles no input: presses on its last render are the message's
           hostRef.current = undefined;
           // The new run's own last render and its badge take the picture's place
@@ -562,10 +570,13 @@ function Widget({
           try {
             host = createHost(Runtime, html, () => isCancelled, handleDead, () => {
               isLoaded = true;
+              setIsBooting(false);
               dropPicture();
             });
             hostRef.current = host;
             setHasRuntime(true);
+            // A new run boots below the picture of the last, if there is one
+            setIsBooting(!pictureRef.current);
             setHasFailed(false);
           } catch {
             handleDead();
@@ -590,6 +601,7 @@ function Widget({
       commitHeight();
       hostRef.current = undefined;
       setHasRuntime(false);
+      setIsBooting(false);
       setIsWatchingPublicData(false);
       if (!host) return;
       const lastHost = host;
@@ -709,7 +721,7 @@ function Widget({
     >
       <div
         ref={mountRef}
-        className={styles.mount}
+        className={buildClassName(styles.mount, isBooting && styles.booting)}
         // Select mode hits the message, not the widget, whatever the widget's own styles say
         inert={isInSelectMode || undefined}
         data-stricterdom-ignore
@@ -720,7 +732,7 @@ function Widget({
         onAuxClick={skipWidgetEvent}
         onContextMenu={skipWidgetEvent}
       />
-      {!hasRuntime && !hasPicture && <div className={styles.placeholder}>{placeholder}</div>}
+      {(!hasRuntime || isBooting) && !hasPicture && <div className={styles.placeholder}>{placeholder}</div>}
     </div>
   );
 }

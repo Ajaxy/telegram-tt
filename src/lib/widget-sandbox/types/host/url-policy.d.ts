@@ -19,6 +19,16 @@ export declare const BROKEN_IMAGE = "data:image/png;base64,";
  */
 export declare function dataImageSize(url: string): [number, number] | null;
 /**
+ * Runs `fn` and returns the data: images `checkUrl` let through meanwhile, those `keep` takes with its value (a value
+ * dropped after all shows none); nests (an outer collector gets them too).
+ */
+export declare function collectImages<T>(fn: () => T, keep?: (value: T, image: string) => boolean): {
+    value: T;
+    images: string[];
+};
+/** Adds images found earlier to the current collector: a cached result replays what its first run let through. */
+export declare function noteImages(images: readonly string[]): void;
+/**
  * Returns the URL to use (normalized) if it is allowed for `kind`, else null.
  * Fragments are returned as-is. No relative URLs: there is nothing to resolve against.
  */

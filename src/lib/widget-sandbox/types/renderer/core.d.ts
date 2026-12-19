@@ -57,4 +57,22 @@ export interface RendererCore {
     destroy(): void;
 }
 export declare function toBase64(buf: ArrayBuffer): string;
+/**
+ * How many starts of a frame ask their elements before the rest of the frame reads all of the widget's
+ * (`animationLookup`): two in Chromium, whose element's call is a pass over the document's animations; every one
+ * elsewhere, where it is a pass over the element's own and reading all of them is what costs.
+ */
+export declare const asksBeforeReading: () => number;
+/**
+ * How the paint count finds the animations of the element a start event is of (as tweb). In Chromium an element's
+ * getAnimations() is a pass over every animation of the document, sorted, whichever element asks: a thousand animations
+ * started together made a thousand such passes and held the page 7 s. So the first `asks` starts of a frame ask their
+ * elements, and the frame's other starts look themselves up in one reading of all of the widget's (`readAll`). The
+ * frame is told by `frameOf` (null: every start asks). What was read goes when the task that read it ends, and with
+ * `forget`, which the renderer calls for what changes the widget's elements or styles.
+ */
+export declare function animationLookup(frameOf: (el: Element) => number | null, ask: (el: Element, pseudo: boolean) => readonly Animation[], readAll: () => readonly Animation[], asks: number): {
+    find(el: Element, pseudo: boolean): readonly Animation[];
+    forget(): void;
+};
 export declare function createRenderer(env: RendererEnv): RendererCore;

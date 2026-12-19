@@ -104,6 +104,18 @@ const sheetOf = getter(HTMLStyleElement.prototype, 'sheet');
 const isConnectedOf = getter(Node.prototype, 'isConnected');
 const matches = uncurry(Element.prototype.matches);
 const getAnimationsOf = uncurry(Element.prototype.getAnimations);
+const ownerDocumentOf = getter(Node.prototype, 'ownerDocument');
+// The time of a document's timeline, the same for every event of a frame (`animationLookup`); null where it has none
+const timelineOf = Object.getOwnPropertyDescriptor(Document.prototype, 'timeline')?.get;
+const timelineTimeOf = typeof AnimationTimeline === 'undefined' ? undefined : Object.getOwnPropertyDescriptor(AnimationTimeline.prototype, 'currentTime')?.get;
+const frameTimeOf = (node: Node): number | null => {
+  try {
+    const time: unknown = timelineTimeOf?.call(timelineOf?.call(ownerDocumentOf(node)));
+    return typeof time === 'number' ? time : null;
+  } catch {
+    return null;
+  }
+};
 /** Renderer-side Path2D objects, and gradients, kept per canvas; color stops per gradient (local patch, NOTICE.md). */
 const MAX_CANVAS_PATHS = 4096;
 const MAX_CANVAS_OBJECTS = 4096;
@@ -161,6 +173,65 @@ export function toBase64(buf: ArrayBuffer): string {
   let bin = '';
   for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, Array.from(bytes.subarray(i, i + 0x8000)));
   return btoa(bin);
+}
+
+/**
+ * How many starts of a frame ask their elements before the rest of the frame reads all of the widget's
+ * (`animationLookup`): two in Chromium, whose element's call is a pass over the document's animations; every one
+ * elsewhere, where it is a pass over the element's own and reading all of them is what costs.
+ */
+export const asksBeforeReading = (): number =>
+  /Chrome/.test(navigator.userAgent) && /Google Inc/.test(navigator.vendor) ? 2 : Infinity;
+
+/**
+ * How the paint count finds the animations of the element a start event is of (as tweb). In Chromium an element's
+ * getAnimations() is a pass over every animation of the document, sorted, whichever element asks: a thousand animations
+ * started together made a thousand such passes and held the page 7 s. So the first `asks` starts of a frame ask their
+ * elements, and the frame's other starts look themselves up in one reading of all of the widget's (`readAll`). The
+ * frame is told by `frameOf` (null: every start asks). What was read goes when the task that read it ends, and with
+ * `forget`, which the renderer calls for what changes the widget's elements or styles.
+ */
+export function animationLookup(
+  frameOf: (el: Element) => number | null,
+  ask: (el: Element, pseudo: boolean) => readonly Animation[],
+  readAll: () => readonly Animation[],
+  asks: number,
+): { find(el: Element, pseudo: boolean): readonly Animation[]; forget(): void } {
+  let frame: number | null = null;
+  // The starts that asked since the frame began, or since `forget`
+  let asked = 0;
+  let byTarget: Map<Element, Animation[]> | null = null;
+  let forgetting: ReturnType<typeof setTimeout> | 0 = 0;
+  const forget = () => {
+    if (forgetting) clearTimeout(forgetting);
+    forgetting = 0;
+    byTarget = null;
+    asked = 0;
+  };
+  const find = (el: Element, pseudo: boolean): readonly Animation[] => {
+    const time = frameOf(el);
+    if (time === null || time !== frame) {
+      frame = time;
+      forget();
+    }
+    if (!byTarget && (time === null || asked < asks)) {
+      asked++;
+      return ask(el, pseudo);
+    }
+    if (!byTarget) {
+      byTarget = new Map();
+      for (const a of readAll()) {
+        const target = (a.effect as KeyframeEffect | null)?.target;
+        if (!target) continue;
+        const list = byTarget.get(target);
+        if (list) list.push(a);
+        else byTarget.set(target, [a]);
+      }
+      forgetting = setTimeout(forget);
+    }
+    return byTarget.get(el) ?? [];
+  };
+  return { find, forget };
 }
 
 export function createRenderer(env: RendererEnv): RendererCore {
@@ -1403,10 +1474,20 @@ function onPaintAnimation(e: Event) {
  * from its keyframes (a transition's: its two ends). A transition the engine no longer lists counts by its property
  * alone (its values unknown); an animation it no longer lists has ended (its end event follows).
  */
+/** The animations of the element a start event is of, for the paint count (`animationLookup`). */
+const startingAnimations = animationLookup(
+  frameTimeOf,
+  (el, pseudo) => getAnimationsOf(el, pseudo ? { subtree: true } : undefined) as Animation[],
+  () => getAnimationsOf(HTML, { subtree: true }) as Animation[],
+  asksBeforeReading(),
+);
+/** What the host hands the renderer that changes the widget's elements or their styles, and with them its animations. */
+const CHANGES_ANIMATIONS: ReadonlySet<string> = new Set(['ops', 'anim', 'theme', 'safeArea', 'deviceSafeArea', 'surface']);
+
 function cssAnimationPaint(el: Element, transition: boolean, name: string, pseudo: string): BoxPaint | null {
   const Kind = transition ? (typeof CSSTransition === 'undefined' ? null : CSSTransition) : (typeof CSSAnimation === 'undefined' ? null : CSSAnimation);
   if (Kind) {
-    for (const a of getAnimationsOf(el, pseudo ? { subtree: true } : undefined) as Animation[]) {
+    for (const a of startingAnimations.find(el, pseudo !== '')) {
       if (!(a instanceof Kind) || (transition ? (a as CSSTransition).transitionProperty : (a as CSSAnimation).animationName) !== name) continue;
       const effect = a.effect as KeyframeEffect | null;
       if (!effect || effect.target !== el || (effect.pseudoElement ?? '') !== pseudo) continue;
@@ -1499,6 +1580,7 @@ function drawWithoutEffects() {
 // ───────────────────────── wiring ─────────────────────────
 
 function onMessage(msg: HostToRenderer) {
+  if (CHANGES_ANIMATIONS.has(msg.type)) startingAnimations.forget();
   switch (msg.type) {
     case 'ops':
       if (paintStopped) break;
@@ -1802,6 +1884,7 @@ function destroy() {
   for (const type of PAINT_ANIMATION_EVENTS) root.removeEventListener(type, onPaintAnimation, true);
   for (const type of PAINT_INPUT_EVENTS) root.removeEventListener(type, onPaintInput, true);
   if (paintFrame) { cancelAnimationFrame(paintFrame); paintFrame = 0; }
+  startingAnimations.forget();
   for (const o of sizeObservers) o.disconnect();
   sizeObservers = [];
   offViewport?.();

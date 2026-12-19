@@ -29,12 +29,12 @@
 //     or `url-blocked`.
 
 import * as csstree from './css-tree';
-import { checkUrl, type UrlKind } from './url-policy';
+import { checkUrl, collectImages, noteImages, type UrlKind } from './url-policy';
 import { PROFILE_TABLES } from '../shared/profile-tables';
 import { SAFE_AREA_ENV_VARIABLES } from '../shared/sdk-policy';
 import {
   cssFunctionInProfile, cssPropertyInProfile, cssPseudoClassInProfile, cssPseudoElementInProfile, cssUnitInProfile,
-  fontShorthandFamilyStart, isGenericFont, supportsCondition,
+  fontShorthandFamilyStart, isGenericFont, supportsCondition, CSS_MAX_NESTING,
 } from '../shared/css-supports';
 
 export type Diag = (kind: string, detail: string) => void;
@@ -296,7 +296,26 @@ function truncate(s: string): string {
   return s.slice(0, last >= 0xd800 && last <= 0xdbff ? 79 : 80) + '…';
 }
 
+/**
+ * Whether the declaration stays, as rewritten. Only the data: images of what stays count (`collectImages`): none of
+ * one dropped, nor a URL a rewrite took out (`font-family: url(…)` becomes the default font).
+ */
 function declarationIsSafe(decl: csstree.Declaration, diag: Diag, env: CssEnv): boolean {
+  let shown: Set<string> | undefined;
+  const shows = (kept: boolean, image: string) => kept && (shown ??= urlsOf(decl.value)).has(image);
+  return collectImages(() => declarationKept(decl, diag, env), shows).value;
+}
+
+/** The URLs a value holds as checked (`valueIsSafe` writes them back), strings of URL-taking functions included. */
+function urlsOf(value: csstree.CssNode): Set<string> {
+  const urls = new Set<string>();
+  csstree.walk(value, (node) => {
+    if (node.type === 'Url' || node.type === 'String') urls.add(node.value);
+  });
+  return urls;
+}
+
+function declarationKept(decl: csstree.Declaration, diag: Diag, env: CssEnv): boolean {
   const prop = decl.property.toLowerCase();
   if (FORBIDDEN_PROPERTIES.has(prop)) return false;
   // Keywords only: a cursor image is drawn unclipped, so an arrow drawn away from the pointer could aim a press at the
@@ -452,8 +471,10 @@ function genericFamilies(items: csstree.CssNode[], diag: Diag): csstree.CssNode[
 
 /** A font-family list or `font` shorthand outside a stylesheet (SVG `font-family`, canvas `font`, measureText): the same reduction. */
 export function sanitizeFontValue(prop: 'font' | 'font-family', value: string, diag: Diag): string | null {
+  const css = `${prop}:${value}`;
+  if (tooDeep(css, diag, prop)) return null;
   try {
-    const ast = parse(`${prop}:${value}`, 'declaration');
+    const ast = parse(css, 'declaration');
     if (ast.type !== 'Declaration' || !declarationIsSafe(ast, diag, DEFAULT_ENV)) return null;
     return generate(ast.value);
   } catch {
@@ -728,6 +749,32 @@ function sanitizeTree(ast: csstree.CssNode, diag: Diag, env: CssEnv): void {
   });
 }
 
+/** CSS nested past the syntax-depth cap (`CSS_MAX_NESTING`): dropped as out of the profile before css-tree parses it. */
+function tooDeep(css: string, diag: Diag, where: string): boolean {
+  if (!tokensTooDeep(stripUnicodeControls(css))) return false;
+  diag('profile', `${where}: nested deeper than ${CSS_MAX_NESTING}`);
+  return true;
+}
+
+const T = csstree.tokenTypes;
+/**
+ * Whether css-tree's own tokens of `css`, the text `parse` gets, nest blocks past `CSS_MAX_NESTING`: a function or `(`,
+ * `[` and `{` each open one, which its own closer only closes (as its parser pairs them). The tokenizer is one flat
+ * loop, so this reads what the parser will without its recursion.
+ */
+function tokensTooDeep(css: string): boolean {
+  const closers: number[] = [];
+  let over = false;
+  csstree.tokenize(css, (type) => {
+    const closer = type === T.Function || type === T.LeftParenthesis ? T.RightParenthesis
+      : type === T.LeftSquareBracket ? T.RightSquareBracket : type === T.LeftCurlyBracket ? T.RightCurlyBracket : 0;
+    if (closer) {
+      if (closers.push(closer) > CSS_MAX_NESTING) over = true;
+    } else if (type === closers[closers.length - 1]) closers.pop();
+  });
+  return over;
+}
+
 function parse(css: string, context: string): csstree.CssNode {
   return csstree.parse(stripUnicodeControls(css), { ...PARSE_OPTS, context } as csstree.ParseOptions);
 }
@@ -770,7 +817,8 @@ function generate(ast: csstree.CssNode): string {
 // native hosts also warm it while the sandbox boots (`warmStylesheets`).
 const SHEET_CACHE_SIZE = 32;
 const SHEET_CACHE_MAX_TEXT = 262_144;
-const sheetCache = new Map<string, { out: string; diags: [string, string][] }>();
+// The data: images a sheet shows are kept with it and replayed too: the validator counts them (`collectImages`).
+const sheetCache = new Map<string, { out: string; diags: [string, string][]; images: string[] }>();
 
 export function clearStylesheetCache(): void {
   sheetCache.clear();
@@ -781,17 +829,21 @@ export function sanitizeStylesheet(css: string, diag: Diag, env: CssEnv = DEFAUL
   let hit = sheetCache.get(key);
   if (!hit) {
     const diags: [string, string][] = [];
-    hit = { out: sanitizeStylesheetUncached(css, (k, d) => diags.push([k, d]), env), diags };
+    const { value: out, images } = collectImages(() => sanitizeStylesheetUncached(css, (k, d) => diags.push([k, d]), env));
+    hit = { out, diags, images };
     if (css.length < SHEET_CACHE_MAX_TEXT) {
       if (sheetCache.size >= SHEET_CACHE_SIZE) sheetCache.delete(sheetCache.keys().next().value!);
       sheetCache.set(key, hit);
     }
+  } else {
+    noteImages(hit.images);
   }
   for (const [k, d] of hit.diags) diag(k, d);
   return hit.out;
 }
 
 function sanitizeStylesheetUncached(css: string, diag: Diag, env: CssEnv): string {
+  if (tooDeep(css, diag, 'stylesheet')) return '';
   try {
     const ast = parse(css, 'stylesheet');
     sanitizeTree(ast, diag, env);
@@ -804,6 +856,7 @@ function sanitizeStylesheetUncached(css: string, diag: Diag, env: CssEnv): strin
 
 /** Sanitize the value of a style="" attribute. */
 export function sanitizeStyleAttribute(css: string, diag: Diag, env: CssEnv = DEFAULT_ENV): string {
+  if (tooDeep(css, diag, 'style attribute')) return '';
   try {
     const ast = parse(css, 'declarationList');
     sanitizeTree(ast, diag, env);
@@ -1003,7 +1056,8 @@ export function fastStyleValue(name: string, value: string): string | undefined 
         }
       }
     }
-    if (type === T_FUNC) depth++;
+    // Past the syntax-depth cap the full path decides (it drops the value), so both paths agree.
+    if (type === T_FUNC && ++depth > CSS_MAX_NESTING) return undefined;
 
     const space = (minus ? MINUS_SPACE >> prev : SPACE_BEFORE[prev] >> type) & 1;
     if (out === undefined) {
@@ -1039,8 +1093,10 @@ export function sanitizeStyleProperty(name: string, value: string, diag: Diag, e
 export function sanitizeStylePropertyFull(name: string, value: string, diag: Diag, env: CssEnv = DEFAULT_ENV): { name: string; value: string } | null {
   if (!PROPERTY_NAME.test(name)) return null;
   if (value === '') return { name, value: '' };
+  const css = `${name}:${value}`;
+  if (tooDeep(css, diag, name)) return null;
   try {
-    const ast = parse(`${name}:${value}`, 'declaration');
+    const ast = parse(css, 'declaration');
     if (ast.type !== 'Declaration' || !declarationIsSafe(ast, diag, env)) return null;
     return { name, value: generate(ast.value) };
   } catch {
@@ -1053,6 +1109,7 @@ export function sanitizeStylePropertyFull(name: string, value: string, diag: Dia
  * (fill="url(#g)") or a canvas `filter`. Returns null if it must be dropped.
  */
 export function sanitizeCssValue(value: string, diag: Diag, where = 'value', env: CssEnv = DEFAULT_ENV): string | null {
+  if (tooDeep(value, diag, where)) return null;
   try {
     const ast = parse(value, 'value');
     if (!valueIsSafe(ast, 'image', diag, where, env)) return null;

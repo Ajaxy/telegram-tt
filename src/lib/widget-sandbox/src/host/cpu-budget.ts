@@ -7,8 +7,8 @@
 // Every task gets the whole `cpuLimitMs` slice, the hang guard, whatever the
 // window holds: a slice cut to the quota left would stop a widget on a slow
 // phone that a fast one runs. What a task spends past the quota is a debt (at
-// most one more quota) that enters the window as its buckets leave, so the
-// quota holds over time.
+// most one more quota by default, or `maxDebtMs`) that enters the window as its
+// buckets leave, so the quota holds over time.
 //
 // The glue keeps two of them (docs/decisions.md, "Strict limits from the start"):
 // the JS quota (`cpuQuotaMs`, JS time only) and the main-thread window
@@ -37,10 +37,13 @@ export const BUCKETS = 10;
 /** Kinds that may be postponed. `boot`, `event` and `visibility` always run. */
 export const DEFERRABLE: ReadonlySet<string> = new Set(['lifecycle', 'scripts', 'timer', 'frame', 'viewport', 'resize', 'theme', 'bridge']);
 /**
- * Events the page fires without input, which the widget can retrigger from their own listener (a `toggle` that flips
- * `open`, an `animationend` that restarts the animation): charged as `lifecycle`, so they wait for the quota (local patch, NOTICE.md).
+ * `lifecycle` events (every event that is no input, protocol.ts `isInput`) a widget may have waiting for the quota; past
+ * it one is dropped (`lifecycle-dropped`), first of those the page fires again (protocol.ts `eventToDrop`); an element's
+ * `load`, `error` and `toggle` are not counted (protocol.ts `STATE_EVENTS`): MAX_DEFERRED_STATE bounds those.
  */
-export const AUTONOMOUS_EVENTS: ReadonlySet<string> = new Set(['load', 'error', 'toggle', 'animationstart', 'animationend', 'animationiteration', 'transitionend']);
+export const MAX_DEFERRED_LIFECYCLE = 256;
+/** The elements whose state event (one each) may wait for the quota: as many as the images a widget may show (validator.ts). */
+export const MAX_DEFERRED_STATE = 4096;
 /** Layout queries the host may answer in one task (cached answers are free), whatever its slice (boot included). */
 export const QUERY_LIMIT = 128;
 /** What a task's layout queries may block the host in all: the hang guard behind the count. */
@@ -75,15 +78,23 @@ export function opsCostMs(ops: number, canvasCommands: number): number {
 export class CpuBudget {
   private readonly bucketMs: number;
   private readonly buckets: { start: number; ms: number }[] = [];
-  /** Time spent past the quota, not in the window yet: at most one quota. */
+  /** Time spent past the quota, not in the window yet: at most `maxDebtMs`. */
   private debtMs = 0;
   /** The last bucket the debt was settled at. */
   private settled = -Infinity;
   private throttledSince = -1;
   private lastThrottleAt = -1;
+  /** Windows in which the debt is paid at most: one more is forgiven. */
+  private readonly debtWindows: number;
 
-  constructor(private readonly cfg: CpuBudgetConfig) {
+  /**
+   * `maxDebtMs`: the debt a task may leave, one quota by default. A glue whose slice is a wall-clock backstop well past
+   * the quota (the web worker's) passes Infinity, so all a task spent is paid back.
+   */
+  constructor(private readonly cfg: CpuBudgetConfig, private readonly maxDebtMs = cfg.cpuQuotaMs) {
     this.bucketMs = Math.max(1, cfg.cpuQuotaWindowMs / BUCKETS);
+    // A quota of 0 pays nothing back (and runs nothing deferrable): its debt goes after the default two windows
+    this.debtWindows = cfg.cpuQuotaMs > 0 ? Math.ceil(maxDebtMs / cfg.cpuQuotaMs) + 1 : 2;
     for (let i = 0; i < BUCKETS; i++) this.buckets.push({ start: -Infinity, ms: 0 });
   }
 
@@ -107,8 +118,8 @@ export class CpuBudget {
   private settle(now: number): void {
     const cur = Math.floor(now / this.bucketMs);
     if (this.debtMs > 0) {
-      // At most one quota: the window has room for all of it within one window, for any float residue within two.
-      const last = Math.min(cur, this.settled + 2 * BUCKETS);
+      // A quota is paid each window: all of the debt within debtWindows - 1, any float residue within one more.
+      const last = Math.min(cur, this.settled + this.debtWindows * BUCKETS);
       for (let b = this.settled + 1; b <= last && this.debtMs > 0; b++) {
         const pay = Math.min(this.debtMs, this.cfg.cpuQuotaMs - this.windowAt(b));
         if (pay > 0) { this.slot(b).ms += pay; this.debtMs -= pay; }
@@ -126,7 +137,7 @@ export class CpuBudget {
     if (!(cpuMs > 0)) return; // NaN and negatives are ignored
     const into = Math.min(cpuMs, Math.max(0, this.cfg.cpuQuotaMs - this.windowAt(b) - this.debtMs));
     slot.ms += into;
-    this.debtMs = Math.min(this.cfg.cpuQuotaMs, this.debtMs + cpuMs - into);
+    this.debtMs = Math.min(this.maxDebtMs, this.debtMs + cpuMs - into);
   }
 
   /** JS time charged now: the window ending now plus the debt. */
