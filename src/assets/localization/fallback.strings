@@ -2246,9 +2246,9 @@
 "ProfileTabSimilarBots" = "Similar Bots";
 "ProfileTabPublicPosts" = "Public Posts";
 "LocationPermissionText" = "**{name}** requests access to set your **location**. You will be able to revoke this access in the profile page of **{name}**.";
-"MediaAccessCameraText" = "**{name}** requests access to your **camera**. You will be able to revoke this access in the profile page of **{name}**.";
-"MediaAccessMicrophoneText" = "**{name}** requests access to your **microphone**. You will be able to revoke this access in the profile page of **{name}**.";
-"MediaAccessCameraMicrophoneText" = "**{name}** requests access to your **camera** and **microphone**. You will be able to revoke this access in the profile page of **{name}**.";
+"MediaAccessCameraText" = "**{name}** has requested access to your **camera**. You can manage its access via the profile of **{name}**.";
+"MediaAccessMicrophoneText" = "**{name}** has requested access to your **microphone**. You can manage its access via the profile of **{name}**.";
+"MediaAccessCameraMicrophoneText" = "**{name}** has requested access to your **camera** and **microphone**. You can manage its access via the profile of **{name}**.";
 "MediaAccessReloadNote" = "The mini app will need to be reloaded to apply this permission.";
 "WebAppMediaReloadText" = "Reload the mini app to apply new permission settings.";
 "WebAppMediaReloadButton" = "Reload";
@@ -3715,7 +3715,7 @@
 "WalletStickerApplyColor" = "Apply Color";
 "WalletStickerRemoveColor" = "Remove Color";
 "WalletStickerTutorialTile" = "Drag this collectible onto your card to decorate it.";
-"WalletStickerGridFooter" = "Hold a gift to peel it off and stick it on your card. Hold a sticker on the card to peel it again. A second finger turns and resizes it.";
+"WalletStickerGridFooter" = "Hold a gift to peel it off and stick it on your card. Hold a gift on the card to peel it again, and use another finger to rotate or resize it.";
 "WalletStickerSaveErrorTitle" = "Couldn’t Save Card";
 "WalletStickerSaveError" = "An error occurred, please try again later.";
 "WalletStickerProfileError" = "A gift displayed on your profile can’t also be a card sticker. Hide it from your profile first.";
@@ -3789,7 +3789,7 @@
 "WalletDecryptError" = "Failed to decrypt the comment. Please try again.";
 "WalletSendInvalidAddress" = "Invalid wallet address.";
 "AreYouSureLogoutGrams" = "Are you sure you want to log out?\n\nThis will **delete wallet backups holding {amount}**. Without their Secret Phrases, you'll lose access to these funds.\n\nYou can use Telegram on all your devices at once and use several accounts in the same app.";
-"WalletLogoutKeyRotation" = "The new key of your wallet is stored only on this device, and its backup is not updated yet. If you log out, you may lose access to the wallet.";
+"WalletLogoutKeyRotation" = "A key change for your wallet is not confirmed yet. Its new key is stored only on this device. If you log out and the change goes through, you will lose access to the wallet.";
 "WalletSendDomainNotFound" = "This domain has no wallet address";
 "WalletSendDomainLookupFailed" = "Couldn't check the domain. Please try again.";
 "WalletLinkNoWallet" = "This user has no wallet yet.";
@@ -4360,7 +4360,7 @@
 "DownloadSpeedLimitedMessage" = "Subscribe to **Telegram Premium** and increase download speeds {factor} times.";
 "EditTopic" = "Edit topic";
 "Emoji" = "Emoji";
-"EmojiBotInfo" = "Artists are welcome to add their own emoji packs using our @stickers bot.";
+"EmojiBotInfo" = "Artists are welcome to add their own emoji sets using our @stickers bot.";
 "EmojiCount_one" = "{count} emoji";
 "EmojiCount_other" = "{count} emoji";
 "EnableAllReactionsInfo" = "Members of the group can use any emoji as reactions to messages.";
@@ -4465,9 +4465,9 @@
 "May" = "May";
 "Media_one" = "{count} media";
 "Media_other" = "{count} media";
-"MessageContainsEmojiPack" = "This message contains emoji from {pack} pack.";
-"MessageContainsEmojiPacks_one" = "This message contains emoji from **{count} Packs**.";
-"MessageContainsEmojiPacks_other" = "This message contains emoji from **{count} Packs**.";
+"MessageContainsEmojiPack" = "This message contains emoji from {pack} set.";
+"MessageContainsEmojiPacks_one" = "This message contains emoji from **{count} Set**.";
+"MessageContainsEmojiPacks_other" = "This message contains emoji from **{count} Sets**.";
 "MessageLockedPremium" = "Subscribe to **Premium** to message **{peer}**.";
 "MessageNotFound" = "Message doesn't exist.";
 "MessagePremiumUnlock" = "Get Premium";
