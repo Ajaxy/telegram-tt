@@ -112,7 +112,7 @@
     height: 3.375rem;
 
     font-size: 1.5rem;
-    color: var(--color-primary-foreground);
+    color: var(--color-white);
 
     opacity: 0;
 
@@ -285,28 +285,15 @@
   color: var(--color-white);
 
   &.red {
-    color: var(--color-error-foreground);
     background-color: var(--color-error-background);
   }
 
   &.orange {
-    color: #202124;
     background-color: var(--color-warning);
   }
 
   &.green {
-    color: var(--color-primary-foreground);
     background-color: var(--color-primary);
-  }
-}
-
-.File .action-icon {
-  &.red {
-    color: var(--color-error-foreground);
-  }
-
-  &.orange {
-    color: #202124;
   }
 }
 
