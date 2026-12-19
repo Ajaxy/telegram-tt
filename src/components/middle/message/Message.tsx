@@ -1009,7 +1009,7 @@ const Message = ({
     isCustomShape,
     isLastInGroup,
     asForwarded,
-    hasThread: hasThread && !noComments,
+    hasThread: (hasThread && !noComments) || withCommentButton,
     forceSenderName,
     hasCommentCounter: hasThread && repliesThreadInfo.messagesCount !== undefined
       && repliesThreadInfo.messagesCount > 0,
