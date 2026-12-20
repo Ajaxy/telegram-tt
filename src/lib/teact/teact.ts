@@ -139,6 +139,7 @@ interface ComponentInstance {
 }
 
 interface HotComponentFamily {
+  id: string;
   Component: FC;
   signature: string;
   generation: number;
@@ -679,14 +680,14 @@ export function hasElementChanged($old: VirtualElement, $new: VirtualElement) {
 }
 
 function getIsSameComponent(current: FC, next: FC) {
-  if (current === next) return true;
   if (import.meta.hot) {
     const currentVersion = hotVersions!.get(current);
     const nextVersion = hotVersions!.get(next);
-    return currentVersion && nextVersion && currentVersion.family === nextVersion.family
-      && currentVersion.generation === nextVersion.generation;
+    if (currentVersion && nextVersion && currentVersion.family === nextVersion.family) {
+      return currentVersion.generation === currentVersion.family.generation;
+    }
   }
-  return false;
+  return current === next;
 }
 
 export function registerHotComponents(
@@ -709,9 +710,11 @@ export function registerHotComponents(
       }
       family.Component = Component;
       family.signature = signature;
+      const reason = reset ? '@refresh reset' : shouldRemount ? 'Hook signature changed' : undefined;
+      refreshHotDependency(id, shouldRemount, reason);
     } else {
       family = {
-        Component, signature, generation: 0, instances: new Set(),
+        id, Component, signature, generation: 0, instances: new Set(),
       };
       hotFamilies!.set(id, family);
     }
@@ -755,7 +758,9 @@ function releaseHotDependencies(instance: ComponentInstance, includePersistent =
     instances?.delete(instance);
     if (!instances?.size) hotDependencyInstances!.delete(id);
   }
-  instance.hotDependencies?.forEach(release);
+  instance.hotDependencies?.forEach((id) => {
+    if (includePersistent || !instance.persistentHotDependencies?.has(id)) release(id);
+  });
   instance.hotDependencies?.clear();
   if (includePersistent) {
     instance.persistentHotDependencies?.forEach(release);
@@ -888,12 +893,9 @@ function forceUpdateComponent(componentInstance: ComponentInstance) {
 
   if (import.meta.hot) {
     const version = hotVersions!.get(componentInstance.Component);
-    if (componentInstance.shouldRemount) {
-      componentInstance.onUpdate(createComponentInstance(componentInstance.Component, componentInstance.props, []));
-      return;
-    }
-    if (version && version.generation !== version.family.generation) {
-      componentInstance.onUpdate(createComponentInstance(version.family.Component, componentInstance.props, []));
+    if (componentInstance.shouldRemount || (version && version.generation !== version.family.generation)) {
+      const Component = version?.family.Component || componentInstance.Component;
+      componentInstance.onUpdate(createComponentInstance(Component, componentInstance.props, []));
       return;
     }
   }
@@ -1286,6 +1288,13 @@ export function useSignal<T>(initial?: T) {
 export function memo<T extends FC_withDebug>(Component: T, debugKey?: string) {
   // Renders on the memo element's own instance; `updateComponent` skips parent renders with equal props
   function TeactMemoWrapper(props: Props) {
+    if (import.meta.hot) {
+      const family = hotVersions!.get(Component)?.family;
+      if (family && family.Component !== TeactMemoWrapper && family.Component !== renderingInstance?.Component) {
+        trackHotDependency(family.id);
+        return family.Component(props);
+      }
+    }
     return Component(props);
   }
 

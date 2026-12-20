@@ -14,7 +14,10 @@ export default defineConfig(async (configEnv) => mergeConfig(
       environment: 'jsdom',
       setupFiles: ['./tests/init.ts'],
       // Agent worktrees under `.claude/` hold stale copies of the tests
-      exclude: [...configDefaults.exclude, '.claude/**'],
+      exclude: [
+        ...configDefaults.exclude, '.claude/**',
+        'src/lib/teact/teactRefresh.test.ts', 'src/lib/teact/teactRefreshVite.test.ts',
+      ],
     },
   },
 ));

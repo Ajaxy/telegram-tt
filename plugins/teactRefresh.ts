@@ -84,7 +84,13 @@ if (import.meta.hot) {
       if (reexports) return reexports;
       const component = transformComponentModule(code, file);
       if (component) componentSources.set(normalizePath(id), { code, signature: getRefreshSignature(component) });
-      else componentSources.delete(normalizePath(id));
+      else if (componentSources.delete(normalizePath(id))) {
+        // Vite only propagates invalidation while the updated module is self-accepting
+        return `${code}
+if (import.meta.hot) {
+  import.meta.hot.accept(() => import.meta.hot.invalidate(${JSON.stringify(`Unsupported component: ${file}`)}));
+}`;
+      }
       return component;
     },
     async hotUpdate({ type, file, timestamp, modules, read }) {
@@ -191,7 +197,14 @@ function getComponentSourceShape(code: string) {
   const source = ts.createSourceFile('component.tsx', code, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const edits: { start: number; end: number; replacement: string }[] = [];
   for (const statement of source.statements) {
-    if (ts.isFunctionDeclaration(statement) && statement.body) {
+    if (ts.isImportDeclaration(statement) && statement.importClause) {
+      const { name, namedBindings } = statement.importClause;
+      const bindings = namedBindings && ts.isNamedImports(namedBindings) ? namedBindings.elements : [];
+      if (name?.text !== 'memo' && name?.text !== 'withGlobal'
+        && !bindings.some((item) => ['memo', 'withGlobal'].includes(item.name.text))) {
+        edits.push({ start: statement.getStart(source), end: statement.end, replacement: '' });
+      }
+    } else if (ts.isFunctionDeclaration(statement) && statement.body) {
       const isComponent = statement.name
         ? COMPONENT_NAME.test(statement.name.text) : hasModifier(statement, ts.SyntaxKind.DefaultKeyword);
       if (isComponent) {
@@ -323,39 +336,77 @@ function transformFunctionModule(code: string, file: string) {
   const edits: { start: number; end: number; replacement: string }[] = [];
   const stateNames = new Set<string>();
   const stateDeclarations = new Map<ts.VariableDeclaration, string>();
+  const stateBindings = new Set<string>();
+  const stableExports = new Map<string, string>();
   const effects: ts.ExpressionStatement[] = [];
   const memoizedImports = new Set<string>();
+
+  function getBindingNames(name: ts.BindingName): string[] {
+    if (ts.isIdentifier(name)) return [name.text];
+    return name.elements.flatMap((element) => ts.isBindingElement(element) ? getBindingNames(element.name) : []);
+  }
+
+  function isStateReference(expression: ts.Expression): boolean {
+    if (ts.isIdentifier(expression)) return stateBindings.has(expression.text);
+    return ts.isPropertyAccessExpression(expression) && !expression.questionDotToken
+      && isStateReference(expression.expression);
+  }
 
   for (const statement of source.statements) {
     if (ts.isImportDeclaration(statement) && ts.isStringLiteral(statement.moduleSpecifier)
       && /(?:^|\/)memoized(?:\.ts)?$/.test(statement.moduleSpecifier.text) && statement.importClause?.name) {
       memoizedImports.add(statement.importClause.name.text);
     }
-    if (!ts.isVariableStatement(statement) || hasModifier(statement, ts.SyntaxKind.ExportKeyword)) continue;
+    if (!ts.isVariableStatement(statement)) continue;
+    const isExported = hasModifier(statement, ts.SyntaxKind.ExportKeyword);
     const declarations = statement.declarationList.declarations;
     if (declarations.length !== 1) continue;
     const declaration = declarations[0];
     if (!(statement.declarationList.flags & ts.NodeFlags.Const)) {
-      if (ts.isIdentifier(declaration.name)) stateNames.add(declaration.name.text);
+      if (!isExported && ts.isIdentifier(declaration.name)) stateNames.add(declaration.name.text);
       continue;
     }
+    if (isExported && !(declaration.initializer && ts.isCallExpression(declaration.initializer)
+      && ts.isIdentifier(declaration.initializer.expression)
+      && ['createSignal', 'createCallbackManager'].includes(declaration.initializer.expression.text))) continue;
     if (declaration.initializer && (ts.isNewExpression(declaration.initializer)
       || ts.isCallExpression(declaration.initializer)
       || ts.isObjectLiteralExpression(declaration.initializer)
       || ts.isArrayLiteralExpression(declaration.initializer))) {
       stateDeclarations.set(declaration, declaration.name.getText(source).replace(/\s+/g, ''));
+      getBindingNames(declaration.name).forEach((name) => stateBindings.add(name));
+    }
+  }
+  for (const statement of source.statements) {
+    if (ts.isExportDeclaration(statement) && !statement.isTypeOnly && !statement.moduleSpecifier
+      && statement.exportClause && ts.isNamedExports(statement.exportClause)) {
+      for (const { name, propertyName, isTypeOnly } of statement.exportClause.elements) {
+        const binding = (propertyName || name).text;
+        if (!isTypeOnly && stateBindings.has(binding)) stableExports.set(name.text, binding);
+      }
+    } else if (ts.isVariableStatement(statement) && hasModifier(statement, ts.SyntaxKind.ExportKeyword)
+      && statement.declarationList.declarations.length === 1) {
+      for (const declaration of statement.declarationList.declarations) {
+        if (stateDeclarations.has(declaration)) {
+          getBindingNames(declaration.name).forEach((name) => stableExports.set(name, name));
+        } else if (ts.isIdentifier(declaration.name) && declaration.initializer
+          && isStateReference(declaration.initializer)) {
+          stableExports.set(declaration.name.text, declaration.name.text);
+        }
+      }
     }
   }
   const hasState = Boolean(stateNames.size || stateDeclarations.size);
 
   for (const statement of source.statements) {
-    if (ts.isImportDeclaration(statement)) {
-      if (!statement.importClause) return undefined;
-      continue;
-    }
+    if (ts.isImportDeclaration(statement)) continue;
     if (ts.isTypeAliasDeclaration(statement) || ts.isInterfaceDeclaration(statement)
       || ts.isEmptyStatement(statement)) continue;
     if (ts.isExportDeclaration(statement) && statement.isTypeOnly) continue;
+    if (ts.isExportDeclaration(statement) && !statement.moduleSpecifier && statement.exportClause
+      && ts.isNamedExports(statement.exportClause) && statement.exportClause.elements.every(({ name, isTypeOnly }) => (
+      isTypeOnly || stableExports.has(name.text)
+    ))) continue;
 
     const isExported = hasModifier(statement, ts.SyntaxKind.ExportKeyword);
     if (hasModifier(statement, ts.SyntaxKind.DefaultKeyword)) return undefined;
@@ -383,7 +434,7 @@ function transformFunctionModule(code: string, file: string) {
       for (const declaration of statement.declarationList.declarations) {
         const { name, initializer } = declaration;
         const stateKey = stateDeclarations.get(declaration);
-        if (hasState && stateKey && !isExported && initializer) {
+        if (hasState && stateKey && initializer) {
           const target = `__teactModuleState[${JSON.stringify(stateKey)}]`;
           edits.push({
             start: initializer.getStart(source), end: initializer.getStart(source),
@@ -392,6 +443,7 @@ function transformFunctionModule(code: string, file: string) {
           edits.push({ start: initializer.end, end: initializer.end, replacement: '))' });
           continue;
         }
+        if (isExported && ts.isIdentifier(name) && stableExports.has(name.text)) continue;
         if (hasState && !isExported && ts.isIdentifier(name) && initializer) continue;
         const isMemoizedFunction = initializer && ts.isCallExpression(initializer)
           && ts.isIdentifier(initializer.expression) && memoizedImports.has(initializer.expression.text);
@@ -410,13 +462,17 @@ function transformFunctionModule(code: string, file: string) {
       continue;
     } else return undefined;
 
-    if (isExported) {
+    const isStableExport = ts.isVariableStatement(statement) && statement.declarationList.declarations.length === 1
+      && (stateDeclarations.has(statement.declarationList.declarations[0])
+        || (ts.isIdentifier(statement.declarationList.declarations[0].name)
+          && stableExports.has(statement.declarationList.declarations[0].name.getText(source))));
+    if (isExported && !isStableExport) {
       const modifier = ts.getModifiers(statement)!.find((item) => item.kind === ts.SyntaxKind.ExportKeyword)!;
       edits.push({ start: modifier.getStart(source), end: modifier.end, replacement: '' });
     }
   }
 
-  if (!exports.length) return undefined;
+  if (!exports.length && !stableExports.size) return undefined;
   if (stateNames.size) {
     const host = ts.createCompilerHost({ noLib: true, noResolve: true });
     host.getSourceFile = (name) => (name === file ? source : undefined);
@@ -449,6 +505,25 @@ function transformFunctionModule(code: string, file: string) {
     visit(source);
   }
   effects.forEach((effect, index) => {
+    const call = effect.expression as ts.CallExpression;
+    const callee = call.expression;
+    if (ts.isPropertyAccessExpression(callee) && ts.isIdentifier(callee.expression)
+      && callee.expression.text === 'window' && ['setInterval', 'setTimeout'].includes(callee.name.text)) {
+      const clear = callee.name.text === 'setInterval' ? 'clearInterval' : 'clearTimeout';
+      edits.push({
+        start: callee.getStart(source), end: callee.end,
+        replacement: `((...args) => { const timer = window.${callee.name.text}(...args);`
+          + ` return () => window.${clear}(timer); })`,
+      });
+    }
+    if (ts.isPropertyAccessExpression(callee) && !callee.questionDotToken && callee.name.text === 'addEventListener'
+      && ts.isIdentifier(callee.expression)
+      && (stateBindings.has(callee.expression.text) || ['window', 'document'].includes(callee.expression.text))) {
+      edits.push({
+        start: callee.getStart(source), end: callee.end,
+        replacement: `__teactAddEventListener.bind(undefined, ${callee.expression.text})`,
+      });
+    }
     edits.push({
       start: effect.getStart(source), end: effect.getStart(source), replacement: `const __teactEffect${index} = `,
     });
@@ -477,15 +552,21 @@ export function ${name}(...args) {
     name, createHash('sha256').update(sharedSource).update(functionSource).digest('hex'),
   ]));
   const names = JSON.stringify(exports.map(({ name }) => name).sort());
+  const stableValues = Array.from(stableExports, ([name, binding]) => `${JSON.stringify(name)}: ${binding}`).join(', ');
   const asyncAccepts = file.endsWith('.async.ts') ? getAsyncModuleAccepts(source, stateNames) : '';
 
   const statePrelude = hasState ? `const __teactModuleState = import.meta.hot
   ? (import.meta.hot.data.teactModuleState ||= {}) : {};
 const __teactCleanups = [];
+function __teactAddEventListener(target, ...args) {
+  target.addEventListener(...args);
+  return () => target.removeEventListener(...args);
+}
 if (import.meta.hot) import.meta.hot.dispose(() => __teactCleanups.forEach((cleanup) => cleanup()));
 ` : '';
   return `${statePrelude}${transformed}
 export const __teactFunctionImplementations = { ${implementations} };
+export const __teactStableExports = { ${stableValues} };
 export const __teactFunctionSignatures = ${JSON.stringify(signatures)};
 var __teactFunctionCells = import.meta.hot
   ? (import.meta.hot.data.teactFunctionCells ||= { ...__teactFunctionImplementations })
@@ -494,7 +575,10 @@ ${wrappers}
 if (import.meta.hot) import.meta.hot.accept((updated) => {
   if (!updated) return;
   const next = updated.__teactFunctionImplementations;
-  if (!next || JSON.stringify(Object.keys(next).sort()) !== ${JSON.stringify(names)}) {
+  const stable = updated.__teactStableExports;
+  if (!next || !stable || JSON.stringify(Object.keys(next).sort()) !== ${JSON.stringify(names)}
+    || Object.keys(__teactStableExports).sort().join() !== Object.keys(stable).sort().join()
+    || Object.keys(stable).some((name) => !Object.is(__teactStableExports[name], stable[name]))) {
     import.meta.hot.invalidate(${JSON.stringify(`Function exports changed: ${file}`)});
     return;
   }
@@ -813,9 +897,9 @@ function transformHookModule(code: string, file: string) {
     transformed = transformed.slice(0, edit.start) + edit.replacement + transformed.slice(edit.end);
   }
   const implementations = exports.map(({ name, binding }) => `${JSON.stringify(name)}: ${binding}`).join(', ');
-  const signature = exports.map(({ name, binding }) => [
+  const signatures = Object.fromEntries(exports.map(({ name, binding }) => [
     name, getHookSignature(functions.get(binding)!, functions, imports),
-  ]);
+  ]));
   const wrappers = exports.map(({ name }, index) => `
 const __teactHook${index} = (...args) => {
   __teactTrackHook(${JSON.stringify(`${file}#${name}`)});
@@ -842,14 +926,14 @@ if (import.meta.hot) import.meta.hot.accept((updated) => {
     import.meta.hot.invalidate(${JSON.stringify(`Hook exports changed: ${file}`)});
     return;
   }
-  const reset = updated.${REFRESH_RESET} || updated.__teactHookSignature !== __teactHookSignature;
   for (const [name, current] of Object.entries(updated.__teactHookImplementations)) {
+    const reset = updated.${REFRESH_RESET} || updated.__teactHookSignatures[name] !== __teactHookSignatures[name];
     __teactCells[name].current = current;
     __teactRefreshHook(${JSON.stringify(file)} + '#' + name, reset,
       updated.${REFRESH_RESET} ? '@refresh reset' : reset ? 'Hook signature changed' : undefined);
   }
 });
-export const __teactHookSignature = ${JSON.stringify(JSON.stringify(signature))};
+export const __teactHookSignatures = ${JSON.stringify(signatures)};
 export const ${REFRESH_RESET} = ${getShouldReset(code)};`;
 }
 
@@ -858,6 +942,7 @@ function transformComponentModule(code: string, file: string) {
   const functions = new Map<string, FunctionNode>();
   const bindings = new Map<string, ts.Expression>();
   const imports = new Map<string, string>();
+  const namespaces: ts.ModuleDeclaration[] = [];
 
   for (const statement of source.statements) {
     if (ts.isImportDeclaration(statement)) {
@@ -871,8 +956,9 @@ function transformComponentModule(code: string, file: string) {
           imports.set(name.text, `${from}:${propertyName?.text || name.text}`);
         });
       }
-    } else if (ts.isFunctionDeclaration(statement) && statement.name && statement.body) {
-      functions.set(statement.name.text, statement);
+    } else if (ts.isFunctionDeclaration(statement) && statement.body) {
+      if (statement.name) functions.set(statement.name.text, statement);
+      else if (!hasModifier(statement, ts.SyntaxKind.DefaultKeyword)) return undefined;
     } else if (ts.isVariableStatement(statement)) {
       if (
         !(statement.declarationList.flags & ts.NodeFlags.Const)
@@ -887,6 +973,8 @@ function transformComponentModule(code: string, file: string) {
           functions.set(name.text, initializer);
         }
       }
+    } else if (ts.isModuleDeclaration(statement) && !hasModifier(statement, ts.SyntaxKind.ExportKeyword)) {
+      namespaces.push(statement);
     } else if (
       !ts.isExportAssignment(statement) && !ts.isExportDeclaration(statement) && !ts.isTypeAliasDeclaration(statement)
       && !ts.isInterfaceDeclaration(statement) && !ts.isEnumDeclaration(statement) && !ts.isEmptyStatement(statement)
@@ -901,11 +989,47 @@ function transformComponentModule(code: string, file: string) {
   const mixedHooks: { name: string; implementation: string; signature: string }[] = [];
   const otherExports = new Map<string, string>();
   const edits: { start: number; end: number; replacement: string }[] = [];
+  const nested = new Map<string, ComponentSource>();
   let hasOtherExports = false;
+
+  function captureNestedComponents(expression: ts.Expression, owner: string, depth = 0) {
+    if (!ts.isCallExpression(expression) || !expression.arguments.length) return;
+    const { expression: callee, arguments: [component] } = expression;
+    const isWithGlobal = ts.isCallExpression(callee)
+      && getImportedFunctionName(callee.expression, imports) === 'withGlobal';
+    const factoryComponent = getLocalFactoryComponent(callee, functions, imports);
+    if (!isWithGlobal && !factoryComponent && getImportedFunctionName(callee, imports) !== 'memo') return;
+    if (isWithGlobal || factoryComponent) {
+      // Unlike `memo`, these wrappers can render their arguments as separate Teact elements
+      const args = isWithGlobal ? [component] : expression.arguments;
+      args.forEach((argument, index) => {
+        if (ts.isIdentifier(argument)) return;
+        const signature = getExpressionSignature(argument, functions, bindings, imports);
+        if (signature === undefined) return;
+        const binding = `__teactNestedComponent${nested.size}`;
+        const key = isWithGlobal ? `${owner}:${depth}` : `${owner}:${depth}:${index}`;
+        nested.set(`local:nested:${key}`, { binding, signature });
+        edits.push({ start: argument.getStart(source), end: argument.getStart(source), replacement: `(${binding} = ` });
+        edits.push({ start: argument.end, end: argument.end, replacement: ')' });
+        captureNestedComponents(argument, key, depth + 1);
+      });
+      return;
+    }
+    if (!ts.isIdentifier(component)) captureNestedComponents(component, owner, depth + 1);
+  }
+
   for (const name of new Set([...functions.keys(), ...bindings.keys()])) {
     if (!COMPONENT_NAME.test(name)) continue;
     const signature = getComponentSignature(name, functions, bindings, imports);
-    if (signature !== undefined) locals.set(name, { binding: name, signature });
+    if (signature !== undefined) {
+      locals.set(name, { binding: name, signature });
+      const expression = bindings.get(name);
+      if (expression) captureNestedComponents(expression, name);
+    }
+  }
+
+  for (const namespace of namespaces) {
+    if (!collectNamespaceComponents(namespace, '', locals, functions, imports)) return undefined;
   }
 
   for (const statement of source.statements) {
@@ -918,6 +1042,7 @@ function transformComponentModule(code: string, file: string) {
       } else {
         const signature = getExpressionSignature(expression, functions, bindings, imports);
         if (signature === undefined) return undefined;
+        captureNestedComponents(expression, DEFAULT_COMPONENT);
         const start = statement.getStart(source);
         const expressionStart = expression.getStart(source);
         edits.push({ start, end: expressionStart, replacement: `const ${DEFAULT_COMPONENT} = ` });
@@ -997,6 +1122,25 @@ function transformComponentModule(code: string, file: string) {
   }
 
   if (!exported.size) return undefined;
+  const staticExports = new Set(otherExports.values());
+  let hasStaticExports = false;
+  for (const statement of source.statements) {
+    if (!ts.isVariableStatement(statement) || !(statement.declarationList.flags & ts.NodeFlags.Const)) continue;
+    for (const { name, initializer } of statement.declarationList.declarations) {
+      if (!ts.isIdentifier(name) || !staticExports.has(name.text) || !initializer
+        || !isStaticContainer(initializer)
+        || !isStaticLiteral(initializer)) continue;
+      hasStaticExports = true;
+      const key = JSON.stringify(name.text);
+      const hash = JSON.stringify(createHash('sha256').update(initializer.getText(source)).digest('hex'));
+      edits.push({
+        start: initializer.getStart(source), end: initializer.getStart(source),
+        replacement: `(__teactStaticExports[${key}]?.hash === ${hash} ? __teactStaticExports[${key}].value`
+          + ` : (__teactStaticExports[${key}] = { hash: ${hash}, value: `,
+      });
+      edits.push({ start: initializer.end, end: initializer.end, replacement: ' }).value)' });
+    }
+  }
   let transformed = code;
   for (const edit of edits.sort((a, b) => b.start - a.start)) {
     transformed = transformed.slice(0, edit.start) + edit.replacement + transformed.slice(edit.end);
@@ -1006,6 +1150,7 @@ function transformComponentModule(code: string, file: string) {
 
   const entries = [
     ...exported,
+    ...nested,
     ...Array.from(locals).filter(([, { binding }]) => !exportedBindings.has(binding))
       .map(([name, component]) => [`local:${name}`, component] as const),
   ].map(([name, { binding, signature }]) => `[${JSON.stringify(name)}, ${binding}, ${JSON.stringify(signature)}]`);
@@ -1042,7 +1187,10 @@ export function ${name}(...args) {
     hasOtherExports ? dependencies : [], mixedHooks.map(({ name }) => name).sort(),
   ]);
   const otherValues = Array.from(otherExports, ([name, binding]) => `${JSON.stringify(name)}: ${binding}`).join(', ');
-  return `${transformed}
+  const staticPrelude = hasStaticExports ? `const __teactStaticExports = import.meta.hot
+  ? (import.meta.hot.data.teactStaticExports ||= {}) : {};\n` : '';
+  const nestedPrelude = Array.from(nested.values(), ({ binding }) => `let ${binding};`).join('\n');
+  return `${staticPrelude}${nestedPrelude ? `${nestedPrelude}\n` : ''}${transformed}
 import { registerHotComponents as __teactRegister } from '/src/lib/teact/teact';
 ${hookRuntime}
 export const __teactOtherExports = { ${otherValues} };
@@ -1073,8 +1221,66 @@ if (import.meta.hot) {
 }`;
 }
 
+function isStaticContainer(node: ts.Expression): boolean {
+  if (ts.isAsExpression(node) || ts.isSatisfiesExpression(node) || ts.isParenthesizedExpression(node)) {
+    return isStaticContainer(node.expression);
+  }
+  return ts.isObjectLiteralExpression(node) || ts.isArrayLiteralExpression(node);
+}
+
+function isStaticLiteral(node: ts.Expression): boolean {
+  if (ts.isAsExpression(node) || ts.isSatisfiesExpression(node) || ts.isParenthesizedExpression(node)) {
+    return isStaticLiteral(node.expression);
+  }
+  if (ts.isStringLiteral(node) || ts.isNumericLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return true;
+  if ([ts.SyntaxKind.TrueKeyword, ts.SyntaxKind.FalseKeyword, ts.SyntaxKind.NullKeyword].includes(node.kind)) {
+    return true;
+  }
+  if (ts.isArrayLiteralExpression(node)) return node.elements.every(isStaticLiteral);
+  if (ts.isObjectLiteralExpression(node)) {
+    return node.properties.every((property) => ts.isPropertyAssignment(property)
+      && !ts.isComputedPropertyName(property.name) && isStaticLiteral(property.initializer));
+  }
+  return false;
+}
+
 function hasModifier(node: ts.Node, kind: ts.SyntaxKind) {
   return ts.canHaveModifiers(node) && ts.getModifiers(node)?.some((modifier) => modifier.kind === kind);
+}
+
+function collectNamespaceComponents(
+  namespace: ts.ModuleDeclaration, prefix: string, components: Map<string, ComponentSource>,
+  parentFunctions: Map<string, FunctionNode>, imports: Map<string, string>,
+): boolean {
+  if (!ts.isIdentifier(namespace.name) || !namespace.body || !ts.isModuleBlock(namespace.body)) return false;
+  const path = `${prefix}${namespace.name.text}.`;
+  const functions = new Map(parentFunctions);
+  const localFunctions = new Map<string, FunctionNode>();
+  for (const statement of namespace.body.statements) {
+    if (ts.isTypeAliasDeclaration(statement) || ts.isInterfaceDeclaration(statement)) continue;
+    if (!hasModifier(statement, ts.SyntaxKind.ExportKeyword)) return false;
+    if (ts.isModuleDeclaration(statement)) {
+      if (!collectNamespaceComponents(statement, path, components, functions, imports)) return false;
+    } else if (ts.isFunctionDeclaration(statement) && statement.name && statement.body) {
+      localFunctions.set(statement.name.text, statement);
+    } else if (ts.isVariableStatement(statement) && statement.declarationList.flags & ts.NodeFlags.Const) {
+      for (const { name, initializer } of statement.declarationList.declarations) {
+        if (!ts.isIdentifier(name) || !initializer
+          || (!ts.isArrowFunction(initializer) && !ts.isFunctionExpression(initializer))) return false;
+        localFunctions.set(name.text, initializer);
+      }
+    } else {
+      return false;
+    }
+  }
+  localFunctions.forEach((fn, name) => functions.set(name, fn));
+  for (const [name, fn] of localFunctions) {
+    if (!COMPONENT_NAME.test(name)) return false;
+    const binding = `${path}${name}`;
+    if (components.has(binding)) return false;
+    components.set(binding, { binding, signature: getHookSignature(fn, functions, imports) });
+  }
+  return true;
 }
 
 function getComponentSignature(
@@ -1094,11 +1300,30 @@ function getExpressionSignature(
   if (ts.isArrowFunction(expression) || ts.isFunctionExpression(expression)) {
     return getHookSignature(expression, functions, imports);
   }
-  if (!ts.isCallExpression(expression) || !expression.arguments.length) return undefined;
+  if (ts.isPropertyAccessExpression(expression) && ts.isCallExpression(expression.expression)) {
+    const { expression: callee, arguments: args } = expression.expression;
+    if (!ts.isIdentifier(callee)) return undefined;
+    const factory = functions.get(callee.text);
+    const result = factory && getFactoryReturnExpression(factory);
+    if (!result || !ts.isObjectLiteralExpression(result) || result.properties.length !== 1) return undefined;
+    const [property] = result.properties;
+    if (!ts.isPropertyAssignment(property) && !ts.isShorthandPropertyAssignment(property)) return undefined;
+    if (!ts.isIdentifier(property.name) || property.name.text !== expression.name.text) return undefined;
+    const value = ts.isShorthandPropertyAssignment(property) ? property.name : property.initializer;
+    if (!ts.isIdentifier(value)) return undefined;
+    const index = factory.parameters.findIndex(({ name }) => ts.isIdentifier(name) && name.text === value.text);
+    const argument = args[index];
+    if (!argument) return undefined;
+    const signature = ts.isIdentifier(argument)
+      ? getComponentSignature(argument.text, functions, bindings, imports)
+      : getExpressionSignature(argument, functions, bindings, imports);
+    return signature === undefined ? undefined : JSON.stringify([callee.text, property.name.text, signature]);
+  }
+  if (!ts.isCallExpression(expression)) return undefined;
 
   const { expression: callee, arguments: [component, debugKey] } = expression;
-  if (ts.isIdentifier(callee) && callee.text === 'memo' && imports.has('memo')) {
-    if (expression.arguments.length > 2 || (debugKey && !ts.isStringLiteral(debugKey))) return undefined;
+  if (getImportedFunctionName(callee, imports) === 'memo') {
+    if (!component || expression.arguments.length > 2 || (debugKey && !ts.isStringLiteral(debugKey))) return undefined;
     const signature = ts.isIdentifier(component)
       ? getComponentSignature(component.text, functions, bindings, imports)
       : getExpressionSignature(component, functions, bindings, imports);
@@ -1106,13 +1331,59 @@ function getExpressionSignature(
   }
   if (
     expression.arguments.length === 1
-    && ts.isCallExpression(callee) && ts.isIdentifier(callee.expression) && callee.expression.text === 'withGlobal'
-    && imports.has('withGlobal')
+    && ts.isCallExpression(callee) && getImportedFunctionName(callee.expression, imports) === 'withGlobal'
   ) {
     const signature = ts.isIdentifier(component)
       ? getComponentSignature(component.text, functions, bindings, imports)
       : getExpressionSignature(component, functions, bindings, imports);
     return signature === undefined ? undefined : `withGlobal:${signature}`;
+  }
+  const factoryComponent = getLocalFactoryComponent(callee, functions, imports);
+  if (factoryComponent) {
+    const signature = getExpressionSignature(factoryComponent, functions, bindings, imports);
+    if (signature === undefined) return undefined;
+    const argumentSignatures = expression.arguments.map((argument) => {
+      if (ts.isIdentifier(argument)) {
+        return getComponentSignature(argument.text, functions, bindings, imports);
+      }
+      return getExpressionSignature(argument, functions, bindings, imports);
+    });
+    return JSON.stringify([callee.getText(), signature, argumentSignatures]);
+  }
+  return undefined;
+}
+
+function getLocalFactoryComponent(
+  callee: ts.Expression, functions: Map<string, FunctionNode>, imports: Map<string, string>,
+): ts.Expression | undefined {
+  if (!ts.isIdentifier(callee)) return undefined;
+  const factory = functions.get(callee.text);
+  const result = factory && getFactoryReturnExpression(factory);
+  if (!result) return undefined;
+  if (ts.isArrowFunction(result) || ts.isFunctionExpression(result)) return result;
+  if (ts.isCallExpression(result) && getImportedFunctionName(result.expression, imports) === 'memo'
+    && result.arguments[0]
+    && (ts.isArrowFunction(result.arguments[0]) || ts.isFunctionExpression(result.arguments[0]))) {
+    return result;
+  }
+  return undefined;
+}
+
+function getFactoryReturnExpression(factory: FunctionNode) {
+  const { body } = factory;
+  if (!body) return undefined;
+  if (!ts.isBlock(body)) return body;
+  const [statement] = body.statements;
+  return body.statements.length === 1 && ts.isReturnStatement(statement) ? statement.expression : undefined;
+}
+
+function getImportedFunctionName(expression: ts.Expression, imports: Map<string, string>) {
+  if (ts.isIdentifier(expression)) {
+    const imported = imports.get(expression.text);
+    return imported && (imported.includes(':') ? imported.split(':').at(-1) : expression.text);
+  }
+  if (ts.isPropertyAccessExpression(expression) && imports.has(expression.expression.getText())) {
+    return expression.name.text;
   }
   return undefined;
 }
@@ -1158,10 +1429,13 @@ function getHookSignature(
         ? imports.get(expression.expression.getText()) : imports.get(name);
       if (HOOK_NAME.test(name) || (imported && HOOK_NAME.test(imported.split(':').at(-1)!))) {
         const binding = ts.isVariableDeclaration(node.parent) ? node.parent.name.getText().replace(/\s+/g, '') : '';
-        const hookName = imported?.split(':').at(-1) || name;
-        const initial = hookName === 'useState' ? node.arguments[0]?.getText() : undefined;
-        calls.push(JSON.stringify([expression.getText(), imported, binding, initial]));
+        const hookName = getImportedFunctionName(expression, imports) || name;
         const local = ts.isIdentifier(expression) ? localFunctions.get(name) : undefined;
+        const initial = hookName === 'useState' ? node.arguments[0]?.getText()
+          : hookName === 'useReducer' ? node.arguments[1]?.getText() : undefined;
+        const inlineArguments = local && local !== functions.get(name)
+          ? node.arguments.map((argument) => argument.getText()) : undefined;
+        calls.push(JSON.stringify([expression.getText(), imported, binding, initial, inlineArguments]));
         if (local) visitFunction(local, localFunctions);
       }
     }
