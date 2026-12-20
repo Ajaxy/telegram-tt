@@ -134,7 +134,8 @@ interface ComponentInstance {
   onUpdate?: (replacement?: VirtualElementComponent) => void;
   isRefreshing?: boolean;
   shouldRemount?: boolean;
-  hotHooks?: Set<string>;
+  hotDependencies?: Set<string>;
+  persistentHotDependencies?: Set<string>;
 }
 
 interface HotComponentFamily {
@@ -151,9 +152,16 @@ interface HotComponentVersion {
 
 const hotFamilies = import.meta.hot && new Map<string, HotComponentFamily>();
 const hotVersions = import.meta.hot && new WeakMap<FC, HotComponentVersion>();
-const hotHookInstances = import.meta.hot && new Map<string, Set<ComponentInstance>>();
+const hotDependencyInstances = import.meta.hot && new Map<string, Set<ComponentInstance>>();
 const failedHotInstances = import.meta.hot && new Set<ComponentInstance>();
 let isRenderingHotComponent = false;
+
+if (import.meta.hot) {
+  Object.assign(globalThis, {
+    __teactTrackDependency: trackHotDependency,
+    __teactRefreshDependency: refreshHotDependency,
+  });
+}
 
 export type VirtualElement =
   VirtualElementEmpty
@@ -521,7 +529,7 @@ export function renderComponent(componentInstance: ComponentInstance) {
   componentInstance.renderPassId = updatePassId;
 
   if (import.meta.hot) {
-    releaseHotHooks(componentInstance);
+    releaseHotDependencies(componentInstance);
     const version = hotVersions!.get(componentInstance.Component);
     if (
       version && version.family.Component !== componentInstance.Component
@@ -725,35 +733,43 @@ export function getIsRefreshing() {
   return Boolean(import.meta.hot && renderingInstance.isRefreshing);
 }
 
-export function trackHotHook(id: string) {
+export function trackHotDependency(id: string, persistent = false) {
   if (!import.meta.hot || !isRenderingHotComponent) return;
 
-  let instances = hotHookInstances!.get(id);
+  let instances = hotDependencyInstances!.get(id);
   if (!instances) {
     instances = new Set();
-    hotHookInstances!.set(id, instances);
+    hotDependencyInstances!.set(id, instances);
   }
   instances.add(renderingInstance);
-  (renderingInstance.hotHooks ||= new Set()).add(id);
+  if (persistent) {
+    (renderingInstance.persistentHotDependencies ||= new Set()).add(id);
+  } else {
+    (renderingInstance.hotDependencies ||= new Set()).add(id);
+  }
 }
 
-function releaseHotHooks(instance: ComponentInstance) {
-  instance.hotHooks?.forEach((id) => {
-    const instances = hotHookInstances!.get(id);
+function releaseHotDependencies(instance: ComponentInstance, includePersistent = false) {
+  function release(id: string) {
+    const instances = hotDependencyInstances!.get(id);
     instances?.delete(instance);
-    if (!instances?.size) hotHookInstances!.delete(id);
-  });
-  instance.hotHooks?.clear();
+    if (!instances?.size) hotDependencyInstances!.delete(id);
+  }
+  instance.hotDependencies?.forEach(release);
+  instance.hotDependencies?.clear();
+  if (includePersistent) {
+    instance.persistentHotDependencies?.forEach(release);
+    instance.persistentHotDependencies?.clear();
+  }
 }
 
-export function refreshHotHook(id: string, reset: boolean, reason?: string) {
+export function refreshHotDependency(id: string, reset: boolean, reason?: string) {
   if (!import.meta.hot) return;
 
-  const instances = hotHookInstances!.get(id);
-  if (instances?.size) {
-    logHotUpdate(`${id} — ${reset ? 'remount' : 'preserve state'}`, { instances: instances.size, reason });
-  }
-  instances?.forEach((instance) => {
+  const instances = hotDependencyInstances!.get(id);
+  if (!instances?.size) return;
+  logHotUpdate(`${id} — ${reset ? 'remount' : 'preserve state'}`, { instances: instances.size, reason });
+  instances.forEach((instance) => {
     if (reset || failedHotInstances!.has(instance)) {
       instance.shouldRemount = true;
     } else {
@@ -788,7 +804,7 @@ export function unmountComponent(componentInstance: ComponentInstance) {
   if (import.meta.hot) {
     hotVersions!.get(componentInstance.Component)?.family.instances.delete(componentInstance);
     failedHotInstances!.delete(componentInstance);
-    releaseHotHooks(componentInstance);
+    releaseHotDependencies(componentInstance, true);
   }
 
   if (componentInstance.hooks?.effects) {

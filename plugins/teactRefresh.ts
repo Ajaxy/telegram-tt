@@ -123,9 +123,7 @@ if (import.meta.hot) {
       const updated = transformComponentModule(next, normalizePath(relative(rootDir, file)));
       if (!updated || getRefreshSignature(updated) !== previous.signature) return;
 
-      module.lastHMRTimestamp = timestamp;
-      // Vite must accept a later invalidation from this update
-      Reflect.set(module, 'lastHMRInvalidationReceived', false);
+      this.environment.moduleGraph.invalidateModule(module, new Set(), timestamp, true);
       this.environment.hot.send({
         type: 'update',
         updates: [{
@@ -185,35 +183,29 @@ function getComponentSyntaxError(code: string, file: string) {
 }
 
 function getRefreshSignature(component: string) {
-  const prefixes = [`export const ${REFRESH_EXPORT} =`, `export const ${SIGNATURE_EXPORT} =`,
-    `export const ${REFRESH_RESET} =`];
+  const prefixes = [`export const ${SIGNATURE_EXPORT} =`, `export const ${REFRESH_RESET} =`];
   return component.split('\n').filter((line) => prefixes.some((prefix) => line.startsWith(prefix))).join('\n');
 }
 
 function getComponentSourceShape(code: string) {
   const source = ts.createSourceFile('component.tsx', code, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const edits: { start: number; end: number; replacement: string }[] = [];
-  function visit(node: ts.Node) {
-    if (ts.isJsxAttribute(node) && node.initializer && ts.isStringLiteral(node.initializer)) {
-      edits.push({ start: node.initializer.getStart(source), end: node.initializer.end, replacement: '""' });
-    }
-    if (ts.isJsxElement(node) || ts.isJsxFragment(node)) {
-      const opening = ts.isJsxElement(node) ? node.openingElement : node.openingFragment;
-      const closing = ts.isJsxElement(node) ? node.closingElement : node.closingFragment;
-      visit(opening);
-      edits.push({ start: opening.end, end: closing.getStart(source), replacement: '' });
-      return;
-    }
-    ts.forEachChild(node, visit);
-  }
   for (const statement of source.statements) {
-    if (ts.isFunctionDeclaration(statement) && statement.name && COMPONENT_NAME.test(statement.name.text)) {
-      if (statement.body) visit(statement.body);
+    if (ts.isFunctionDeclaration(statement) && statement.body) {
+      const isComponent = statement.name
+        ? COMPONENT_NAME.test(statement.name.text) : hasModifier(statement, ts.SyntaxKind.DefaultKeyword);
+      if (isComponent) {
+        edits.push({ start: statement.body.getStart(source), end: statement.body.end, replacement: '{}' });
+      }
     } else if (ts.isVariableStatement(statement)) {
       for (const { name, initializer } of statement.declarationList.declarations) {
         if (ts.isIdentifier(name) && COMPONENT_NAME.test(name.text) && initializer
           && (ts.isArrowFunction(initializer) || ts.isFunctionExpression(initializer))) {
-          visit(initializer.body);
+          edits.push({
+            start: initializer.body.getStart(source),
+            end: initializer.body.end,
+            replacement: ts.isBlock(initializer.body) ? '{}' : 'undefined',
+          });
         }
       }
     }
@@ -327,13 +319,18 @@ if (import.meta.hot) import.meta.hot.accept((updated) => {
 function transformFunctionModule(code: string, file: string) {
   if (code.includes('import.meta') || code.includes('__teactFunction')) return undefined;
   const source = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true);
-  const exports: { name: string; implementation: string }[] = [];
+  const exports: { name: string; implementation: string; source: string }[] = [];
   const edits: { start: number; end: number; replacement: string }[] = [];
   const stateNames = new Set<string>();
   const stateDeclarations = new Map<ts.VariableDeclaration, string>();
   const effects: ts.ExpressionStatement[] = [];
+  const memoizedImports = new Set<string>();
 
   for (const statement of source.statements) {
+    if (ts.isImportDeclaration(statement) && ts.isStringLiteral(statement.moduleSpecifier)
+      && /(?:^|\/)memoized(?:\.ts)?$/.test(statement.moduleSpecifier.text) && statement.importClause?.name) {
+      memoizedImports.add(statement.importClause.name.text);
+    }
     if (!ts.isVariableStatement(statement) || hasModifier(statement, ts.SyntaxKind.ExportKeyword)) continue;
     const declarations = statement.declarationList.declarations;
     if (declarations.length !== 1) continue;
@@ -367,7 +364,7 @@ function transformFunctionModule(code: string, file: string) {
       const { name } = statement;
       if (COMPONENT_NAME.test(name.text) || HOOK_NAME.test(name.text)) return undefined;
       const implementation = `__teactFunctionImpl${exports.length}`;
-      exports.push({ name: name.text, implementation });
+      exports.push({ name: name.text, implementation, source: statement.getText(source) });
       edits.push({ start: name.getStart(source), end: name.end, replacement: implementation });
     } else if (ts.isVariableStatement(statement) && hasState && !isExported
       && statement.declarationList.declarations.length === 1
@@ -396,12 +393,16 @@ function transformFunctionModule(code: string, file: string) {
           continue;
         }
         if (hasState && !isExported && ts.isIdentifier(name) && initializer) continue;
+        const isMemoizedFunction = initializer && ts.isCallExpression(initializer)
+          && ts.isIdentifier(initializer.expression) && memoizedImports.has(initializer.expression.text);
         if (!ts.isIdentifier(name) || !initializer
-          || (!ts.isArrowFunction(initializer) && !ts.isFunctionExpression(initializer))) return undefined;
+          || (!ts.isArrowFunction(initializer) && !ts.isFunctionExpression(initializer) && !isMemoizedFunction)) {
+          return undefined;
+        }
         if (!isExported) continue;
         if (COMPONENT_NAME.test(name.text) || HOOK_NAME.test(name.text)) return undefined;
         const implementation = `__teactFunctionImpl${exports.length}`;
-        exports.push({ name: name.text, implementation });
+        exports.push({ name: name.text, implementation, source: initializer.getText(source) });
         edits.push({ start: name.getStart(source), end: name.end, replacement: implementation });
       }
     } else if (hasState && ts.isExpressionStatement(statement) && ts.isCallExpression(statement.expression)) {
@@ -463,10 +464,18 @@ function transformFunctionModule(code: string, file: string) {
   const implementations = exports.map(({ name, implementation }) => (
     `${JSON.stringify(name)}: ${implementation}`
   )).join(', ');
-  const wrappers = exports.map(({ name }) => `
+  const wrappers = exports.map(({ name, implementation }) => `
 export function ${name}(...args) {
-  return __teactFunctionCells[${JSON.stringify(name)}].apply(this, args);
+  globalThis.__teactTrackDependency?.(${JSON.stringify(`${file}#${name}`)}, true);
+  return (__teactFunctionCells?.[${JSON.stringify(name)}] || ${implementation}).apply(this, args);
 }`).join('\n');
+  const sharedSource = source.statements.filter((statement) => !(
+    hasModifier(statement, ts.SyntaxKind.ExportKeyword)
+    && (ts.isFunctionDeclaration(statement) || ts.isVariableStatement(statement))
+  )).map((statement) => statement.getText(source)).join('\n');
+  const signatures = Object.fromEntries(exports.map(({ name, source: functionSource }) => [
+    name, createHash('sha256').update(sharedSource).update(functionSource).digest('hex'),
+  ]));
   const names = JSON.stringify(exports.map(({ name }) => name).sort());
   const asyncAccepts = file.endsWith('.async.ts') ? getAsyncModuleAccepts(source, stateNames) : '';
 
@@ -477,7 +486,8 @@ if (import.meta.hot) import.meta.hot.dispose(() => __teactCleanups.forEach((clea
 ` : '';
   return `${statePrelude}${transformed}
 export const __teactFunctionImplementations = { ${implementations} };
-const __teactFunctionCells = import.meta.hot
+export const __teactFunctionSignatures = ${JSON.stringify(signatures)};
+var __teactFunctionCells = import.meta.hot
   ? (import.meta.hot.data.teactFunctionCells ||= { ...__teactFunctionImplementations })
   : __teactFunctionImplementations;
 ${wrappers}
@@ -489,6 +499,11 @@ if (import.meta.hot) import.meta.hot.accept((updated) => {
     return;
   }
   Object.assign(__teactFunctionCells, next);
+  for (const name of Object.keys(next)) {
+    if (updated.__teactFunctionSignatures[name] !== __teactFunctionSignatures[name]) {
+      globalThis.__teactRefreshDependency?.(${JSON.stringify(file)} + '#' + name, false);
+    }
+  }
 });
 ${asyncAccepts}`;
 }
@@ -688,7 +703,8 @@ function isComponentExport(code: string, name: string) {
 }
 
 function transformHookModule(code: string, file: string) {
-  const source = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true);
+  const source = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true,
+    file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
   const functions = new Map<string, FunctionNode>();
   const imports = new Map<string, string>();
   const exports: { name: string; binding: string; modifiers: readonly ts.Modifier[] }[] = [];
@@ -810,7 +826,7 @@ export { __teactHook${index} as ${name} };`).join('\n');
 
   return `${transformed}
 import {
-  trackHotHook as __teactTrackHook, refreshHotHook as __teactRefreshHook${refreshImport},
+  trackHotDependency as __teactTrackHook, refreshHotDependency as __teactRefreshHook${refreshImport},
 } from '/src/lib/teact/teact';
 export const __teactHookImplementations = { ${implementations} };
 const __teactInitialCells = () => Object.fromEntries(
@@ -882,6 +898,9 @@ function transformComponentModule(code: string, file: string) {
   const exported = new Map<string, ComponentSource>();
   const locals = new Map<string, ComponentSource>();
   const dependencies: string[] = [];
+  const mixedHooks: { name: string; implementation: string; signature: string }[] = [];
+  const otherExports = new Map<string, string>();
+  const edits: { start: number; end: number; replacement: string }[] = [];
   let hasOtherExports = false;
   for (const name of new Set([...functions.keys(), ...bindings.keys()])) {
     if (!COMPONENT_NAME.test(name)) continue;
@@ -889,7 +908,6 @@ function transformComponentModule(code: string, file: string) {
     if (signature !== undefined) locals.set(name, { binding: name, signature });
   }
 
-  let transformed = code;
   for (const statement of source.statements) {
     if (ts.isExportAssignment(statement)) {
       if (statement.isExportEquals) return undefined;
@@ -902,8 +920,8 @@ function transformComponentModule(code: string, file: string) {
         if (signature === undefined) return undefined;
         const start = statement.getStart(source);
         const expressionStart = expression.getStart(source);
-        transformed = `${code.slice(0, start)}const ${DEFAULT_COMPONENT} = ${code.slice(expressionStart)}
-export default ${DEFAULT_COMPONENT};`;
+        edits.push({ start, end: expressionStart, replacement: `const ${DEFAULT_COMPONENT} = ` });
+        edits.push({ start: statement.end, end: statement.end, replacement: `\nexport default ${DEFAULT_COMPONENT};` });
         exported.set('default', { binding: DEFAULT_COMPONENT, signature });
       }
     } else if (ts.isExportDeclaration(statement) && !statement.isTypeOnly) {
@@ -916,18 +934,43 @@ export default ${DEFAULT_COMPONENT};`;
         if (component) exported.set(name.text, component);
         else {
           hasOtherExports = true;
+          otherExports.set(name.text, (propertyName || name).text);
           dependencies.push(`export:${(propertyName || name).text}:${name.text}`);
         }
       }
     } else if (hasModifier(statement, ts.SyntaxKind.ExportKeyword)) {
       if (ts.isTypeAliasDeclaration(statement) || ts.isInterfaceDeclaration(statement)) continue;
+      if (ts.isFunctionDeclaration(statement) && !statement.name && statement.body
+        && hasModifier(statement, ts.SyntaxKind.DefaultKeyword)) {
+        const keyword = statement.getChildren(source).find((child) => child.kind === ts.SyntaxKind.FunctionKeyword)!;
+        edits.push({ start: keyword.end, end: keyword.end, replacement: ` ${DEFAULT_COMPONENT}` });
+        exported.set('default', {
+          binding: DEFAULT_COMPONENT, signature: getHookSignature(statement, functions, imports),
+        });
+        continue;
+      }
+      if (ts.isFunctionDeclaration(statement) && statement.name && statement.body
+        && HOOK_NAME.test(statement.name.text) && !hasModifier(statement, ts.SyntaxKind.DefaultKeyword)) {
+        const { name } = statement;
+        const implementation = `__teactMixedHookImpl${mixedHooks.length}`;
+        mixedHooks.push({
+          name: name.text, implementation, signature: getHookSignature(statement, functions, imports),
+        });
+        const modifier = ts.getModifiers(statement)!.find((item) => item.kind === ts.SyntaxKind.ExportKeyword)!;
+        edits.push({ start: modifier.getStart(source), end: modifier.end, replacement: '' });
+        edits.push({ start: name.getStart(source), end: name.end, replacement: implementation });
+        continue;
+      }
       const names = ts.isVariableStatement(statement)
         ? statement.declarationList.declarations.map(({ name }) => (ts.isIdentifier(name) ? name.text : ''))
-        : ts.isFunctionDeclaration(statement) ? [statement.name?.text || ''] : [''];
+        : (ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement) || ts.isEnumDeclaration(statement))
+          ? [statement.name?.text || ''] : [''];
       for (const name of names) {
         const component = locals.get(name);
         if (!component) {
+          if (!name || hasModifier(statement, ts.SyntaxKind.DefaultKeyword)) return undefined;
           hasOtherExports = true;
+          otherExports.set(name, name);
           continue;
         }
         exported.set(hasModifier(statement, ts.SyntaxKind.DefaultKeyword) ? 'default' : name, component);
@@ -936,7 +979,8 @@ export default ${DEFAULT_COMPONENT};`;
 
     if (ts.isImportDeclaration(statement)) {
       dependencies.push(statement.getText(source));
-    } else if (ts.isFunctionDeclaration(statement) && statement.name && !locals.has(statement.name.text)) {
+    } else if (ts.isFunctionDeclaration(statement) && statement.name && !locals.has(statement.name.text)
+      && !mixedHooks.some(({ name }) => name === statement.name!.text)) {
       dependencies.push(statement.getText(source));
     } else if (ts.isVariableStatement(statement)) {
       for (const declaration of statement.declarationList.declarations) {
@@ -953,6 +997,10 @@ export default ${DEFAULT_COMPONENT};`;
   }
 
   if (!exported.size) return undefined;
+  let transformed = code;
+  for (const edit of edits.sort((a, b) => b.start - a.start)) {
+    transformed = transformed.slice(0, edit.start) + edit.replacement + transformed.slice(edit.end);
+  }
   const exportedBindings = new Set(Array.from(exported.values(), ({ binding }) => binding));
   if (exportedBindings.size !== exported.size) return undefined;
 
@@ -962,10 +1010,44 @@ export default ${DEFAULT_COMPONENT};`;
       .map(([name, component]) => [`local:${name}`, component] as const),
   ].map(([name, { binding, signature }]) => `[${JSON.stringify(name)}, ${binding}, ${JSON.stringify(signature)}]`);
 
+  const hookRuntime = mixedHooks.length ? `
+import {
+  trackHotDependency as __teactTrackHook, refreshHotDependency as __teactRefreshHook,
+} from '/src/lib/teact/teact';
+export const __teactMixedHooks = {
+  ${mixedHooks.map(({ name, implementation, signature }) => (
+    `${JSON.stringify(name)}: [${implementation}, ${JSON.stringify(signature)}]`
+  )).join(',\n  ')}
+};
+const __teactMixedHookCells = import.meta.hot
+  ? (import.meta.hot.data.teactMixedHookCells ||= { ...__teactMixedHooks }) : __teactMixedHooks;
+${mixedHooks.map(({ name }) => `
+export function ${name}(...args) {
+  __teactTrackHook(${JSON.stringify(`${file}#${name}`)});
+  return __teactMixedHookCells[${JSON.stringify(name)}][0](...args);
+}`).join('\n')}` : '';
+  const hookUpdate = mixedHooks.length ? `
+    const hooks = updated.__teactMixedHooks;
+    if (!hooks || Object.keys(hooks).sort().join() !== Object.keys(__teactMixedHookCells).sort().join()) {
+      import.meta.hot.invalidate(${JSON.stringify(`Hook exports changed: ${file}`)});
+      return;
+    }
+    for (const [name, [implementation, signature]] of Object.entries(hooks)) {
+      const reset = updated.${REFRESH_RESET} || signature !== __teactMixedHookCells[name][1];
+      __teactMixedHookCells[name] = [implementation, signature];
+      __teactRefreshHook(${JSON.stringify(file)} + '#' + name, reset, reset ? 'Hook signature changed' : undefined);
+    }` : '';
+
+  const dependencySignature = JSON.stringify([
+    hasOtherExports ? dependencies : [], mixedHooks.map(({ name }) => name).sort(),
+  ]);
+  const otherValues = Array.from(otherExports, ([name, binding]) => `${JSON.stringify(name)}: ${binding}`).join(', ');
   return `${transformed}
 import { registerHotComponents as __teactRegister } from '/src/lib/teact/teact';
+${hookRuntime}
+export const __teactOtherExports = { ${otherValues} };
 export const ${REFRESH_EXPORT} = [${entries.join(', ')}];
-export const ${SIGNATURE_EXPORT} = ${JSON.stringify(hasOtherExports ? dependencies.join('\n') : '')};
+export const ${SIGNATURE_EXPORT} = ${JSON.stringify(dependencySignature)};
 export const ${REFRESH_RESET} = ${getShouldReset(code)};
 if (import.meta.hot) {
   if (!import.meta.hot.data.teactRefresh) {
@@ -976,11 +1058,16 @@ if (import.meta.hot) {
     if (!updated) return;
     const next = updated.${REFRESH_EXPORT};
     if (updated.${SIGNATURE_EXPORT} !== ${SIGNATURE_EXPORT}
+      || !updated.__teactOtherExports
+      || Object.keys(__teactOtherExports).some((name) => (
+        !Object.is(__teactOtherExports[name], updated.__teactOtherExports[name])
+      ))
       || !next || JSON.stringify(next.filter(([name]) => !name.startsWith('local:')).map(([name]) => name).sort())
       !== ${JSON.stringify(JSON.stringify([...exported.keys()].sort()))}) {
       import.meta.hot.invalidate(${JSON.stringify(`Component exports or dependencies changed: ${file}`)});
       return;
     }
+    ${hookUpdate}
     __teactRegister(${JSON.stringify(file)}, next, updated.${REFRESH_RESET});
   });
 }`;
@@ -1020,9 +1107,11 @@ function getExpressionSignature(
   if (
     expression.arguments.length === 1
     && ts.isCallExpression(callee) && ts.isIdentifier(callee.expression) && callee.expression.text === 'withGlobal'
-    && imports.has('withGlobal') && ts.isIdentifier(component) && functions.has(component.text)
+    && imports.has('withGlobal')
   ) {
-    const signature = getComponentSignature(component.text, functions, bindings, imports);
+    const signature = ts.isIdentifier(component)
+      ? getComponentSignature(component.text, functions, bindings, imports)
+      : getExpressionSignature(component, functions, bindings, imports);
     return signature === undefined ? undefined : `withGlobal:${signature}`;
   }
   return undefined;
@@ -1034,17 +1123,32 @@ function getHookSignature(
   const calls: string[] = [];
   const visited = new Set<FunctionNode>();
 
-  function visitFunction(current: FunctionNode) {
+  function visitFunction(current: FunctionNode, parentFunctions: Map<string, FunctionNode>) {
     if (!current.body || visited.has(current)) return;
     visited.add(current);
-    visit(current.body);
+    const localFunctions = new Map(parentFunctions);
+    if (ts.isBlock(current.body)) {
+      for (const statement of current.body.statements) {
+        if (ts.isFunctionDeclaration(statement) && statement.name && statement.body) {
+          localFunctions.set(statement.name.text, statement);
+        } else if (ts.isVariableStatement(statement)) {
+          for (const { name, initializer } of statement.declarationList.declarations) {
+            if (ts.isIdentifier(name) && initializer
+              && (ts.isArrowFunction(initializer) || ts.isFunctionExpression(initializer))) {
+              localFunctions.set(name.text, initializer);
+            }
+          }
+        }
+      }
+    }
+    visit(current.body, localFunctions);
     visited.delete(current);
   }
 
-  function visit(node: ts.Node) {
+  function visit(node: ts.Node, localFunctions: Map<string, FunctionNode>) {
     if (ts.isFunctionLike(node)) return;
 
-    ts.forEachChild(node, visit);
+    ts.forEachChild(node, (child) => visit(child, localFunctions));
 
     if (ts.isCallExpression(node)) {
       const { expression } = node;
@@ -1055,14 +1159,14 @@ function getHookSignature(
       if (HOOK_NAME.test(name) || (imported && HOOK_NAME.test(imported.split(':').at(-1)!))) {
         const binding = ts.isVariableDeclaration(node.parent) ? node.parent.name.getText().replace(/\s+/g, '') : '';
         const hookName = imported?.split(':').at(-1) || name;
-        const initial = hookName === 'useState' || hookName === 'useRef' ? node.arguments[0]?.getText() : undefined;
+        const initial = hookName === 'useState' ? node.arguments[0]?.getText() : undefined;
         calls.push(JSON.stringify([expression.getText(), imported, binding, initial]));
-        const local = functions.get(name);
-        if (local) visitFunction(local);
+        const local = ts.isIdentifier(expression) ? localFunctions.get(name) : undefined;
+        if (local) visitFunction(local, localFunctions);
       }
     }
   }
 
-  visitFunction(fn);
+  visitFunction(fn, functions);
   return calls.join('\n');
 }
