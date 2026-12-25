@@ -21,7 +21,6 @@ import { ApiMessageEntityTypes, MAIN_THREAD_ID } from '../../api/types';
 
 import {
   LOCAL_MESSAGES_LIMIT,
-  LOTTIE_STICKER_MIME_TYPE,
   NSFW_RESTRICTION_REASON,
   RE_LINK_TEMPLATE,
   SERVICE_NOTIFICATIONS_USER_ID,
@@ -489,8 +488,8 @@ export function getAttachmentMediaType(attachment: ApiAttachment) {
 }
 
 export function isUploadingFileSticker(attachment: ApiAttachment) {
-  return attachment ? (attachment.mimeType === 'image/webp' || attachment.mimeType === LOTTIE_STICKER_MIME_TYPE
-    || attachment.mimeType === VIDEO_STICKER_MIME_TYPE) : undefined;
+  return attachment ? (attachment.mimeType === 'image/webp' || attachment.mimeType === VIDEO_STICKER_MIME_TYPE)
+    : undefined;
 }
 
 export function getMessageLink(peer: ApiPeer, topicId?: ThreadId, messageId?: number) {

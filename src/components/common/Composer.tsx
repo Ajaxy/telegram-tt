@@ -1721,7 +1721,8 @@ const Composer = ({
         scheduleRepeatPeriod,
         isSilent,
         shouldUpdateStickerSetOrder,
-        attachments: prepareAttachmentsToSend(attachmentsToSend, sendCompressed),
+        // Stickers cannot have a caption
+        attachments: prepareAttachmentsToSend(attachmentsToSend, sendCompressed, canSendStickers && !text),
         shouldGroupMessages: sendGrouped,
         isInvertedMedia,
         shouldSendForwards: true,

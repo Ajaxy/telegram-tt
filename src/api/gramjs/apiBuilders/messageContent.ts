@@ -81,6 +81,12 @@ export function buildMessageContent(
     content = {
       ...buildMessageMediaContent(mtpMessage.media, repairContext),
     };
+
+    // Stickers show neither a caption nor album controls, so a `.tgs` file that has them stays a document
+    if (content.document && !mtpMessage.message && !('groupedId' in mtpMessage && mtpMessage.groupedId)) {
+      const sticker = buildSticker(mtpMessage.media, true);
+      if (sticker) content = { sticker };
+    }
   }
 
   const richMessage = 'richMessage' in mtpMessage && mtpMessage.richMessage
@@ -287,7 +293,7 @@ export function decodeWidgetHtml(payload: Uint8Array): string | undefined {
   }
 }
 
-function buildSticker(media: GramJs.TypeMessageMedia): ApiSticker | undefined {
+function buildSticker(media: GramJs.TypeMessageMedia, shouldAcceptLottieFile?: boolean): ApiSticker | undefined {
   if (
     !(media instanceof GramJs.MessageMediaDocument)
     || !media.document
@@ -296,7 +302,7 @@ function buildSticker(media: GramJs.TypeMessageMedia): ApiSticker | undefined {
     return undefined;
   }
 
-  return buildStickerFromDocument(media.document, media.nopremium);
+  return buildStickerFromDocument(media.document, media.nopremium, undefined, shouldAcceptLottieFile);
 }
 
 function buildPhoto(media: GramJs.TypeMessageMedia): ApiPhoto | undefined {

@@ -74,6 +74,7 @@ export interface ApiSticker {
   isVideo: boolean;
   width?: number;
   height?: number;
+  blobUrl?: string;
   thumbnail?: ApiThumbnail;
   previewPhotoSizes?: ApiPhotoSize[];
   hasEffect?: boolean;

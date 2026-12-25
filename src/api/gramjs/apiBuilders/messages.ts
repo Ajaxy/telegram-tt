@@ -639,7 +639,7 @@ export function buildLocalMessage({
       text: formattedText,
       richMessage,
       ...media,
-      sticker,
+      sticker: sticker || media?.sticker,
       video: gif || media?.video,
       audio: audio || media?.audio,
       contact,

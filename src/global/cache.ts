@@ -7,6 +7,7 @@ import type {
   ApiKeyboardButton,
   ApiMessage,
   ApiPhoto,
+  ApiSticker,
   ApiTonAmount,
   ApiTypeCurrencyAmount,
   ApiVideo,
@@ -42,9 +43,7 @@ import { areDeepEqual } from '../util/areDeepEqual';
 import { MAIN_IDB_STORE } from '../util/browser/idb';
 import { isUserId } from '../util/entities/ids';
 import { getOrderedIds } from '../util/folderManager';
-import {
-  compact, omit, pick, pickTruthy, unique,
-} from '../util/iteratees';
+import { compact, omit, omitUndefined, pick, pickTruthy, unique } from '../util/iteratees';
 import { isLocalMessageId } from '../util/keys/messageKey';
 import { ACCOUNT_SLOT, getGlobalStateCacheKey, GLOBAL_STATE_CACHE_KEY } from '../util/multiaccount';
 import { parseJsonWithBigInt, stringifyJsonWithBigInt } from '../util/numbers';
@@ -1135,17 +1134,18 @@ function omitLocalPaidReactions(message: ApiMessage): ApiMessage {
 
 function omitLocalMedia(message: ApiMessage): ApiMessage {
   const {
-    photo, video, document,
+    photo, video, sticker, document,
   } = message.content;
 
   return {
     ...message,
-    content: {
+    content: omitUndefined({
       ...message.content,
       photo: photo && omitLocalPhoto(photo),
       video: video && omitLocalVideo(video),
+      sticker: sticker && omitLocalSticker(sticker),
       document: document && omitLocalDocument(document),
-    },
+    }),
     previousLocalId: undefined,
   };
 }
@@ -1163,6 +1163,13 @@ function omitLocalVideo(video: ApiVideo): ApiVideo {
     blobUrl: undefined,
     previewBlobUrl: undefined,
     editPreview: undefined,
+  };
+}
+
+function omitLocalSticker(sticker: ApiSticker): ApiSticker {
+  return {
+    ...sticker,
+    blobUrl: undefined,
   };
 }
 

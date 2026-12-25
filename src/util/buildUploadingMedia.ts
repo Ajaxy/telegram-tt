@@ -1,6 +1,8 @@
 import type { ApiAttachment, ApiVideo, MediaContent } from '../api/types';
 
 import {
+  LOTTIE_STICKER_MIME_TYPE,
+  LOTTIE_STICKER_SIZE,
   SUPPORTED_AUDIO_CONTENT_TYPES,
   SUPPORTED_PHOTO_CONTENT_TYPES,
   SUPPORTED_VIDEO_CONTENT_TYPES,
@@ -118,6 +120,20 @@ export default function buildUploadingMedia(attachment: ApiAttachment): MediaCon
           duration: duration || 0,
           title,
           performer,
+        },
+      };
+    }
+    if (mimeType === LOTTIE_STICKER_MIME_TYPE) {
+      return {
+        sticker: {
+          mediaType: 'sticker',
+          id: LOCAL_MEDIA_UPLOADING_TEMP_ID,
+          stickerSetInfo: { isMissing: true },
+          isLottie: true,
+          isVideo: false,
+          width: LOTTIE_STICKER_SIZE,
+          height: LOTTIE_STICKER_SIZE,
+          blobUrl,
         },
       };
     }

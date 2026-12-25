@@ -39,6 +39,7 @@ import { LoadMoreDirection } from '../../../types';
 
 import {
   GIF_MIME_TYPE,
+  LOTTIE_STICKER_MIME_TYPE,
   MAX_MEDIA_FILES_FOR_ALBUM,
   MESSAGE_ID_REQUIRED_ERROR,
   MESSAGE_LIST_SLICE,
@@ -4522,10 +4523,10 @@ function splitAttachmentsByType(attachments: ApiAttachment[]) {
       return acc;
     }
 
-    // GIFs are never grouped, so each one stays a separate message in its place
+    // GIFs and stickers are never grouped, so each one stays a separate message in its place
     const type = getAttachmentType(attachment);
     const previousType = getAttachmentType(arr[index - 1]);
-    if (type === previousType && type !== 'gif') {
+    if (type === previousType && type !== 'gif' && type !== 'sticker') {
       acc[acc.length - 1].push(attachment);
     } else {
       acc.push([attachment]);
@@ -4545,6 +4546,7 @@ function getAttachmentType(attachment: ApiAttachment) {
   } = attachment;
   if (SUPPORTED_AUDIO_CONTENT_TYPES.has(mimeType)) return 'audio';
   if (shouldSendAsFile) return 'file';
+  if (mimeType === LOTTIE_STICKER_MIME_TYPE) return 'sticker';
   if (mimeType === GIF_MIME_TYPE || attachment.shouldSendAsGif || attachment.gif) return 'gif';
   if (SUPPORTED_PHOTO_CONTENT_TYPES.has(mimeType) || SUPPORTED_VIDEO_CONTENT_TYPES.has(mimeType)) return 'media';
   if (attachment.voice) return 'voice';

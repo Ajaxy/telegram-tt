@@ -1,4 +1,4 @@
-import { CONTENT_TYPES_WITH_PREVIEW } from '../config';
+import { CONTENT_TYPES_WITH_PREVIEW, LOTTIE_STICKER_MIME_TYPE } from '../config';
 import { pause } from './schedulers';
 
 // Polyfill for Safari: `File` is not available in web worker
@@ -130,6 +130,7 @@ export function validateFiles(files: File[] | FileList | null): File[] | undefin
 const MIME_TYPE_BY_EXTENSION: Record<string, string> = {
   mov: 'video/quicktime',
   flac: 'audio/flac',
+  tgs: LOTTIE_STICKER_MIME_TYPE,
 };
 
 // Browsers may omit the type or take a non-standard one from the OS (e.g. Firefox reports `audio/x-flac` on Windows)

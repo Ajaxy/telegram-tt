@@ -342,6 +342,10 @@ export const JPEG_MIME_TYPE = 'image/jpeg';
 export const GIF_MIME_TYPE = 'image/gif';
 
 export const LOTTIE_STICKER_MIME_TYPE = 'application/x-tgsticker';
+export const LOTTIE_STICKER_SIZE = 512; // px
+export const MAX_LOTTIE_STICKER_FILE_SIZE = 2 * 1024 ** 2; // 2 MB, same as in Telegram Desktop
+// Same cap as Telegram iOS, macOS and tweb; guards against gzip bombs
+export const MAX_LOTTIE_DECOMPRESSED_SIZE = 8 * 1024 ** 2;
 export const VIDEO_STICKER_MIME_TYPE = VIDEO_WEBM_TYPE;
 
 export const SUPPORTED_PHOTO_CONTENT_TYPES = new Set([

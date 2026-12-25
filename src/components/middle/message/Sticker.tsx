@@ -163,12 +163,12 @@ const Sticker = ({
     openModal();
   });
 
-  const isMemojiSticker = 'isMissing' in stickerSetInfo;
+  const isInactive = 'isMissing' in stickerSetInfo && !isSpoilerShown;
   const { width, height } = getStickerDimensions(sticker, isMobile);
   const className = buildClassName(
     'media-inner',
     styles.root,
-    isMemojiSticker && styles.inactive,
+    isInactive && styles.inactive,
     hasEffect && isMirrored && styles.mirrored,
   );
 
@@ -177,7 +177,7 @@ const Sticker = ({
       ref={ref}
       className={className}
       style={`width: ${width}px; height: ${height}px;`}
-      onClick={!isMemojiSticker ? handleClick : undefined}
+      onClick={!isInactive ? handleClick : undefined}
     >
       <StickerView
         containerRef={ref}

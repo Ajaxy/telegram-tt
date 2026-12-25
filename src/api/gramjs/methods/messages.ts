@@ -498,6 +498,8 @@ export function sendApiMessage(
             spoiler: suggestedMedia.video.isSpoiler || undefined,
           });
         }
+      } else if (suggestedMedia.sticker) {
+        media = buildInputMediaDocument(suggestedMedia.sticker);
       } else if (suggestedMedia.document) {
         const document = suggestedMedia.document;
         if (document.id) {

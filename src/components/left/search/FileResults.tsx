@@ -144,14 +144,14 @@ const FileResults = ({
         noFastList
       >
         {!canRenderContents && <Loading />}
-        {canRenderContents && (!foundIds || foundIds.length === 0) && (
+        {canRenderContents && !foundMessages.length && (
           <NothingFound
             withSticker
             text={lang('ChatListSearchNoResults')}
             description={lang('ChatListSearchNoResultsDescription')}
           />
         )}
-        {canRenderContents && foundIds && foundIds.length > 0 && (
+        {canRenderContents && Boolean(foundMessages.length) && (
           <Island className="search-island">
             {renderList()}
           </Island>

@@ -89,7 +89,7 @@ const StickerView = ({
   onAnimatedStickerLoad,
 }: OwnProps) => {
   const {
-    id, isLottie, stickerSetInfo, emoji,
+    id, isLottie, stickerSetInfo, emoji, blobUrl,
   } = sticker;
   const [isVideoBroken, markVideoBroken] = useFlag();
   const isUnsupportedVideo = sticker.isVideo && (
@@ -123,7 +123,7 @@ const StickerView = ({
     ? hasIntersectedForPlayingRef.current
     : isMountedAfterHeavyAnimation;
   const shouldForcePreview = !skipPreview && (isUnsupportedVideo || (isStatic ? isSmall : noPlay));
-  const shouldLoadPreview = !skipPreview && (!customColor || shouldForcePreview) && !cachedPreview
+  const shouldLoadPreview = !skipPreview && !blobUrl && (!customColor || shouldForcePreview) && !cachedPreview
     && (!isReadyToMountFullMedia || shouldForcePreview);
   const previewMediaData = useMedia(previewMediaHash, !shouldLoadPreview);
   const withPreview = !skipPreview && (shouldLoadPreview || cachedPreview);
@@ -132,7 +132,10 @@ const StickerView = ({
   const shouldSkipLoadingFullMedia = Boolean(shouldForcePreview || (
     fullMediaHashForLoad === previewMediaHash && (cachedPreview || previewMediaData)
   ));
-  const fullMediaData = useMedia(fullMediaHashForLoad, !shouldLoad || shouldSkipLoadingFullMedia);
+  const loadedFullMediaData = useMedia(
+    fullMediaHashForLoad, Boolean(blobUrl) || !shouldLoad || shouldSkipLoadingFullMedia,
+  );
+  const fullMediaData = blobUrl || loadedFullMediaData;
   const shouldRenderFullMedia = isReadyToMountFullMedia && Boolean(fullMediaData) && !isVideoBroken;
   const [isPlayerReady, markPlayerReady] = useFlag();
   const isFullMediaReady = shouldRenderFullMedia && (isStatic || isPlayerReady);
@@ -158,12 +161,13 @@ const StickerView = ({
 
   const renderId = useMemo(() => ([
     (withSharedAnimation ? SHARED_PREFIX : randomIdPrefix),
-    id,
+    // The id changes once the upload completes
+    blobUrl || id,
     size,
     (withSharedAnimation ? customColor : undefined),
     dpr,
   ].filter(Boolean).join('_')
-  ), [id, size, customColor, dpr, withSharedAnimation, randomIdPrefix]);
+  ), [id, blobUrl, size, customColor, dpr, withSharedAnimation, randomIdPrefix]);
 
   const handleAnimatedStickerLoad = useLastCallback(() => {
     onAnimatedStickerLoad?.();

@@ -4,8 +4,11 @@ import type {
   ApiEmojiGroup, ApiEmojiInteraction, ApiSticker, ApiStickerSet, ApiStickerSetInfo, GramJsEmojiInteraction,
 } from '../../types';
 
-import { LOTTIE_STICKER_MIME_TYPE, VIDEO_STICKER_MIME_TYPE } from '../../../config';
+import {
+  LOTTIE_STICKER_MIME_TYPE, LOTTIE_STICKER_SIZE, MAX_LOTTIE_STICKER_FILE_SIZE, VIDEO_STICKER_MIME_TYPE,
+} from '../../../config';
 import { compact } from '../../../util/iteratees';
+import { toJSNumber } from '../../../util/numbers';
 import { addDocumentToLocalDb } from '../helpers/localDb';
 import localDb from '../localDb';
 import { buildApiPhotoPreviewSizes, buildApiThumbnailFromCached, buildApiThumbnailFromPath } from './common';
@@ -14,7 +17,7 @@ import { pathBytesToSvg } from './pathBytesToSvg';
 const PATH_THUMB_SIZE = 512;
 
 export function buildStickerFromDocument(document: GramJs.TypeDocument,
-  isNoPremium?: boolean, isPremium?: boolean): ApiSticker | undefined {
+  isNoPremium?: boolean, isPremium?: boolean, shouldAcceptLottieFile?: boolean): ApiSticker | undefined {
   if (document instanceof GramJs.DocumentEmpty) {
     return undefined;
   }
@@ -29,11 +32,15 @@ export function buildStickerFromDocument(document: GramJs.TypeDocument,
   const customEmojiAttribute = document.attributes
     .find((attr): attr is GramJs.DocumentAttributeCustomEmoji => attr instanceof GramJs.DocumentAttributeCustomEmoji);
 
-  if (!(stickerAttribute || customEmojiAttribute)) {
+  const isLottie = mimeType === LOTTIE_STICKER_MIME_TYPE;
+  // Any file can claim this type, so require server thumbs, as Telegram Android does
+  const isLottieFile = isLottie && Boolean(document.thumbs?.length)
+    && toJSNumber(document.size) <= MAX_LOTTIE_STICKER_FILE_SIZE;
+
+  if (!(stickerAttribute || customEmojiAttribute || (shouldAcceptLottieFile && isLottieFile))) {
     return undefined;
   }
 
-  const isLottie = mimeType === LOTTIE_STICKER_MIME_TYPE;
   const isVideo = mimeType === VIDEO_STICKER_MIME_TYPE;
   const isCustomEmoji = Boolean(customEmojiAttribute);
   const shouldUseTextColor = isCustomEmoji && customEmojiAttribute.textColor;
@@ -48,9 +55,10 @@ export function buildStickerFromDocument(document: GramJs.TypeDocument,
       attr instanceof GramJs.DocumentAttributeVideo
     ));
 
-  const sizeAttribute = imageSizeAttribute || videoSizeAttribute;
+  const sizeAttribute = imageSizeAttribute || videoSizeAttribute
+    || (isLottie ? { w: LOTTIE_STICKER_SIZE, h: LOTTIE_STICKER_SIZE } : undefined);
 
-  const stickerOrEmojiAttribute = (stickerAttribute || customEmojiAttribute)!;
+  const stickerOrEmojiAttribute = stickerAttribute || customEmojiAttribute;
   const stickerSetInfo = buildApiStickerSetInfo(stickerOrEmojiAttribute?.stickerset);
   const emoji = stickerOrEmojiAttribute?.alt;
   const isFree = (customEmojiAttribute ? Boolean(customEmojiAttribute.free) : true) && !isPremium;

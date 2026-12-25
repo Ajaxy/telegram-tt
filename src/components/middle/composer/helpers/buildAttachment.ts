@@ -3,11 +3,15 @@ import type { MediaEditorResult } from '../../../ui/mediaEditor/MediaEditor';
 
 import {
   GIF_MIME_TYPE,
+  LOTTIE_STICKER_MIME_TYPE,
+  MAX_LOTTIE_DECOMPRESSED_SIZE,
+  MAX_LOTTIE_STICKER_FILE_SIZE,
   SUPPORTED_AUDIO_CONTENT_TYPES,
   SUPPORTED_PHOTO_CONTENT_TYPES,
   SUPPORTED_VIDEO_CONTENT_TYPES,
 } from '../../../../config';
 import { parseAudioMetadata } from '../../../../util/audio';
+import { readStreamWithLimit } from '../../../../util/encoding/readStreamWithLimit';
 import {
   createPosterForVideo,
   preloadImage,
@@ -94,6 +98,8 @@ async function buildAttachmentWithBlobUrl(
     } catch (err) {
       shouldSendAsFile = true;
     }
+  } else if (mimeType === LOTTIE_STICKER_MIME_TYPE && !await getIsLottieSticker(blob)) {
+    shouldSendAsFile = true;
   }
 
   return {
@@ -199,9 +205,17 @@ export function applyVideoEdit(attachment: ApiAttachment, result: Extract<MediaE
 }
 
 export function prepareAttachmentsToSend(
-  attachments: ApiAttachment[], shouldSendCompressed?: boolean,
+  attachments: ApiAttachment[], shouldSendCompressed?: boolean, canSendStickers?: boolean,
 ): ApiAttachment[] {
   return attachments.map((attach) => {
+    if (attach.mimeType === LOTTIE_STICKER_MIME_TYPE) {
+      return {
+        ...attach,
+        shouldSendAsFile: attach.shouldSendAsFile || !canSendStickers || undefined,
+        shouldSendAsSpoiler: undefined,
+      };
+    }
+
     if (shouldSendCompressed) {
       if (attach.compressedBlobUrl) {
         return {
@@ -222,6 +236,23 @@ export function prepareAttachmentsToSend(
       videoProcessing: isPhotoGif ? undefined : attach.videoProcessing,
     };
   });
+}
+
+async function getIsLottieSticker(blob: Blob) {
+  if (blob.size > MAX_LOTTIE_STICKER_FILE_SIZE) return false;
+
+  try {
+    const decompressionStream = blob.stream().pipeThrough(new DecompressionStream('gzip'));
+    const data = await readStreamWithLimit(decompressionStream, MAX_LOTTIE_DECOMPRESSED_SIZE);
+    if (!data) return false;
+
+    const {
+      w, h, fr, ip, op, layers,
+    } = JSON.parse(new TextDecoder().decode(data));
+    return w > 0 && h > 0 && fr > 0 && op > ip && Array.isArray(layers) && layers.length > 0;
+  } catch (err) {
+    return false;
+  }
 }
 
 function validateAspectRatio(width: number, height: number) {

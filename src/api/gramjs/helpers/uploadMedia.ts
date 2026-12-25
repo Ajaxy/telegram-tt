@@ -2,11 +2,17 @@ import { Api as GramJs } from '../../../lib/gramjs';
 
 import type { ApiAttachment, ApiOnProgress, ApiPeer } from '../../types';
 
-import { GIF_MIME_TYPE, SUPPORTED_PHOTO_CONTENT_TYPES, SUPPORTED_VIDEO_CONTENT_TYPES } from '../../../config';
+import {
+  GIF_MIME_TYPE,
+  LOTTIE_STICKER_MIME_TYPE,
+  LOTTIE_STICKER_SIZE,
+  SUPPORTED_PHOTO_CONTENT_TYPES,
+  SUPPORTED_VIDEO_CONTENT_TYPES,
+} from '../../../config';
 import { fetchFile } from '../../../util/files';
 import { compact } from '../../../util/iteratees';
 import { interpolateArray } from '../../../util/waveform';
-import { buildInputDocument, buildInputPeer } from '../gramjsBuilders';
+import { buildInputDocument, buildInputPeer, DEFAULT_PRIMITIVES } from '../gramjsBuilders';
 import { invokeRequest, uploadFile } from '../methods/client';
 
 const INPUT_WAVEFORM_LENGTH = 63;
@@ -91,6 +97,16 @@ export async function uploadAttachment(peer: ApiPeer, attachment: ApiAttachment,
         duration,
         waveform: Uint8Array.from(inputWaveform),
       }));
+    }
+
+    if (mimeType === LOTTIE_STICKER_MIME_TYPE) {
+      attributes.push(
+        new GramJs.DocumentAttributeImageSize({ w: LOTTIE_STICKER_SIZE, h: LOTTIE_STICKER_SIZE }),
+        new GramJs.DocumentAttributeSticker({
+          alt: DEFAULT_PRIMITIVES.STRING,
+          stickerset: new GramJs.InputStickerSetEmpty(),
+        }),
+      );
     }
   }
 
