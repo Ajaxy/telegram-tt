@@ -6,8 +6,8 @@
 }
 
 @function blend-normal($foreground, $background) {
-  $opacity: color.opacity($foreground);
-  $background-opacity: color.opacity($background);
+  $opacity: color.channel($foreground, "alpha");
+  $background-opacity: color.channel($background, "alpha");
 
   // calculate opacity
   /* stylelint-disable @stylistic/scss/max-line-length */
