@@ -1087,8 +1087,17 @@ export type TabState = {
 
   boostModal?: {
     chatId: string;
+    isFeaturesOnly?: true;
+    isOwner?: true;
+    lockedFeature?: 'stories' | 'autoTranslation';
+    booster?: {
+      peerId: string;
+      boosts: number;
+    };
     boostStatus?: ApiBoostsStatus;
     myBoosts?: ApiMyBoost[];
+    requestId?: number;
+    isApplyingBoost?: true;
   };
 
   boostStatistics?: {

@@ -110,8 +110,7 @@ export function showStoryPostingRefusal(refusal: StoryPostingRefusal, peerId: st
       openLimitReachedModal({ limit: 'storiesMonthly', tabId });
       break;
     case 'boostsRequired':
-      showNotification({ message: { key: 'StoryBoostsRequired' }, tabId });
-      openBoostModal({ chatId: peerId, tabId });
+      openBoostModal({ chatId: peerId, lockedFeature: 'stories', tabId });
       break;
     case 'liveAlready':
       showNotification({ message: { key: 'StoryLiveAlready' }, tabId });

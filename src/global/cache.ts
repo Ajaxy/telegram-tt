@@ -587,6 +587,16 @@ function unsafeMigrateCache(cached: GlobalState, initialState: GlobalState) {
     cached.cacheVersion = 9;
   }
 
+  if (cached.cacheVersion < 10) {
+    cached.appConfig = { ...initialState.appConfig, ...cached.appConfig };
+    if (cached.peerColors) {
+      // The server answers a matching hash with `NotModified`, which would leave the options without their levels
+      cached.peerColors.generalHash = undefined;
+      cached.peerColors.profileHash = undefined;
+    }
+    cached.cacheVersion = 10;
+  }
+
   if (!cached.auth) {
     cached.auth = initialState.auth;
     cached.auth.rememberMe = untypedCached.authRememberMe;

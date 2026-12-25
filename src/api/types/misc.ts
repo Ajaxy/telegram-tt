@@ -371,6 +371,16 @@ export interface ApiAppConfig {
   weatherSearchUsername: string;
   maxPinnedStoriesCount: number;
   groupTranscribeLevelMin: number;
+  channelLinkIconLevelMin: number;
+  channelProfileIconLevelMin: number;
+  channelEmojiStatusLevelMin: number;
+  channelWallpaperLevelMin: number;
+  channelCustomWallpaperLevelMin: number;
+  groupProfileIconLevelMin: number;
+  groupEmojiStatusLevelMin: number;
+  groupWallpaperLevelMin: number;
+  groupCustomWallpaperLevelMin: number;
+  groupEmojiStickersLevelMin: number;
   speechToText: 'enabled' | 'premium' | 'disabled';
   canLimitNewMessagesWithoutPremium: boolean;
   starsPaidMessagesAvailable?: boolean;
@@ -381,8 +391,8 @@ export interface ApiAppConfig {
   bandwidthPremiumNotifyPeriod?: number;
   bandwidthPremiumUploadSpeedup?: number;
   bandwidthPremiumDownloadSpeedup?: number;
-  channelRestrictAdsLevelMin?: number;
-  channelAutoTranslationLevelMin?: number;
+  channelRestrictAdsLevelMin: number;
+  channelAutoTranslationLevelMin: number;
   channelLevelMax: number;
   paidReactionMaxAmount?: number;
   isChannelRevenueWithdrawalEnabled?: boolean;

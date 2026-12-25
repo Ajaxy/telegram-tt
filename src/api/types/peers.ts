@@ -88,6 +88,8 @@ export type ApiPeerProfileColorSet = {
 
 export type ApiPeerColorOption<T extends ApiPeerColorSet | ApiPeerProfileColorSet> = {
   isHidden?: true;
+  channelMinLevel?: number;
+  groupMinLevel?: number;
   colors?: T;
   darkColors?: T;
 };

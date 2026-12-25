@@ -121,7 +121,7 @@ export const INITIAL_SHARED_STATE: SharedState = {
 };
 
 export const INITIAL_GLOBAL_STATE: GlobalState = {
-  cacheVersion: 9,
+  cacheVersion: 10,
   isInited: true,
   attachMenu: { bots: {} },
   messageWidgetStorage: {},

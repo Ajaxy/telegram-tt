@@ -45,10 +45,10 @@ const InviteLink = ({
   const isOnlyCopy = !onRevoke;
 
   const copyLink = useLastCallback(() => {
-    copyTextToClipboard(link);
+    const isCopied = copyTextToClipboard(link);
     showNotification({
       message: {
-        key: 'LinkCopied',
+        key: isCopied ? 'LinkCopied' : 'LinkCopyFailed',
       },
     });
   });

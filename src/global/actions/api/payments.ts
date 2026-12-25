@@ -14,7 +14,6 @@ import { PaymentStep } from '../../../types';
 import { GIFT_PASSWORD_ERRORS, TON_CURRENCY_CODE, USD_CURRENCY_CODE } from '../../../config';
 import { getCurrentTabId } from '../../../util/establishMultitabRole';
 import { getStripeError } from '../../../util/payments/stripe';
-import { getServerTime } from '../../../util/serverTime';
 import { extractCurrentThemeParams } from '../../../util/themeStyle';
 import { callApi } from '../../../api/gramjs';
 import { getStickerFromGift } from '../../../components/common/helpers/gifts';
@@ -36,6 +35,7 @@ import {
   setRequestInfoId,
   setSmartGlocalCardInfo,
   setStripeCardInfo,
+  updateChat,
   updateChatFullInfo,
   updatePayment,
   updateShippingOptions,
@@ -55,7 +55,8 @@ import {
   selectTabState,
 } from '../../selectors';
 
-const LOCAL_BOOST_COOLDOWN = 86400; // 24 hours
+let lastBoostModalRequestId = 0;
+const lastBoostStatusRefreshIds: Record<string, number> = {};
 const SMART_GLOCAL_DOMAIN = 'smart-glocal.com';
 const SMART_GLOCAL_TOKENIZE_PATH = '/cds/v1/tokenize/card';
 const CURRENCY_CODE_REGEX = /^[A-Z]{3}$/;
@@ -736,30 +737,44 @@ async function validateRequestedInfo<T extends GlobalState>(
 }
 
 addActionHandler('openBoostModal', async (global, actions, payload): Promise<void> => {
-  const { chatId, tabId = getCurrentTabId() } = payload;
+  const {
+    chatId, isFeaturesOnly, isOwner, lockedFeature, booster, tabId = getCurrentTabId(),
+  } = payload;
   const chat = selectChat(global, chatId);
   if (!chat || !(isChatChannel(chat) || isChatSuperGroup(chat))) return;
 
+  const requestId = ++lastBoostModalRequestId;
   global = updateTabState(global, {
     boostModal: {
       chatId,
+      isFeaturesOnly,
+      isOwner,
+      lockedFeature,
+      booster,
+      requestId,
     },
   }, tabId);
   setGlobal(global);
 
+  if (isFeaturesOnly) return;
+
   const result = await callApi('fetchBoostStatus', {
     chat,
   });
+
+  global = getGlobal();
+  let tabState = selectTabState(global, tabId);
+  // The modal may have been closed or reopened while the request was pending
+  if (tabState.boostModal?.requestId !== requestId) return;
 
   if (!result) {
     actions.closeBoostModal({ tabId });
     return;
   }
 
-  global = getGlobal();
   global = updateTabState(global, {
     boostModal: {
-      chatId,
+      ...tabState.boostModal,
       boostStatus: result,
     },
   }, tabId);
@@ -770,8 +785,8 @@ addActionHandler('openBoostModal', async (global, actions, payload): Promise<voi
   if (!myBoosts) return;
 
   global = getGlobal();
-  const tabState = selectTabState(global, tabId);
-  if (!tabState.boostModal) return;
+  tabState = selectTabState(global, tabId);
+  if (tabState.boostModal?.requestId !== requestId) return;
 
   global = updateTabState(global, {
     boostModal: {
@@ -890,68 +905,26 @@ addActionHandler('loadMoreBoosters', async (global, actions, payload): Promise<v
 });
 
 addActionHandler('applyBoost', async (global, actions, payload): Promise<void> => {
-  const { chatId, slots, tabId = getCurrentTabId() } = payload;
+  const {
+    chatId, slots, onSuccess, tabId = getCurrentTabId(),
+  } = payload;
 
   const chat = selectChat(global, chatId);
   if (!chat) return;
 
-  const oldChatFullInfo = selectChatFullInfo(global, chatId);
-  const oldBoostsApplied = oldChatFullInfo?.boostsApplied || 0;
-
-  const appliedBoostsCount = slots.length;
-
   let tabState = selectTabState(global, tabId);
-  const oldStatus = tabState.boostModal?.boostStatus;
-
-  if (oldStatus) {
-    const boostsPerLevel = oldStatus.nextLevelBoosts ? oldStatus.nextLevelBoosts - oldStatus.currentLevelBoosts : 1;
-    const newBoosts = oldStatus.boosts + appliedBoostsCount;
-    const isLevelUp = oldStatus.nextLevelBoosts && newBoosts >= oldStatus.nextLevelBoosts;
-    const newCurrentLevelBoosts = isLevelUp ? oldStatus.nextLevelBoosts! : oldStatus.currentLevelBoosts;
-    const newNextLevelBoosts = isLevelUp ? oldStatus.nextLevelBoosts! + boostsPerLevel : oldStatus.nextLevelBoosts;
-
-    global = updateTabState(global, {
-      boostModal: {
-        ...tabState.boostModal!,
-        boostStatus: {
-          ...oldStatus,
-          level: isLevelUp ? oldStatus.level + 1 : oldStatus.level,
-          currentLevelBoosts: newCurrentLevelBoosts,
-          nextLevelBoosts: newNextLevelBoosts,
-          hasMyBoost: true,
-          boosts: newBoosts,
-        },
-      },
-    }, tabId);
-    setGlobal(global);
-  }
-
-  global = getGlobal();
-  tabState = selectTabState(global, tabId);
   const oldMyBoosts = tabState.boostModal?.myBoosts;
+  // Writes go only to the modal that applied the boost, not to one opened while the request was pending
+  const requestId = tabState.boostModal?.chatId === chatId ? tabState.boostModal.requestId : undefined;
+  const updateModal = (update: Partial<NonNullable<TabState['boostModal']>>) => {
+    tabState = selectTabState(global, tabId);
+    if (requestId === undefined || tabState.boostModal?.requestId !== requestId) return;
+    global = updateTabState(global, { boostModal: { ...tabState.boostModal, ...update } }, tabId);
+  };
 
-  if (oldMyBoosts) {
-    const unixNow = getServerTime();
-    const newMyBoosts = oldMyBoosts.map((boost) => {
-      if (slots.includes(boost.slot)) {
-        return {
-          ...boost,
-          chatId,
-          date: unixNow,
-          cooldownUntil: unixNow + LOCAL_BOOST_COOLDOWN, // Will be refetched below
-        };
-      }
-      return boost;
-    });
-
-    global = updateTabState(global, {
-      boostModal: {
-        ...tabState.boostModal!,
-        myBoosts: newMyBoosts,
-      },
-    }, tabId);
-    setGlobal(global);
-  }
+  // Like other clients, nothing is shown before the server confirms: a failed or ignored boost would jump back
+  updateModal({ isApplyingBoost: true });
+  setGlobal(global);
 
   const result = await callApi('applyBoost', {
     slots,
@@ -961,36 +934,71 @@ addActionHandler('applyBoost', async (global, actions, payload): Promise<void> =
   global = getGlobal();
 
   if (!result) {
-    // Rollback local changes
-    const boostModal = selectTabState(global, tabId).boostModal;
-    if (boostModal) {
-      global = updateTabState(global, {
-        boostModal: {
-          ...boostModal,
-          boostStatus: oldStatus,
-          myBoosts: oldMyBoosts,
-        },
-      }, tabId);
-      setGlobal(global);
-    }
+    updateModal({ isApplyingBoost: undefined });
+    setGlobal(global);
     return;
   }
 
-  tabState = selectTabState(global, tabId);
-  if (oldChatFullInfo) {
-    global = updateChatFullInfo(global, chatId, {
-      boostsApplied: oldBoostsApplied + slots.length,
+  const sourceChatIds = oldMyBoosts?.filter(({ slot }) => slots.includes(slot)).map((boost) => boost.chatId) || [];
+  new Set([chatId, ...sourceChatIds]).forEach((id) => {
+    if (!id || !selectChatFullInfo(global, id)) return;
+    global = updateChatFullInfo(global, id, {
+      boostsApplied: result.boosts.filter((boost) => boost.chatId === id).length,
     });
+  });
+  updateModal({ myBoosts: result.boosts });
+  setGlobal(global);
+
+  const refreshId = (lastBoostStatusRefreshIds[chatId] || 0) + 1;
+  lastBoostStatusRefreshIds[chatId] = refreshId;
+  const newStatus = await callApi('fetchBoostStatus', { chat });
+
+  global = getGlobal();
+  // A refresh started by a later apply has newer data
+  const isLatestRefresh = lastBoostStatusRefreshIds[chatId] === refreshId;
+  updateModal({
+    isApplyingBoost: undefined,
+    ...(newStatus && isLatestRefresh && { boostStatus: newStatus }),
+  });
+
+  if (!newStatus || !isLatestRefresh) {
+    setGlobal(global);
+    // Like other clients, success is shown only with real counts. The failed request already shows its error
+    if (newStatus) onSuccess?.();
+    return;
   }
 
-  if (tabState.boostModal) {
+  global = updateChat(global, chatId, { level: newStatus.level, boostLevel: newStatus.level });
+
+  tabState = selectTabState(global, tabId);
+  const statistics = tabState.boostStatistics;
+  const hasStatistics = statistics?.chatId === chatId && Boolean(statistics.boostStatus);
+  if (hasStatistics) {
     global = updateTabState(global, {
-      boostModal: {
-        ...tabState.boostModal,
-        myBoosts: result.boosts,
-      },
+      boostStatistics: { ...statistics, boostStatus: newStatus },
     }, tabId);
   }
+  setGlobal(global);
+
+  onSuccess?.();
+
+  // Loaded pages are kept as is, but an empty list can take the first page without losing anything
+  if (!hasStatistics || statistics.boosts?.list.length) return;
+
+  const boostList = await callApi('fetchBoostList', { chat });
+  if (!boostList) return;
+
+  global = getGlobal();
+  const currentStatistics = selectTabState(global, tabId).boostStatistics;
+  if (currentStatistics?.chatId !== chatId || currentStatistics.boosts?.list.length) return;
+
+  global = updateTabState(global, {
+    boostStatistics: {
+      ...currentStatistics,
+      nextOffset: boostList.nextOffset,
+      boosts: { count: boostList.count, list: boostList.boostList },
+    },
+  }, tabId);
   setGlobal(global);
 });
 

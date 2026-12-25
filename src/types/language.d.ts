@@ -1069,6 +1069,7 @@ export interface LangPair {
   'SaveLink': undefined;
   'CreateLink': undefined;
   'LinkCopied': undefined;
+  'LinkCopyFailed': undefined;
   'QrCodeTitle': undefined;
   'QrCodeCopy': undefined;
   'QrCodeCopied': undefined;
@@ -3537,7 +3538,6 @@ export interface LangPair {
   'StoryRepliesLockedButton': undefined;
   'StorySave': undefined;
   'StoryStatistics': undefined;
-  'StoryBoostsRequired': undefined;
   'StoryLiveAlready': undefined;
   'StoryUploadFailed': undefined;
   'StoryNewTitle': undefined;
@@ -3938,6 +3938,25 @@ export interface LangPair {
   'AdsInfoNewsLaunchTitle': undefined;
   'AdsInfoNewsLaunchText': undefined;
   'AdsInfoNewsLaunchButton': undefined;
+  'BoostAdditionalFeatures': undefined;
+  'ChannelBoostAdditionalFeaturesText': undefined;
+  'GroupBoostAdditionalFeaturesText': undefined;
+  'BoostEnableStories': undefined;
+  'BoostIncreaseStoryLimit': undefined;
+  'ChannelBoostPremiumUsersCanBoost': undefined;
+  'GroupBoostPremiumUsersCanBoost': undefined;
+  'BoostOwnerBoost': undefined;
+  'BoostReassignTitle': undefined;
+  'BoostFeatureProfileIcon': undefined;
+  'BoostFeatureProfileIconGroup': undefined;
+  'BoostFeatureLinkIcon': undefined;
+  'BoostFeatureEmojiStatuses': undefined;
+  'BoostFeatureCustomWallpaper': undefined;
+  'BoostFeatureCustomWallpaperGroup': undefined;
+  'BoostFeatureTranscription': undefined;
+  'BoostFeatureEmojiPack': undefined;
+  'BoostFeatureNoAds': undefined;
+  'BoostFeatureAutoTranslate': undefined;
 }
 
 export interface LangPairWithVariables<V = LangVariable> {
@@ -6671,6 +6690,39 @@ export interface LangPairWithVariables<V = LangVariable> {
   'AdsInfoNewsPrivateText': {
     'link': V;
   };
+  'BoostLevelUnlocks': {
+    'level': V;
+  };
+  'GroupBoostForBadge': {
+    'chat': V;
+  };
+  'ChannelBoostEnableStoriesText': {
+    'moreBoosts': V;
+  };
+  'GroupBoostEnableStoriesText': {
+    'moreBoosts': V;
+  };
+  'ChannelBoostStoryLimitText': {
+    'moreBoosts': V;
+    'stories': V;
+  };
+  'GroupBoostStoryLimitText': {
+    'moreBoosts': V;
+    'stories': V;
+  };
+  'ChannelBoostAutoTranslateText': {
+    'level': V;
+  };
+  'BoostReassignExpiresOn': {
+    'date': V;
+  };
+  'BoostReassignAvailableIn': {
+    'time': V;
+  };
+  'BoostReassignDone': {
+    'boosts': V;
+    'chats': V;
+  };
 }
 
 export interface LangPairPlural {
@@ -6732,6 +6784,9 @@ export interface LangPairPluralWithVariables<V = LangVariable> {
     'count': V;
   };
   'ChatUnpinAllMessagesConfirmation': {
+    'count': V;
+  };
+  'AriaLabelSenderBoosts': {
     'count': V;
   };
   'GroupInfoParticipantCount': {
@@ -7515,6 +7570,56 @@ export interface LangPairPluralWithVariables<V = LangVariable> {
   'ShortHoursAgo': {
     'count': V;
   };
+  'GroupBoostMemberBoosted': {
+    'user': V;
+    'count': V;
+  };
+  'BoostStoriesPerDay': {
+    'count': V;
+  };
+  'BoostReassignText': {
+    'chat': V;
+    'count': V;
+  };
+  'BoostReassignWaitForCooldown': {
+    'count': V;
+  };
+  'BoostReassignDoneBoosts': {
+    'count': V;
+  };
+  'BoostReassignDoneChannels': {
+    'count': V;
+  };
+  'BoostReassignDoneGroups': {
+    'count': V;
+  };
+  'BoostReassignDoneGroupsAndChannels': {
+    'count': V;
+  };
+  'BoostFeatureStoriesPerDay': {
+    'count': V;
+  };
+  'BoostFeatureReactions': {
+    'count': V;
+  };
+  'BoostFeatureNameColor': {
+    'count': V;
+  };
+  'BoostFeatureProfileColor': {
+    'count': V;
+  };
+  'BoostFeatureProfileColorGroup': {
+    'count': V;
+  };
+  'BoostFeatureLinkColor': {
+    'count': V;
+  };
+  'BoostFeatureWallpaper': {
+    'count': V;
+  };
+  'BoostFeatureWallpaperGroup': {
+    'count': V;
+  };
 }
 
 export interface LangKeyGroups {
@@ -7839,7 +7944,8 @@ export interface LangKeyGroups {
       | 'WalletStakingStatusCompletesIn'
       | 'WalletStakingReturningIn'
       | 'ChannelBoostErrorBoostTooOftenText'
-      | 'LiveLocationUpdatedYesterdayAt';
+      | 'LiveLocationUpdatedYesterdayAt'
+      | 'BoostReassignAvailableIn';
     variables: 'time';
   };
   'date,time': {
@@ -7865,7 +7971,8 @@ export interface LangKeyGroups {
       | 'StarsNeededTextReactions'
       | 'StarsReactionText'
       | 'VoiceChatJoinConfirm'
-      | 'VoiceChatJoinConfirmChannel';
+      | 'VoiceChatJoinConfirmChannel'
+      | 'GroupBoostForBadge';
     variables: 'chat';
   };
   'phone': {
@@ -8087,7 +8194,8 @@ export interface LangKeyGroups {
       | 'StarsSubscriptionExpiredInfo'
       | 'StarsSubscriptionExpires'
       | 'StarsSubscriptionRefulfillInfo'
-      | 'StarsSubscriptionRenews';
+      | 'StarsSubscriptionRenews'
+      | 'BoostReassignExpiresOn';
     variables: 'date';
   };
   'amount': {
@@ -8229,7 +8337,9 @@ export interface LangKeyGroups {
       | 'RichEditorHeadingLevel'
       | 'RatingLevel'
       | 'BoostsLevel'
-      | 'RevenueSharingAdsInfo3Subtitle';
+      | 'RevenueSharingAdsInfo3Subtitle'
+      | 'BoostLevelUnlocks'
+      | 'ChannelBoostAutoTranslateText';
     variables: 'level';
   };
   'channel,group': {
@@ -9246,12 +9356,30 @@ export interface LangKeyGroups {
       | 'SpeechDownloadingLanguage';
     variables: 'language' | 'percent';
   };
+  'moreBoosts': {
+    keys:
+      | 'ChannelBoostEnableStoriesText'
+      | 'GroupBoostEnableStoriesText';
+    variables: 'moreBoosts';
+  };
+  'moreBoosts,stories': {
+    keys:
+      | 'ChannelBoostStoryLimitText'
+      | 'GroupBoostStoryLimitText';
+    variables: 'moreBoosts' | 'stories';
+  };
+  'boosts,chats': {
+    keys:
+      | 'BoostReassignDone';
+    variables: 'boosts' | 'chats';
+  };
 }
 
 export interface LangPluralKeyGroups {
   'count,user': {
     keys:
-      | 'UserTypingMany';
+      | 'UserTypingMany'
+      | 'GroupBoostMemberBoosted';
     variables: 'count' | 'user';
   };
   'count': {
@@ -9270,6 +9398,7 @@ export interface LangPluralKeyGroups {
       | 'Subscribers'
       | 'NMembers'
       | 'ChatUnpinAllMessagesConfirmation'
+      | 'AriaLabelSenderBoosts'
       | 'GroupInfoParticipantCount'
       | 'Weeks'
       | 'Months'
@@ -9452,7 +9581,21 @@ export interface LangPluralKeyGroups {
       | 'SeenByUsers'
       | 'PageTitleNotifications'
       | 'ShortMinutesAgo'
-      | 'ShortHoursAgo';
+      | 'ShortHoursAgo'
+      | 'BoostStoriesPerDay'
+      | 'BoostReassignWaitForCooldown'
+      | 'BoostReassignDoneBoosts'
+      | 'BoostReassignDoneChannels'
+      | 'BoostReassignDoneGroups'
+      | 'BoostReassignDoneGroupsAndChannels'
+      | 'BoostFeatureStoriesPerDay'
+      | 'BoostFeatureReactions'
+      | 'BoostFeatureNameColor'
+      | 'BoostFeatureProfileColor'
+      | 'BoostFeatureProfileColorGroup'
+      | 'BoostFeatureLinkColor'
+      | 'BoostFeatureWallpaper'
+      | 'BoostFeatureWallpaperGroup';
     variables: 'count';
   };
   'index': {
@@ -9647,7 +9790,8 @@ export interface LangPluralKeyGroups {
   'chat,count': {
     keys:
       | 'BoostingStarsGiveawayHowItWorksText'
-      | 'BoostingStarsGiveawayHowItWorksTextEnd';
+      | 'BoostingStarsGiveawayHowItWorksTextEnd'
+      | 'BoostReassignText';
     variables: 'chat' | 'count';
   };
 }

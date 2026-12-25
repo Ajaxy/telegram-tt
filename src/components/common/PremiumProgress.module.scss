@@ -6,7 +6,8 @@ $progress-color: #7e85ff;
   --percent: calc(var(--progress, 0.5) * 100%);
 
   position: relative;
-
+  /* The full-width badge container is shifted with transform and would widen scrollable parents */
+  overflow-x: clip;
   display: flex;
 
   height: 2rem;

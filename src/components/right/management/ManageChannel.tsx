@@ -80,6 +80,7 @@ const ManageChannel = ({
     loadExportedChatInvites,
     loadChatJoinRequests,
     toggleAutoTranslation,
+    openBoostModal,
   } = getActions();
 
   const currentTitle = chat?.title || '';
@@ -98,6 +99,11 @@ const ManageChannel = ({
   const hasAutoTranslationAvailable = chat && isChatChannel(chat);
 
   const handleAutoTranslationChange = useLastCallback(() => {
+    if (!canToggleAutoTranslation) {
+      openBoostModal({ chatId, lockedFeature: 'autoTranslation' });
+      return;
+    }
+
     toggleAutoTranslation({ chatId, isEnabled: !hasAutoTranslation });
   });
 
@@ -308,11 +314,11 @@ const ManageChannel = ({
                 <Switch
                   id="auto-translation"
                   checked={Boolean(hasAutoTranslation)}
+                  locked={!canToggleAutoTranslation}
                 />
               )}
               dividerInset={RowDividerInset.IconCompact}
               ripple
-              disabled={!canToggleAutoTranslation}
               onClick={handleAutoTranslationChange}
             />
           )}
@@ -382,8 +388,7 @@ export default memo(withGlobal<OwnProps>(
     const minLevelToToggleAutoTranslation = global.appConfig.channelAutoTranslationLevelMin;
     const hasAutoTranslation = chat?.hasAutoTranslation;
     const chatBoostLevel = chat?.level;
-    const canToggleAutoTranslation = chatBoostLevel && minLevelToToggleAutoTranslation
-      ? chatBoostLevel >= minLevelToToggleAutoTranslation : false;
+    const canToggleAutoTranslation = (chatBoostLevel || 0) >= minLevelToToggleAutoTranslation;
     return {
       chat,
       chatFullInfo: selectChatFullInfo(global, chatId),

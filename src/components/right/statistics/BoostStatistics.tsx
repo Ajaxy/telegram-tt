@@ -71,7 +71,7 @@ const BoostStatistics = ({
   animationLevel,
 }: StateProps) => {
   const {
-    openChat, loadMoreBoosters, closeBoostStatistics, openGiveawayModal, showNotification,
+    openChat, loadMoreBoosters, closeBoostStatistics, openGiveawayModal, showNotification, openBoostModal,
   } = getActions();
   const lang = useLang();
   const transitionRef = useRef<HTMLDivElement>();
@@ -246,6 +246,14 @@ const BoostStatistics = ({
     openGiveawayModal({ chatId });
   });
 
+  const handleBoostClick = useLastCallback(() => {
+    openBoostModal({ chatId, isOwner: true });
+  });
+
+  const handleFeaturesClick = useLastCallback(() => {
+    openBoostModal({ chatId, isFeaturesOnly: true });
+  });
+
   const handleLoadMore = useLastCallback((e) => {
     e.preventDefault();
     loadMoreBoosters({ isGifts: tabType === 'giftedBoostList' });
@@ -308,6 +316,14 @@ const BoostStatistics = ({
               floatingBadgeIcon="boost"
             />
             <StatisticsOverview className={styles.stats} statistics={statsOverview} type="boost" />
+          </Island>
+          <Island>
+            <ListItem icon="boost" onClick={handleBoostClick}>
+              {lang('BoostOwnerBoost')}
+            </ListItem>
+            <ListItem icon="boost-outline" onClick={handleFeaturesClick}>
+              {lang('BoostAdditionalFeatures')}
+            </ListItem>
           </Island>
           {statsOverview.prepaidGiveaways && (
             <>

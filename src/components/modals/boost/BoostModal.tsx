@@ -1,12 +1,16 @@
 import { memo, useEffect, useMemo } from '../../../lib/teact/teact';
-import { getActions, withGlobal } from '../../../global';
+import { getActions, getGlobal, withGlobal } from '../../../global';
 
-import type { ApiChat, ApiChatFullInfo, ApiMyBoost } from '../../../api/types';
+import type { ApiChat, ApiChatFullInfo, ApiMyBoost, ApiPeer } from '../../../api/types';
 import type { TabState } from '../../../global/types';
 
 import { getChatTitle, isChatAdmin, isChatChannel } from '../../../global/helpers';
-import { selectChat, selectChatFullInfo, selectIsCurrentUserPremium } from '../../../global/selectors';
+import { getPeerTitle } from '../../../global/helpers/peers';
+import {
+  selectChat, selectChatFullInfo, selectIsCurrentUserPremium, selectPeer,
+} from '../../../global/selectors';
 import buildClassName from '../../../util/buildClassName';
+import { copyTextToClipboard } from '../../../util/clipboard';
 import { formatShortDuration } from '../../../util/dates/duration';
 import { getServerTime } from '../../../util/serverTime';
 import { getBoostProgressInfo } from '../../common/helpers/boostInfo';
@@ -18,11 +22,19 @@ import useLastCallback from '../../../hooks/useLastCallback';
 
 import Avatar from '../../common/Avatar';
 import Icon from '../../common/icons/Icon';
+import LinkField from '../../common/LinkField';
 import PremiumProgress from '../../common/PremiumProgress';
 import Button from '../../ui/Button';
 import ConfirmDialog from '../../ui/ConfirmDialog';
 import Loading from '../../ui/Loading';
-import Modal from '../../ui/Modal';
+import BoostLevelList from './BoostLevelList';
+import BoostReassignModal from './BoostReassignModal';
+import Modal, {
+  ModalCloseButton,
+  ModalFooterActions,
+  ModalHeader,
+  ModalTitle,
+} from '@gili/modal/Modal';
 
 import styles from './BoostModal.module.scss';
 
@@ -33,8 +45,10 @@ type LoadedParams = {
   value: string;
   progress: number;
   descriptionText: string;
+  currentLevel: number;
   isBoosted?: boolean;
-  canBoostMore?: boolean;
+  isMaxLevel?: boolean;
+  shareUrl?: string;
 };
 
 type BoostInfo = ({
@@ -53,7 +67,9 @@ type StateProps = {
   chat?: ApiChat;
   chatFullInfo?: ApiChatFullInfo;
   prevBoostedChat?: ApiChat;
+  booster?: ApiPeer;
   isCurrentUserPremium?: boolean;
+  autoTranslationLevelMin: number;
 };
 
 const BoostModal = ({
@@ -61,7 +77,9 @@ const BoostModal = ({
   chat,
   chatFullInfo,
   prevBoostedChat,
+  booster,
   isCurrentUserPremium,
+  autoTranslationLevelMin,
 }: OwnProps & StateProps) => {
   const {
     applyBoost,
@@ -69,9 +87,11 @@ const BoostModal = ({
     requestConfetti,
     openPremiumModal,
     loadFullChat,
+    showNotification,
   } = getActions();
 
   const [isReplaceModalOpen, openReplaceModal, closeReplaceModal] = useFlag();
+  const [isReassignModalOpen, openReassignModal, closeReassignModal] = useFlag();
   const [isWaitDialogOpen, openWaitDialog, closeWaitDialog] = useFlag();
   const [isPremiumDialogOpen, openPremiumDialog, closePremiumDialog] = useFlag();
 
@@ -113,7 +133,9 @@ const BoostModal = ({
     value,
     progress,
     descriptionText,
-    canBoostMore,
+    currentLevel,
+    isMaxLevel,
+    shareUrl,
   }: BoostInfo = useMemo(() => {
     if (!modal?.boostStatus || !chat) {
       return {
@@ -123,35 +145,67 @@ const BoostModal = ({
     }
 
     const {
-      hasMyBoost,
+      hasMyBoost, level, boostUrl,
     } = modal.boostStatus;
 
     const firstBoost = modal?.myBoosts && getFirstAvailableBoost(modal.myBoosts, chat.id);
-    const areBoostsInDifferentChannels = modal?.myBoosts && !areAllBoostsInChannel(modal.myBoosts, chat.id);
 
     const {
       boosts,
-      currentLevel,
+      currentLevel: displayedLevel,
       hasNextLevel,
       levelProgress,
       remainingBoosts,
-      isMaxLevel,
+      isMaxLevel: hasMaxLevel,
     } = getBoostProgressInfo(modal.boostStatus, true);
 
     const hasBoost = hasMyBoost;
 
-    const left = lang('BoostsLevel', { level: currentLevel });
-    const right = hasNextLevel ? lang('BoostsLevel', { level: currentLevel + 1 }) : undefined;
+    const left = lang('BoostsLevel', { level: displayedLevel });
+    const right = hasNextLevel ? lang('BoostsLevel', { level: displayedLevel + 1 }) : undefined;
 
     const moreBoosts = lang('ChannelBoostMoreBoosts', { count: remainingBoosts }, { pluralValue: remainingBoosts });
 
-    const modalTitle = isChannel ? lang('BoostChannel') : lang('BoostGroup');
+    let modalTitle = isChannel ? lang('BoostChannel') : lang('BoostGroup');
 
     const boostsLeftToUnrestrict = (chatFullInfo?.boostsToUnrestrict || 0) - (chatFullInfo?.boostsApplied || 0);
 
-    let description: string | undefined;
-    if (isMaxLevel) {
+    const isAutoTranslationLocked = modal.lockedFeature === 'autoTranslation' && level < autoTranslationLevelMin;
+    const areStoriesLocked = modal.lockedFeature === 'stories';
+    const isFeatureLocked = !hasMaxLevel && (isAutoTranslationLocked || areStoriesLocked);
+
+    let description: string;
+    if (modal.booster && booster) {
+      const { boosts: count } = modal.booster;
+      description = lang(
+        'GroupBoostMemberBoosted', { user: getPeerTitle(lang, booster), count }, { pluralValue: count },
+      );
+      if (!hasMaxLevel) {
+        const callToAction = hasBoost
+          ? lang('ChannelBoostMoreBoostsNeededText', { chat: chatTitle, moreBoosts })
+          : lang('GroupBoostForBadge', { chat: chatTitle });
+        description = `${description}\n\n${callToAction}`;
+      }
+    } else if (hasMaxLevel) {
       description = lang('BoostsMaxLevelReached');
+    } else if (isFeatureLocked) {
+      if (isAutoTranslationLocked) {
+        modalTitle = lang('AutomaticTranslation');
+        description = lang('ChannelBoostAutoTranslateText', { level: autoTranslationLevelMin });
+      } else if (!level) {
+        modalTitle = lang('BoostEnableStories');
+        description = lang(
+          isChannel ? 'ChannelBoostEnableStoriesText' : 'GroupBoostEnableStoriesText', { moreBoosts },
+        );
+      } else {
+        const stories = lang('BoostStoriesPerDay', { count: level + 1 }, { pluralValue: level + 1 });
+        modalTitle = lang('BoostIncreaseStoryLimit');
+        description = lang(
+          isChannel ? 'ChannelBoostStoryLimitText' : 'GroupBoostStoryLimitText', { moreBoosts, stories },
+        );
+      }
+      const shareText = lang(isChannel ? 'ChannelBoostPremiumUsersCanBoost' : 'GroupBoostPremiumUsersCanBoost');
+      description = `${description} ${shareText}`;
     } else if (boostsLeftToUnrestrict > 0 && !isChatAdmin(chat)) {
       const boostTimes = lang(
         'GroupBoostBoostToUnrestrictTimes',
@@ -170,21 +224,30 @@ const BoostModal = ({
       rightText: right,
       value: boosts.toString(),
       progress: levelProgress,
-      remainingBoosts,
       descriptionText: description,
+      currentLevel: displayedLevel,
       boost: firstBoost,
       isBoosted: hasBoost,
-      canBoostMore: areBoostsInDifferentChannels && !isMaxLevel,
+      isMaxLevel: hasMaxLevel,
+      shareUrl: isFeatureLocked || modal.isOwner ? boostUrl : undefined,
     };
-  }, [chat, chatTitle, modal, lang, chatFullInfo, isChannel]);
+  }, [chat, chatTitle, modal, lang, chatFullInfo, isChannel, booster, autoTranslationLevelMin]);
 
+  const isFeaturesOnly = modal?.isFeaturesOnly;
+  const isApplyingBoost = modal?.isApplyingBoost;
+  const areAllBoostsUsedHere = Boolean(modal?.myBoosts?.length) && !boost;
   const isBoostDisabled = !modal?.myBoosts?.length && isCurrentUserPremium;
   const isReplacingBoost = boost?.chatId && boost.chatId !== modal?.chatId;
 
+  const reassignableBoosts = useMemo(() => (
+    modal?.myBoosts?.filter((myBoost) => myBoost.chatId && myBoost.chatId !== modal.chatId) || []
+  ), [modal]);
+  // Without a free slot, several boosts in other chats are picked from a list instead of replacing the oldest one
+  const shouldPickReassignedBoosts = isReplacingBoost && reassignableBoosts.length > 1;
+
   const handleApplyBoost = useLastCallback(() => {
     closeReplaceModal();
-    applyBoost({ chatId: chat!.id, slots: [boost!.slot] });
-    requestConfetti({});
+    applyBoost({ chatId: chat!.id, slots: [boost!.slot], onSuccess: () => requestConfetti({}) });
   });
 
   const handleProceedPremium = useLastCallback(() => {
@@ -194,18 +257,20 @@ const BoostModal = ({
   });
 
   const handleButtonClick = useLastCallback(() => {
-    if (!boost) {
-      if (!isCurrentUserPremium) {
-        openPremiumDialog();
-        return;
-      }
+    if (isApplyingBoost) return;
 
+    if (areAllBoostsUsedHere) {
       closeBoostModal();
       return;
     }
 
-    if (!canBoostMore) {
-      closeBoostModal();
+    if (!boost) {
+      openPremiumDialog();
+      return;
+    }
+
+    if (shouldPickReassignedBoosts) {
+      openReassignModal();
       return;
     }
 
@@ -222,17 +287,68 @@ const BoostModal = ({
     handleApplyBoost();
   });
 
-  const handleCloseClick = useLastCallback(() => {
-    closeBoostModal();
+  const handleReassignBoosts = useLastCallback((slots: number[]) => {
+    const chatIds = new Set(reassignableBoosts.filter(({ slot }) => slots.includes(slot)).map(({ chatId }) => chatId!));
+    const channelsCount = [...chatIds].filter((id) => {
+      const sourceChat = selectChat(getGlobal(), id);
+      return sourceChat && isChatChannel(sourceChat);
+    }).length;
+    const groupsCount = chatIds.size - channelsCount;
+    const chatsKey = !groupsCount ? 'BoostReassignDoneChannels'
+      : !channelsCount ? 'BoostReassignDoneGroups' : 'BoostReassignDoneGroupsAndChannels';
+
+    closeReassignModal();
+    applyBoost({
+      chatId: chat!.id,
+      slots,
+      onSuccess: () => {
+        requestConfetti({});
+        showNotification({
+          message: {
+            key: 'BoostReassignDone',
+            variables: {
+              boosts: {
+                key: 'BoostReassignDoneBoosts',
+                variables: { count: slots.length },
+                options: { pluralValue: slots.length },
+              },
+              chats: { key: chatsKey, variables: { count: chatIds.size }, options: { pluralValue: chatIds.size } },
+            },
+          },
+        });
+      },
+    });
+  });
+
+  const handleCopyClick = useLastCallback(() => {
+    const isCopied = copyTextToClipboard(shareUrl!);
+    showNotification({ message: { key: isCopied ? 'LinkCopied' : 'LinkCopyFailed' } });
   });
 
   function renderContent() {
+    if (isFeaturesOnly) {
+      return (
+        <div className={styles.content}>
+          <div className={styles.featuresIcon}>
+            <Icon name="boost" />
+          </div>
+          <div className={styles.description}>
+            {renderText(
+              lang(isChannel ? 'ChannelBoostAdditionalFeaturesText' : 'GroupBoostAdditionalFeaturesText'),
+              ['simple_markdown'],
+            )}
+          </div>
+          <BoostLevelList isGroup={!isChannel} />
+        </div>
+      );
+    }
+
     if (!isStatusLoaded) {
       return <Loading className={styles.loading} />;
     }
 
     return (
-      <>
+      <div className={styles.content}>
         <PremiumProgress
           leftText={leftText}
           rightText={rightText}
@@ -246,39 +362,78 @@ const BoostModal = ({
           </div>
         )}
         <div className={styles.description}>
-          {renderText(descriptionText, ['simple_markdown', 'emoji'])}
+          {renderText(descriptionText, ['simple_markdown', 'emoji', 'br'])}
         </div>
-        <div className="dialog-buttons">
-          <Button isText className="confirm-dialog-button" disabled={isBoostDisabled} onClick={handleButtonClick}>
-            {canBoostMore ? (
-              <>
-                <Icon name="boost" />
-                {lang(isChannel ? 'ChannelBoostBoostChannel' : 'GroupBoostBoostGroup')}
-              </>
-            ) : lang('OK')}
+        {shareUrl && <LinkField noTitle link={shareUrl} />}
+        <BoostLevelList currentLevel={currentLevel} isGroup={!isChannel} />
+      </div>
+    );
+  }
+
+  function renderFooter() {
+    if (isFeaturesOnly || !isStatusLoaded || isMaxLevel) return undefined;
+
+    return (
+      <ModalFooterActions className={styles.footer}>
+        {renderBoostButton()}
+        {shareUrl && (
+          <Button className={styles.footerButton} iconName="copy" onClick={handleCopyClick}>
+            {lang('Copy')}
           </Button>
-          <Button isText className="confirm-dialog-button" onClick={handleCloseClick}>
-            {lang('Cancel')}
-          </Button>
-        </div>
-      </>
+        )}
+      </ModalFooterActions>
+    );
+  }
+
+  function renderBoostButton() {
+    if (areAllBoostsUsedHere) {
+      return !shareUrl && (
+        <Button className={styles.footerButton} onClick={handleButtonClick}>{lang('OK')}</Button>
+      );
+    }
+
+    return (
+      <Button
+        className={styles.footerButton}
+        iconName="boost"
+        disabled={isBoostDisabled}
+        isLoading={isApplyingBoost}
+        onClick={handleButtonClick}
+      >
+        {shareUrl ? lang('BoostOwnerBoost') : lang(isChannel ? 'ChannelBoostBoostChannel' : 'GroupBoostBoostGroup')}
+      </Button>
     );
   }
 
   return (
     <Modal
       isOpen={isOpen}
-      title={title}
-      className={styles.modal}
-      contentClassName={styles.content}
+      width="slim"
+      header={(
+        <ModalHeader>
+          <ModalCloseButton />
+          <ModalTitle>{isFeaturesOnly ? lang('BoostAdditionalFeatures') : title}</ModalTitle>
+        </ModalHeader>
+      )}
+      stickyFooter={renderFooter()}
       onClose={closeBoostModal}
     >
       {renderContent()}
       {isReplacingBoost && boostedChatTitle && (
         <Modal
           isOpen={isReplaceModalOpen}
-          className={styles.replaceModal}
-          contentClassName={styles.replaceModalContent}
+          width="slim"
+          ariaLabel={lang('Replace')}
+          stickyFooter={(
+            <ModalFooterActions className={styles.replaceFooter}>
+              <Button isText size="smaller" color="primary" fluid onClick={closeReplaceModal}>
+                {lang('Cancel')}
+              </Button>
+              <Button isText size="smaller" color="primary" fluid onClick={handleApplyBoost}>
+                {lang('Replace')}
+              </Button>
+            </ModalFooterActions>
+          )}
           onClose={closeReplaceModal}
         >
           <div className={styles.avatarContainer}>
@@ -289,7 +444,7 @@ const BoostModal = ({
             <Icon name="next" className={styles.arrow} />
             <Avatar peer={chat} size="large" />
           </div>
-          <div>
+          <div className={styles.replaceText}>
             {renderText(
               lang(
                 'ChannelBoostReplaceBoost',
@@ -297,15 +452,16 @@ const BoostModal = ({
               ), ['simple_markdown', 'emoji'],
             )}
           </div>
-          <div className="dialog-buttons">
-            <Button isText className="confirm-dialog-button" onClick={handleApplyBoost}>
-              {lang('Replace')}
-            </Button>
-            <Button isText className="confirm-dialog-button" onClick={closeReplaceModal}>
-              {lang('Cancel')}
-            </Button>
-          </div>
         </Modal>
+      )}
+      {shouldPickReassignedBoosts && chat && (
+        <BoostReassignModal
+          isOpen={isReassignModalOpen}
+          chat={chat}
+          boosts={reassignableBoosts}
+          onClose={closeReassignModal}
+          onReassign={handleReassignBoosts}
+        />
       )}
       {Boolean(boost?.cooldownUntil) && (
         <ConfirmDialog
@@ -346,10 +502,6 @@ function getFirstAvailableBoost(myBoosts: ApiMyBoost[], chatId?: string) {
       .sort((a, b) => a.date - b.date)[0];
 }
 
-function areAllBoostsInChannel(myBoosts: ApiMyBoost[], chatId: string) {
-  return myBoosts.every((boost) => boost.chatId === chatId);
-}
-
 export default memo(withGlobal<OwnProps>(
   (global, { modal }): Complete<StateProps> => {
     const chat = modal && selectChat(global, modal?.chatId);
@@ -361,7 +513,9 @@ export default memo(withGlobal<OwnProps>(
       chat,
       chatFullInfo,
       prevBoostedChat: boostedChat,
+      booster: modal?.booster && selectPeer(global, modal.booster.peerId),
       isCurrentUserPremium: selectIsCurrentUserPremium(global),
+      autoTranslationLevelMin: global.appConfig.channelAutoTranslationLevelMin,
     };
   },
 )(BoostModal));

@@ -97,6 +97,8 @@ export function buildApiPeerColors(wrapper: GramJs.help.TypePeerColors): ApiPeer
   return buildCollectionByCallback(wrapper.colors, (color) => {
     return [color.colorId, {
       isHidden: color.hidden,
+      channelMinLevel: color.channelMinLevel,
+      groupMinLevel: color.groupMinLevel,
       colors: color.colors instanceof GramJs.help.PeerColorSet
         ? buildApiPeerColorSet(color.colors) : undefined,
       darkColors: color.darkColors instanceof GramJs.help.PeerColorSet
@@ -111,6 +113,8 @@ export function buildApiPeerProfileColors(wrapper: GramJs.help.TypePeerColors): 
   return buildCollectionByCallback(wrapper.colors, (color) => {
     return [color.colorId, {
       isHidden: color.hidden,
+      channelMinLevel: color.channelMinLevel,
+      groupMinLevel: color.groupMinLevel,
       colors: color.colors instanceof GramJs.help.PeerColorProfileSet
         ? buildApiPeerProfileColorSet(color.colors) : undefined,
       darkColors: color.darkColors instanceof GramJs.help.PeerColorProfileSet

@@ -533,6 +533,7 @@ const Message = ({
     markPollVotesRead,
     openThread,
     summarizeMessage,
+    openBoostModal,
   } = getActions();
 
   const ref = useRef<HTMLDivElement>();
@@ -664,7 +665,7 @@ const Message = ({
     && !isAnonymousForwards
     && !hasViaSender
   ) || Boolean(storyData && !storyData.isMention);
-  const canShowSenderBoosts = Boolean(senderBoosts) && !asForwarded && isFirstInGroup;
+  const canShowSenderBoosts = Boolean(sender && senderBoosts) && !asForwarded && isFirstInGroup;
   const isStoryMention = storyData?.isMention;
   const isRoundVideo = video?.mediaType === 'video' && video.isRound;
   const isAlbum = Boolean(album)
@@ -1863,6 +1864,11 @@ const Message = ({
     }
   });
 
+  const handleSenderBoostsClick = useLastCallback((e: React.MouseEvent<HTMLDivElement>) => {
+    e.stopPropagation();
+    openBoostModal({ chatId, booster: { peerId: sender!.id, boosts: senderBoosts! } });
+  });
+
   const handleDeclineReasonChange = useLastCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     setDeclineReason(e.target.value);
   });
@@ -1978,10 +1984,16 @@ const Message = ({
           <span className="message-title-meta">
             {adminTitle}
             {canShowSenderBoosts && (
-              <span className="sender-boosts" aria-hidden>
-                <Icon name={senderBoosts > 1 ? 'boosts' : 'boost'} />
-                {senderBoosts > 1 ? senderBoosts : undefined}
-              </span>
+              <BadgeButton
+                className="sender-boosts"
+                isPlain
+                isNestedControl
+                ariaLabel={lang('AriaLabelSenderBoosts', { count: senderBoosts }, { pluralValue: senderBoosts! })}
+                onClick={handleSenderBoostsClick}
+              >
+                <Icon name={senderBoosts! > 1 ? 'boosts' : 'boost'} />
+                {senderBoosts! > 1 ? senderBoosts : undefined}
+              </BadgeButton>
             )}
           </span>
         )}

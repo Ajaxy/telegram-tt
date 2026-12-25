@@ -2441,9 +2441,9 @@ export interface ActionPayloads {
     userIds: string[];
   };
 
-  openBoostModal: {
-    chatId: string;
-  } & WithTabId;
+  openBoostModal: Omit<
+    NonNullable<TabState['boostModal']>, 'boostStatus' | 'myBoosts' | 'requestId' | 'isApplyingBoost'
+  > & WithTabId;
   closeBoostModal: WithTabId | undefined;
   openBoostStatistics: {
     chatId: string;
@@ -2453,6 +2453,7 @@ export interface ActionPayloads {
   applyBoost: {
     slots: number[];
     chatId: string;
+    onSuccess?: NoneToVoidFunction;
   } & WithTabId;
 
   openMonetizationStatistics: {
