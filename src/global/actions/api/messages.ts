@@ -660,8 +660,10 @@ addActionHandler('sendMessage', async (global, actions, payload): Promise<void> 
       topMsgId: threadId !== MAIN_THREAD_ID ? Number(threadId) : undefined,
       tabId,
     });
-    actions.resetDraftReplyInfo({ chatId: chatId!, threadId: threadId! });
-    actions.clearWebPagePreview({ chatId: chatId!, threadId: threadId! });
+    if (!isStoryReply) {
+      actions.resetDraftReplyInfo({ chatId: chatId!, threadId: threadId! });
+      actions.clearWebPagePreview({ chatId: chatId!, threadId: threadId! });
+    }
     return;
   }
 

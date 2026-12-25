@@ -436,7 +436,7 @@ export function sendApiMessage(
     attachment, sticker, story, gif, audio, poll, todo, contact, dice,
 
     isSilent, scheduledAt, scheduleRepeatPeriod, groupedId, noWebPage, sendAs, shouldUpdateStickerSetOrder,
-    isInvertedMedia, effectId, webPageMediaSize, webPageUrl, messagePriceInStars,
+    isInvertedMedia, effectId, webPageMediaSize, webPageUrl, messagePriceInStars, isStoryReply,
   } = params;
 
   if (!chat) return undefined;
@@ -475,6 +475,7 @@ export function sendApiMessage(
       scheduledAt,
       scheduleRepeatPeriod,
       messagePriceInStars,
+      isStoryReply,
     }, randomId, localMessage, onProgress, cancelSendingStatusTimeout);
   }
 
@@ -602,7 +603,7 @@ export function sendApiMessage(
     const inputRichMessage = richMessage && buildInputRichMessage(richMessage);
 
     const args: SharedArgs = {
-      clearDraft: true,
+      clearDraft: !isStoryReply || undefined,
       message: richMessage ? DEFAULT_PRIMITIVES.STRING : text || DEFAULT_PRIMITIVES.STRING,
       entities: richMessage ? undefined : entities ? entities.map(buildMtpMessageEntity) : undefined,
       peer: buildInputPeer(chat.id, chat.accessHash),
@@ -909,6 +910,7 @@ function sendGroupedMedia(
     scheduleRepeatPeriod,
     sendAs,
     messagePriceInStars,
+    isStoryReply,
   }: {
     chat: ApiChat;
     text?: string;
@@ -922,6 +924,7 @@ function sendGroupedMedia(
     scheduleRepeatPeriod?: number;
     sendAs?: ApiPeer;
     messagePriceInStars?: number;
+    isStoryReply?: boolean;
   },
   randomId: GramJs.long,
   localMessage: ApiMessage,
@@ -1000,7 +1003,7 @@ function sendGroupedMedia(
     const count = Object.values(singleMediaByIndex).length;
 
     const request = new GramJs.messages.SendMultiMedia({
-      clearDraft: true,
+      clearDraft: !isStoryReply || undefined,
       peer: buildInputPeer(chat.id, chat.accessHash),
       multiMedia: Object.values(singleMediaByIndex), // Object keys are usually ordered
       replyTo: replyInfo && buildInputReplyTo(replyInfo),

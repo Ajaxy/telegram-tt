@@ -1033,11 +1033,18 @@ const Composer = ({
     sendMessage({ ...params, confirmedStars, ...(isInMessageList && { noCurrentStoryReply: true }) });
   });
 
+  const clearSentDraft = useLastCallback((shouldKeepReply?: boolean) => {
+    // A story composer saves no draft, so the one its chat has comes from the message list
+    if (isInStoryViewer) return;
+
+    clearDraft({ chatId, threadId, isLocalOnly: true, shouldKeepReply });
+  });
+
   const sendMessageAndResetComposer = useLastCallback((
     params: ActionPayloads['sendMessage'], shouldPreserveInput?: boolean,
   ) => {
     sendMessageWithPrice(params);
-    clearDraft({ chatId, threadId, isLocalOnly: true });
+    clearSentDraft();
     requestMeasure(() => {
       resetComposer(shouldPreserveInput);
     });
@@ -1045,7 +1052,7 @@ const Composer = ({
 
   const sendInlineBotResultAndResetComposer = useLastCallback((params: ActionPayloads['sendInlineBotResult']) => {
     sendInlineBotResult({ ...params, confirmedStars: paidMessagesStars || 0 });
-    clearDraft({ chatId, threadId, isLocalOnly: true });
+    clearSentDraft();
     requestMeasure(() => {
       resetComposer();
     });
@@ -1757,7 +1764,7 @@ const Composer = ({
 
     lastMessageSendTimeSecondsRef.current = getServerTime();
 
-    clearDraft({ chatId, threadId, isLocalOnly: true });
+    clearSentDraft();
 
     const shouldSkipCollapseLatch = Boolean(editingMessage) || Boolean(scheduledAt && !isInScheduledList);
 
@@ -1913,9 +1920,7 @@ const Composer = ({
         }
 
         lastMessageSendTimeSecondsRef.current = getServerTime();
-        clearDraft({
-          chatId, threadId, isLocalOnly: true, shouldKeepReply: isForwarding,
-        });
+        clearSentDraft(isForwarding);
 
         const shouldSkipCollapseLatch = Boolean(editingMessage) || Boolean(scheduledAt && !isInScheduledList);
 
@@ -1995,9 +2000,7 @@ const Composer = ({
       }
 
       lastMessageSendTimeSecondsRef.current = getServerTime();
-      clearDraft({
-        chatId, threadId, isLocalOnly: true, shouldKeepReply: isForwarding,
-      });
+      clearSentDraft(isForwarding);
 
       if (IS_IOS && messageInput && messageInput === document.activeElement) {
         applyIosAutoCapitalizationFix(messageInput);
@@ -2478,7 +2481,7 @@ const Composer = ({
           resetComposer(true);
         });
       });
-      clearDraft({ chatId, threadId, isLocalOnly: true });
+      clearSentDraft();
     } else {
       handleSingleMessageWithPaymentConfirmation(
         sendMessageAndResetComposer, { messageList: currentMessageList, gif, isSilent }, true,
@@ -2561,7 +2564,7 @@ const Composer = ({
           currentMessageList!,
         );
       });
-      clearDraft({ chatId, threadId, isLocalOnly: true });
+      clearSentDraft();
       requestMeasure(() => {
         resetComposer(false, Boolean(isScheduleRequested && !isInScheduledList));
       });
@@ -2585,7 +2588,7 @@ const Composer = ({
   });
 
   const handleBotCommandSelect = useLastCallback(() => {
-    clearDraft({ chatId, threadId, isLocalOnly: true });
+    clearSentDraft();
     requestMeasure(() => {
       resetComposer();
     });
