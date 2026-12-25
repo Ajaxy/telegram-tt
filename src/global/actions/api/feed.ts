@@ -37,7 +37,6 @@ import {
   updateNewsInterests,
 } from '../../reducers';
 import {
-  selectAreAdsEnabled,
   selectChat,
   selectIsChannelActionPending,
   selectIsCurrentUserFrozen,
@@ -282,7 +281,7 @@ addActionHandler('refreshNewsFeed', (global, actions, payload): ActionReturnType
 
 addActionHandler('loadNewsFeedAds', async (global, actions, payload): Promise<void> => {
   const { page, tabId = getCurrentTabId() } = payload;
-  if (selectIsCurrentUserFrozen(global) || !selectAreAdsEnabled(global)) return;
+  if (selectIsCurrentUserFrozen(global)) return;
 
   // Only the latest request of a page counts, so an older one resolving after a reload can't replace its ads
   const requestKey = `${tabId}_${page}`;

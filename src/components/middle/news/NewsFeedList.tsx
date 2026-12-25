@@ -19,8 +19,7 @@ import {
   buildFeedPositionFromMessage, getIsNewsFeedPageExpired, placeNewsFeedAds,
 } from '../../../global/helpers/feed';
 import {
-  selectAreAdsEnabled, selectCanAnimateInterface, selectIsNewsFeedItemShown, selectNewsFeedMessage, selectNewsFeedPage,
-  selectTabState,
+  selectCanAnimateInterface, selectIsNewsFeedItemShown, selectNewsFeedMessage, selectNewsFeedPage, selectTabState,
 } from '../../../global/selectors';
 import { selectSharedSettings } from '../../../global/selectors/sharedState';
 import { IS_TOUCH_ENV } from '../../../util/browser/windowEnvironment';
@@ -87,7 +86,6 @@ type OwnProps = {
 type StateProps = {
   pageState: NewsFeedPage;
   canAnimate: boolean;
-  areAdsEnabled: boolean;
   isExpanded?: boolean;
   dismissals?: Record<SearchResultKey, NewsFeedDismissal>;
 };
@@ -117,7 +115,6 @@ const NewsFeedList = ({
   withSaveButtonGap,
   pageState,
   canAnimate,
-  areAdsEnabled,
   isExpanded,
   dismissals,
   onToggleInterest,
@@ -135,10 +132,8 @@ const NewsFeedList = ({
   const pullIndicatorRef = useRef<HTMLDivElement>();
   const {
     items: loadedItems, groupKeysByKey, isLoading, isLoaded, isRefreshing, isEndReached, hasError, isRefreshFailed,
-    isOutdated, refreshCount, ads: loadedAds, readMaxPosition,
+    isOutdated, refreshCount, ads, readMaxPosition,
   } = pageState;
-
-  const ads = areAdsEnabled ? loadedAds : undefined;
 
   const [isBackground, markBackground, unmarkBackground] = useFlag(isBackgroundModeActive());
   const isShown = isActive && !isBackground;
@@ -889,7 +884,6 @@ export default memo(withGlobal<OwnProps>(
   (global, { page }): Complete<StateProps> => ({
     pageState: selectNewsFeedPage(global, page),
     canAnimate: selectCanAnimateInterface(global),
-    areAdsEnabled: selectAreAdsEnabled(global),
     isExpanded: selectSharedSettings(global).isNewsFeedExpanded,
     dismissals: page === 'forYou' ? selectTabState(global).newsFeed.dismissals : undefined,
   }),
