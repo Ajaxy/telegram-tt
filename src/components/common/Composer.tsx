@@ -104,6 +104,7 @@ import {
   selectChatMessage,
   selectChatMessageOrEphemeral,
   selectChatType,
+  selectComposerTargetRequest,
   selectCurrentMessageList,
   selectCurrentMiddleSearch,
   selectCustomEmoji,
@@ -143,7 +144,9 @@ import { selectSharedSettings } from '../../global/selectors/sharedState';
 import {
   selectDraft,
   selectEditingDraft,
+  selectEditingId,
   selectEditingScheduledDraft,
+  selectEditingScheduledId,
   selectNoWebPage,
   selectTabThreadParam,
 } from '../../global/selectors/threads';
@@ -217,7 +220,7 @@ import useAttachmentModal from '../middle/composer/hooks/useAttachmentModal';
 import useClipboardPaste from '../middle/composer/hooks/useClipboardPaste';
 import useDraft from '../middle/composer/hooks/useDraft';
 import useEditing from '../middle/composer/hooks/useEditing';
-import useIsEditHiddenByReply from '../middle/composer/hooks/useIsEditHiddenByReply';
+import useIsEditHidden from '../middle/composer/hooks/useIsEditHidden';
 import useLoadLinkPreview, { getLinkPreviewUrl } from '../middle/composer/hooks/useLoadLinkPreview';
 import usePaidMessageConfirmation from '../middle/composer/hooks/usePaidMessageConfirmation';
 import useRichEditor from '../middle/composer/hooks/useRichEditor';
@@ -337,7 +340,9 @@ type StateProps = {
   botMenuButton?: ApiBotMenuButton;
   sendAsPeer?: ApiPeer;
   sendAsId?: string;
+  editingId?: number;
   editingDraft?: EditingDraft;
+  composerTargetRequest?: TabState['composerTargetRequest'];
   canShowReply?: boolean;
   requestedDraft?: ApiFormattedText;
   requestedDraftFiles?: File[];
@@ -502,7 +507,9 @@ const Composer = ({
   botCommands,
   sendAsPeer,
   sendAsId,
+  editingId,
   editingDraft,
+  composerTargetRequest,
   canShowReply,
   requestedDraft,
   requestedDraftFiles,
@@ -651,16 +658,21 @@ const Composer = ({
   // `activeRecording` is not set yet while one is starting, and no longer set while one is being sent
   const [isRecordingPending, markRecordingPending, unmarkRecordingPending] = useFlag();
   const [attachments, setAttachments] = useState<ApiAttachment[]>([]);
+  const [attachingFileRequestsCount, setAttachingFileRequestsCount] = useState(0);
   // `useRichEditor` needs the edit on show, so this is the editor of the previous render. It still reads the current input.
   const richEditorRef = useRef<RichEditor>();
 
-  const isEditHidden = useIsEditHiddenByReply({
+  const isEditHidden = useIsEditHidden({
+    editingId,
     editedMessage: currentEditingMessage,
     draft,
+    composerTargetRequest,
     chatId,
     threadId,
     messageListType,
     canShowReply,
+    hasRequestedText: Boolean(requestedDraft),
+    hasRequestedFiles: Boolean(requestedDraftFiles?.length || attachingFileRequestsCount),
     hasUnsentContent: Boolean(activeRecording || isRecordingPending || isVoiceTextHandedOff || attachments.length),
     hasInputContent: Boolean(richEditorRef.current && !richEditorRef.current.isEmpty()),
   });
@@ -1111,7 +1123,7 @@ const Composer = ({
     setAttachments,
     fileSizeLimit,
     chatId,
-    canAttachFiles: !hasRichOnlyContent,
+    getHasRichOnlyContent,
     canSendAudios,
     canSendVideos,
     canSendPhotos,
@@ -2413,7 +2425,8 @@ const Composer = ({
 
   useEffect(() => {
     if (requestedDraftFiles?.length) {
-      void handleFileSelect(requestedDraftFiles);
+      setAttachingFileRequestsCount((count) => count + 1);
+      void handleFileSelect(requestedDraftFiles).finally(() => setAttachingFileRequestsCount((count) => count - 1));
       resetOpenChatWithDraft();
     }
   }, [handleFileSelect, requestedDraftFiles, resetOpenChatWithDraft]);
@@ -4122,17 +4135,20 @@ export default memo(withGlobal<OwnProps>(
     const defaultSendAsId = chatFullInfo ? chatFullInfo?.sendAsId || currentUserId : undefined;
     const sendAsId = defaultSendAsId;
     const sendAsPeer = sendAsId ? selectPeer(global, sendAsId) : undefined;
-    const requestedDraft = selectRequestedDraft(global, chatId);
-    const requestedDraftFiles = selectRequestedDraftFiles(global, chatId);
-
     const tabState = selectTabState(global);
     const currentMessageList = selectCurrentMessageList(global);
     const isForCurrentMessageList = selectIsForCurrentMessageList(global, chatId, threadId, messageListType);
+    // The other lists of the chat keep their own input
+    const requestedDraft = isForCurrentMessageList ? selectRequestedDraft(global, chatId) : undefined;
+    const requestedDraftFiles = isForCurrentMessageList ? selectRequestedDraftFiles(global, chatId) : undefined;
     const user = selectUser(global, chatId);
     const canSendVoiceByPrivacy = (user && !userFullInfo?.noVoiceMessages) ?? true;
     const slowMode = chatFullInfo?.slowMode;
     const isCurrentUserPremium = selectIsCurrentUserPremium(global);
 
+    const editingId = messageListType === 'scheduled'
+      ? selectEditingScheduledId(global, chatId, threadId)
+      : selectEditingId(global, chatId, threadId);
     const editingDraft = messageListType === 'scheduled'
       ? selectEditingScheduledDraft(global, chatId, threadId)
       : selectEditingDraft(global, chatId, threadId);
@@ -4235,7 +4251,9 @@ export default memo(withGlobal<OwnProps>(
       botMenuButton: userFullInfo?.botInfo?.menuButton,
       sendAsPeer,
       sendAsId,
+      editingId,
       editingDraft,
+      composerTargetRequest: selectComposerTargetRequest(global, chatId, threadId, messageListType),
       canShowReply: draft?.replyInfo?.type === 'ephemeral'
         || Boolean(selectDraftReplyMessage(global, chatId, threadId)),
       requestedDraft,

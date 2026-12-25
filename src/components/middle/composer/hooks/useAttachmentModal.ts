@@ -2,6 +2,7 @@ import { useEffect, useState } from '../../../../lib/teact/teact';
 import { getActions } from '../../../../global';
 
 import type { ApiAttachment, ApiMessage } from '../../../../api/types';
+import type { Signal } from '../../../../util/signals';
 
 import { GIF_MIME_TYPE, SUPPORTED_PHOTO_CONTENT_TYPES } from '../../../../config';
 import { canReplaceMessageMedia, getAttachmentMediaType } from '../../../../global/helpers';
@@ -22,7 +23,7 @@ export default function useAttachmentModal({
   fileSizeLimit,
   setAttachments,
   chatId,
-  canAttachFiles,
+  getHasRichOnlyContent,
   canSendAudios,
   canSendVideos,
   canSendPhotos,
@@ -36,7 +37,7 @@ export default function useAttachmentModal({
     attachments: ApiAttachment[] | ((current: ApiAttachment[]) => ApiAttachment[]),
   ) => void;
   chatId: string;
-  canAttachFiles: boolean;
+  getHasRichOnlyContent: Signal<boolean>;
   canSendAudios?: boolean;
   canSendVideos?: boolean;
   canSendPhotos?: boolean;
@@ -122,7 +123,7 @@ export default function useAttachmentModal({
         return;
       }
 
-      if (!canAttachFiles) {
+      if (getHasRichOnlyContent()) {
         newAttachments.forEach((attachment) => revokeAttachmentUrls(attachment, attachments));
         return;
       }
@@ -164,7 +165,7 @@ export default function useAttachmentModal({
   );
 
   const handleAppendFiles = useLastCallback(async (files: File[], isSpoiler?: boolean) => {
-    if (!canAttachFiles) {
+    if (getHasRichOnlyContent()) {
       return;
     }
 
@@ -197,7 +198,7 @@ export default function useAttachmentModal({
   });
 
   const handleFileSelect = useLastCallback(async (files: File[]) => {
-    if (!canAttachFiles) {
+    if (getHasRichOnlyContent()) {
       return;
     }
 

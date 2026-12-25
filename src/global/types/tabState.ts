@@ -745,6 +745,13 @@ export type TabState = {
     filter?: ApiChatType[];
   };
 
+  // The last press of Edit or Reply, which can repeat the target already in the composer
+  composerTargetRequest?: {
+    id: number;
+    type: 'edit' | 'reply';
+    messageList: MessageList;
+  };
+
   requestedRichInputMedia?: {
     chatId: string;
     threadId: ThreadId;

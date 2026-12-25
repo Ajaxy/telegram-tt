@@ -43,7 +43,7 @@ import {
   updateMessageWidgetStorage,
 } from '../../reducers';
 import { pushPlayedTrack } from '../../reducers/audioPlayer';
-import { updateTabState } from '../../reducers/tabs';
+import { updateComposerTargetRequest, updateTabState } from '../../reducers/tabs';
 import {
   replaceTabThreadParam,
   replaceThreadLocalStateParam,
@@ -74,7 +74,9 @@ import {
   makeMessageTrackKeyFrom, selectCurrentPlaylistKey, selectPlaybackRoundVideo,
 } from '../../selectors/audioPlayer';
 import { selectMessageDownloadableMedia } from '../../selectors/media';
-import { selectDraft, selectReplyStack, selectThreadInfo } from '../../selectors/threads';
+import {
+  selectDraft, selectEditingId, selectEditingScheduledId, selectReplyStack, selectThreadInfo,
+} from '../../selectors/threads';
 import { getPeerStarsForMessage } from '../api/messages';
 
 import { getIsMobile } from '../../../hooks/useAppLayout';
@@ -166,6 +168,16 @@ addActionHandler('setEditingId', (global, actions, payload): ActionReturnType =>
   }
 
   const { chatId, threadId, type } = currentMessageList;
+
+  if (messageId !== undefined) {
+    global = updateComposerTargetRequest(global, 'edit', currentMessageList, tabId);
+
+    const currentId = type === 'scheduled'
+      ? selectEditingScheduledId(global, chatId, threadId)
+      : selectEditingId(global, chatId, threadId);
+    // Keeps the unfinished edit
+    if (messageId === currentId) return global;
+  }
 
   return updateThreadLocalState(global, chatId, threadId, type === 'scheduled'
     ? { editingScheduledId: messageId, editingScheduledDraft: undefined }

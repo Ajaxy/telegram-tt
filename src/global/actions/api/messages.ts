@@ -143,7 +143,7 @@ import {
   updateUploadByMessageKey,
   updateUserFullInfo,
 } from '../../reducers';
-import { updateTabState } from '../../reducers/tabs';
+import { updateComposerTargetRequest, updateTabState } from '../../reducers/tabs';
 import {
   replaceThreadLocalStateParam,
   replaceThreadReadStateParam,
@@ -1128,6 +1128,7 @@ addActionHandler('updateDraftReplyInfo', (global, actions, payload): ActionRetur
   const { chatId, threadId } = currentMessageList;
 
   const currentDraft = selectDraft(global, chatId, threadId);
+  const isNewTarget = update.replyToMsgId !== undefined;
 
   let updatedReplyInfo: ApiInputDraftReplyInfo;
   if (update.type === 'ephemeral') {
@@ -1139,7 +1140,6 @@ addActionHandler('updateDraftReplyInfo', (global, actions, payload): ActionRetur
     if (!replyToMsgId) return;
 
     // A new reply target, even with the same id in another chat, drops the previous quote and target
-    const isNewTarget = update.replyToMsgId !== undefined;
     const baseReplyInfo = currentReplyInfo && isNewTarget
       ? omit(currentReplyInfo, [
         'replyToPeerId', 'quoteText', 'quoteRich', 'quoteOffset', 'todoItemId', 'pollOption',
@@ -1159,6 +1159,9 @@ addActionHandler('updateDraftReplyInfo', (global, actions, payload): ActionRetur
     suggestedPostInfo: undefined,
   };
 
+  if (isNewTarget) {
+    global = updateComposerTargetRequest(global, 'reply', currentMessageList, tabId);
+  }
   saveDraft({
     global, chatId, threadId, draft: newDraft, isLocalOnly: true, noLocalTimeUpdate: true,
   });

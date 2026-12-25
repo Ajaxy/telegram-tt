@@ -1,7 +1,7 @@
 import type {
   ApiAiComposeStyle, ApiChat, ApiChatFullInfo, ApiChatType,
 } from '../../api/types';
-import type { ChatListType } from '../../types';
+import type { ChatListType, MessageListType, ThreadId } from '../../types';
 import type { GlobalState, TabArgs } from '../types';
 import { MAIN_THREAD_ID } from '../../api/types';
 
@@ -237,6 +237,16 @@ export function selectRequestedDraftFiles<T extends GlobalState>(
     return requestedDraft.files;
   }
   return undefined;
+}
+
+export function selectComposerTargetRequest<T extends GlobalState>(
+  global: T, chatId: string, threadId: ThreadId, messageListType: MessageListType,
+  ...[tabId = getCurrentTabId()]: TabArgs<T>
+) {
+  const { composerTargetRequest } = selectTabState(global, tabId);
+  const messageList = composerTargetRequest?.messageList;
+  return messageList?.chatId === chatId && messageList.threadId === threadId && messageList.type === messageListType
+    ? composerTargetRequest : undefined;
 }
 
 export function filterChatIdsByType<T extends GlobalState>(

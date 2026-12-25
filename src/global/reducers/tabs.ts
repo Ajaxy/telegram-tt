@@ -1,6 +1,8 @@
+import type { MessageList } from '../../types';
 import type { GlobalState, TabArgs, TabState } from '../types';
 
 import { getCurrentTabId } from '../../util/establishMultitabRole';
+import { generateUniqueNumberId } from '../../util/generateUniqueId';
 
 export function updateTabState<T extends GlobalState>(
   global: T,
@@ -17,4 +19,13 @@ export function updateTabState<T extends GlobalState>(
       },
     },
   };
+}
+
+export function updateComposerTargetRequest<T extends GlobalState>(
+  global: T, type: 'edit' | 'reply', messageList: MessageList,
+  ...[tabId = getCurrentTabId()]: TabArgs<T>
+): T {
+  return updateTabState(global, {
+    composerTargetRequest: { id: generateUniqueNumberId(), type, messageList },
+  }, tabId);
 }
