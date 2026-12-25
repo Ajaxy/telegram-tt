@@ -1,5 +1,7 @@
-import type { ApiPhoneCall } from '../../../api/types';
-import type { ActionReturnType } from '../../types';
+import { addCallback } from '../../../lib/teact/teactn';
+
+import type { ApiGroupCall, ApiPhoneCall } from '../../../api/types';
+import type { ActionReturnType, GlobalState } from '../../types';
 
 import { DEBUG_CALLS, GROUP_CALL_VOLUME_MULTIPLIER } from '../../../config';
 import {
@@ -14,6 +16,7 @@ import { getCurrentTabId } from '../../../util/establishMultitabRole';
 import { getIsPhoneCallEnded, markPhoneCallEnded, rememberHungUpPhoneCall } from '../../../util/phoneCallEnded';
 import { stopPhoneCallEngine } from '../../../util/phoneCallEngine';
 import { getServerTime } from '../../../util/serverTime';
+import { startUnloadRequest, stopUnloadRequest, willSendOnUnload } from '../../../util/unloadRequests';
 import { callApi, callApiLocal } from '../../../api/gramjs';
 import { getPhoneCallOutcome } from '../../helpers/calls';
 import { addActionHandler, getGlobal, setGlobal } from '../../index';
@@ -26,7 +29,7 @@ import {
   selectChat, selectPeer, selectTabState, selectUser,
 } from '../../selectors';
 import {
-  selectActiveGroupCall, selectPhoneCallUser,
+  selectActiveGroupCall, selectActivePhoneCall, selectPhoneCallUser,
 } from '../../selectors/calls';
 import {
   getGroupCallAudioContext, getGroupCallAudioElement, removeGroupCallAudioElement, stopPhoneCallRinging,
@@ -52,7 +55,10 @@ addActionHandler('leaveGroupCall', async (global, actions, payload): Promise<voi
   if (!groupCall) {
     return;
   }
+  // Calls run in the master tab, so another tab that closes leaves this one in the call
+  if (isPageUnload && !selectTabState(global, tabId).isMasterTab) return;
 
+  const source = getGroupCallLocalSource(global, groupCall);
   global = updateActiveGroupCall(global, { connectionState: 'disconnected' }, groupCall.participantsCount - 1);
   global = {
     ...global,
@@ -63,12 +69,11 @@ addActionHandler('leaveGroupCall', async (global, actions, payload): Promise<voi
   };
   setGlobal(global);
 
-  const localParticipantId = groupCall.localJoinAsId ?? global.currentUserId;
-  const source = groupCall.localSource
-    ?? (localParticipantId ? groupCall.participants[localParticipantId]?.source : undefined);
-  await callApi('leaveGroupCall', {
-    call: groupCall, isPageUnload, source,
-  });
+  if (!willSendOnUnload(getGroupCallUnloadKey(groupCall.id, source))) {
+    await callApi('leaveGroupCall', {
+      call: groupCall, isPageUnload, source,
+    });
+  }
   await callApi('abortRequestGroup', 'call');
 
   if (shouldDiscard) {
@@ -466,7 +471,8 @@ addActionHandler('hangUp', (global, actions, payload): ActionReturnType => {
   stopPhoneCallEngine(phoneCall.id || undefined);
   if (shouldDiscard && !isPageUnload) rememberHungUpPhoneCall(phoneCall);
 
-  const discardRequest = shouldDiscard ? callApi('discardCall', {
+  const isDiscardScheduled = willSendOnUnload(getPhoneCallUnloadKey(phoneCall));
+  const discardRequest = shouldDiscard && !isDiscardScheduled ? callApi('discardCall', {
     call: phoneCall,
     ...getPhoneCallOutcome(phoneCall, phoneCall.adminId === currentUserId, getServerTime(), reason),
     isPageUnload,
@@ -489,3 +495,63 @@ addActionHandler('hangUp', (global, actions, payload): ActionReturnType => {
 
   return undefined;
 });
+
+function getGroupCallLocalSource<T extends GlobalState>(global: T, groupCall: ApiGroupCall) {
+  const localParticipantId = groupCall.localJoinAsId ?? global.currentUserId;
+  return groupCall.localSource
+    ?? (localParticipantId ? groupCall.participants[localParticipantId]?.source : undefined);
+}
+
+function getGroupCallUnloadKey(id: string, source?: number) {
+  return `leaveGroupCall:${id}:${source}`;
+}
+
+// The reason and the duration depend on these, so the request is built anew once the call is answered
+function getPhoneCallUnloadKey(call: ApiPhoneCall) {
+  return `discardCall:${call.id}:${call.state}:${call.connectedDate}`;
+}
+
+let groupCallUnloadKey: string | undefined;
+let phoneCallUnloadKey: string | undefined;
+
+// A page that is gone ends its call on the server. Calls run in the master tab only, along with the API
+export function updateCallUnloadRequests(global: GlobalState) {
+  const tabId = getCurrentTabId();
+  const isMasterTab = selectTabState(global, tabId)?.isMasterTab;
+
+  const groupCall = isMasterTab ? selectActiveGroupCall(global) : undefined;
+  const source = groupCall && getGroupCallLocalSource(global, groupCall);
+  const newGroupCallKey = groupCall && groupCall.connectionState !== 'discarded'
+    ? getGroupCallUnloadKey(groupCall.id, source)
+    : undefined;
+  if (newGroupCallKey !== groupCallUnloadKey) {
+    if (groupCallUnloadKey) stopUnloadRequest(groupCallUnloadKey);
+    groupCallUnloadKey = newGroupCallKey;
+    if (newGroupCallKey) {
+      startUnloadRequest(newGroupCallKey, () => callApi('buildLeaveGroupCallBeacon', { call: groupCall!, source }));
+    }
+  }
+
+  const phoneCall = isMasterTab ? selectActivePhoneCall(global) : undefined;
+  const callId = phoneCall?.id;
+  const newPhoneCallKey = callId && phoneCall.accessHash && phoneCall.ownerTabId === tabId
+    && !getIsPhoneCallEnded(callId)
+    ? getPhoneCallUnloadKey(phoneCall)
+    : undefined;
+  if (newPhoneCallKey !== phoneCallUnloadKey) {
+    if (phoneCallUnloadKey) stopUnloadRequest(phoneCallUnloadKey);
+    phoneCallUnloadKey = newPhoneCallKey;
+    if (newPhoneCallKey) {
+      startUnloadRequest(newPhoneCallKey, () => {
+        // The duration is taken anew on every refresh
+        const { phoneCall: call, currentUserId } = getGlobal();
+        if (!call || call.id !== callId) return Promise.resolve(undefined);
+        return callApi('buildDiscardCallBeacon', {
+          call, ...getPhoneCallOutcome(call, call.adminId === currentUserId, getServerTime()),
+        });
+      });
+    }
+  }
+}
+
+addCallback(updateCallUnloadRequests);

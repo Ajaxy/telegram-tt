@@ -1,7 +1,6 @@
 import { IS_TAURI } from './browser/globalEnvironment';
 import { createCallbackManager } from './callbacks';
 import { DATA_BROADCAST_CHANNEL_NAME, ESTABLISH_BROADCAST_CHANNEL_NAME } from './multiaccount';
-import { onBeforeUnload } from './schedulers';
 
 import Deferred from './Deferred';
 
@@ -78,7 +77,11 @@ function requestLock(shouldSteal = false) {
 
 export function requestMasterLock() {
   requestLock();
-  onBeforeUnload(tabClosed.resolve);
+  window.addEventListener('pagehide', () => tabClosed.resolve());
+  // The page has released its role on `pagehide`, so one restored from the bfcache starts anew
+  window.addEventListener('pageshow', (e) => {
+    if (e.persisted) window.location.reload();
+  });
   return firstLockGrant.promise;
 }
 
@@ -93,7 +96,8 @@ export function establishMultitabRole(shouldReestablishMasterToSelf?: boolean) {
   runCallbacks(isMaster);
   initialEstablishment.resolve();
 
-  window.addEventListener('beforeunload', signalTokenDead);
+  // A page that stays after `beforeunload`, as the user can choose to, would keep the master role without the lock
+  window.addEventListener('pagehide', signalTokenDead);
   if (IS_TAURI) window.addEventListener('unload', signalTokenDead);
 }
 

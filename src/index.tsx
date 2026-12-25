@@ -29,10 +29,10 @@ import { initAutolock } from './util/passcode/autolock';
 import { subscribeToPasscodeChannel } from './util/passcode/channel';
 import { initPasscodeNavigation } from './util/passcode/navigation';
 import { checkAndAssignPermanentWebVersion } from './util/permanentWebVersion';
-import { onBeforeUnload } from './util/schedulers';
 import { checkSessionLocked, hasStoredSession } from './util/sessions';
 import initTauriApi from './util/tauri/initTauriApi';
 import setupTauriListeners from './util/tauri/setupTauriListeners';
+import { keepUnloadRequests } from './util/unloadRequests';
 import updateWebmanifest from './util/updateWebmanifest';
 import { prepareApiWorker } from './api/gramjs';
 
@@ -146,7 +146,9 @@ async function loadPasscodeActions() {
   return getActions();
 }
 
-onBeforeUnload(() => {
+// Unlike `beforeunload`, the page cannot stay after `pagehide`
+window.addEventListener('pagehide', () => {
+  keepUnloadRequests();
   const actions = getActions();
   actions.leaveGroupCall?.({ isPageUnload: true });
   actions.hangUp?.({ isPageUnload: true });

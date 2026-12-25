@@ -3,7 +3,7 @@ import type { TLMessage } from '../tl/core';
 import { throttle } from '../../../util/schedulers';
 import { RPCError, RPCMessageToError } from '../errors';
 import {
-  BinaryReader, type Logger, MessagePacker,
+  BinaryReader, BinaryWriter, type Logger, MessagePacker,
 } from '../extensions';
 import { Api } from '../tl';
 import GZIPPacked from '../tl/core/GZIPPacked';
@@ -653,6 +653,24 @@ export default class MTProtoSender {
         url: this._fallbackConnection.href,
       }],
     });
+  }
+
+  // Built ahead of time on its own session, for the page to send once it is gone, so that later messages
+  // of this session leave its `msg_id` valid. With PFS a concurrent session needs its own temp key
+  // (https://core.telegram.org/api/datacenter#parallel-sessions), but this one is sent when the page is destroyed
+  // along with its session, before the next master gets the lock, so it follows them like a reconnect
+  async buildDeferredBeacon(request: CallableRequest) {
+    if (!this._userConnected || !(this._fallbackConnection instanceof HttpConnection)) {
+      throw new Error('Cannot send requests while disconnected');
+    }
+    const state = this._state.forkSession();
+    const buffer = new BinaryWriter(new Uint8Array(0));
+    state.writeDataAsMessage(buffer, request.getBytes(), true);
+
+    return {
+      url: this._fallbackConnection.href,
+      data: await state.encryptMessageData(buffer.getValue()),
+    };
   }
 
   /**

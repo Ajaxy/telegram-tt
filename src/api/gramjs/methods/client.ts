@@ -445,6 +445,10 @@ export function invokeRequestBeacon<T extends GramJs.AnyRequest>(
   client.invokeBeacon(request, dcId);
 }
 
+export function buildRequestBeacon<T extends GramJs.AnyRequest>(request: T) {
+  return client.buildDeferredBeacon(request);
+}
+
 export async function downloadMedia(
   args: {
     url: string; mediaFormat: ApiMediaFormat; start?: number; end?: number;

@@ -189,6 +189,10 @@ interface EyeDropper {
 interface Window {
   readonly documentPictureInPicture?: DocumentPictureInPicture;
   readonly EyeDropper?: new () => EyeDropper;
+  // https://fetch.spec.whatwg.org/#fetch-later-method
+  readonly fetchLater?: (
+    input: RequestInfo | URL, init?: RequestInit & { activateAfter?: number },
+  ) => { readonly activated: boolean };
 }
 
 interface HTMLElement {

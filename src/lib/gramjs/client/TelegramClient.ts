@@ -1407,6 +1407,14 @@ class TelegramClient {
     if (isExported) this.releaseExportedSender(sender);
   }
 
+  buildDeferredBeacon(request: Api.AnyRequest) {
+    if (request.classType !== 'request') {
+      throw new Error('You can only invoke MTProtoRequests');
+    }
+
+    return this._sender!.buildDeferredBeacon(request);
+  }
+
   setIsPremium(isPremium: boolean) {
     this.isPremium = isPremium;
   }

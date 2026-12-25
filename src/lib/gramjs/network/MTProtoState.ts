@@ -153,6 +153,15 @@ export default class MTProtoState {
     this.remoteMessages.clear();
   }
 
+  // A message on its own session stays valid while this one sends newer messages
+  forkSession() {
+    const state = new MTProtoState(this.authKey, this._log, this._isCall, this._isOutgoing);
+    state.timeOffset = this.timeOffset;
+    state.currentServerSalt = this.currentServerSalt;
+    state.serverSalts = this.serverSalts.slice();
+    return state;
+  }
+
   resetForNewAuthKey() {
     this.hasSynchronizedServerTime = false;
     this.currentServerSalt = undefined;
