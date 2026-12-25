@@ -235,6 +235,8 @@ export function buildStaticMapHash(
 }
 
 export function getPhotoMediaHash(photo: ApiPhoto | ApiDocument, target: SizeTarget, isAction?: boolean) {
+  if (photo.mediaType === 'photo' && photo.webDocument) return getWebDocumentHash(photo.webDocument);
+
   const base = `photo${photo.id}`;
   const isVideo = photo.mediaType === 'photo' && photo.isVideo;
 

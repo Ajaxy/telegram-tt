@@ -36,7 +36,7 @@ import {
   buildApiWebDocument,
   buildApiWidget,
   buildAudioFromDocument,
-  buildGeoPoint,
+  buildMessageMediaContent,
   buildVideoFromDocument,
 } from './messageContent';
 import { buildSvgPath } from './pathBytesToSvg';
@@ -87,10 +87,11 @@ export function buildApiKeyboardButtonStyle(
   };
 }
 
-export function buildBotInlineMessage(
-  sendMessage: GramJs.TypeBotInlineMessage, type: string, document?: GramJs.TypeDocument, photo?: GramJs.TypePhoto,
+function buildBotInlineMessage(
+  result: GramJs.TypeBotInlineResult,
 ): MediaContainer & { replyMarkup?: ApiReplyKeyboard } {
-  const content: MediaContent = {};
+  const { sendMessage } = result;
+  let content: MediaContent = {};
 
   if (sendMessage instanceof GramJs.BotInlineMessageText) {
     content.text = {
@@ -98,40 +99,36 @@ export function buildBotInlineMessage(
       entities: sendMessage.entities?.map(buildApiMessageEntity),
     };
   } else if (sendMessage instanceof GramJs.BotInlineMessageMediaAuto) {
+    const media = buildInlineResultMedia(result);
+    // Without its media the caption alone would misrepresent the message, so the content stays empty (unsupported)
+    if (media) {
+      content = {
+        ...media,
+        text: sendMessage.message ? {
+          text: sendMessage.message,
+          entities: sendMessage.entities?.map(buildApiMessageEntity),
+        } : undefined,
+      };
+    }
+  } else if (sendMessage instanceof GramJs.BotInlineMessageMediaWebPage) {
     if (sendMessage.message) {
       content.text = {
         text: sendMessage.message,
         entities: sendMessage.entities?.map(buildApiMessageEntity),
       };
     }
-
-    if (type === 'photo' && photo instanceof GramJs.Photo) {
-      content.photo = buildApiPhoto(photo);
-    } else if (type === 'audio' && document instanceof GramJs.Document) {
-      content.audio = buildAudioFromDocument(document);
-    } else if (type === 'video' && document instanceof GramJs.Document) {
-      content.video = buildVideoFromDocument(document);
-    } else if (type === 'sticker' && document instanceof GramJs.Document) {
-      content.sticker = buildStickerFromDocument(document);
-    } else if (type === 'file' && document instanceof GramJs.Document) {
-      content.document = buildApiDocument(document);
-    } else if (type === 'gif' && document instanceof GramJs.Document) {
-      content.video = buildVideoFromDocument(document);
-    }
   } else if (sendMessage instanceof GramJs.BotInlineMessageMediaGeo) {
-    content.location = {
-      mediaType: 'geo',
-      geo: buildGeoPoint(sendMessage.geo)!,
+    const { geo, period, heading } = sendMessage;
+    content = {
+      ...buildMessageMediaContent(period
+        ? new GramJs.MessageMediaGeoLive({ geo, period, heading })
+        : new GramJs.MessageMediaGeo({ geo })),
     };
   } else if (sendMessage instanceof GramJs.BotInlineMessageMediaVenue) {
-    content.location = {
-      mediaType: 'venue',
-      geo: buildGeoPoint(sendMessage.geo)!,
-      title: sendMessage.title,
-      address: sendMessage.address,
-      provider: sendMessage.provider,
-      venueId: sendMessage.venueId,
-      venueType: sendMessage.venueType,
+    content = {
+      ...buildMessageMediaContent(new GramJs.MessageMediaVenue(
+        pick(sendMessage, ['geo', 'title', 'address', 'provider', 'venueId', 'venueType']),
+      )),
     };
   } else if (sendMessage instanceof GramJs.BotInlineMessageMediaContact) {
     content.contact = {
@@ -169,16 +166,67 @@ export function buildBotInlineMessage(
   };
 }
 
+function buildInlineResultMedia(result: GramJs.TypeBotInlineResult): MediaContent | undefined {
+  const { type, title, description } = result;
+  const { photo, document } = result instanceof GramJs.BotInlineMediaResult ? result : {};
+
+  // `type` is set by the bot, while a real game always has a photo
+  if (type === 'game' && photo instanceof GramJs.Photo) {
+    return {
+      game: {
+        mediaType: 'game',
+        id: '0',
+        accessHash: '0',
+        shortName: '',
+        title: title || '',
+        description: description || '',
+        photo: buildApiPhoto(photo),
+        document: document && buildApiDocument(document),
+      },
+    };
+  }
+
+  if (document instanceof GramJs.Document) {
+    return buildMessageMediaContent(new GramJs.MessageMediaDocument({ document }));
+  }
+  if (photo) return buildMessageMediaContent(new GramJs.MessageMediaPhoto({ photo }));
+
+  const webDocument = result instanceof GramJs.BotInlineResult ? buildApiWebDocument(result.content) : undefined;
+  if (!webDocument) return undefined;
+
+  if (type !== 'file' && webDocument.mimeType.startsWith('image/')) {
+    return {
+      photo: {
+        mediaType: 'photo',
+        id: webDocument.url,
+        date: 0,
+        sizes: webDocument.dimensions ? [{ type: 'x', ...webDocument.dimensions }] : [],
+        webDocument,
+      },
+    };
+  }
+
+  // Shortcut: other web documents are shown as files, draw them by type once their players can load web documents
+  return {
+    document: {
+      mediaType: 'document',
+      fileName: title || webDocument.url,
+      size: webDocument.size,
+      mimeType: webDocument.mimeType,
+    },
+  };
+}
+
 export function buildApiBotInlineResult(result: GramJs.BotInlineResult, queryId: string): ApiBotInlineResult {
   const {
-    id, type, title, description, url, thumb, content, sendMessage,
+    id, type, title, description, url, thumb, content,
   } = result;
 
   return {
     id,
     queryId,
     type: type as ApiInlineResultType,
-    sendMessage: buildBotInlineMessage(sendMessage, type),
+    sendMessage: buildBotInlineMessage(result),
     title,
     description,
     url,
@@ -191,7 +239,7 @@ export function buildApiBotInlineMediaResult(
   result: GramJs.BotInlineMediaResult, queryId: string,
 ): ApiBotInlineMediaResult {
   const {
-    id, type, title, description, sendMessage, photo, document,
+    id, type, title, description, photo, document,
   } = result;
 
   return {
@@ -206,7 +254,7 @@ export function buildApiBotInlineMediaResult(
     ...(type === 'file' && document instanceof GramJs.Document && { document: buildApiDocument(document) }),
     ...(type === 'audio' && document instanceof GramJs.Document && { audio: buildAudioFromDocument(document) }),
     ...(type === 'video' && document instanceof GramJs.Document && { video: buildVideoFromDocument(document) }),
-    sendMessage: buildBotInlineMessage(sendMessage, type, document, photo),
+    sendMessage: buildBotInlineMessage(result),
   };
 }
 

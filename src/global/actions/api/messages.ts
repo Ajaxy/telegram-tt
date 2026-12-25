@@ -204,6 +204,7 @@ import {
   selectUserFullInfo,
   selectUserStatus,
   selectViewportIds,
+  selectWebApp,
   selectWebPage,
 } from '../../selectors';
 import { makeTrackKeyFromItem, selectPlaybackMedia } from '../../selectors/audioPlayer';
@@ -4502,6 +4503,9 @@ addActionHandler('openPreparedInlineMessageModal', async (global, actions, paylo
   }
 
   global = getGlobal();
+  // The Mini App can be closed while the link preview is loading
+  if (!selectWebApp(global, webAppKey, tabId)) return;
+
   global = updateTabState(global, {
     preparedMessageModal: {
       message: result,

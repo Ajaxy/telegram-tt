@@ -931,6 +931,10 @@ export function buildApiReportResult(
 }
 
 function processInlineBotResult(queryId: string, result: GramJs.TypeBotInlineResult) {
+  if (result.sendMessage instanceof GramJs.BotInlineMessageMediaInvoice && result.sendMessage.photo) {
+    addWebDocumentToLocalDb(result.sendMessage.photo);
+  }
+
   if (result instanceof GramJs.BotInlineMediaResult) {
     if (result.document instanceof GramJs.Document) {
       addDocumentToLocalDb(result.document);
@@ -945,6 +949,10 @@ function processInlineBotResult(queryId: string, result: GramJs.TypeBotInlineRes
 
   if (result.thumb) {
     addWebDocumentToLocalDb(result.thumb);
+  }
+
+  if (result.content) {
+    addWebDocumentToLocalDb(result.content);
   }
 
   return buildApiBotInlineResult(result, queryId);

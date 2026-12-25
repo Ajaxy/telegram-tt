@@ -7,7 +7,7 @@ import type { ApiUser } from '../../../api/types';
 import type { TabState } from '../../../global/types';
 import { MAIN_THREAD_ID } from '../../../api/types';
 
-import { getMockPreparedMessageFromResult, getUserFullName } from '../../../global/helpers';
+import { getMockPreparedMessageFromResult, getUserFullName, isMessageUnsupported } from '../../../global/helpers';
 import { selectUser } from '../../../global/selectors';
 import buildClassName from '../../../util/buildClassName';
 
@@ -127,6 +127,7 @@ const PreparedMessageModal = ({
           {lang('WebAppShareMessageInfo', { user: getUserFullName(lang, bot) })}
         </p>
         <Button
+          disabled={!localMessage || isMessageUnsupported(localMessage)}
           onClick={handleOpenClick}
         >
           {lang('BotShareMessageShare')}

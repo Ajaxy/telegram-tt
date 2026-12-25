@@ -27,6 +27,7 @@ import type {
   ApiMessageReadMetric,
   ApiMessageSearchContext,
   ApiMessageSearchType,
+  ApiMessageWebPage,
   ApiNewMediaTodo,
   ApiOnProgress,
   ApiPeer,
@@ -134,8 +135,9 @@ import {
 } from '../helpers/misc';
 import { buildInputPhotoFromPhoto, uploadAttachment, uploadVideoCover } from '../helpers/uploadMedia';
 import localDb from '../localDb';
-import { sendApiUpdate } from '../updates/apiUpdateEmitter';
+import { sendApiUpdate, sendImmediateApiUpdate } from '../updates/apiUpdateEmitter';
 import { processMessageAndUpdateThreadInfo } from '../updates/entityProcessor';
+import { addWebPageCallback } from '../updates/mtpUpdateHandler';
 import { processAffectedHistory, updateChannelState } from '../updates/updateManager';
 import { requestChatUpdate } from './chats';
 import {
@@ -144,6 +146,7 @@ import {
 import { buildFeedAttributionFields, buildFeedInputPeer } from './feed';
 
 const FAST_SEND_TIMEOUT = 1000;
+const PENDING_WEB_PAGE_TIMEOUT = 5000;
 
 type TranslateTextParams = ({
   text: ApiFormattedText[];
@@ -3253,7 +3256,61 @@ export async function fetchPreparedInlineMessage({
   }));
   if (!result) return undefined;
 
-  return buildPreparedInlineMessage(result);
+  const preparedMessage = buildPreparedInlineMessage(result);
+
+  const inlineMessage = result.result.sendMessage;
+  if (inlineMessage instanceof GramJs.BotInlineMessageMediaWebPage) {
+    preparedMessage.result.sendMessage.content.webPage = await fetchPreparedMessageWebPage(inlineMessage);
+  }
+
+  return preparedMessage;
+}
+
+async function fetchPreparedMessageWebPage({
+  url, safe, forceLargeMedia, forceSmallMedia,
+}: GramJs.BotInlineMessageMediaWebPage): Promise<ApiMessageWebPage> {
+  let preview = await fetchWebPagePreview({ text: { text: url } });
+  if (preview?.webpageType === 'pending') {
+    preview = await waitForPendingWebPage(preview.id);
+  }
+
+  // The user must see where the link leads even without a preview
+  const webPage: ApiWebPage = preview?.webpageType === 'full' ? preview : {
+    mediaType: 'webpage',
+    webpageType: 'full',
+    id: url,
+    url,
+    displayUrl: url,
+    siteName: url,
+    hash: 0,
+  };
+
+  // A throttled update could arrive after the preview opens, hiding the link
+  sendImmediateApiUpdate({
+    '@type': 'updateWebPage',
+    webPage,
+  });
+
+  return {
+    id: webPage.id,
+    isSafe: safe,
+    mediaSize: forceSmallMedia ? 'small' : forceLargeMedia ? 'large' : undefined,
+  };
+}
+
+function waitForPendingWebPage(id: string) {
+  return new Promise<ApiWebPage | undefined>((resolve) => {
+    const finish = (webPage?: ApiWebPage) => {
+      removeCallback();
+      clearTimeout(timeout);
+      resolve(webPage);
+    };
+
+    const removeCallback = addWebPageCallback((webPage) => {
+      if (webPage.id === id && webPage.webpageType !== 'pending') finish(webPage);
+    });
+    const timeout = setTimeout(finish, PENDING_WEB_PAGE_TIMEOUT);
+  });
 }
 
 export function incrementLocalMessagesCounter() {

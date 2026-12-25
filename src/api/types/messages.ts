@@ -61,6 +61,7 @@ export interface ApiPhoto {
   sizes: ApiPhotoSize[];
   videoSizes?: ApiVideoSize[];
   blobUrl?: string;
+  webDocument?: ApiWebDocument;
   isSpoiler?: boolean;
 }
 

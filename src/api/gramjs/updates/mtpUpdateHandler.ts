@@ -13,6 +13,7 @@ import {
 } from '../../types';
 
 import { DEBUG, GENERAL_TOPIC_ID } from '../../../config';
+import { createCallbackManager } from '../../../util/callbacks';
 import {
   omit, omitUndefined, pick,
 } from '../../../util/iteratees';
@@ -111,6 +112,9 @@ import { processMessageAndUpdateThreadInfo } from './entityProcessor';
 
 import LocalUpdatePremiumFloodWait from './UpdatePremiumFloodWait';
 import { LocalUpdateChannelPts, LocalUpdatePts } from './UpdatePts';
+
+const webPageCallbacks = createCallbackManager<(webPage: ApiWebPage) => void>();
+export const addWebPageCallback = webPageCallbacks.addCallback;
 
 export function updater(update: Update) {
   if (update instanceof UpdateServerTimeOffset) {
@@ -1158,6 +1162,7 @@ export function updater(update: Update) {
   } else if (update instanceof GramJs.UpdateWebPage || update instanceof GramJs.UpdateChannelWebPage) {
     const webPage = buildWebPage(update.webpage);
     if (webPage) {
+      webPageCallbacks.runCallbacks(webPage);
       sendApiUpdate({
         '@type': 'updateWebPage',
         webPage,
