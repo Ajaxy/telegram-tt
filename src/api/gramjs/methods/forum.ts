@@ -9,11 +9,14 @@ import type {
 } from '../../types/chats';
 
 import { GENERAL_TOPIC_ID, TOPICS_SLICE } from '../../../config';
+import { split } from '../../../util/iteratees';
 import { buildApiTopicWithState } from '../apiBuilders/forums';
 import { buildApiMessage, buildMessageDraft } from '../apiBuilders/messages';
 import { buildInputPeer, DEFAULT_PRIMITIVES } from '../gramjsBuilders';
 import { processAffectedHistory } from '../updates/updateManager';
 import { invokeRequest } from './client';
+
+const TOPICS_BY_ID_LIMIT = 100;
 
 export async function createTopic({
   chat, title, iconColor, iconEmojiId, sendAs, isTitleMissing,
@@ -48,7 +51,7 @@ export async function createTopic({
 }
 
 export async function fetchTopics({
-  chat, query, offsetTopicId, offsetId, offsetDate, limit = TOPICS_SLICE,
+  chat, query, offsetTopicId, offsetId, offsetDate, limit = TOPICS_SLICE, shouldIgnoreErrors,
 }: {
   chat: ApiChat;
   query?: string;
@@ -56,6 +59,7 @@ export async function fetchTopics({
   offsetId?: number;
   offsetDate?: number;
   limit?: number;
+  shouldIgnoreErrors?: boolean;
 }): Promise<{
   topics: ApiTopicWithState[];
   messages: ApiMessage[];
@@ -72,7 +76,7 @@ export async function fetchTopics({
     offsetTopic: offsetTopicId ?? DEFAULT_PRIMITIVES.INT,
     offsetId: offsetId ?? DEFAULT_PRIMITIVES.INT,
     offsetDate: offsetDate ?? DEFAULT_PRIMITIVES.INT,
-  }));
+  }), { shouldIgnoreErrors });
 
   if (!result) return undefined;
 
@@ -98,32 +102,34 @@ export async function fetchTopics({
   };
 }
 
-export async function fetchTopicById({
-  chat, topicId,
+// Deleted topics are missing from the result
+export async function fetchTopicsByIds({
+  chat, topicIds, shouldIgnoreErrors,
 }: {
   chat: ApiChat;
-  topicId: number;
+  topicIds: number[];
+  shouldIgnoreErrors?: boolean;
 }): Promise<{
-  topic: ApiTopicWithState;
+  topics: ApiTopicWithState[];
   messages: ApiMessage[];
 } | undefined> {
   const { id, accessHash } = chat;
+  const topics: ApiTopicWithState[] = [];
+  const messages: ApiMessage[] = [];
 
-  const result = await invokeRequest(new GramJs.messages.GetForumTopicsByID({
-    peer: buildInputPeer(id, accessHash),
-    topics: [topicId],
-  }));
+  for (const ids of split(topicIds, TOPICS_BY_ID_LIMIT)) {
+    const result = await invokeRequest(new GramJs.messages.GetForumTopicsByID({
+      peer: buildInputPeer(id, accessHash),
+      topics: ids,
+    }), { shouldIgnoreErrors });
 
-  if (!result?.topics.length || !(result.topics[0] instanceof GramJs.ForumTopic)) {
-    return undefined;
+    if (!result) return undefined;
+
+    topics.push(...result.topics.map(buildApiTopicWithState).filter(Boolean));
+    messages.push(...result.messages.map(buildApiMessage).filter(Boolean));
   }
 
-  const messages = result.messages.map(buildApiMessage).filter(Boolean);
-
-  return {
-    topic: buildApiTopicWithState(result.topics[0])!,
-    messages,
-  };
+  return { topics, messages };
 }
 
 export async function deleteTopic({

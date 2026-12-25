@@ -3,7 +3,7 @@ import { getActions, withGlobal } from '../../../global';
 
 import type { ApiChat, ApiUser } from '../../../api/types';
 import { MAIN_THREAD_ID } from '../../../api/types';
-import { StoryViewerOrigin, type ThreadReadState } from '../../../types';
+import { StoryViewerOrigin, type ThreadReadState, type TopicsInfo } from '../../../types';
 
 import { UNMUTE_TIMESTAMP } from '../../../config';
 import { getIsChatMuted } from '../../../global/helpers/notifications';
@@ -12,7 +12,7 @@ import {
   selectIsChatPinned,
   selectNotifyDefaults,
   selectNotifyException,
-  selectTopicsInfo,
+  selectTopics,
   selectUser,
 } from '../../../global/selectors';
 import { selectThreadReadState } from '../../../global/selectors/threads';
@@ -43,7 +43,7 @@ type OwnProps = {
 type StateProps = {
   chat?: ApiChat;
   user?: ApiUser;
-  listedTopicIds?: number[];
+  topicsById?: TopicsInfo['topicsById'];
   readState?: ThreadReadState;
   isPinned?: boolean;
   isMuted?: boolean;
@@ -55,7 +55,7 @@ const LeftSearchResultChat = ({
   withUsername,
   chat,
   user,
-  listedTopicIds,
+  topicsById,
   readState,
   isPinned,
   isMuted,
@@ -85,7 +85,7 @@ const LeftSearchResultChat = ({
     updateChatMutedState({ chatId, mutedUntil: UNMUTE_TIMESTAMP });
   });
 
-  const topicsReadStates = useTopicsReadStates(chatId, listedTopicIds);
+  const topicsReadStates = useTopicsReadStates(chatId, topicsById);
 
   const contextActions = useChatContextActions({
     chat,
@@ -194,15 +194,13 @@ export default memo(withGlobal<OwnProps>(
     const isPinned = selectIsChatPinned(global, chatId);
     const isMuted = chat && getIsChatMuted(chat, selectNotifyDefaults(global), selectNotifyException(global, chat.id));
 
-    const listedTopicIds = selectTopicsInfo(global, chatId)?.listedTopicIds;
-
     return {
       chat,
       user,
       isPinned,
       isMuted,
       canChangeFolder: Boolean(global.chatFolders.orderedIds?.length),
-      listedTopicIds,
+      topicsById: selectTopics(global, chatId),
       readState: selectThreadReadState(global, chatId, MAIN_THREAD_ID),
     };
   },

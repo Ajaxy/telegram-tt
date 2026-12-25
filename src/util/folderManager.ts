@@ -471,6 +471,7 @@ function updateChats(
   const newNotifyDefaults = selectNotifyDefaults(global);
   const newNotifyExceptions = global.chats.notifyExceptionById;
   const newMessageStoresByChatId = global.messages.byChatId;
+  const newTopicsInfoById = global.chats.topicsInfoById;
   const folderSummaries = Object.values(prepared.folderSummariesById);
   const affectedFolderIds = new Set<number>();
 
@@ -528,6 +529,7 @@ function updateChats(
       && newAllLastMessageIds?.[chatId] === prevGlobal.lastAllMessageIds?.[chatId]
       && newSavedLastMessageIds?.[chatId] === prevGlobal.lastSavedMessageIds?.[chatId]
       && newMessageStoresByChatId[chatId]?.threadsById === prevGlobal.threadsByChatId[chatId]
+      && newTopicsInfoById[chatId]?.topicsById === prevGlobal.topicsInfoById[chatId]?.topicsById
       // A community's order derives from its members, which may change independently
       && !(chat && isChatCommunity(chat))
       // A member chat's visibility derives from its community's collapsed state
@@ -591,6 +593,7 @@ function updateChats(
   prevGlobal.lastSavedMessageIds = newSavedLastMessageIds;
   prevGlobal.notifyDefaults = newNotifyDefaults;
   prevGlobal.notifyExceptions = newNotifyExceptions;
+  prevGlobal.topicsInfoById = newTopicsInfoById;
   prevGlobal.threadsByChatId = allIds.reduce((acc, chatId) => {
     acc[chatId] = newMessageStoresByChatId[chatId]?.threadsById;
     return acc;
@@ -632,7 +635,7 @@ function buildChatSummary<T extends GlobalState>(
   } = chatReadState || {};
 
   const { unreadCount, unreadMentionsCount } = isForum
-    ? buildForumUnreadCounters(global, chat.id, chatUnreadCount, chatUnreadMentionsCount)
+    ? buildForumUnreadCounters(global, chat.id)
     : { unreadCount: chatUnreadCount, unreadMentionsCount: chatUnreadMentionsCount };
 
   const userInfo = type === 'chatTypePrivate' && user;
@@ -671,29 +674,17 @@ function buildChatSummary<T extends GlobalState>(
   };
 }
 
-function buildForumUnreadCounters<T extends GlobalState>(
-  global: T,
-  chatId: string,
-  dialogUnreadCount = 0,
-  dialogUnreadMentionsCount = 0,
-) {
-  const topicsInfo = selectTopicsInfo(global, chatId);
-  const topicCounters = Object.values(topicsInfo?.topicsById || {}).reduce((acc, topic) => {
+// The dialog counters of a forum follow only its main read marker, which reading topics does not move
+function buildForumUnreadCounters<T extends GlobalState>(global: T, chatId: string) {
+  const topicsById = selectTopicsInfo(global, chatId)?.topicsById || {};
+
+  return Object.values(topicsById).reduce((acc, topic) => {
     const topicReadState = selectThreadReadState(global, chatId, topic.id);
     acc.unreadCount += topicReadState?.unreadCount || 0;
     acc.unreadMentionsCount += topicReadState?.unreadMentionsCount || 0;
 
     return acc;
   }, { unreadCount: 0, unreadMentionsCount: 0 });
-
-  if (topicsInfo?.listedTopicIds && !topicsInfo.isCache) return topicCounters;
-
-  // The topic list loads or refreshes a cached one when the forum row is shown, so dialog counters also count until
-  // then. Pinned topic updates and single topic loads store topics without the list.
-  return {
-    unreadCount: Math.max(dialogUnreadCount, topicCounters.unreadCount),
-    unreadMentionsCount: Math.max(dialogUnreadMentionsCount, topicCounters.unreadMentionsCount),
-  };
 }
 
 function buildChatFolderIds(chatSummary: ChatSummary, folderSummaries: FolderSummary[]) {

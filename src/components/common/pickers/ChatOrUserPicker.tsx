@@ -7,7 +7,7 @@ import { getActions, getGlobal, withGlobal } from '../../../global';
 import type { GlobalState } from '../../../global/types';
 import type { AnimationLevel, ThreadId } from '../../../types';
 
-import { PEER_PICKER_ITEM_HEIGHT_PX } from '../../../config';
+import { PEER_PICKER_ITEM_HEIGHT_PX, TOPICS_SLICE } from '../../../config';
 import {
   getCanPostInChat, getGroupStatus, getOrderedTopics, getUserStatus, isUserOnline,
 } from '../../../global/helpers';
@@ -146,6 +146,13 @@ const ChatOrUserPicker = ({
   }, [forumId]);
 
   const topicsInfo = useSelector(selectForumTopicsInfo);
+  const listedTopicsCount = topicsInfo?.listedTopicIds?.length || 0;
+
+  // The first page is short, and the search covers only loaded topics, so the second one is also needed
+  useEffect(() => {
+    if (!forumId || (listedTopicsCount > TOPICS_SLICE && !topicsInfo?.isCache)) return;
+    loadTopics({ chatId: forumId });
+  }, [forumId, listedTopicsCount, topicsInfo?.isCache]);
 
   const selectTopicThreads = useCallback((global: GlobalState) => {
     if (!forumId) {
@@ -204,7 +211,6 @@ const ChatOrUserPicker = ({
       const chatId = viewportIds[index === -1 ? 0 : index];
       const chat = chatsById[chatId];
       if (chat?.isForum) {
-        if (!topicsInfo || topicsInfo.isCache) loadTopics({ chatId });
         setForumId(chatId);
       } else {
         onSelectChatOrUser(chatId);
@@ -228,7 +234,6 @@ const ChatOrUserPicker = ({
     const chatsById = getGlobal().chats.byId;
     const chat = chatsById?.[chatId];
     if (chat?.isForum) {
-      if (!topicsInfo || topicsInfo.isCache) loadTopics({ chatId });
       setForumId(chatId);
       resetSearch();
     } else {

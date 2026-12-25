@@ -214,7 +214,7 @@ const Chat = ({
   const isCommunity = Boolean(chat && isChatCommunity(chat));
 
   const listedTopicIds = topicsInfo?.listedTopicIds;
-  const topicsReadStates = useTopicsReadStates(chatId, listedTopicIds);
+  const topicsReadStates = useTopicsReadStates(chatId, topicsInfo?.topicsById);
   const shouldForceNonForumView = chat?.isBotForum && listedTopicIds && !listedTopicIds.length;
 
   const {

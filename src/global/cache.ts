@@ -72,7 +72,6 @@ import {
   selectFullWebPageFromMessage,
   selectMessageAlbum,
   selectTopics,
-  selectTopicsInfo,
   selectViewportIds,
   selectVisibleUsers,
   selectWalletTransactions,
@@ -946,7 +945,7 @@ function reduceChats<T extends GlobalState>(global: T): GlobalState['chats'] {
       all: pickTruthy(global.chats.lastMessageIds.all || {}, idsToSave),
       saved: global.chats.lastMessageIds.saved,
     },
-    topicsInfoById: reduceTopicsInfo(global.chats.topicsInfoById, currentChatIds),
+    topicsInfoById: reduceTopicsInfo(global.chats.topicsInfoById, idsToSave),
   };
 }
 
@@ -987,6 +986,7 @@ function reduceMessages<T extends GlobalState>(global: T): GlobalState['messages
     ...forumPanelChatIds,
     ...getOrderedIds(ALL_FOLDER_ID) || [],
     ...getOrderedIds(ARCHIVED_FOLDER_ID)?.slice(0, GLOBAL_STATE_CACHE_ARCHIVED_CHAT_LIST_LIMIT) || [],
+    ...Object.keys(global.chats.topicsInfoById), // Unread counters of topics are stored in their threads
     ...Object.entries(global.messages.byChatId)
       .filter(([, { ephemeralById }]) => Object.keys(ephemeralById).length)
       .map(([chatId]) => chatId),
@@ -1015,14 +1015,14 @@ function reduceMessages<T extends GlobalState>(global: T): GlobalState['messages
 
     const chatLastMessageId = selectChatLastMessageId(global, chatId);
 
-    const topicsInfo = selectTopicsInfo(global, chatId);
+    const topics = selectTopics(global, chatId);
+    const topicIds = Object.values(topics || {}).map(({ id }) => id);
     const openedThreadIds = Array.from(openedChatThreadIds[chatId] || []);
     const commentThreadIds = Object.values(global.messages.byChatId[chatId].threadsById || {})
       .map(({ threadInfo }) => (threadInfo?.isCommentsInfo ? threadInfo?.originMessageId : undefined))
       .filter(Boolean);
-    const threadIds = unique(openedThreadIds.concat(commentThreadIds, topicsInfo?.listedTopicIds || []));
+    const threadIds = unique(openedThreadIds.concat(commentThreadIds, topicIds));
 
-    const topics = selectTopics(global, chatId);
     const threadsToSave = pickTruthy(current.threadsById, [MAIN_THREAD_ID, ...threadIds]);
 
     const viewportIdsToSave = unique(Object.values(threadsToSave)

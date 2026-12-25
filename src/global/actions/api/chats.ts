@@ -159,6 +159,7 @@ import { selectCurrentLimit } from '../../selectors/limits';
 import {
   selectDraft,
   selectThread,
+  selectThreadIdFromMessage,
   selectThreadInfo,
   selectThreadLocalState,
   selectThreadReadState,
@@ -2999,24 +3000,62 @@ addActionHandler('processAttachBotParameters', async (global, actions, payload):
   });
 });
 
-addActionHandler('loadTopics', async (global, actions, payload): Promise<void> => {
-  if (selectIsCurrentUserFrozen(global)) return;
+const TOPIC_LIST_RETRY_COUNT = 2;
+const TOPIC_LIST_RETRY_DELAY = 3000; // 3 sec
+
+const topicListLoads = new Map<string, Promise<void>>();
+const outdatedTopicListLoads = new Set<string>();
+
+addActionHandler('loadTopics', (global, actions, payload): Promise<void> | undefined => {
   const { chatId, force } = payload;
+  if (selectIsCurrentUserFrozen(global)) return undefined;
+
+  if (force) {
+    global = updateTopicsInfo(global, chatId, { isCache: true });
+    setGlobal(global);
+    outdatedTopicListLoads.add(chatId);
+  }
+
+  // Loads of one forum never overlap, so an older response cannot replace a newer one
+  let load = topicListLoads.get(chatId);
+  if (!load) {
+    load = runTopicListLoad(chatId).finally(() => topicListLoads.delete(chatId));
+    topicListLoads.set(chatId, load);
+  }
+
+  return load;
+});
+
+async function runTopicListLoad(chatId: string, failuresCount = 0): Promise<void> {
+  outdatedTopicListLoads.delete(chatId);
+  let global = getGlobal();
+  const isLoaded = await loadTopicList(global, chatId);
+
+  global = getGlobal();
+  if (isLoaded) return selectTopicsInfo(global, chatId)?.isCache ? runTopicListLoad(chatId) : undefined;
+
+  // Reconnecting starts the failed loads again
+  if (failuresCount === TOPIC_LIST_RETRY_COUNT || global.connectionState !== 'connectionStateReady') return undefined;
+
+  await pause(TOPIC_LIST_RETRY_DELAY * (failuresCount + 1));
+  return runTopicListLoad(chatId, failuresCount + 1);
+}
+
+async function loadTopicList<T extends GlobalState>(global: T, chatId: string): Promise<boolean> {
   const chat = selectChat(global, chatId);
-  if (!chat) return;
+  if (!chat) return false;
 
   const topicsInfo = selectTopicsInfo(global, chatId);
-  const shouldRefreshFromStart = force || topicsInfo?.isCache;
 
   if (
-    !shouldRefreshFromStart
+    !topicsInfo?.isCache
     && topicsInfo?.listedTopicIds
     && topicsInfo.listedTopicIds.length === topicsInfo.totalCount
   ) {
-    return;
+    return true;
   }
 
-  const offsetTopic = !shouldRefreshFromStart ? topicsInfo?.listedTopicIds?.reduce((acc, el) => {
+  const offsetTopic = !topicsInfo?.isCache ? topicsInfo?.listedTopicIds?.reduce((acc, el) => {
     const topicThreadInfo = selectThreadInfo(global, chatId, el);
     const accTopicThreadInfo = selectThreadInfo(global, chatId, acc);
     if (!topicThreadInfo?.lastMessageId) return acc;
@@ -3031,37 +3070,67 @@ addActionHandler('loadTopics', async (global, actions, payload): Promise<void> =
 
   const { id: offsetTopicId, date: offsetDate } = (offsetTopic
     && selectTopic(global, chatId, offsetTopic)) || {};
+  const globalBeforeLoad = global;
   const result = await callApi('fetchTopics', {
-    chat, offsetTopicId, offsetId, offsetDate, limit: offsetTopicId ? TOPICS_SLICE : TOPICS_SLICE_SECOND_LOAD,
+    chat,
+    offsetTopicId,
+    offsetId,
+    offsetDate,
+    limit: offsetTopicId ? TOPICS_SLICE_SECOND_LOAD : TOPICS_SLICE,
+    shouldIgnoreErrors: true,
   });
 
-  if (!result) return;
+  if (!result) return false;
 
   global = getGlobal();
-  const updatedTopicsInfo = selectTopicsInfo(global, chatId);
-  if (updatedTopicsInfo?.isCache) { // Reset local state
+  const { isCache, topicsById = {} } = selectTopicsInfo(global, chatId) || {};
+  // The list was invalidated during the request, and a later page cannot replace it
+  if (offsetTopicId && isCache) return true;
+
+  // Known topics outside the first page are either further down the list or deleted
+  const pageTopicIds = result.topics.map(({ topic }) => topic.id);
+  const otherTopicIds = isCache ? Object.keys(omit(topicsById, pageTopicIds)).map(Number) : [];
+  const otherResult = otherTopicIds.length
+    ? await callApi('fetchTopicsByIds', { chat, topicIds: otherTopicIds, shouldIgnoreErrors: true })
+    : { topics: [], messages: [] };
+  if (!otherResult) return false;
+
+  global = getGlobal();
+  if (isCache) {
+    otherTopicIds.forEach((id) => {
+      if (!otherResult.topics.some(({ topic }) => topic.id === id)) global = deleteTopic(global, chatId, id);
+    });
     global = updateTopicsInfo(global, chatId, {
-      topicsById: {},
       listedTopicIds: [],
       orderedPinnedTopicIds: undefined,
     });
   }
 
-  global = addMessages(global, result.messages);
-  result.topics.forEach((topic) => {
-    global = updateTopicWithState(global, chatId, topic);
+  global = addMessages(global, [...result.messages, ...otherResult.messages]);
+  [...result.topics, ...otherResult.topics].forEach((topicState) => {
+    const { topic, readState } = topicState;
+    global = updateTopicWithState(global, chatId, {
+      ...topicState,
+      readState: readState && mergeNewerReadState(globalBeforeLoad, global, chatId, readState, topic.id),
+    });
   });
   global = updateTopicsInfo(global, chatId, {
     totalCount: result.count,
-    isCache: undefined,
+    isCache: outdatedTopicListLoads.has(chatId) || undefined,
   });
-  global = updateListedTopicIds(global, chatId, result.topics.map((topicState) => topicState.topic.id));
+  global = updateListedTopicIds(global, chatId, pageTopicIds);
   Object.entries(result.draftsById || {}).forEach(([threadId, draft]) => {
+    const initialDraft = selectDraft(globalBeforeLoad, chatId, Number(threadId));
+    const currentDraft = selectDraft(global, chatId, Number(threadId));
+    if (currentDraft?.isLocal || shouldKeepCurrentDraft(currentDraft, initialDraft, draft)) return;
+
     global = replaceThreadLocalStateParam(global, chatId, Number(threadId), 'draft', draft);
   });
 
   setGlobal(global);
-});
+
+  return true;
+}
 
 const topicLoads = new Map<string, Promise<boolean>>();
 
@@ -3086,12 +3155,12 @@ addActionHandler('loadTopicById', async (global, actions, payload): Promise<void
 });
 
 async function fetchAndStoreTopic(chat: ApiChat, topicId: number) {
-  const result = await callApi('fetchTopicById', { chat, topicId });
-  if (!result) return false;
+  const result = await callApi('fetchTopicsByIds', { chat, topicIds: [topicId] });
+  if (!result?.topics.length) return false;
 
   let global = getGlobal();
   global = addMessages(global, result.messages);
-  global = updateTopicWithState(global, chat.id, result.topic);
+  global = updateTopicWithState(global, chat.id, result.topics[0]);
   setGlobal(global);
 
   return true;
@@ -4173,10 +4242,10 @@ function mergeNewerDialogStates<T extends GlobalState>(
 }
 
 function mergeNewerReadState<T extends GlobalState>(
-  globalBeforeLoad: T, global: T, chatId: string, readState: ThreadReadState,
+  globalBeforeLoad: T, global: T, chatId: string, readState: ThreadReadState, threadId: ThreadId = MAIN_THREAD_ID,
 ): ThreadReadState {
-  const initial = selectThreadReadState(globalBeforeLoad, chatId, MAIN_THREAD_ID);
-  const current = selectThreadReadState(global, chatId, MAIN_THREAD_ID);
+  const initial = selectThreadReadState(globalBeforeLoad, chatId, threadId);
+  const current = selectThreadReadState(global, chatId, threadId);
   if (!current || current === initial) return readState;
 
   const getIsNewer = (key: 'lastCountedMessageId' | 'lastReadInboxMessageId' | 'lastReadOutboxMessageId') => (
@@ -4199,6 +4268,7 @@ function mergeNewerReadState<T extends GlobalState>(
 
   const initialMessages = selectChatMessages(globalBeforeLoad, chatId);
   const newMessages = Object.values(selectChatMessages(global, chatId) || {})
+    .filter((message) => threadId === MAIN_THREAD_ID || selectThreadIdFromMessage(global, message) === threadId)
     .filter(({ id }) => (
       id > (readState.lastCountedMessageId || 0) && !isLocalMessageId(id) && !initialMessages?.[id]
     ));
@@ -4614,9 +4684,9 @@ async function openChatWithParams<T extends GlobalState>(
     // In forums, link to a topic start message should open the topic
     if (chat.isForum && !threadId) {
       let topic = selectTopics(global, chat.id)?.[messageId];
-      if (!topic) {
-        const topicResult = await callApi('fetchTopicById', { chat, topicId: messageId });
-        topic = topicResult?.topic.topic;
+      if (!topic && await fetchAndStoreTopic(chat, messageId)) {
+        global = getGlobal();
+        topic = selectTopics(global, chat.id)?.[messageId];
       }
 
       if (topic) {

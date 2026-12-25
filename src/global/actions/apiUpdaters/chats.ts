@@ -156,6 +156,8 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
       global = getGlobal();
       global = addChatListIds(global, listType, [update.id]);
       setGlobal(global);
+      // Topics kept since the chat was left are outdated
+      if (chat.isForum) actions.loadTopics({ chatId: update.id, force: true });
 
       return undefined;
     }

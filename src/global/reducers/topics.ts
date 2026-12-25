@@ -117,11 +117,12 @@ export function updateTopicWithState<T extends GlobalState>(
 export function deleteTopic<T extends GlobalState>(
   global: T, chatId: string, topicId: number,
 ) {
-  const topics = selectTopics(global, chatId);
-  if (!topics) return global;
+  const topicsInfo = selectTopicsInfo(global, chatId);
+  if (!topicsInfo) return global;
 
   global = updateTopicsInfo(global, chatId, {
-    topicsById: omit(topics, [topicId]),
+    topicsById: omit(topicsInfo.topicsById, [topicId]),
+    listedTopicIds: topicsInfo.listedTopicIds?.filter((id) => id !== topicId),
   });
 
   return global;

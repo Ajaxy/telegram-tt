@@ -78,22 +78,25 @@ const ChatBadge = ({
     hasUnreadMark,
   } = readState || {};
 
-  const { listedTopicIds, topicsById } = topicsInfo || {};
+  const { topicsById } = topicsInfo || {};
 
   const isTopicUnopened = !isPinned && topic && !wasTopicOpened;
   const isForum = chat.isForum && !topic;
+  const topicIds = useMemo(() => (
+    isForum ? Object.keys(topicsReadStates).map(Number) : undefined
+  ), [isForum, topicsReadStates]);
   const topicsWithUnreadIds = useMemo(() => (
-    isForum && listedTopicIds ? listedTopicIds.filter((tId) => topicsReadStates[tId]?.unreadCount) : undefined
-  ), [listedTopicIds, isForum, topicsReadStates]);
+    topicIds?.filter((tId) => topicsReadStates[tId]?.unreadCount)
+  ), [topicIds, topicsReadStates]);
   const topicsWithUnreadMentionsIds = useMemo(() => (
-    isForum && listedTopicIds ? listedTopicIds.filter((tId) => topicsReadStates[tId]?.unreadMentionsCount) : undefined
-  ), [listedTopicIds, isForum, topicsReadStates]);
+    topicIds?.filter((tId) => topicsReadStates[tId]?.unreadMentionsCount)
+  ), [topicIds, topicsReadStates]);
   const topicsWithUnreadPollVotesIds = useMemo(() => (
-    isForum && listedTopicIds ? listedTopicIds.filter((tId) => topicsReadStates[tId]?.unreadPollVotesCount) : undefined
-  ), [listedTopicIds, isForum, topicsReadStates]);
+    topicIds?.filter((tId) => topicsReadStates[tId]?.unreadPollVotesCount)
+  ), [topicIds, topicsReadStates]);
   const topicsWithUnreadReactionsIds = useMemo(() => (
-    isForum && listedTopicIds ? listedTopicIds.filter((tId) => topicsReadStates[tId]?.unreadReactionsCount) : undefined
-  ), [listedTopicIds, isForum, topicsReadStates]);
+    topicIds?.filter((tId) => topicsReadStates[tId]?.unreadReactionsCount)
+  ), [topicIds, topicsReadStates]);
   const topicsWithStatefulUnreadIds = useMemo(() => {
     if (!isForum) {
       return undefined;

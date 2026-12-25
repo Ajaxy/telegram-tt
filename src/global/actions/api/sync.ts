@@ -42,6 +42,7 @@ import {
   selectListedIds,
   selectNewsFeedMessage,
   selectTabState,
+  selectTopic,
   selectTopics,
   selectViewportIds,
 } from '../../selectors';
@@ -145,7 +146,11 @@ addActionHandler('syncChat', (global, actions, payload): ActionReturnType => {
     return;
   }
 
-  void loadAndReplaceMessages(global, actions, () => true, chatId);
+  void loadAndReplaceMessages(global, actions, () => true, chatId).then(() => {
+    global = getGlobal();
+    // A topic request sent before the recovery may miss the skipped updates
+    if (selectChat(global, chatId)?.isForum) actions.loadTopics({ chatId, force: true });
+  });
 });
 
 // `Main` starts the first load, as it depends on the current user
@@ -503,7 +508,9 @@ function preserveThreads<T extends GlobalState>(global: T) {
 
       const { draft, editingId, editingDraft } = thread.localState;
       const hasLocalComposerState = Boolean(draft || editingId || editingDraft);
-      if (threadId !== MAIN_THREAD_ID && !hasLocalComposerState) return;
+      // Forum unread counters use the last known topic states until the topics are loaded again
+      const isTopic = Boolean(selectTopic(global, chatId, threadId));
+      if (threadId !== MAIN_THREAD_ID && !hasLocalComposerState && !isTopic) return;
 
       preservedByChatId[chatId] = {
         byId: {
@@ -623,4 +630,25 @@ addCallback((global: GlobalState) => {
   }
 
   previousGlobal = global;
+});
+
+let previousListIds: GlobalState['chats']['listIds'] | undefined;
+let wereTopicsLoadable = false;
+// Forum unread counters come only from topics, so they load with the list instead of when the row is shown
+addCallback((global: GlobalState) => {
+  const { listIds, topicsInfoById } = global.chats;
+  const areTopicsLoadable = Boolean(global.isSynced && !global.isSyncing
+    && global.connectionState === 'connectionStateReady' && selectTabState(global).isMasterTab);
+  if (listIds === previousListIds && areTopicsLoadable === wereTopicsLoadable) return;
+
+  previousListIds = listIds;
+  wereTopicsLoadable = areTopicsLoadable;
+  if (!areTopicsLoadable) return;
+
+  [...listIds.active || [], ...listIds.archived || []].forEach((chatId) => {
+    const topicsInfo = topicsInfoById[chatId];
+    if (!selectChat(global, chatId)?.isForum || (topicsInfo?.listedTopicIds && !topicsInfo.isCache)) return;
+
+    getActions().loadTopics({ chatId });
+  });
 });

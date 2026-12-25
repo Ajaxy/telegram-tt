@@ -76,7 +76,9 @@ export function processAndUpdateEntities(response?: GramJs.AnyRequest['__respons
     });
   }
 
-  if ('topics' in response && Array.isArray(response.topics) && TYPE_TOPIC.has(response.topics[0]?.className)) {
+  // Callers store requested topics themselves, as they know what changed during the request
+  if (!(response instanceof GramJs.messages.ForumTopics)
+    && 'topics' in response && Array.isArray(response.topics) && TYPE_TOPIC.has(response.topics[0]?.className)) {
     const topicMessages: GramJs.TypeMessage[] = response instanceof GramJs.updates.Difference
       || response instanceof GramJs.updates.DifferenceSlice || response instanceof GramJs.updates.ChannelDifference
       ? response.newMessages
