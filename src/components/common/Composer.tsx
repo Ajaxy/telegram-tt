@@ -84,6 +84,7 @@ import {
   isSameReaction,
   isSystemBot,
   isUserRightBanned,
+  resolveEphemeralCommand,
 } from '../../global/helpers';
 import { canRewriteTextWithAi, getAiChatStyleTitle } from '../../global/helpers/aiMessageEditor';
 import { getChatNotifySettings } from '../../global/helpers/notifications';
@@ -182,6 +183,7 @@ import buildAttachment, {
   prepareAttachmentsToSend,
 } from '../middle/composer/helpers/buildAttachment';
 import { parseCheckList } from '../middle/composer/helpers/parseCheckList';
+import { getRichMessageText } from '../middle/composer/helpers/richEditorComposer';
 import { armSendCollapseReserve } from '../middle/helpers/messageListReserves';
 import {
   buildRichMessageFromFormatted,
@@ -1700,6 +1702,32 @@ const Composer = ({
     return true;
   });
 
+  // Runs before the input is cleared, as the `sendMessage` action drops such commands instead of sending them publicly
+  const validateEphemeralCommand = useLastCallback((isScheduled: boolean) => {
+    if (!chat || editingMessage || isEphemeralReply) return true;
+
+    const command = resolveEphemeralCommand(getGlobal(), {
+      chat, commandText: getRichMessageText(richEditor.getValue()),
+    });
+    if (!command) return true;
+
+    if (isScheduled || isInScheduledList) {
+      showNotification({ message: { key: 'EphemeralCantSchedule' } });
+      return false;
+    }
+
+    if (command === 'ambiguous') {
+      showNotification({ message: { key: 'EphemeralCommandAmbiguous' } });
+      return false;
+    }
+
+    return true;
+  });
+
+  const requestInputSchedule = useLastCallback((callback: Parameters<typeof requestCalendar>[0]) => {
+    if (validateEphemeralCommand(true)) requestMessageSchedule(callback);
+  });
+
   // Runs before the input and the draft are cleared, so the message and the offer stay for after the top-up
   const checkSuggestedPostBalance = useLastCallback(() => {
     const global = getGlobal();
@@ -1763,7 +1791,7 @@ const Composer = ({
     isInvertedMedia?: true;
     confirmedStars?: number;
   }) => {
-    if (!validateEphemeralReply()) return;
+    if (!validateEphemeralReply() || !validateEphemeralCommand(Boolean(scheduledAt))) return;
 
     if (!currentMessageList && !storyId) {
       return;
@@ -2064,7 +2092,8 @@ const Composer = ({
     shouldSkipWebPagePreview?: boolean,
     shouldSkipAiRewrite?: boolean,
   ) => {
-    if (!validateEphemeralReply() || !checkSuggestedPostBalance()) return;
+    if (!validateEphemeralReply() || !validateEphemeralCommand(Boolean(scheduledAt))) return;
+    if (!checkSuggestedPostBalance()) return;
 
     if (!currentMessageList && !storyId) {
       return;
@@ -2787,7 +2816,7 @@ const Composer = ({
 
   const sendSilent = useLastCallback((additionalArgs?: ScheduledMessageArgs) => {
     if (isInScheduledList) {
-      requestMessageSchedule((scheduledAt, scheduleRepeatPeriod) => {
+      requestInputSchedule((scheduledAt, scheduleRepeatPeriod) => {
         handleMessageSchedule(
           { ...additionalArgs, isSilent: true },
           scheduledAt,
@@ -3120,7 +3149,7 @@ const Composer = ({
         if (!currentMessageList) {
           return;
         }
-        requestMessageSchedule((scheduledAt, scheduleRepeatPeriod) => {
+        requestInputSchedule((scheduledAt, scheduleRepeatPeriod) => {
           handleMessageSchedule({}, scheduledAt, scheduleRepeatPeriod, currentMessageList, effect?.id);
         });
         break;
@@ -3248,7 +3277,7 @@ const Composer = ({
       return;
     }
 
-    requestMessageSchedule((scheduledAt, scheduleRepeatPeriod) => {
+    requestInputSchedule((scheduledAt, scheduleRepeatPeriod) => {
       handleMessageSchedule({}, scheduledAt, scheduleRepeatPeriod, currentMessageList!, undefined);
     });
   });
@@ -3337,7 +3366,7 @@ const Composer = ({
           undefined,
         );
       } else {
-        requestMessageSchedule((calendarScheduledAt, calendarRepeatPeriod) => {
+        requestInputSchedule((calendarScheduledAt, calendarRepeatPeriod) => {
           handleActionWithPaymentConfirmation(
             handleMessageSchedule,
             { sendCompressed, sendGrouped, isInvertedMedia },

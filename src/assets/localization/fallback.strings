@@ -983,6 +983,8 @@
 "EphemeralRevertDescription" = "Restores the message to its original content";
 "EphemeralAnchoredNotice" = "This version of the message is only visible to you.";
 "EphemeralUpdated" = "updated";
+"EphemeralCantSchedule" = "Ephemeral messages can't be scheduled.";
+"EphemeralCommandAmbiguous" = "Add @username to choose which bot should receive this command.";
 "NoStickers" = "No stickers yet";
 "Save" = "Save";
 "ConversationEmptyPlaceholder" = "No messages here yet...";

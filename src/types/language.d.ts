@@ -803,6 +803,8 @@ export interface LangPair {
   'EphemeralRevertDescription': undefined;
   'EphemeralAnchoredNotice': undefined;
   'EphemeralUpdated': undefined;
+  'EphemeralCantSchedule': undefined;
+  'EphemeralCommandAmbiguous': undefined;
   'NoStickers': undefined;
   'Save': undefined;
   'ConversationEmptyPlaceholder': undefined;

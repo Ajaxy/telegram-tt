@@ -104,6 +104,7 @@ import {
 } from '../../helpers';
 import { getSuggestedPostTopUp } from '../../helpers/payments';
 import { isApiPeerUser } from '../../helpers/peers';
+import { getRichMessagePreviewText } from '../../helpers/richMessage';
 import {
   addActionHandler, getActions, getGlobal, getPromiseActions, setGlobal,
 } from '../../index';
@@ -639,10 +640,11 @@ addActionHandler('sendMessage', async (global, actions, payload): Promise<void> 
   const draftSuggestedPostInfo = !hasQueuedForwards && !isStoryReply
     ? draft?.suggestedPostInfo : undefined;
 
-  const ephemeralCommand = draftReplyInfo?.type !== 'ephemeral' && payload.text
-    ? resolveEphemeralCommand(global, { chat, commandText: payload.text }) : undefined;
-  if (ephemeralCommand && !payload.scheduledAt) {
-    if (!isEphemeralSendSupported(payload)) return;
+  const commandText = payload.text || (payload.richMessage && getRichMessagePreviewText(payload.richMessage));
+  const ephemeralCommand = draftReplyInfo?.type !== 'ephemeral' && commandText
+    ? resolveEphemeralCommand(global, { chat, commandText }) : undefined;
+  if (ephemeralCommand) {
+    if (ephemeralCommand === 'ambiguous' || !isEphemeralSendSupported(payload)) return;
 
     const receiver = selectUser(global, ephemeralCommand.botId);
     if (!receiver) return;
