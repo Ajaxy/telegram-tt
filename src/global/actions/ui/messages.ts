@@ -44,7 +44,12 @@ import {
 } from '../../reducers';
 import { pushPlayedTrack } from '../../reducers/audioPlayer';
 import { updateTabState } from '../../reducers/tabs';
-import { replaceTabThreadParam, replaceThreadLocalStateParam, updateThreadReadState } from '../../reducers/threads';
+import {
+  replaceTabThreadParam,
+  replaceThreadLocalStateParam,
+  updateThreadLocalState,
+  updateThreadReadState,
+} from '../../reducers/threads';
 import {
   selectAlbumMessageIdToEdit,
   selectAllowedMessageActionsSlow,
@@ -161,9 +166,10 @@ addActionHandler('setEditingId', (global, actions, payload): ActionReturnType =>
   }
 
   const { chatId, threadId, type } = currentMessageList;
-  const paramName = type === 'scheduled' ? 'editingScheduledId' : 'editingId';
 
-  return replaceThreadLocalStateParam(global, chatId, threadId, paramName, messageId);
+  return updateThreadLocalState(global, chatId, threadId, type === 'scheduled'
+    ? { editingScheduledId: messageId, editingScheduledDraft: undefined }
+    : { editingId: messageId, editingDraft: undefined });
 });
 
 addActionHandler('markTypingDraftDone', (global, actions, payload): ActionReturnType => {
