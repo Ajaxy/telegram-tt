@@ -9,6 +9,7 @@ const documentEventCounters: Record<string, number> = {};
 const delegatedDocuments = new Map<Document, number>([[document, 1]]);
 const delegationRegistryByEventType: Record<string, DelegationRegistry> = {};
 const delegatedEventTypesByElement = new Map<Element, Set<string>>();
+const eventTypesByPropName: Record<string, string> = {};
 
 export function registerDelegatedDocument(targetDocument: Document) {
   const count = delegatedDocuments.get(targetDocument) || 0;
@@ -51,17 +52,19 @@ export function addEventListener(element: Element, propName: string, handler: Ha
   }
 }
 
-export function removeEventListener(element: Element, propName: string, handler: Handler, asCapture = false) {
+export function removeEventListener(
+  element: Element, propName: string, handler: Handler, asCapture = false, isReplaced = false,
+) {
   const eventType = resolveEventType(propName, element);
-  if (canUseEventDelegation(eventType, element, asCapture)) {
-    removeDelegatedListener(eventType, element);
-  } else {
+  if (!canUseEventDelegation(eventType, element, asCapture)) {
     element.removeEventListener(eventType, handler, asCapture);
+  } else if (!isReplaced) {
+    removeDelegatedListener(eventType, element);
   }
 }
 
 export function resolveEventType(propName: string, element: Element) {
-  const eventType = propName
+  const eventType = eventTypesByPropName[propName] ??= propName
     .replace(/^on/, '')
     .replace(/Capture$/, '').toLowerCase();
 
@@ -102,21 +105,27 @@ function addDelegatedListener(eventType: string, element: Element, handler: Hand
     delegatedDocuments.forEach((_, targetDocument) => targetDocument.addEventListener(eventType, handleEvent));
   }
 
-  resolveDelegationRegistry(eventType).set(element, handler);
+  const registry = resolveDelegationRegistry(eventType);
+  if (!registry.has(element)) {
+    documentEventCounters[eventType]++;
+  }
+
+  registry.set(element, handler);
   resolveDelegatedEventTypes(element).add(eventType);
-  documentEventCounters[eventType]++;
 }
 
 function removeDelegatedListener(eventType: string, element: Element) {
+  if (!delegationRegistryByEventType[eventType].delete(element)) {
+    return;
+  }
+
+  delegatedEventTypesByElement.get(element)!.delete(eventType);
   documentEventCounters[eventType]--;
   if (!documentEventCounters[eventType]) {
     // Synchronous deletion on 0 will cause perf degradation in the case of 1 element
     // which is not a real case, so it's ok to do it this way
     delegatedDocuments.forEach((_, targetDocument) => targetDocument.removeEventListener(eventType, handleEvent));
   }
-
-  delegationRegistryByEventType[eventType].delete(element);
-  delegatedEventTypesByElement.get(element)!.delete(eventType);
 }
 
 export function removeAllDelegatedListeners(element: Element) {

@@ -47,7 +47,7 @@ const HTML_NAMESPACE = 'http://www.w3.org/1999/xhtml';
 
 const FILTERED_ATTRIBUTES = new Set(['key', 'ref', 'teactFastList', 'teactOrderKey']);
 const HTML_ATTRIBUTES = new Set(['dir', 'role', 'form']);
-const CONTROLLABLE_TAGS = ['INPUT', 'TEXTAREA', 'SELECT'];
+const CONTROLLABLE_TAGS = new Set(['input', 'textarea', 'select']);
 const MAPPED_ATTRIBUTES: Partial<Record<string, string>> = {
   autoCapitalize: 'autocapitalize',
   autoComplete: 'autocomplete',
@@ -387,7 +387,7 @@ function createNode($element: VirtualElementReal, currentContext: CurrentContext
   const { tag, props, children } = $element;
   const element = document.createElementNS(namespace, tag) as DOMElement;
 
-  processControlled(element, props);
+  processControlled(element, tag, props);
 
   for (const key in props) {
     if (!props.hasOwnProperty(key)) continue;
@@ -397,7 +397,7 @@ function createNode($element: VirtualElementReal, currentContext: CurrentContext
     }
   }
 
-  processUncontrolledOnMount(element, props);
+  processUncontrolledOnMount(element, tag, props);
 
   for (let i = 0, l = children.length; i < l; i++) {
     const $child = children[i];
@@ -671,9 +671,9 @@ function renderFastListChildren(
       currentPreservedIndex++;
     }
 
-    const nextSibling = currentEl.childNodes[isMovingDown ? i + 1 : i];
     const options: RenderWithVirtualOptions = { namespace };
     if (shouldMoveNode) {
+      const nextSibling = currentEl.childNodes[isMovingDown ? i + 1 : i];
       if (nextSibling) {
         options.nextSibling = nextSibling;
       } else {
@@ -767,8 +767,8 @@ function updateElementRef($current: VirtualElementTag, $new: VirtualElementTag, 
  * or the word an Android keyboard underlines. Such a write takes the text away from the keyboard: candidates
  * disappear, the typed word is lost, or an autocorrected word lands next to the misspelled one.
  */
-function processControlled(element: DOMElement, props: AnyLiteral) {
-  if (!CONTROLLABLE_TAGS.includes(element.tagName)) {
+function processControlled(element: DOMElement, tag: string, props: AnyLiteral) {
+  if (!CONTROLLABLE_TAGS.has(tag)) {
     return;
   }
 
@@ -811,7 +811,7 @@ function processControlled(element: DOMElement, props: AnyLiteral) {
     onCompositionEnd?.(e);
     requestAfterRender(() => reconcileControlledInput(element));
   };
-  const isSelect = element.tagName === 'SELECT';
+  const isSelect = tag === 'select';
   if (!isSelect) {
     props.onChange = undefined;
   }
@@ -868,8 +868,8 @@ function forgetControlledInput(element: DOMElement) {
   selectionStates.delete(element);
 }
 
-function processUncontrolledOnMount(element: DOMElement, props: AnyLiteral) {
-  if (!CONTROLLABLE_TAGS.includes(element.tagName)) {
+function processUncontrolledOnMount(element: DOMElement, tag: string, props: AnyLiteral) {
+  if (!CONTROLLABLE_TAGS.has(tag)) {
     return;
   }
 
@@ -885,31 +885,31 @@ function processUncontrolledOnMount(element: DOMElement, props: AnyLiteral) {
 function updateAttributes(
   $current: VirtualElementTag, $new: VirtualElementTag, element: DOMElement, namespace?: string,
 ) {
-  processControlled(element, $new.props);
+  const currentProps = $current.props;
+  const newProps = $new.props;
 
-  const currentEntries = Object.entries($current.props);
-  const newEntries = Object.entries($new.props);
+  processControlled(element, $new.tag, newProps);
 
-  for (const [key, currentValue] of currentEntries) {
-    const newValue = $new.props[key];
+  for (const key in currentProps) {
+    const currentValue = currentProps[key];
+    const newValue = newProps[key];
+    if (currentValue === undefined) continue;
 
-    if (
-      currentValue !== undefined
-      && (
-        newValue === undefined
-        || (currentValue !== newValue && key.startsWith('on'))
-      )
-    ) {
+    if (newValue === undefined) {
       removeAttribute(element, key, currentValue);
+    } else if (currentValue !== newValue && key.startsWith('on')) {
+      // Native listeners are removed before new ones are added, as two props can share an event type
+      removeEventListener(element, key, currentValue, key.endsWith('Capture'), true);
     }
   }
 
-  for (const [key, newValue] of newEntries) {
-    const currentValue = $current.props[key];
+  for (const key in newProps) {
+    const currentValue = currentProps[key];
+    const newValue = newProps[key];
 
     if (
       newValue !== undefined
-      && (newValue !== currentValue || (key === 'value' && $new.props.teactExperimentControlled))
+      && (newValue !== currentValue || (key === 'value' && newProps.teactExperimentControlled))
     ) {
       setAttribute(element, key, newValue, namespace);
     }
