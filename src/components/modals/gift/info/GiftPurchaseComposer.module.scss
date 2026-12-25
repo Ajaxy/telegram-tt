@@ -1,3 +1,5 @@
+@use "../../../../styles/mixins";
+
 .modal :global(.modal-dialog) {
   overflow: clip;
 }
@@ -28,7 +30,8 @@
 
 .header :global(.modal-absolute-close-button) {
   inset-inline-start: auto;
-  inset-inline-end: 0.75rem;
+  inset-inline-end: 1.25rem;
+  top: 1.25rem;
 
   width: 2.75rem;
   height: 2.75rem;
@@ -36,31 +39,35 @@
   background: var(--action-message-bg);
 }
 
-.wallpaper {
+.root {
+  overflow-x: hidden;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+
+  max-height: min(46rem, calc(var(--vh, 1vh) * 90));
+  padding: 0.75rem 0.75rem 0;
+
+  @include mixins.adapt-padding-to-scrollbar(0.75rem);
+
+  background-color: var(--color-background-secondary);
+}
+
+.preview {
   isolation: isolate;
   position: relative;
 
   overflow: clip;
   display: flex;
-  flex-direction: column;
-
-  height: min(46rem, calc(var(--vh, 1vh) * 90));
-
-  color: var(--color-white);
-}
-
-.preview {
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  display: flex;
-  flex: 1 1 auto;
+  flex: 0 0 auto;
   flex-direction: column;
   gap: 0.75rem;
   align-items: center;
-  justify-content: safe center;
 
-  min-height: 0;
-  padding: 3.5rem 1rem 1rem;
+  padding: 1.5rem 1rem;
+  border-radius: var(--border-radius-default);
+
+  color: var(--color-white);
 }
 
 .previewLabel {
@@ -126,12 +133,6 @@
   min-height: 3rem;
   margin-block: 0.25rem;
   padding: 0.25rem;
-  border: 0;
-  border-radius: 1rem;
-
-  color: inherit;
-
-  background: transparent;
 }
 
 .bubble {
@@ -139,114 +140,36 @@
   max-height: 5rem;
 }
 
-.cardSend {
-  width: auto;
-  min-width: 7rem;
-  min-height: 3rem;
+.viewButton {
+  position: relative;
 
+  display: inline-block;
+
+  padding: 0.5rem 1.25rem;
+  border-radius: 1.25rem;
+
+  font-weight: var(--font-weight-semibold);
   color: var(--color-white);
 
-  background: rgba(0, 0, 0, 0.2);
+  background-color: rgba(0, 0, 0, 0.2);
+}
+
+.options {
+  padding-top: 1rem;
+  padding-bottom: 0.5rem;
+  padding-inline: 0.25rem;
 }
 
 .footer {
-  display: flex;
-  flex: 0 0 auto;
-  flex-direction: column;
-  gap: 0.75rem;
-  align-items: center;
-
-  padding: 0.75rem 0.625rem max(0.75rem, env(safe-area-inset-bottom));
-}
-
-.publicToggle {
-  min-height: 3rem;
-  margin: 0;
-  padding: 0.75rem 1rem 0.75rem 3rem;
-  border-radius: 2rem;
-
-  font-size: 0.9375rem;
-  font-weight: var(--font-weight-medium);
-  color: var(--color-white);
-
-  background: var(--action-message-bg);
-
-  transition: background-color 0.15s ease;
-
-  &:hover,
-  &:focus-within {
-    border-radius: 2rem;
-    background-color: color-mix(in srgb, var(--action-message-bg), var(--color-white) 8%);
-  }
-
-  :global(body.no-page-transitions) & {
-    transition: none;
-  }
-}
-
-.inputRow {
-  display: flex;
-  gap: 0.25rem;
-  align-items: flex-end;
-
-  width: 100%;
-  padding: 0.25rem;
-  border-radius: 2rem;
-
-  color: var(--color-text);
-
-  background: var(--color-background);
-}
-
-.input {
-  position: relative;
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.input :global(.form-control) {
-  padding-inline: 0.5rem !important;
-  font-size: 1rem;
-}
-
-.input :global(.input-scroller:not(.clone)) {
-  overflow-y: auto;
-  max-height: 5.75rem;
-}
-
-.input :global(.placeholder-text) {
-  inset-inline-start: 0.5rem;
-}
-
-// Clears the scrollbar of the input and covers the end of the last line under it
-.counter {
-  pointer-events: none;
-
-  position: absolute;
-  inset-inline-end: 0.75rem;
+  position: sticky;
   bottom: 0;
 
-  padding-inline: 0.125rem;
-  border-radius: 0.25rem;
+  display: flex;
+  flex-direction: column;
 
-  font-size: 0.75rem;
-  color: var(--color-text-secondary);
+  margin-top: auto;
+  // Lines up with the islands above
+  padding: 1rem 0.25rem;
 
-  background: var(--color-background);
-}
-
-.emojiAnchor {
-  position: relative;
-}
-
-.emojiMenu :global(.bubble) {
-  width: var(--symbol-menu-width);
-  max-width: calc(100vw - 2rem);
-  height: min(var(--symbol-menu-height), 50vh);
-  padding: 0;
-}
-
-.caption:focus-visible {
-  outline: 0.125rem solid var(--color-white);
-  outline-offset: 0.125rem;
+  background-color: var(--color-background-secondary);
 }

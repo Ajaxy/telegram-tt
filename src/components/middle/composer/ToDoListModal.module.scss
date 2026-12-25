@@ -1,8 +1,3 @@
-.input,
-.itemInput {
-  margin: 0.5rem;
-}
-
 .itemList {
   display: flex;
   flex-direction: column;
@@ -14,7 +9,10 @@
 
 .itemRow {
   display: flex;
+  gap: 0.5rem;
   align-items: center;
+
+  padding-block: 0.5rem;
   border-radius: var(--border-radius-default);
 }
 
@@ -32,7 +30,7 @@
   background: var(--color-background);
   box-shadow: 0 0.25rem 1rem var(--color-default-shadow);
 
-  :global(.form-control) {
+  [role="textbox"] {
     cursor: var(--custom-cursor);
   }
 }
@@ -83,22 +81,6 @@
 .itemInput {
   flex: 1 1 auto;
   min-width: 0;
-
-  &:global(.input-group) {
-    flex: 1 1 auto;
-    min-width: 0;
-  }
-
-  :global(.form-control) {
-    min-width: 0;
-  }
-}
-
-.itemInputAdd {
-  :global(.form-control)::placeholder {
-    color: var(--color-text-secondary);
-    opacity: 1;
-  }
 }
 
 .itemRemove {

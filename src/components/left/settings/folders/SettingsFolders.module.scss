@@ -18,3 +18,12 @@
 .sortableMenuButton {
   margin-inline-end: -1rem;
 }
+
+.titleInput {
+  flex: 1;
+}
+
+// Clears the icon picker, which sits over the end of the field
+.withIconPicker {
+  --formatted-text-input-picker-offset: 2.5rem;
+}

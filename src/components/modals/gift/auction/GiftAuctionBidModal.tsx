@@ -165,7 +165,7 @@ const GiftAuctionBidModal = ({
       giftId: renderingAuctionState.gift.id,
       bidAmount: resultValue,
       peerId,
-      message: message ? { text: message } : undefined,
+      message,
       shouldHideName,
       isUpdateBid,
     });
@@ -180,7 +180,7 @@ const GiftAuctionBidModal = ({
       giftId: renderingAuctionState.gift.id,
       bidAmount: selectedBidAmount,
       peerId,
-      message: message ? { text: message } : undefined,
+      message,
       shouldHideName,
       isUpdateBid,
     });

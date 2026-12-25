@@ -2,7 +2,9 @@ import { getGlobal } from '../../global';
 
 import type { IconName } from '../../types/icons';
 import type { Dispatch, StateReducer } from '../useReducer';
-import { type ApiChatFolder } from '../../api/types';
+import {
+  type ApiChatFolder, type ApiFormattedText, type ApiMessageEntityCustomEmoji, ApiMessageEntityTypes,
+} from '../../api/types';
 
 import { selectChat } from '../../global/selectors';
 import { omit, pick } from '../../util/iteratees';
@@ -110,6 +112,9 @@ export type FoldersState = {
   folderId?: number;
   chatFilter: string;
   folder: Omit<ApiChatFolder, 'id' | 'description'>;
+  // The custom emoji icon, stored at the start of the title. Only the icon the folder had or the picker set counts,
+  // so a custom emoji typed at the start stays part of the title
+  iconDocumentId?: string;
   includeFilters?: FolderIncludeFilters;
   excludeFilters?: FolderExcludeFilters;
 };
@@ -214,6 +219,7 @@ const foldersReducer: StateReducer<FoldersState, FoldersActions> = (
         mode: 'edit',
         folderId,
         folder,
+        iconDocumentId: getLeadingCustomEmoji(folder.title)?.documentId,
         chatFilter: '',
       };
     }
@@ -264,8 +270,9 @@ const foldersReducer: StateReducer<FoldersState, FoldersActions> = (
         ...state,
         folder: {
           ...state.folder,
-          emoticon: action.payload,
+          emoticon: action.payload.emoticon,
         },
+        iconDocumentId: action.payload.iconDocumentId,
         isTouched: true,
       };
     }
@@ -275,6 +282,12 @@ const foldersReducer: StateReducer<FoldersState, FoldersActions> = (
       return state;
   }
 };
+
+export function getLeadingCustomEmoji(title: ApiFormattedText) {
+  return title.entities?.find((entity): entity is ApiMessageEntityCustomEmoji => (
+    entity.type === ApiMessageEntityTypes.CustomEmoji && entity.offset === 0
+  ));
+}
 
 const useFoldersReducer = () => {
   return useReducer(foldersReducer, INITIAL_STATE);

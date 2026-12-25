@@ -3878,7 +3878,7 @@ export interface ActionPayloads {
   openGiftAuctionBidModal: {
     auctionGiftId: string;
     peerId?: string;
-    message?: string;
+    message?: ApiFormattedText;
     shouldHideName?: boolean;
   } & WithTabId;
   closeGiftAuctionBidModal: WithTabId | undefined;
@@ -3892,7 +3892,7 @@ export interface ActionPayloads {
     auctionGiftId: string;
     oldPeerId: string;
     newPeerId: string;
-    message?: string;
+    message?: ApiFormattedText;
     shouldHideName?: boolean;
   } & WithTabId;
   closeGiftAuctionChangeRecipientModal: WithTabId | undefined;

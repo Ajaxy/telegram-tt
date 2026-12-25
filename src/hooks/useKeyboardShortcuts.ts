@@ -46,7 +46,10 @@ export default function useKeyboardShortcuts(shortcutHandlers?: KeyboardShortcut
 
 function shouldHandleEvent(e: KeyboardEvent, combo: string) {
   if (getIsKeyboardShortcutHandled(e)) return false;
-  if (!(e.target instanceof HTMLElement) || !TEXT_FIELD_TAGS.has(e.target.tagName)) return true;
+  if (!(e.target instanceof HTMLElement)) return true;
+  // Rich fields outside the composer type like plain inputs, while the composer keeps the shortcuts
+  const isTextField = TEXT_FIELD_TAGS.has(e.target.tagName) || Boolean(e.target.closest('[data-plain-shortcuts]'));
+  if (!isTextField) return true;
 
   const { modifiers, key } = parseKeyCombo(combo);
 

@@ -601,12 +601,26 @@ export class RichEditorTooltipsController {
     }
   };
 
+  // Keys typed into another field or button belong there, while keys with nothing focused still reach the tooltip
+  private getIsForeignKeyTarget(event: KeyboardEvent) {
+    const { target } = event;
+    return target instanceof Node
+      && target !== document.body
+      && target !== document.documentElement
+      && !this.editor.view.dom.contains(target)
+      && !this.renderer.element.contains(target);
+  }
+
   private handleEnter = (event: KeyboardEvent) => {
+    if (this.getIsForeignKeyTarget(event)) return false;
+
     const surface = this.getElectedSurface();
     return surface ? this.handleSuggestionKeyDown(surface, event) : false;
   };
 
   private handleEscape = (event: KeyboardEvent) => {
+    if (this.getIsForeignKeyTarget(event)) return false;
+
     if (this.formatterRange) {
       event.preventDefault();
       this.closeFormatter();

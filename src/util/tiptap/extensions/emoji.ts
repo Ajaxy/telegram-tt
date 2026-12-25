@@ -4,6 +4,7 @@ import {
   getChangedRanges,
   Node,
 } from '@tiptap/core';
+import type { Node as ProseMirrorNode, NodeType } from '@tiptap/pm/model';
 import type { Transaction } from '@tiptap/pm/state';
 import { Plugin } from '@tiptap/pm/state';
 
@@ -53,6 +54,19 @@ export const EmojiNode = Node.create({
     return node.attrs.alt;
   },
 
+  // Content given at creation bypasses transactions, so the plugin below never sees it
+  onCreate() {
+    if (IS_EMOJI_SUPPORTED) return;
+
+    const { state, view } = this.editor;
+    const transaction = state.tr;
+    replaceNativeEmojis(transaction, state.doc, [{ from: 0, to: state.doc.content.size }], this.type);
+    if (!transaction.steps.length) return;
+
+    transaction.setMeta('addToHistory', false).setMeta('preventUpdate', true);
+    view.dispatch(transaction);
+  },
+
   addProseMirrorPlugins() {
     return IS_EMOJI_SUPPORTED ? [] : [
       new Plugin({
@@ -72,40 +86,8 @@ export const EmojiNode = Node.create({
             transaction.setMeta('preventUpdate', true);
           }
           const transform = combineTransactionSteps(oldState.doc, transactions as Transaction[]);
-          const changedRanges = getChangedRanges(transform);
-
-          changedRanges.forEach(({ newRange }) => {
-            if (newState.doc.resolve(newRange.from).parent.type.spec.code) {
-              return;
-            }
-
-            const textNodes = findChildrenInRange(newState.doc, newRange, (node) => node.type.isText);
-            textNodes.forEach(({ node, pos }) => {
-              if (!node.text) {
-                return;
-              }
-
-              for (const match of node.text.matchAll(EMOJI_REGEX)) {
-                if (match.index === undefined) {
-                  continue;
-                }
-
-                const attrs = buildEmojiAttrs(match[0]);
-                if (!attrs) {
-                  continue;
-                }
-
-                const from = transaction.mapping.map(pos + match.index);
-                if (transaction.doc.resolve(from).parent.type.spec.code) {
-                  continue;
-                }
-
-                const emojiNode = this.type.create(attrs, undefined, node.marks);
-                transaction.replaceRangeWith(from, from + match[0].length, emojiNode);
-                transaction.setStoredMarks(transaction.doc.resolve(from).marks());
-              }
-            });
-          });
+          const ranges = getChangedRanges(transform).map(({ newRange }) => newRange);
+          replaceNativeEmojis(transaction, newState.doc, ranges, this.type);
 
           return transaction.steps.length ? transaction : undefined;
         },
@@ -113,6 +95,43 @@ export const EmojiNode = Node.create({
     ];
   },
 });
+
+function replaceNativeEmojis(
+  transaction: Transaction, doc: ProseMirrorNode, ranges: { from: number; to: number }[], type: NodeType,
+) {
+  ranges.forEach((range) => {
+    if (doc.resolve(range.from).parent.type.spec.code) {
+      return;
+    }
+
+    const textNodes = findChildrenInRange(doc, range, (node) => node.isText);
+    textNodes.forEach(({ node, pos }) => {
+      if (!node.text) {
+        return;
+      }
+
+      for (const match of node.text.matchAll(EMOJI_REGEX)) {
+        if (match.index === undefined) {
+          continue;
+        }
+
+        const attrs = buildEmojiAttrs(match[0]);
+        if (!attrs) {
+          continue;
+        }
+
+        const from = transaction.mapping.map(pos + match.index);
+        if (transaction.doc.resolve(from).parent.type.spec.code) {
+          continue;
+        }
+
+        const emojiNode = type.create(attrs, undefined, node.marks);
+        transaction.replaceRangeWith(from, from + match[0].length, emojiNode);
+        transaction.setStoredMarks(transaction.doc.resolve(from).marks());
+      }
+    });
+  });
+}
 
 function buildEmojiSrc(emoji: string) {
   const code = nativeToUnifiedExtendedWithCache(emoji);

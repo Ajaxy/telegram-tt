@@ -9,6 +9,7 @@ import type {
 } from '../../../../hooks/reducers/useFoldersReducer';
 import {
   type ApiChatlistExportedInvite,
+  type ApiFormattedText,
   type ApiMessageEntity,
   type ApiMessageEntityCustomEmoji,
   ApiMessageEntityTypes,
@@ -16,17 +17,18 @@ import {
 } from '../../../../api/types';
 
 import { FOLDER_TITLE_MAX_LENGTH, STICKER_SIZE_FOLDER_SETTINGS } from '../../../../config';
-import { selectCanShareFolder, selectCustomEmoji, selectIsCurrentUserPremium } from '../../../../global/selectors';
+import { selectCanShareFolder, selectIsCurrentUserPremium } from '../../../../global/selectors';
 import { selectCurrentLimit } from '../../../../global/selectors/limits';
 import buildClassName from '../../../../util/buildClassName';
 import { isUserId } from '../../../../util/entities/ids';
 import { findIntersectionWithSet } from '../../../../util/iteratees';
 import { MEMO_EMPTY_ARRAY } from '../../../../util/memo';
 import { CUSTOM_PEER_EXCLUDED_CHAT_TYPES, CUSTOM_PEER_INCLUDED_CHAT_TYPES } from '../../../../util/objects/customPeer';
+import sliceFormattedText from '../../../../util/text/sliceFormattedText';
 import { LOCAL_TGS_URLS } from '../../../common/helpers/animatedAssets';
 import { renderTextWithEntities } from '../../../common/helpers/renderTextWithEntities';
 
-import { selectChatFilters } from '../../../../hooks/reducers/useFoldersReducer';
+import { getLeadingCustomEmoji, selectChatFilters } from '../../../../hooks/reducers/useFoldersReducer';
 import useHistoryBack from '../../../../hooks/useHistoryBack';
 import useLang from '../../../../hooks/useLang';
 import useLastCallback from '../../../../hooks/useLastCallback';
@@ -41,9 +43,9 @@ import Island, { IslandDescription, IslandOutside, IslandTitle } from '../../../
 import Row, { RowDividerInset, RowIcon } from '../../../gili/layout/Row';
 import Surface from '../../../gili/layout/Surface';
 import FloatingActionButton from '../../../ui/FloatingActionButton';
-import InputText from '../../../ui/InputText';
 import ListItem from '../../../ui/ListItem';
 import FolderIconPickerMenu from './FolderIconPickerMenu';
+import FormattedTextInput, { CUSTOM_EMOJI_FORMATS } from '@gili/primitives/FormattedTextInput';
 
 import styles from './SettingsFolders.module.scss';
 
@@ -176,65 +178,35 @@ const SettingsFoldersEdit = ({
     onBack,
   });
 
-  const currentCustomEmoji = useMemo(() => state.folder.title.entities?.find(
-    (entity): entity is ApiMessageEntityCustomEmoji =>
-      entity.type === ApiMessageEntityTypes.CustomEmoji && entity.offset === 0,
-  ), [state.folder.title]);
+  const leadingCustomEmoji = useMemo(() => getLeadingCustomEmoji(state.folder.title), [state.folder.title]);
+  // The input omits the custom emoji icon at the start of the title
+  const currentCustomEmoji = leadingCustomEmoji?.documentId === state.iconDocumentId ? leadingCustomEmoji : undefined;
 
-  const folderTitleMaxLength = useMemo(() => {
-    return FOLDER_TITLE_MAX_LENGTH - (currentCustomEmoji ? currentCustomEmoji.length : 0);
-  }, [currentCustomEmoji]);
+  const folderTitleMaxLength = FOLDER_TITLE_MAX_LENGTH - (currentCustomEmoji?.length || 0);
 
-  const setEmoticon = useCallback((_emoticon: string | ApiSticker) => {
-    let text = state.folder.title.text;
-    const entities: ApiMessageEntity[] = [];
-    let emoticon = DEFAULT_FOLDER_ICON;
-    if (currentCustomEmoji) {
-      const { offset, length } = currentCustomEmoji;
-      text = text.replace(text.substring(offset, offset + length), '');
-    }
-    if (typeof _emoticon === 'string') {
-      emoticon = _emoticon;
-    } else {
-      const { id, emoji } = _emoticon;
-
-      entities.push({
-        type: ApiMessageEntityTypes.CustomEmoji,
-        documentId: id,
-        offset: 0,
-        length: emoji?.length || 2,
-      });
-      if (emoji) {
-        text = `${emoji}${text}`;
-        emoticon = emoji;
-        if (text.length > folderTitleMaxLength) {
-          text = text.slice(0, folderTitleMaxLength);
-        }
-      }
+  const setEmoticon = useCallback((emoticon: string | ApiSticker) => {
+    const title = currentCustomEmoji
+      ? removeLeadingCustomEmoji(state.folder.title, currentCustomEmoji)
+      : state.folder.title;
+    if (typeof emoticon === 'string') {
+      dispatch({ type: 'setEmoticon', payload: { emoticon } });
+      dispatch({ type: 'setTitle', payload: title });
+      return;
     }
 
-    dispatch({ type: 'setEmoticon', payload: emoticon });
-    dispatch({ type: 'setTitle', payload: {
-      text,
-      entities,
-    } });
-  }, [dispatch, currentCustomEmoji, state.folder.title, folderTitleMaxLength]);
+    const emoji = emoticon.emoji || DEFAULT_FOLDER_ICON;
+    dispatch({ type: 'setEmoticon', payload: { emoticon: emoji, iconDocumentId: emoticon.id } });
+    dispatch({ type: 'setTitle', payload: prependCustomEmoji(title, emoji, emoticon.id) });
+  }, [dispatch, currentCustomEmoji, state.folder.title]);
 
-  const handleChange = useCallback((event: React.ChangeEvent<HTMLInputElement>) => {
-    const { currentTarget } = event;
-
-    let title = currentTarget.value;
-
-    if (currentCustomEmoji) {
-      const { emoji } = selectCustomEmoji(getGlobal(), currentCustomEmoji.documentId);
-      title = `${emoji}${title}`;
-    }
-
-    dispatch({ type: 'setTitle', payload: {
-      text: title,
-      entities: currentCustomEmoji ? [currentCustomEmoji] : [],
-    } });
-  }, [dispatch, currentCustomEmoji]);
+  const handleChange = useLastCallback((title: ApiFormattedText) => {
+    dispatch({
+      type: 'setTitle',
+      payload: currentCustomEmoji ? prependCustomEmoji(
+        title, state.folder.title.text.slice(0, currentCustomEmoji.length), currentCustomEmoji.documentId,
+      ) : title,
+    });
+  });
 
   const handleSubmit = useCallback(() => {
     dispatch({ type: 'setIsLoading', payload: true });
@@ -369,14 +341,9 @@ const SettingsFoldersEdit = ({
     setIsIconPickerMenuOpen(true);
   });
 
-  const titleText = useMemo(() => {
-    let title = state.folder.title.text;
-    if (currentCustomEmoji) {
-      const { offset, length } = currentCustomEmoji;
-      title = title.substring(offset + length, title.length);
-    }
-    return title;
-  }, [state.folder.title.text, currentCustomEmoji]);
+  const titleWithoutIcon = useMemo(() => (
+    currentCustomEmoji ? removeLeadingCustomEmoji(state.folder.title, currentCustomEmoji) : state.folder.title
+  ), [state.folder.title, currentCustomEmoji]);
 
   return (
     <div className="settings-fab-wrapper">
@@ -395,13 +362,15 @@ const SettingsFoldersEdit = ({
             </p>
           )}
           <Island className="settings-folders-input-container">
-            <InputText
-              className={buildClassName(!isMobile && 'settings-folders-input-with-icon')}
+            <FormattedTextInput
+              className={buildClassName(styles.titleInput, !isMobile && styles.withIconPicker)}
               label={lang('FilterNameHint')}
-              value={titleText}
+              value={titleWithoutIcon}
+              allowedFormats={CUSTOM_EMOJI_FORMATS}
               maxLength={folderTitleMaxLength}
-              onChange={handleChange}
+              withEmojiPicker
               error={state.error && state.error === ERROR_NO_TITLE ? lang(ERROR_NO_TITLE) : undefined}
+              onChange={handleChange}
             />
 
             {!isMobile && (
@@ -594,3 +563,23 @@ export default memo(withGlobal<OwnProps>(
     };
   },
 )(SettingsFoldersEdit));
+
+function removeLeadingCustomEmoji(title: ApiFormattedText, { length }: ApiMessageEntityCustomEmoji) {
+  return {
+    text: title.text.slice(length),
+    entities: title.entities?.filter((entity) => entity.offset >= length)
+      .map((entity) => ({ ...entity, offset: entity.offset - length })),
+  };
+}
+
+function prependCustomEmoji(title: ApiFormattedText, emoji: string, documentId: string): ApiFormattedText {
+  const entities: ApiMessageEntity[] = [
+    {
+      type: ApiMessageEntityTypes.CustomEmoji, documentId, offset: 0, length: emoji.length,
+    },
+    ...(title.entities || []).map((entity) => ({ ...entity, offset: entity.offset + emoji.length })),
+  ];
+
+  // The icon can push the end of the title over the limit, which must not split a character or a custom emoji
+  return sliceFormattedText({ text: `${emoji}${title.text}`, entities }, FOLDER_TITLE_MAX_LENGTH, '');
+}

@@ -3,7 +3,9 @@ import {
 } from '../../../lib/teact/teact';
 import { getActions, withGlobal } from '../../../global';
 
-import type { ApiAvatarUpload, ApiPhoto, ApiUser } from '../../../api/types';
+import type {
+  ApiAvatarUpload, ApiFormattedText, ApiPhoto, ApiUser,
+} from '../../../api/types';
 import { ManagementProgress } from '../../../types';
 
 import { MUTE_INDEFINITE_TIMESTAMP, SERVICE_NOTIFICATIONS_USER_ID, UNMUTE_TIMESTAMP } from '../../../config';
@@ -17,8 +19,11 @@ import {
   selectUser,
   selectUserFullInfo,
 } from '../../../global/selectors';
+import isSameFormattedText from '../../../util/text/isSameFormattedText';
+import trimFormattedText from '../../../util/text/trimFormattedText';
 import { DEFAULT_MAX_NOTE_LENGTH } from '../../../limits';
 
+import useEffectWithPrevDeps from '../../../hooks/useEffectWithPrevDeps';
 import useFlag from '../../../hooks/useFlag';
 import useHistoryBack from '../../../hooks/useHistoryBack';
 import useLang from '../../../hooks/useLang';
@@ -34,7 +39,7 @@ import ConfirmDialog from '../../ui/ConfirmDialog';
 import FloatingActionButton from '../../ui/FloatingActionButton';
 import InputText from '../../ui/InputText';
 import SelectAvatar from '../../ui/SelectAvatar';
-import TextArea from '../../ui/TextArea';
+import FormattedTextInput, { BASIC_TEXT_FORMATS } from '@gili/primitives/FormattedTextInput';
 
 import './Management.scss';
 import styles from './ManageUser.module.scss';
@@ -51,7 +56,7 @@ type StateProps = {
   isMuted?: boolean;
   personalPhoto?: ApiPhoto;
   notPersonalPhoto?: ApiPhoto;
-  noteText?: string;
+  note?: ApiFormattedText;
   contactNoteLimit: number;
   hasBirthday?: boolean;
 };
@@ -67,7 +72,7 @@ const ManageUser = ({
   isActive,
   personalPhoto,
   notPersonalPhoto,
-  noteText,
+  note: currentNote,
   contactNoteLimit,
   hasBirthday,
 }: OwnProps & StateProps) => {
@@ -96,11 +101,10 @@ const ManageUser = ({
 
   const currentFirstName = user ? (user.firstName || '') : '';
   const currentLastName = user ? (user.lastName || '') : '';
-  const currentNote = noteText || '';
 
   const [firstName, setFirstName] = useState(currentFirstName);
   const [lastName, setLastName] = useState(currentLastName);
-  const [note, setNote] = useState(currentNote);
+  const [note, setNote] = useState<ApiFormattedText | undefined>(currentNote);
   const [isNotificationsEnabled, setIsNotificationsEnabled] = useState(!isMuted);
 
   useEffect(() => {
@@ -116,8 +120,19 @@ const ManageUser = ({
   useEffect(() => {
     setFirstName(currentFirstName);
     setLastName(currentLastName);
-    setNote(currentNote);
-  }, [currentFirstName, currentLastName, currentNote]);
+  }, [currentFirstName, currentLastName]);
+
+  // A saved note that loads or changes replaces only an untouched draft, one still equal to the previous saved note
+  useEffectWithPrevDeps(([prevNote, prevUserId]) => {
+    if (prevUserId !== userId) {
+      setNote(currentNote);
+    } else if (!isSameFormattedText(prevNote, currentNote)) {
+      // A saved draft keeps the spaces that saving trimmed, so it is compared trimmed
+      setNote((draft) => (
+        isSameFormattedText(trimFormattedText(draft || { text: '' }), prevNote) ? currentNote : draft
+      ));
+    }
+  }, [currentNote, userId]);
 
   useEffect(() => {
     if (progress === ManagementProgress.Complete) {
@@ -141,10 +156,10 @@ const ManageUser = ({
     markProfileFieldsTouched();
   }, []);
 
-  const handleNoteChange = useCallback((e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    setNote(e.target.value);
+  const handleNoteChange = useLastCallback((value: ApiFormattedText) => {
+    setNote(value);
     markProfileFieldsTouched();
-  }, []);
+  });
 
   const handleNotificationChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     setIsNotificationsEnabled(e.target.checked);
@@ -155,7 +170,7 @@ const ManageUser = ({
   const handleProfileSave = useCallback(() => {
     const trimmedFirstName = firstName.trim();
     const trimmedLastName = lastName.trim();
-    const trimmedNote = note.trim();
+    const trimmedNote = trimFormattedText(note || { text: '' });
 
     if (!trimmedFirstName.length) {
       setError(ERROR_FIRST_NAME_MISSING);
@@ -172,11 +187,8 @@ const ManageUser = ({
       lastName: trimmedLastName,
     });
 
-    if (trimmedNote !== currentNote) {
-      updateContactNote({
-        userId,
-        note: { text: trimmedNote, entities: [] },
-      });
+    if (!isSameFormattedText(trimmedNote, currentNote)) {
+      updateContactNote({ userId, note: trimmedNote });
     }
 
     if (isNotificationsTouched) {
@@ -194,7 +206,7 @@ const ManageUser = ({
 
   const firstNameRef = useRef<HTMLInputElement>();
   const lastNameRef = useRef<HTMLInputElement>();
-  const noteRef = useRef<HTMLTextAreaElement>();
+  const noteRef = useRef<HTMLDivElement>();
 
   const inputRef = useRef<HTMLInputElement>();
   const isSuggestRef = useRef(false);
@@ -241,7 +253,7 @@ const ManageUser = ({
   const canSetPersonalPhoto = !isUserBot(user) && user.id !== SERVICE_NOTIFICATIONS_USER_ID;
   const canSuggestBirthday = canSetPersonalPhoto && hasBirthday === false;
   const isLoading = progress === ManagementProgress.InProgress;
-  const noteSymbolsLeft = contactNoteLimit - note.length;
+  const noteSymbolsLeft = contactNoteLimit - (note?.text.length || 0);
 
   return (
     <div className="Management">
@@ -272,17 +284,21 @@ const ManageUser = ({
               onKeyDown={handleNameKeyDown}
               value={lastName}
             />
-            <TextArea
-              ref={noteRef}
-              id="user-note"
-              label={lang('UserNoteTitle')}
-              onChange={handleNoteChange}
-              value={note}
-              maxLength={contactNoteLimit}
-              maxLengthIndicator={noteSymbolsLeft.toString()}
-              noReplaceNewlines
-            />
           </div>
+        </Island>
+        <Island>
+          <FormattedTextInput
+            ref={noteRef}
+            id="user-note"
+            label={lang('UserNoteTitle')}
+            value={note}
+            allowedFormats={BASIC_TEXT_FORMATS}
+            maxLength={contactNoteLimit}
+            maxLengthIndicator={noteSymbolsLeft.toString()}
+            isMultiline
+            withEmojiPicker
+            onChange={handleNoteChange}
+          />
         </Island>
         <IslandDescription dir="auto">{lang('EditUserNoteHint')}</IslandDescription>
         <Island>
@@ -402,12 +418,11 @@ export default memo(withGlobal<OwnProps>(
     const isMuted = chat && getIsChatMuted(chat, selectNotifyDefaults(global), selectNotifyException(global, chat.id));
     const personalPhoto = userFullInfo?.personalPhoto;
     const notPersonalPhoto = userFullInfo?.profilePhoto || userFullInfo?.fallbackPhoto;
-    const noteText = userFullInfo?.note?.text;
     const contactNoteLimit = global.appConfig?.contactNoteLimit || DEFAULT_MAX_NOTE_LENGTH;
     const hasBirthday = userFullInfo && Boolean(userFullInfo.birthday);
 
     return {
-      user, progress, isMuted, personalPhoto, notPersonalPhoto, noteText, contactNoteLimit, hasBirthday,
+      user, progress, isMuted, personalPhoto, notPersonalPhoto, note: userFullInfo?.note, contactNoteLimit, hasBirthday,
     };
   },
 )(ManageUser));

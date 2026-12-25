@@ -3,6 +3,7 @@ import { getActions, getGlobal, withGlobal } from '../../../../global';
 
 import type {
   ApiEmojiStatusType,
+  ApiFormattedText,
   ApiPeer,
   ApiUser,
 } from '../../../../api/types';
@@ -35,7 +36,6 @@ import useCurrentOrPrev from '../../../../hooks/useCurrentOrPrev';
 import useFlag from '../../../../hooks/useFlag';
 import useLang from '../../../../hooks/useLang';
 import useLastCallback from '../../../../hooks/useLastCallback';
-import useRichEditor from '../../../middle/composer/hooks/useRichEditor';
 
 import AnimatedIconFromSticker from '../../../common/AnimatedIconFromSticker';
 import BadgeButton from '../../../common/BadgeButton';
@@ -48,10 +48,11 @@ import Button from '../../../ui/Button';
 import Checkbox from '../../../ui/Checkbox';
 import ConfirmDialog from '../../../ui/ConfirmDialog';
 import Link from '../../../ui/Link';
-import TextArea from '../../../ui/TextArea';
 import TableInfoModal, { type TableData } from '../../common/TableInfoModal';
 import UniqueGiftHeader from '../UniqueGiftHeader';
 import GiftPurchaseComposer from './GiftPurchaseComposer';
+import Island from '@gili/layout/Island';
+import FormattedTextInput, { BASIC_TEXT_FORMATS } from '@gili/primitives/FormattedTextInput';
 
 import styles from './GiftInfoModal.module.scss';
 
@@ -126,10 +127,8 @@ const GiftInfoModal = ({
 
   const [isConfirmModalOpen, setIsConfirmModalOpen] = useState<boolean>(false);
   const [shouldPayInTon, setShouldPayInTon] = useState<boolean>(false);
-  const [giftMessage, setGiftMessage] = useState('');
+  const [giftMessage, setGiftMessage] = useState<ApiFormattedText | undefined>();
   const [shouldHideName, setShouldHideName] = useState(true);
-  const giftMessageEditor = useRichEditor();
-  const resetGiftMessageEditor = useLastCallback(() => giftMessageEditor.setValue());
 
   const uniqueGiftHeaderRef = useRef<HTMLDivElement>();
 
@@ -139,8 +138,7 @@ const GiftInfoModal = ({
     if (isOpen) return;
 
     setIsConfirmModalOpen(false);
-    setGiftMessage('');
-    resetGiftMessageEditor();
+    setGiftMessage(undefined);
   }, [isOpen]);
 
   const renderingModal = useCurrentOrPrev(modal);
@@ -278,8 +276,7 @@ const GiftInfoModal = ({
       });
       return;
     }
-    setGiftMessage('');
-    resetGiftMessageEditor();
+    setGiftMessage(undefined);
     setShouldHideName(!isOnchainLot);
     setIsConfirmModalOpen(true);
   });
@@ -295,15 +292,14 @@ const GiftInfoModal = ({
     if (!peer || !price || gift?.type !== 'starGiftUnique') return;
     if (isOnchainLot) {
       if (price.currency !== TON_CURRENCY_CODE || (isForOtherPeer && !gift.isFixedSale)) return;
-      const message = giftMessageEditor.getAsFormatted();
-      if (!paidMessagesStars && (!message
-        || (giftMessageLimit !== undefined && getUtf8Length(message.text) > giftMessageLimit))) return;
+      if (!paidMessagesStars && giftMessageLimit !== undefined
+        && getUtf8Length(giftMessage?.text || '') > giftMessageLimit) return;
       openGiftWalletOperationModal({
         gift,
         operation: 'buy',
         price: BigInt(price.amount),
         recipientId: isForOtherPeer ? peer.id : undefined,
-        message: recipientPeer && !paidMessagesStars && message?.text ? message : undefined,
+        message: recipientPeer && !paidMessagesStars && giftMessage?.text ? giftMessage : undefined,
         shouldShowName: recipientPeer && !shouldHideName ? true : undefined,
       });
       return;
@@ -314,7 +310,7 @@ const GiftInfoModal = ({
       peerId: peer.id,
       slug: gift.slug,
       price,
-      message: recipientPeer && !paidMessagesStars && giftMessage ? { text: giftMessage } : undefined,
+      message: recipientPeer && !paidMessagesStars && giftMessage?.text ? giftMessage : undefined,
       shouldShowName: recipientPeer && !shouldHideName ? true : undefined,
     });
   });
@@ -964,9 +960,11 @@ const GiftInfoModal = ({
           sender={currentUser}
           recipient={recipientPeer}
           isOpen={Boolean(isOpen && isConfirmModalOpen && canBuyGift && !isWalletOpen)}
-          richEditor={giftMessageEditor}
+          message={giftMessage}
+          onMessageChange={setGiftMessage}
           shouldHideName={shouldHideName}
           maxLength={giftMessageLimit}
+          price={confirmPrice?.currency === TON_CURRENCY_CODE ? confirmPrice.amount : undefined}
           hasPaidMessages={Boolean(paidMessagesStars)}
           onHideNameChange={setShouldHideName}
           onConfirm={handleConfirmBuyGift}
@@ -1031,13 +1029,18 @@ const GiftInfoModal = ({
           {recipientPeer && (
             <div className={styles.resaleOptions}>
               {!paidMessagesStars && (
-                <TextArea
-                  className={styles.resaleMessage}
-                  label={lang('GiftMessagePlaceholder')}
-                  value={giftMessage}
-                  maxLength={giftMessageLimit}
-                  onChange={(e) => setGiftMessage(e.target.value)}
-                />
+                <Island className={styles.resaleMessage}>
+                  <FormattedTextInput
+                    label={lang('GiftMessagePlaceholder')}
+                    value={giftMessage}
+                    allowedFormats={BASIC_TEXT_FORMATS}
+                    maxLength={giftMessageLimit}
+                    isCodePointLength
+                    isMultiline
+                    withEmojiPicker
+                    onChange={setGiftMessage}
+                  />
+                </Island>
               )}
               <Checkbox
                 className={styles.checkBox}

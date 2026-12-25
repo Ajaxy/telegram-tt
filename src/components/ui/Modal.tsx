@@ -339,7 +339,12 @@ const Modal = (props: OwnProps) => {
   }
 
   return (
-    <Portal>
+    // A modal dialog makes the rest of the page inert, so portals opened from it mount inside it.
+    // It is in the top layer from anywhere, so it stays out of a parent dialog and its styles
+    <Portal
+      containerSelector={isNativeDialog ? '#portals' : undefined}
+      nestedContainerRef={isNativeDialog ? nativeDialogRef : undefined}
+    >
       {isNativeDialog ? (
         <dialog
           ref={nativeDialogRef}

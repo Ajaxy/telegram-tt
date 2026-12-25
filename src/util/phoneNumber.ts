@@ -85,14 +85,18 @@ function getBestPattern(numberWithoutCode: string, patterns?: string[]) {
 }
 
 export function formatPhoneNumberWithCode(phoneCodeList: ApiCountryCode[], phoneNumber: string) {
-  if (!phoneNumber) {
+  // Typed or pasted input can carry anything, while a phone number is only its digits
+  const digits = phoneNumber.replace(/\D+/g, '');
+  if (!digits) {
     return '';
   }
 
-  const numberWithPlus = phoneNumber.startsWith('+') ? phoneNumber : `+${phoneNumber}`;
+  const numberWithPlus = `+${digits}`;
   const country = getCountryFromPhoneNumber(phoneCodeList, numberWithPlus);
   if (!country) {
     return numberWithPlus;
   }
-  return `+${country.countryCode} ${formatPhoneNumber(numberWithPlus, country)}`;
+  const subscriberNumber = formatPhoneNumber(numberWithPlus, country);
+  // A trailing separator would come back after every Backspace in a controlled field
+  return subscriberNumber ? `+${country.countryCode} ${subscriberNumber}` : `+${country.countryCode}`;
 }

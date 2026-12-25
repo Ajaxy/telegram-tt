@@ -10,7 +10,7 @@ const HIGH_SURROGATE_END = 0xDBFF;
 const ATOMIC_ENTITY_TYPES = new Set<string>([ApiMessageEntityTypes.CustomEmoji, PREVIEW_ICON_ENTITY_TYPE]);
 
 export default function sliceFormattedText<T extends PreviewEntity>(
-  formattedText: { text: string; entities?: T[] }, limit: number,
+  formattedText: { text: string; entities?: T[] }, limit: number, ellipsis = ELLIPSIS,
 ): { text: string; entities?: T[] } {
   const { text, entities } = formattedText;
   // The limit can be missing from the app config
@@ -27,7 +27,7 @@ export default function sliceFormattedText<T extends PreviewEntity>(
   });
 
   return {
-    text: `${text.slice(0, end)}${ELLIPSIS}`,
+    text: `${text.slice(0, end)}${ellipsis}`,
     entities: entities
       ?.filter((entity) => entity.offset < end && !(
         ATOMIC_ENTITY_TYPES.has(entity.type) && entity.offset + entity.length > end

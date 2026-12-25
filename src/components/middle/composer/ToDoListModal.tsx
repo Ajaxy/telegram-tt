@@ -3,14 +3,16 @@ import {
 } from '../../../lib/teact/teact';
 import { getActions, withGlobal } from '../../../global';
 
-import type { ApiMessage, ApiNewMediaTodo } from '../../../api/types';
+import type { ApiFormattedText, ApiMessage, ApiNewMediaTodo } from '../../../api/types';
 import type { TabState } from '../../../global/types/tabState';
 
 import { requestMeasure } from '../../../lib/fasterdom/fasterdom';
 import { selectChatMessage } from '../../../global/selectors';
 import buildClassName from '../../../util/buildClassName';
+import focusEditableElement from '../../../util/focusEditableElement';
 import { generateUniqueNumberId } from '../../../util/generateUniqueId';
 import { MEMO_EMPTY_ARRAY } from '../../../util/memo';
+import trimFormattedText from '../../../util/text/trimFormattedText';
 
 import useCurrentOrPrev from '../../../hooks/useCurrentOrPrev';
 import useLang from '../../../hooks/useLang';
@@ -19,7 +21,6 @@ import useReorderableList from '../../../hooks/useReorderableList';
 
 import Icon from '../../common/icons/Icon';
 import Button from '../../ui/Button';
-import InputText from '../../ui/InputText';
 import Island, {
   IslandDescription,
   IslandTitle,
@@ -30,6 +31,7 @@ import Modal, {
   ModalHeaderAction,
   ModalTitle,
 } from '@gili/modal/Modal';
+import FormattedTextInput, { CUSTOM_EMOJI_FORMATS } from '@gili/primitives/FormattedTextInput';
 import SwitchField from '@gili/templates/SwitchField';
 
 import styles from './ToDoListModal.module.scss';
@@ -49,9 +51,11 @@ export type StateProps = {
 
 type TodoItem = {
   id: number;
-  text: string;
+  value?: ApiFormattedText;
   isFrozen?: boolean;
 };
+
+const EMPTY_TEXT: ApiFormattedText = { text: '' };
 
 const ToDoListModal = ({
   modal,
@@ -68,7 +72,7 @@ const ToDoListModal = ({
 
   const itemListRef = useRef<HTMLDivElement>();
 
-  const [title, setTitle] = useState('');
+  const [title, setTitle] = useState<ApiFormattedText | undefined>();
   const [items, setItems] = useState<TodoItem[]>(() => [createTodoItem()]);
   const [isOthersCanComplete, setIsOthersCanComplete] = useState(true);
   const [isOthersCanAppend, setIsOthersCanAppend] = useState(true);
@@ -88,7 +92,7 @@ const ToDoListModal = ({
 
     return editingTodo.items.map((item): TodoItem => ({
       id: item.id,
-      text: item.title.text,
+      value: item.title,
       isFrozen: true,
     }));
   }, [isAddTaskMode, editingTodo]);
@@ -100,7 +104,7 @@ const ToDoListModal = ({
       return;
     }
 
-    setTitle(editingTodo.title.text);
+    setTitle(editingTodo.title);
     setIsOthersCanComplete(editingTodo.othersCanComplete ?? false);
     setIsOthersCanAppend(editingTodo.othersCanAppend ?? false);
 
@@ -110,7 +114,7 @@ const ToDoListModal = ({
 
     const editingItems = editingTodo.items.map((item): TodoItem => ({
       id: item.id,
-      text: item.title.text,
+      value: item.title,
     }));
     setItems(normalizeItems(editingItems, maxItemsCount));
   }, [editingTodo, isAddTaskMode, maxItemsCount]);
@@ -120,8 +124,8 @@ const ToDoListModal = ({
       return;
     }
 
-    setTitle(parsedCheckList.title || '');
-    setItems(normalizeItems(parsedCheckList.items.map((text) => createTodoItem(text)), maxItemsCount));
+    setTitle(parsedCheckList.title ? { text: parsedCheckList.title } : undefined);
+    setItems(normalizeItems(parsedCheckList.items.map((text) => createTodoItem({ text })), maxItemsCount));
   }, [isOpen, maxItemsCount, parsedCheckList]);
 
   useEffect(() => {
@@ -129,7 +133,7 @@ const ToDoListModal = ({
       return;
     }
 
-    setTitle('');
+    setTitle(undefined);
     setItems([createTodoItem()]);
     setIsOthersCanComplete(true);
     setIsOthersCanAppend(true);
@@ -138,9 +142,9 @@ const ToDoListModal = ({
   const filledItems = useMemo(() => {
     return items.map((item) => ({
       id: item.id,
-      text: item.text.trim().substring(0, maxItemLength),
-    })).filter(({ text }) => Boolean(text));
-  }, [items, maxItemLength]);
+      text: trimFormattedText(item.value || EMPTY_TEXT),
+    })).filter(({ text }) => Boolean(text.text));
+  }, [items]);
 
   const reorderableItemIds = useMemo(() => {
     return filledItems.map(({ id }) => id);
@@ -150,9 +154,9 @@ const ToDoListModal = ({
     return [...frozenItems, ...items];
   }, [frozenItems, items]);
 
-  const trimmedTitle = useMemo(() => title.trim().substring(0, maxTitleLength), [maxTitleLength, title]);
+  const trimmedTitle = useMemo(() => trimFormattedText(title || EMPTY_TEXT), [title]);
   const remainingItemsCount = Math.max(availableItemsCount - filledItems.length, 0);
-  const isSubmitDisabled = (!isAddTaskMode && !trimmedTitle) || !filledItems.length;
+  const isSubmitDisabled = (!isAddTaskMode && !trimmedTitle.text) || !filledItems.length;
   const modalTitleKey = isAddTaskMode
     ? 'TitleAppendToDoList'
     : editingMessage ? 'TitleEditToDoList' : 'TitleNewToDoList';
@@ -188,9 +192,9 @@ const ToDoListModal = ({
     onReorder: handleReorderItems,
   });
 
-  const updateItem = useLastCallback((id: number, value: string) => {
+  const updateItem = useLastCallback((id: number, value: ApiFormattedText) => {
     const nextItems = items.map((item) => (
-      item.id === id ? { ...item, text: value } : item
+      item.id === id ? { ...item, value } : item
     ));
 
     setItems(normalizeItems(nextItems, availableItemsCount));
@@ -205,7 +209,8 @@ const ToDoListModal = ({
       return;
     }
 
-    const inputs = itemListRef.current.querySelectorAll<HTMLInputElement>(`.${styles.itemInput} input`);
+    // Frozen tasks are disabled, so they are not editable and are skipped
+    const inputs = itemListRef.current.querySelectorAll<HTMLElement>('[role="textbox"][contenteditable="true"]');
     const input = shouldFocusLast ? inputs[inputs.length - 1] : inputs[0];
 
     if (!input) {
@@ -213,30 +218,16 @@ const ToDoListModal = ({
     }
 
     requestMeasure(() => {
-      input.focus();
+      focusEditableElement(input, true, true);
     });
   });
 
-  const handleTitleKeyDown = useLastCallback((e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key !== 'Enter') {
-      return;
-    }
-
-    e.preventDefault();
+  const handleTitleSubmit = useLastCallback(() => {
     focusItemInput();
   });
 
-  const handleItemKeyDown = useLastCallback((e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key !== 'Enter') {
-      return;
-    }
-
-    e.preventDefault();
+  const handleItemSubmit = useLastCallback(() => {
     focusItemInput(true);
-  });
-
-  const handleTitleChange = useLastCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-    setTitle(e.currentTarget.value);
   });
 
   const handleSubmit = useLastCallback(() => {
@@ -246,7 +237,7 @@ const ToDoListModal = ({
 
     const todoItems = filledItems.map(({ id, text }) => ({
       id,
-      title: { text },
+      title: text,
     }));
 
     if (isAddTaskMode && editingMessage) {
@@ -261,7 +252,7 @@ const ToDoListModal = ({
 
     const payload: ApiNewMediaTodo = {
       todo: {
-        title: { text: trimmedTitle },
+        title: trimmedTitle,
         items: todoItems,
         othersCanComplete: isOthersCanComplete,
         othersCanAppend: isOthersCanAppend,
@@ -310,15 +301,16 @@ const ToDoListModal = ({
     >
       <IslandTitle>{lang('InputTitle')}</IslandTitle>
       <Island>
-        <InputText
-          className={styles.input}
+        <FormattedTextInput
           label={lang('InputTitle')}
           value={title}
+          allowedFormats={CUSTOM_EMOJI_FORMATS}
           maxLength={maxTitleLength}
           disabled={isAddTaskMode}
           autoFocus={!isAddTaskMode}
-          onChange={handleTitleChange}
-          onKeyDown={handleTitleKeyDown}
+          withEmojiPicker
+          onChange={setTitle}
+          onSubmit={handleTitleSubmit}
         />
       </Island>
 
@@ -330,17 +322,19 @@ const ToDoListModal = ({
               <div key={item.id} className={styles.itemRowFrame}>
                 <div className={styles.itemRow}>
                   <div className={styles.itemLeadingIcon} />
-                  <InputText
+                  <FormattedTextInput
                     className={styles.itemInput}
-                    value={item.text}
+                    value={item.value}
+                    allowedFormats={CUSTOM_EMOJI_FORMATS}
                     disabled
+                    onChange={handleFrozenItemChange}
                   />
                 </div>
               </div>
             );
           }
 
-          const isFilledItem = Boolean(item.text.trim());
+          const isFilledItem = Boolean(item.value?.text.trim());
           const isAddItemRow = !isFilledItem && index === renderingItems.length - 1;
           const isFirstEditableItem = index === frozenItems.length;
           const shouldShowRemoveButton = items.length > 1 && !isAddItemRow;
@@ -385,14 +379,16 @@ const ToDoListModal = ({
                     className={styles.itemLeadingIconGlyph}
                   />
                 </div>
-                <InputText
-                  className={buildClassName(styles.itemInput, isAddItemRow && styles.itemInputAdd)}
+                <FormattedTextInput
+                  className={styles.itemInput}
                   placeholder={isAddItemRow ? lang('TitleAddTask') : lang('TitleTask')}
-                  value={item.text}
+                  value={item.value}
+                  allowedFormats={CUSTOM_EMOJI_FORMATS}
                   maxLength={maxItemLength}
                   autoFocus={isAddTaskMode && isFirstEditableItem}
-                  onChange={(e) => updateItem(item.id, e.currentTarget.value)}
-                  onKeyDown={handleItemKeyDown}
+                  withEmojiPicker
+                  onChange={(value) => updateItem(item.id, value)}
+                  onSubmit={handleItemSubmit}
                 />
                 {shouldShowRemoveButton && (
                   <Button
@@ -437,20 +433,23 @@ const ToDoListModal = ({
   );
 };
 
-function createTodoItem(text = ''): TodoItem {
+function createTodoItem(value?: ApiFormattedText): TodoItem {
   return {
     id: generateUniqueNumberId(),
-    text,
+    value,
   };
 }
+
+// Frozen tasks belong to the list being appended to and are shown read-only
+function handleFrozenItemChange() {}
 
 function normalizeItems(items: TodoItem[], maxItemsCount: number) {
   const nextItems = [...items];
 
   while (
     nextItems.length > 1
-    && !nextItems[nextItems.length - 1].text.trim()
-    && !nextItems[nextItems.length - 2].text.trim()
+    && !nextItems[nextItems.length - 1].value?.text.trim()
+    && !nextItems[nextItems.length - 2].value?.text.trim()
   ) {
     nextItems.pop();
   }
@@ -459,7 +458,7 @@ function normalizeItems(items: TodoItem[], maxItemsCount: number) {
     nextItems.push(createTodoItem());
   }
 
-  if (nextItems.length < maxItemsCount && nextItems[nextItems.length - 1].text.trim()) {
+  if (nextItems.length < maxItemsCount && nextItems[nextItems.length - 1].value?.text.trim()) {
     nextItems.push(createTodoItem());
   }
 

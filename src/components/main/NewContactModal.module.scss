@@ -1,0 +1,23 @@
+.profile {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  padding: 0.5rem 1rem 1.5rem;
+}
+
+.centered {
+  justify-content: center;
+}
+
+.profileInfo {
+  min-width: 0;
+}
+
+.phoneNumber {
+  margin-bottom: 0;
+  font-size: 1.5rem;
+}
+
+.userStatus {
+  color: var(--color-text-secondary);
+}

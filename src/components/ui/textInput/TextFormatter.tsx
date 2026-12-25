@@ -243,6 +243,11 @@ const TextFormatter = ({
   }, [controlRequest, handleOpenDatePicker, handleOpenLinkControl]);
 
   const className = buildClassName(styles.root, isLinkControlOpen && styles.linkControlShown);
+  // Small inputs build their schema from the formats a field allows
+  const { marks, nodes } = editor.schema;
+  const hasQuoteGroup = Boolean(nodes.blockquote || marks.spoiler);
+  const hasStyleGroup = Boolean(marks.bold || marks.italic || marks.underline || marks.strike || marks.code);
+  const hasInsertGroup = Boolean(marks.date || marks.link);
 
   return (
     <div
@@ -252,75 +257,93 @@ const TextFormatter = ({
       onMouseDown={stopEvent}
     >
       <div className={buildClassName(styles.buttons, 'no-scrollbar')}>
-        <FormatButton
-          ariaLabel={lang('RichEditorBlockquote')}
-          shortcutId="blockquote"
-          className={getFormatButtonClassName('blockquote')}
-          iconName="blockquote"
-          onClick={() => handleStructuralText('blockquote')}
-        />
-        <FormatButton
-          ariaLabel={lang('FormattingSpoilerAria')}
-          shortcutId="spoiler"
-          className={getFormatButtonClassName('spoiler')}
-          iconName="spoiler-text"
-          isDisabled={isFormatButtonDisabled('spoiler')}
-          onClick={() => handleToggleEditorMark('spoiler')}
-        />
-        <div className={styles.divider} />
-        <FormatButton
-          ariaLabel={lang('FormattingBoldAria')}
-          shortcutId="bold"
-          className={getFormatButtonClassName('bold')}
-          iconName="bold"
-          isDisabled={isFormatButtonDisabled('bold')}
-          onClick={() => handleToggleEditorMark('bold')}
-        />
-        <FormatButton
-          ariaLabel={lang('FormattingItalicAria')}
-          shortcutId="italic"
-          className={getFormatButtonClassName('italic')}
-          iconName="italic"
-          isDisabled={isFormatButtonDisabled('italic')}
-          onClick={() => handleToggleEditorMark('italic')}
-        />
-        <FormatButton
-          ariaLabel={lang('FormattingUnderlineAria')}
-          shortcutId="underline"
-          className={getFormatButtonClassName('underline')}
-          iconName="underlined"
-          isDisabled={isFormatButtonDisabled('underline')}
-          onClick={() => handleToggleEditorMark('underline')}
-        />
-        <FormatButton
-          ariaLabel={lang('FormattingStrikethroughAria')}
-          shortcutId="strikethrough"
-          className={getFormatButtonClassName('strikethrough')}
-          iconName="strikethrough"
-          isDisabled={isFormatButtonDisabled('strikethrough')}
-          onClick={() => handleToggleEditorMark('strikethrough')}
-        />
-        <FormatButton
-          ariaLabel={lang('FormattingMonospaceAria')}
-          shortcutId="monospace"
-          className={getFormatButtonClassName('monospace')}
-          iconName="monospace"
-          isDisabled={!selectedTextFormats.monospace && hasCustomEmoji(editor.state.doc, range.from, range.to)}
-          onClick={() => handleStructuralText('code')}
-        />
-        <div className={styles.divider} />
-        <FormatButton
-          ariaLabel={lang('FormattingAddDateAria')}
-          shortcutId="date"
-          iconName="calendar"
-          onClick={handleOpenDatePicker}
-        />
-        <FormatButton
-          ariaLabel={lang(selectedLinkHref !== undefined ? 'EditLink' : 'FormattingAddLinkAria')}
-          shortcutId="link"
-          iconName="link"
-          onClick={handleOpenLinkControl}
-        />
+        {nodes.blockquote && (
+          <FormatButton
+            ariaLabel={lang('RichEditorBlockquote')}
+            shortcutId="blockquote"
+            className={getFormatButtonClassName('blockquote')}
+            iconName="blockquote"
+            onClick={() => handleStructuralText('blockquote')}
+          />
+        )}
+        {marks.spoiler && (
+          <FormatButton
+            ariaLabel={lang('FormattingSpoilerAria')}
+            shortcutId="spoiler"
+            className={getFormatButtonClassName('spoiler')}
+            iconName="spoiler-text"
+            isDisabled={isFormatButtonDisabled('spoiler')}
+            onClick={() => handleToggleEditorMark('spoiler')}
+          />
+        )}
+        {hasQuoteGroup && hasStyleGroup && <div className={styles.divider} />}
+        {marks.bold && (
+          <FormatButton
+            ariaLabel={lang('FormattingBoldAria')}
+            shortcutId="bold"
+            className={getFormatButtonClassName('bold')}
+            iconName="bold"
+            isDisabled={isFormatButtonDisabled('bold')}
+            onClick={() => handleToggleEditorMark('bold')}
+          />
+        )}
+        {marks.italic && (
+          <FormatButton
+            ariaLabel={lang('FormattingItalicAria')}
+            shortcutId="italic"
+            className={getFormatButtonClassName('italic')}
+            iconName="italic"
+            isDisabled={isFormatButtonDisabled('italic')}
+            onClick={() => handleToggleEditorMark('italic')}
+          />
+        )}
+        {marks.underline && (
+          <FormatButton
+            ariaLabel={lang('FormattingUnderlineAria')}
+            shortcutId="underline"
+            className={getFormatButtonClassName('underline')}
+            iconName="underlined"
+            isDisabled={isFormatButtonDisabled('underline')}
+            onClick={() => handleToggleEditorMark('underline')}
+          />
+        )}
+        {marks.strike && (
+          <FormatButton
+            ariaLabel={lang('FormattingStrikethroughAria')}
+            shortcutId="strikethrough"
+            className={getFormatButtonClassName('strikethrough')}
+            iconName="strikethrough"
+            isDisabled={isFormatButtonDisabled('strikethrough')}
+            onClick={() => handleToggleEditorMark('strikethrough')}
+          />
+        )}
+        {marks.code && (
+          <FormatButton
+            ariaLabel={lang('FormattingMonospaceAria')}
+            shortcutId="monospace"
+            className={getFormatButtonClassName('monospace')}
+            iconName="monospace"
+            isDisabled={!selectedTextFormats.monospace && hasCustomEmoji(editor.state.doc, range.from, range.to)}
+            onClick={() => handleStructuralText('code')}
+          />
+        )}
+        {(hasQuoteGroup || hasStyleGroup) && hasInsertGroup && <div className={styles.divider} />}
+        {marks.date && (
+          <FormatButton
+            ariaLabel={lang('FormattingAddDateAria')}
+            shortcutId="date"
+            iconName="calendar"
+            onClick={handleOpenDatePicker}
+          />
+        )}
+        {marks.link && (
+          <FormatButton
+            ariaLabel={lang(selectedLinkHref !== undefined ? 'EditLink' : 'FormattingAddLinkAria')}
+            shortcutId="link"
+            iconName="link"
+            onClick={handleOpenLinkControl}
+          />
+        )}
         {capabilities === 'full' && isRichInputExpanded && (
           <>
             <FormatButton ariaLabel={lang('RichButtonInline')} iconName="button" onClick={handleInsertButton} />

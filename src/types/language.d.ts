@@ -2053,7 +2053,6 @@ export interface LangPair {
   'GiftMessagePublicHint': undefined;
   'GiftMessageHint': undefined;
   'GiftMessageAddHint': undefined;
-  'GiftMessageSendNow': undefined;
   'GiftResaleFilterForStars': undefined;
   'GiftResaleFilterForTon': undefined;
   'GiftResaleFilterFromFragment': undefined;

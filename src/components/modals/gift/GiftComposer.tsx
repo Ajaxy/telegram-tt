@@ -1,4 +1,3 @@
-import type { ChangeEvent } from 'react';
 import {
   memo, useEffect, useMemo, useState,
 } from '../../../lib/teact/teact';
@@ -6,7 +5,8 @@ import { getActions, withGlobal } from '../../../global';
 
 import type { GiftOption } from './GiftModal';
 import {
-  type ApiMessage, type ApiPeer, type ApiStarGiftAuctionState, type ApiStarsAmount, MAIN_THREAD_ID,
+  type ApiFormattedText, type ApiMessage, type ApiPeer, type ApiStarGiftAuctionState, type ApiStarsAmount,
+  MAIN_THREAD_ID,
 } from '../../../api/types';
 
 import { getPeerTitle, isApiPeerUser } from '../../../global/helpers/peers';
@@ -28,10 +28,10 @@ import Wallpaper from '../../common/Wallpaper';
 import ActionMessage from '../../middle/message/ActionMessage';
 import Button from '../../ui/Button';
 import Link from '../../ui/Link';
-import ListItem from '../../ui/ListItem';
-import Switcher from '../../ui/Switcher';
-import TextArea from '../../ui/TextArea';
 import TextTimer from '../../ui/TextTimer';
+import Island, { IslandDescription } from '@gili/layout/Island';
+import FormattedTextInput, { BASIC_TEXT_FORMATS } from '@gili/primitives/FormattedTextInput';
+import SwitchField from '@gili/templates/SwitchField';
 
 import styles from './GiftComposer.module.scss';
 
@@ -53,7 +53,6 @@ export type StateProps = {
   giftAuction?: ApiStarGiftAuctionState;
 };
 
-const LIMIT_DISPLAY_THRESHOLD = 50;
 const TEXT_TIMER_THRESHOLD = 48 * HOUR;
 
 function GiftComposer({
@@ -77,7 +76,8 @@ function GiftComposer({
 
   const lang = useLang();
 
-  const [giftMessage, setGiftMessage] = useState<string>('');
+  const [giftMessage, setGiftMessage] = useState<ApiFormattedText | undefined>();
+  const message = giftMessage?.text ? giftMessage : undefined;
   const [shouldHideName, setShouldHideName] = useState<boolean>(false);
   const [shouldPayForUpgrade, setShouldPayForUpgrade] = useState<boolean>(false);
   const [shouldPayByStars, setShouldPayByStars] = useState<boolean>(false);
@@ -110,7 +110,7 @@ function GiftComposer({
             amount: currentGift.amount,
             currency: currentGift.currency,
             days: gift.months * 30,
-            message: giftMessage ? { text: giftMessage } : undefined,
+            message,
           },
         },
       } satisfies ApiMessage;
@@ -127,9 +127,7 @@ function GiftComposer({
           action: {
             mediaType: 'action',
             type: 'starGift',
-            message: giftMessage?.length ? {
-              text: giftMessage,
-            } : undefined,
+            message,
             isNameHidden: shouldHideName || undefined,
             starsToConvert: gift.starsToConvert,
             canUpgrade: shouldPayForUpgrade || undefined,
@@ -142,25 +140,9 @@ function GiftComposer({
       } satisfies ApiMessage;
     }
     return undefined;
-  }, [currentUserId, gift, giftMessage, isStarGift,
+  }, [currentUserId, gift, message, isStarGift,
     shouldHideName, shouldPayForUpgrade, peerId,
     shouldPayByStars, hasPremiumByStars, giftByStars, isPremiumGift]);
-
-  const handleGiftMessageChange = useLastCallback((e: ChangeEvent<HTMLTextAreaElement>) => {
-    setGiftMessage(e.target.value);
-  });
-
-  const handleShouldHideNameChange = useLastCallback(() => {
-    setShouldHideName(!shouldHideName);
-  });
-
-  const handleShouldPayForUpgradeChange = useLastCallback(() => {
-    setShouldPayForUpgrade(!shouldPayForUpgrade);
-  });
-
-  const toggleShouldPayByStars = useLastCallback(() => {
-    if (hasPremiumByStars) setShouldPayByStars(!shouldPayByStars);
-  });
 
   const handleOpenUpgradePreview = useLastCallback(() => {
     if (!isStarGift) return;
@@ -187,7 +169,7 @@ function GiftComposer({
           auctionGiftId: giftAuction.gift.id,
           oldPeerId: existingBidPeerId,
           newPeerId: peerId,
-          message: giftMessage || undefined,
+          message,
           shouldHideName: shouldHideName || undefined,
         });
         return;
@@ -196,7 +178,7 @@ function GiftComposer({
       openGiftAuctionBidModal({
         auctionGiftId: giftAuction.gift.id,
         peerId,
-        message: giftMessage || undefined,
+        message,
         shouldHideName: shouldHideName || undefined,
       });
       return;
@@ -207,7 +189,7 @@ function GiftComposer({
         peerId,
         shouldHideName,
         gift,
-        message: giftMessage ? { text: giftMessage } : undefined,
+        message,
         shouldUpgrade: shouldPayForUpgrade,
       });
       return;
@@ -218,7 +200,7 @@ function GiftComposer({
         userId: peerId,
         months: giftByStars.months,
         amount: giftByStars.amount,
-        message: giftMessage ? { text: giftMessage } : undefined,
+        message,
       });
       return;
     }
@@ -230,49 +212,46 @@ function GiftComposer({
         currency: gift.currency,
         amount: gift.amount,
         option: gift,
-        message: giftMessage ? { text: giftMessage } : undefined,
+        message,
       });
     }
   });
 
   const canUseStarsPayment = hasPremiumByStars && starBalance && (starBalance.amount > giftByStars.amount);
   function renderOptionsSection() {
-    const symbolsLeft = captionLimit ? captionLimit - giftMessage.length : undefined;
-
     const title = getPeerTitle(lang, peer!)!;
+    const canMakeUnique = isStarGift && Boolean(gift.upgradeStars) && !areUniqueStarGiftsDisallowed;
+
     return (
       <div className={styles.optionsSection}>
-
         {!paidMessagesStars && (
-          <TextArea
-            className={styles.messageInput}
-            onChange={handleGiftMessageChange}
-            value={giftMessage}
-            label={lang('GiftMessagePlaceholder')}
-            maxLength={captionLimit}
-            maxLengthIndicator={
-              symbolsLeft && symbolsLeft < LIMIT_DISPLAY_THRESHOLD ? symbolsLeft.toString() : undefined
-            }
-          />
+          <Island>
+            <FormattedTextInput
+              label={lang('GiftMessagePlaceholder')}
+              value={giftMessage}
+              allowedFormats={BASIC_TEXT_FORMATS}
+              maxLength={captionLimit}
+              isCodePointLength
+              isMultiline
+              withEmojiPicker
+              onChange={setGiftMessage}
+            />
+          </Island>
         )}
 
         {canUseStarsPayment && (
-          <ListItem className={styles.switcher} narrow ripple onClick={toggleShouldPayByStars}>
-            <span>
-              {lang('GiftPremiumPayWithStars', {
+          <Island>
+            <SwitchField
+              label={lang('GiftPremiumPayWithStars', {
                 stars: formatStarsAsIcon(lang, giftByStars.amount, { className: styles.switcherStarIcon }),
               }, { withNodes: true })}
-            </span>
-            <Switcher
               checked={shouldPayByStars}
-              inactive
-              label={lang('GiftPremiumPayWithStarsAcc')}
+              onChange={setShouldPayByStars}
             />
-          </ListItem>
+          </Island>
         )}
-
         {hasPremiumByStars && starBalance && (
-          <div className={styles.description}>
+          <IslandDescription>
             {lang('GiftPremiumDescriptionYourBalance', {
               stars: formatStarsAsIcon(lang, starBalance.amount, { className: styles.switcherStarIcon }),
               link: (
@@ -287,74 +266,55 @@ function GiftComposer({
               withNodes: true,
               withMarkdown: true,
             })}
-          </div>
+          </IslandDescription>
         )}
 
-        {isStarGift && Boolean(gift.upgradeStars) && !areUniqueStarGiftsDisallowed && (
-          <ListItem
-            className={styles.switcher}
-            narrow
-            ripple
-            onClick={handleShouldPayForUpgradeChange}
-            disabled={shouldDisallowLimitedStarGifts}
-          >
-            <span>
-              {lang('GiftMakeUnique', {
-                stars: formatStarsAsIcon(lang, gift.upgradeStars, { className: styles.switcherStarIcon }),
+        {canMakeUnique && (
+          <Island>
+            <SwitchField
+              label={lang('GiftMakeUnique', {
+                stars: formatStarsAsIcon(lang, gift.upgradeStars!, { className: styles.switcherStarIcon }),
               }, { withNodes: true })}
-            </span>
-            <Switcher
               checked={shouldPayForUpgrade}
-              inactive
-              label={lang('GiftMakeUniqueAcc')}
+              disabled={shouldDisallowLimitedStarGifts}
+              onChange={setShouldPayForUpgrade}
             />
-          </ListItem>
+          </Island>
         )}
-        {isStarGift && Boolean(gift.upgradeStars) && !areUniqueStarGiftsDisallowed && (
-          <div className={styles.description}>
-            {isPeerUser
-              ? lang('GiftMakeUniqueDescription', {
-                user: title,
-                link: (
-                  <Link isPrimary onClick={handleOpenUpgradePreview}>
-                    {lang('GiftMakeUniqueLink', undefined, { withNodes: true,
-                      specialReplacement: NEXT_ARROW_REPLACEMENT })}
-                  </Link>
-                ),
-              }, {
-                withNodes: true,
-              })
-              : lang('GiftMakeUniqueDescriptionChannel', {
-                peer: title,
-                link: (
-                  <Link isPrimary onClick={handleOpenUpgradePreview}>
-                    {lang('GiftMakeUniqueLink', undefined, {
-                      withNodes: true,
-                      specialReplacement: NEXT_ARROW_REPLACEMENT })}
-                  </Link>
-                ),
-              }, {
-                withNodes: true,
-              })}
-          </div>
+        {canMakeUnique && (
+          <IslandDescription>
+            {lang(isPeerUser ? 'GiftMakeUniqueDescription' : 'GiftMakeUniqueDescriptionChannel', {
+              user: title,
+              peer: title,
+              link: (
+                <Link isPrimary onClick={handleOpenUpgradePreview}>
+                  {lang('GiftMakeUniqueLink', undefined, {
+                    withNodes: true,
+                    specialReplacement: NEXT_ARROW_REPLACEMENT,
+                  })}
+                </Link>
+              ),
+            }, {
+              withNodes: true,
+            })}
+          </IslandDescription>
         )}
 
         {isStarGift && (
-          <ListItem className={styles.switcher} narrow ripple onClick={handleShouldHideNameChange}>
-            <span>{lang('GiftHideMyName')}</span>
-            <Switcher
-              checked={shouldHideName}
-              inactive
+          <Island>
+            <SwitchField
               label={lang('GiftHideMyName')}
+              checked={shouldHideName}
+              onChange={setShouldHideName}
             />
-          </ListItem>
+          </Island>
         )}
         {isStarGift && (
-          <div className={styles.description}>
+          <IslandDescription>
             {isSelf ? lang('GiftHideNameDescriptionSelf')
               : isPeerUser ? lang('GiftHideNameDescription', { receiver: title })
                 : lang('GiftHideNameDescriptionChannel')}
-          </div>
+          </IslandDescription>
         )}
       </div>
     );

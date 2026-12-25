@@ -375,23 +375,8 @@ function buildRichEditorSchemaExtensions(
       strike: false,
       underline: false,
     }),
-    RichEditorCode.configure({
-      HTMLAttributes: {
-        class: styles.inlineCode,
-      },
-    }),
-    RichEditorLink.configure({
-      autolink: false,
-      linkOnPaste: false,
-      openOnClick: false,
-      protocols: ['tg', 'ton'],
-      HTMLAttributes: {
-        class: styles.textEntityLink,
-        dir: 'auto',
-        target: undefined,
-        rel: undefined,
-      },
-    }),
+    RichEditorInlineCode,
+    RichEditorTextLink,
     RichEditorStrike,
     buildRichEditorBlockquote(getIsRichInputExpanded).configure({
       HTMLAttributes: {
@@ -1074,13 +1059,17 @@ const RichEditorCodeBlock = CodeBlockLowlightExtension.extend({
   },
 });
 
-const RichEditorCode = CodeExtension.extend({
+export const RichEditorInlineCode = CodeExtension.extend({
   addKeyboardShortcuts() {
     return {};
   },
+}).configure({
+  HTMLAttributes: {
+    class: styles.inlineCode,
+  },
 });
 
-const RichEditorLink = LinkExtension.extend({
+export const RichEditorTextLink = LinkExtension.extend({
   parseMarkdown(token, helpers) {
     const markdown = parseRichMarkdownToken(token, false);
     if (!markdown || !isRichMarkdownWebLink(markdown)) {
@@ -1110,9 +1099,20 @@ const RichEditorLink = LinkExtension.extend({
       },
     })];
   },
+}).configure({
+  autolink: false,
+  linkOnPaste: false,
+  openOnClick: false,
+  protocols: ['tg', 'ton'],
+  HTMLAttributes: {
+    class: styles.textEntityLink,
+    dir: 'auto',
+    target: undefined,
+    rel: undefined,
+  },
 });
 
-const RichEditorStrike = StrikeExtension.extend({
+export const RichEditorStrike = StrikeExtension.extend({
   addKeyboardShortcuts() {
     return {};
   },
@@ -1136,7 +1136,7 @@ const RichEditorHeading = HeadingExtension.extend({
   },
 });
 
-const RichEditorUnderline = UnderlineExtension.extend({
+export const RichEditorUnderline = UnderlineExtension.extend({
   markdownTokenizer: {
     name: 'underline',
     level: 'inline',

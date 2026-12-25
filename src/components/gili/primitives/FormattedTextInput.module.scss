@@ -1,0 +1,55 @@
+@layer ui.input {
+  .root,
+  .emojiAnchor {
+    position: relative;
+  }
+
+  .input {
+    cursor: var(--custom-cursor, text);
+
+    overflow-y: auto;
+
+    max-height: 10rem;
+
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+
+    outline: none;
+  }
+
+  .withEmojiPicker .input {
+    padding-inline-end: calc(3rem + var(--formatted-text-input-picker-offset, 0rem));
+  }
+
+  // The offset leaves room for controls that callers place at the end of the field
+  .withEmojiPicker .emojiAnchor {
+    position: absolute;
+    z-index: 1;
+    inset-inline-end: calc(0.25rem + var(--formatted-text-input-picker-offset, 0rem));
+    bottom: 0.25rem;
+  }
+
+  .placeholder::before {
+    pointer-events: none;
+    content: attr(data-placeholder);
+
+    float: inline-start;
+
+    height: 0;
+
+    color: var(--color-placeholders);
+  }
+}
+
+// Unlayered, so these win over the `Button` and `Menu` styles they adjust
+.emojiButton {
+  --button-text-color: var(--color-text-secondary);
+}
+
+// Portalled out of the field, so it is reached through its own menu class
+.emojiPicker .emojiMenu {
+  width: var(--symbol-menu-width);
+  max-width: calc(100vw - 2rem);
+  height: min(var(--symbol-menu-height), 50vh);
+  padding: 0;
+}

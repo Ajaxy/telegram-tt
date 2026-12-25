@@ -8,11 +8,13 @@ import {
 } from '../../../lib/teact/teact';
 import { getActions, withGlobal } from '../../../global';
 
-import type { ApiChat, ApiCountry, ApiNewPoll } from '../../../api/types';
+import type {
+  ApiChat, ApiCountry, ApiFormattedText, ApiNewPoll,
+} from '../../../api/types';
 import type { TabState } from '../../../global/types';
 import type { MessageList } from '../../../types';
 import type { IconName } from '../../../types/icons';
-import { MAIN_THREAD_ID } from '../../../api/types';
+import { ApiMessageEntityTypes, MAIN_THREAD_ID } from '../../../api/types';
 
 import { requestMeasure } from '../../../lib/fasterdom/fasterdom';
 import { isChatChannel } from '../../../global/helpers';
@@ -28,10 +30,12 @@ import {
 import buildClassName from '../../../util/buildClassName';
 import { formatShortDuration } from '../../../util/dates/duration';
 import { DAY, HOUR } from '../../../util/dates/units';
+import focusEditableElement from '../../../util/focusEditableElement';
 import { generateUniqueNumberId } from '../../../util/generateUniqueId';
 import { formatDateTime, secondsToDate } from '../../../util/localization/dateFormat';
 import { MEMO_EMPTY_ARRAY } from '../../../util/memo';
 import { getServerTime } from '../../../util/serverTime';
+import trimFormattedText from '../../../util/text/trimFormattedText';
 
 import useContextMenuHandlers from '../../../hooks/useContextMenuHandlers';
 import useFlag from '../../../hooks/useFlag';
@@ -47,10 +51,8 @@ import Icon from '../../common/icons/Icon';
 import PaymentMessageConfirmDialog from '../../common/PaymentMessageConfirmDialog';
 import CustomSendMenu from '../../middle/composer/CustomSendMenu.async';
 import Button from '../../ui/Button';
-import InputText from '../../ui/InputText';
 import Menu from '../../ui/Menu';
 import MenuItem from '../../ui/MenuItem';
-import TextArea from '../../ui/TextArea';
 import Control, {
   ControlAfter,
   ControlDescription,
@@ -69,6 +71,7 @@ import Modal, {
   ModalTitle,
 } from '@gili/modal/Modal';
 import Checkbox from '@gili/primitives/Checkbox';
+import FormattedTextInput, { CUSTOM_EMOJI_FORMATS } from '@gili/primitives/FormattedTextInput';
 import Radio from '@gili/primitives/Radio';
 import Switch from '@gili/primitives/Switch';
 
@@ -78,6 +81,17 @@ const PAYMENT_DIALOG_KEY = 'poll';
 const MAX_OPTION_LENGTH = 100;
 const MAX_QUESTION_LENGTH = 255;
 const MAX_SOLUTION_LENGTH = 200;
+// As in tdesktop, which allows inline code in the explanation on top of the basic styles
+const SOLUTION_FORMATS: readonly ApiMessageEntityTypes[] = [
+  ApiMessageEntityTypes.Bold,
+  ApiMessageEntityTypes.Italic,
+  ApiMessageEntityTypes.Underline,
+  ApiMessageEntityTypes.Strike,
+  ApiMessageEntityTypes.Code,
+  ApiMessageEntityTypes.Spoiler,
+  ApiMessageEntityTypes.CustomEmoji,
+];
+const EMPTY_TEXT: ApiFormattedText = { text: '' };
 const MIN_OPTIONS_COUNT = 1;
 const MIN_QUIZ_OPTIONS_COUNT = 2;
 
@@ -141,7 +155,7 @@ type ValueRowProps = {
 
 type PollOption = {
   id: string;
-  text: string;
+  value?: ApiFormattedText;
 };
 
 const PollModal = ({
@@ -172,14 +186,14 @@ const PollModal = ({
   const optionListRef = useRef<HTMLDivElement>();
   const durationMenuRef = useRef<HTMLDivElement>();
 
-  const [question, setQuestion] = useState('');
-  const [description, setDescription] = useState('');
+  const [question, setQuestion] = useState<ApiFormattedText | undefined>();
+  const [description, setDescription] = useState<ApiFormattedText | undefined>();
   const [options, setOptions] = useState<PollOption[]>(() => [createPollOption()]);
   const [isPublic, setIsPublic] = useState(true);
   const [isMultipleAnswers, setIsMultipleAnswers] = useState(true);
   const [isQuizMode, setIsQuizMode] = useState(Boolean(modal.isQuiz));
   const [correctAnswerIds, setCorrectAnswerIds] = useState<string[]>([]);
-  const [solution, setSolution] = useState('');
+  const [solution, setSolution] = useState<ApiFormattedText | undefined>();
   const [canAddAnswers, setCanAddAnswers] = useState(true);
   const [canRevote, setCanRevote] = useState(true);
   const [shouldShuffleAnswers, setShouldShuffleAnswers] = useState(false);
@@ -259,8 +273,8 @@ const PollModal = ({
   const filledOptions = useMemo(() => {
     return options.map((option) => ({
       id: option.id,
-      text: option.text.trim().substring(0, MAX_OPTION_LENGTH),
-    })).filter(({ text }) => Boolean(text));
+      text: trimFormattedText(option.value || EMPTY_TEXT),
+    })).filter(({ text }) => Boolean(text.text));
   }, [options]);
 
   const correctAnswerPositions = useMemo(() => {
@@ -279,7 +293,7 @@ const PollModal = ({
     return filledOptions.map(({ id }) => id);
   }, [filledOptions]);
 
-  const trimmedQuestion = useMemo(() => question.trim().substring(0, MAX_QUESTION_LENGTH), [question]);
+  const trimmedQuestion = useMemo(() => trimFormattedText(question || EMPTY_TEXT), [question]);
   const isInScheduledList = modal.messageListType === 'scheduled';
   const canSchedule = Boolean(!paidMessagesStars && !chat?.isMonoforum);
   const isCorrectAnswerInvalid = hasSubmitted && isQuizMode && !correctAnswerPositions.length;
@@ -288,7 +302,7 @@ const PollModal = ({
   const remainingOptionsCount = Math.max(pollMaxAnswers - filledOptions.length, 0);
   const hasCountryLimit = selectedCountryIds !== undefined;
   const selectedCountriesCount = selectedCountryIds?.length || 0;
-  const isSendDisabled = !trimmedQuestion
+  const isSendDisabled = !trimmedQuestion.text
     || filledOptions.length < minOptionsCount
     || (isQuizMode && !correctAnswerPositions.length)
     || (hasCountryLimit && !selectedCountriesCount);
@@ -358,9 +372,9 @@ const PollModal = ({
     onReorder: handleReorderOptions,
   });
 
-  const updateOption = useLastCallback((id: string, value: string) => {
+  const updateOption = useLastCallback((id: string, value: ApiFormattedText) => {
     const nextOptions = options.map((option) => (
-      option.id === id ? { ...option, text: value } : option
+      option.id === id ? { ...option, value } : option
     ));
 
     setOptions(normalizeOptions(nextOptions, pollMaxAnswers));
@@ -385,39 +399,17 @@ const PollModal = ({
     ));
   });
 
-  const handleOptionKeyDown = useLastCallback((event: React.KeyboardEvent<HTMLInputElement>) => {
-    if (event.key !== 'Enter') {
-      return;
-    }
-
-    event.preventDefault();
-
-    if (!optionListRef.current) {
-      return;
-    }
-
-    const inputs = optionListRef.current.querySelectorAll<HTMLInputElement>(`.${styles.optionTextInput} input`);
-    const lastInput = inputs[inputs.length - 1];
+  const handleOptionSubmit = useLastCallback(() => {
+    const inputs = optionListRef.current?.querySelectorAll<HTMLElement>('[role="textbox"]');
+    const lastInput = inputs?.[inputs.length - 1];
 
     if (!lastInput) {
       return;
     }
 
     requestMeasure(() => {
-      lastInput.focus();
+      focusEditableElement(lastInput, true, true);
     });
-  });
-
-  const handleQuestionChange = useLastCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-    setQuestion(e.currentTarget.value);
-  });
-
-  const handleDescriptionChange = useLastCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-    setDescription(e.currentTarget.value);
-  });
-
-  const handleSolutionChange = useLastCallback((e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    setSolution(e.currentTarget.value);
   });
 
   const handleQuizModeChange = useLastCallback((checked: boolean) => {
@@ -494,7 +486,7 @@ const PollModal = ({
     const normalizedOptions = normalizeOptions(
       options.map((option) => ({
         ...option,
-        text: option.text.trim().substring(0, MAX_OPTION_LENGTH),
+        value: option.value && trimFormattedText(option.value),
       })),
       pollMaxAnswers,
     );
@@ -503,7 +495,7 @@ const PollModal = ({
     setOptions(normalizedOptions);
     setHasSubmitted(true);
 
-    if (!trimmedQuestion || filledOptions.length < minOptionsCount) {
+    if (!trimmedQuestion.text || filledOptions.length < minOptionsCount) {
       return undefined;
     }
 
@@ -516,17 +508,16 @@ const PollModal = ({
     }
 
     const answers = filledOptions.map(({ text }, index) => ({
-      text: { text },
+      text,
       option: String(index),
     }));
+    const trimmedSolution = isQuizMode ? trimFormattedText(solution || EMPTY_TEXT) : undefined;
 
     const payload: ApiNewPoll = {
       summary: {
         id: generateUniqueNumberId().toString(),
         hash: '0',
-        question: {
-          text: trimmedQuestion,
-        },
+        question: trimmedQuestion,
         answers,
         isPublic: !isChannel && isPublic ? true : undefined,
         isMultipleChoice: isMultipleAnswers ? true : undefined,
@@ -542,7 +533,8 @@ const PollModal = ({
         isCreator: true,
       },
       correctAnswers: isQuizMode ? correctAnswerPositions : undefined,
-      solution: isQuizMode ? solution.trim().substring(0, MAX_SOLUTION_LENGTH) : undefined,
+      solution: trimmedSolution?.text,
+      solutionEntities: trimmedSolution?.entities,
     };
 
     return payload;
@@ -556,7 +548,8 @@ const PollModal = ({
   ) => {
     sendMessage({
       messageList,
-      text: description,
+      text: description?.text,
+      entities: description?.entities,
       poll,
       confirmedStars: paidMessagesStars || 0,
       isSilent: scheduledAt ? undefined : (isSilent || isSilentPosting),
@@ -646,27 +639,29 @@ const PollModal = ({
       >
         <IslandTitle>{lang('PollModalQuestionTitle')}</IslandTitle>
         <Island>
-          <InputText
-            className={styles.input}
+          <FormattedTextInput
             label={lang('AskAQuestion')}
             value={question}
+            allowedFormats={CUSTOM_EMOJI_FORMATS}
             maxLength={MAX_QUESTION_LENGTH}
             autoFocus
-            error={hasSubmitted && !trimmedQuestion ? lang('PollsChooseQuestion') : undefined}
-            onChange={handleQuestionChange}
+            withEmojiPicker
+            error={hasSubmitted && !trimmedQuestion.text ? lang('PollsChooseQuestion') : undefined}
+            onChange={setQuestion}
           />
-          <InputText
-            className={styles.input}
+          <FormattedTextInput
             label={lang('DescriptionOptionalPlaceholder')}
             value={description}
-            onChange={handleDescriptionChange}
+            allowedFormats={CUSTOM_EMOJI_FORMATS}
+            withEmojiPicker
+            onChange={setDescription}
           />
         </Island>
 
         <IslandTitle>{lang('PollModalOptionsTitle')}</IslandTitle>
         <Island ref={optionListRef} className={styles.optionList} teactFastList>
           {options.map((option, index) => {
-            const isFilledOption = Boolean(option.text.trim());
+            const isFilledOption = Boolean(option.value?.text.trim());
             const isAddOptionRow = !isFilledOption && index === options.length - 1;
             const isCorrectAnswerChecked = correctAnswerIds.includes(option.id);
             const shouldShowRemoveButton = options.length > 1 && !isAddOptionRow;
@@ -734,18 +729,16 @@ const PollModal = ({
                       )}
                     </div>
                   )}
-                  <InputText
-                    className={buildClassName(
-                      styles.optionInput,
-                      styles.optionTextInput,
-                      isAddOptionRow && styles.optionInputAdd,
-                    )}
+                  <FormattedTextInput
+                    className={styles.optionInput}
                     placeholder={isAddOptionRow ? lang('CreatePollAddOption') : lang('OptionHint')}
-                    value={option.text}
+                    value={option.value}
+                    allowedFormats={CUSTOM_EMOJI_FORMATS}
                     maxLength={MAX_OPTION_LENGTH}
+                    withEmojiPicker
                     error={shouldShowOptionError ? lang('PollsChooseAnswers') : undefined}
-                    onChange={(e) => updateOption(option.id, e.currentTarget.value)}
-                    onKeyDown={handleOptionKeyDown}
+                    onChange={(value) => updateOption(option.id, value)}
+                    onSubmit={handleOptionSubmit}
                   />
                   {shouldShowRemoveButton && (
                     <Button
@@ -909,13 +902,14 @@ const PollModal = ({
           <>
             <IslandTitle>{lang('PollsSolutionTitle')}</IslandTitle>
             <Island>
-              <TextArea
-                className={styles.textArea}
-                value={solution}
+              <FormattedTextInput
                 label={lang('PollsSolutionTitle')}
+                value={solution}
+                allowedFormats={SOLUTION_FORMATS}
                 maxLength={MAX_SOLUTION_LENGTH}
-                noReplaceNewlines
-                onChange={handleSolutionChange}
+                isMultiline
+                withEmojiPicker
+                onChange={setSolution}
               />
             </Island>
             <IslandDescription>{lang('CreatePollExplanationInfo')}</IslandDescription>
@@ -1002,10 +996,9 @@ const ValueRow = ({
   );
 };
 
-function createPollOption(text = ''): PollOption {
+function createPollOption(): PollOption {
   return {
     id: generateUniqueNumberId().toString(),
-    text,
   };
 }
 
@@ -1014,8 +1007,8 @@ function normalizeOptions(options: PollOption[], maxOptionsCount: number) {
 
   while (
     nextOptions.length > 1
-    && !nextOptions[nextOptions.length - 1].text.trim()
-    && !nextOptions[nextOptions.length - 2].text.trim()
+    && !nextOptions[nextOptions.length - 1].value?.text.trim()
+    && !nextOptions[nextOptions.length - 2].value?.text.trim()
   ) {
     nextOptions.pop();
   }
@@ -1024,7 +1017,7 @@ function normalizeOptions(options: PollOption[], maxOptionsCount: number) {
     nextOptions.push(createPollOption());
   }
 
-  if (nextOptions.length < maxOptionsCount && nextOptions[nextOptions.length - 1].text.trim()) {
+  if (nextOptions.length < maxOptionsCount && nextOptions[nextOptions.length - 1].value?.text.trim()) {
     nextOptions.push(createPollOption());
   }
 

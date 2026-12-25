@@ -1,0 +1,130 @@
+// Shared by `TextInput` and `FormattedTextInput`, whose editable element takes `.field` instead of an input
+@layer ui.input {
+  .root {
+    position: relative;
+  }
+
+  .field {
+    --border-width: 1px;
+
+    display: block;
+
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 3rem;
+    // Centers the line, which a contenteditable does not do by itself; the inline padding matches island rows
+    padding: calc(0.875rem - var(--border-width)) calc(0.75rem - var(--border-width));
+    border: var(--border-width) solid var(--color-borders-input);
+    border-radius: var(--border-radius-default);
+
+    font-size: 1rem;
+    line-height: 1.25rem;
+    color: var(--color-text);
+    // Native inputs reset this, but an editable element would inherit it from a centered container
+    text-align: start;
+    overflow-wrap: anywhere;
+
+    appearance: none;
+    background-color: var(--color-background);
+    outline: none;
+
+    transition: border-color 0.15s ease;
+
+    &::placeholder {
+      color: var(--color-placeholders);
+    }
+
+    &:hover {
+      border-color: var(--color-primary);
+    }
+
+    &:focus {
+      border-color: var(--color-primary);
+      box-shadow: inset 0 0 0 1px var(--color-primary);
+    }
+
+    .error & {
+      border-color: var(--color-error);
+      box-shadow: inset 0 0 0 1px var(--color-error);
+      caret-color: var(--color-error);
+    }
+
+    // Keeps autofill from painting the field yellow
+    &:autofill {
+      box-shadow: inset 0 0 0 10rem var(--color-background);
+
+      -webkit-text-fill-color: var(--color-text);
+    }
+  }
+
+  .label {
+    pointer-events: none;
+    cursor: var(--custom-cursor, text);
+
+    position: absolute;
+    inset-inline-start: 0.25rem;
+    top: 0.875rem;
+    // Scales around where the text starts, so the floated label moves straight up
+    transform-origin: 0.5rem center;
+
+    display: block;
+
+    padding: 0 0.5rem;
+    border-radius: 1rem;
+
+    font-size: 1rem;
+    font-weight: var(--font-weight-normal);
+    line-height: 1.25rem;
+    color: var(--color-placeholders);
+    white-space: nowrap;
+
+    // The floated label takes the field fill, so it reads as a tab over the border
+    background-color: var(--color-background);
+
+    transition: transform 0.15s ease-out, color 0.15s ease-out;
+
+    &:dir(rtl) {
+      transform-origin: calc(100% - 0.5rem) center;
+    }
+
+    .field:hover + &,
+    .field:focus + & {
+      color: var(--color-primary);
+    }
+
+    .floated &,
+    .field:focus + & {
+      // Centers the label on the top border
+      transform: translateY(-1.5rem) scale(0.75);
+    }
+
+    .floated & {
+      color: var(--color-text-secondary);
+    }
+
+    .error &,
+    .error .field:hover + &,
+    .error .field:focus + & {
+      color: var(--color-error);
+    }
+  }
+
+  .disabled {
+    pointer-events: none;
+    opacity: 0.5;
+  }
+
+  .counter {
+    position: absolute;
+    inset-inline-end: 0.75rem;
+    bottom: -0.5625rem;
+
+    padding: 0 0.25rem;
+    border-radius: 0.25rem;
+
+    font-size: 0.75rem;
+    color: var(--color-text-secondary);
+
+    background: var(--color-background);
+  }
+}

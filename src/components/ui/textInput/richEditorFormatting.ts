@@ -78,6 +78,12 @@ export function buildRichEditorFormatting(getIsRichInputExpanded: () => boolean)
             return false;
           }
 
+          const codeBlockType = state.schema.nodes[CODE_BLOCK_NODE_TYPE];
+          // Without code blocks the selection keeps its content, emoji and edge spaces, and is only marked
+          if (!codeBlockType) {
+            return commands.setMark(CODE_MARK_TYPE);
+          }
+
           const text = state.doc.textBetween(range.from, range.to, BLOCK_SEPARATOR, BLOCK_SEPARATOR).trim();
           if (!text) {
             return false;
@@ -87,7 +93,7 @@ export function buildRichEditorFormatting(getIsRichInputExpanded: () => boolean)
           }
 
           const content = text.includes(BLOCK_SEPARATOR)
-            ? state.schema.nodes[CODE_BLOCK_NODE_TYPE].create(
+            ? codeBlockType.create(
               { language: undefined },
               state.schema.text(text),
             )

@@ -1,9 +1,3 @@
-.input,
-.optionInput,
-.textArea {
-  margin: 0.5rem;
-}
-
 .optionList {
   display: flex;
   flex-direction: column;
@@ -16,7 +10,10 @@
 
 .optionRow {
   display: flex;
+  gap: 0.5rem;
   align-items: center;
+
+  padding-block: 0.5rem;
   border-radius: var(--border-radius-default);
 }
 
@@ -34,7 +31,7 @@
   background: var(--color-background);
   box-shadow: 0 0.25rem 1rem var(--color-default-shadow);
 
-  input {
+  [role="textbox"] {
     cursor: var(--custom-cursor);
   }
 }
@@ -87,8 +84,6 @@
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-
-  margin-inline-start: 0.5rem;
 }
 
 .optionRadioInvalid {
@@ -99,24 +94,6 @@
 .optionInput {
   flex: 1 1 auto;
   min-width: 0;
-
-  &:global(.input-group) {
-    flex: 1 1 auto;
-    min-width: 0;
-  }
-}
-
-.optionTextInput {
-  :global(.form-control) {
-    min-width: 0;
-  }
-}
-
-.optionInputAdd {
-  :global(.form-control)::placeholder {
-    color: var(--color-text-secondary);
-    opacity: 1;
-  }
 }
 
 .optionRemove {

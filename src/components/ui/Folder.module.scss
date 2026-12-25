@@ -52,6 +52,11 @@
     color: white;
     text-align: center;
     overflow-wrap: anywhere;
+
+    // The reset's `middle` sits emoji images low on this small text; this centers them on capitals and digits
+    > img {
+      vertical-align: -0.125rem;
+    }
   }
 
   .icon {

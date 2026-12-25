@@ -12,6 +12,16 @@
     > :global(.input-group):has(> label):first-child {
       margin-top: 0.5rem;
     }
+
+    // Gili text fields bring no margins, so they are spaced here: a following field leaves room for its floated label
+    > [data-text-field] + [data-text-field] {
+      margin-top: 1rem;
+    }
+
+    // A counter stands out of its field's bottom edge, so a field closing the island keeps clear of it
+    &:has(> [data-text-field][data-with-counter]:last-child) {
+      padding-bottom: 1rem;
+    }
   }
 
   .description {

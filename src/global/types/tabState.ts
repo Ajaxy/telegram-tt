@@ -1507,7 +1507,7 @@ export type TabState = {
   giftAuctionBidModal?: {
     auctionGiftId: string;
     peerId?: string;
-    message?: string;
+    message?: ApiFormattedText;
     shouldHideName?: boolean;
   };
 
@@ -1524,7 +1524,7 @@ export type TabState = {
     auctionGiftId: string;
     oldPeerId?: string;
     newPeerId?: string;
-    message?: string;
+    message?: ApiFormattedText;
     shouldHideName?: boolean;
   };
 

@@ -84,7 +84,7 @@
   border-radius: var(--border-radius-default);
 }
 
-.messageInput, .limited {
+.limited {
   margin-bottom: 0.5rem;
 }
 
@@ -102,17 +102,12 @@
   background-color: var(--color-background-secondary);
 }
 
-.switcher {
-  margin-bottom: 0.25rem;
-}
-
 .switcherStarIcon {
   margin-inline-start: 0 !important;
   margin-inline-end: 0.125rem !important;
 }
 
-.bottomDescription,
-.description {
+.bottomDescription {
   margin-bottom: 0.5rem;
   margin-left: 1rem;
   font-size: 0.875rem;

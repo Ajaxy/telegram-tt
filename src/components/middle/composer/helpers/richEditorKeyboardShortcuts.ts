@@ -20,6 +20,8 @@ import { openRichEditorFormatterControl } from '../../../common/tooltips/extensi
 
 type EditorCommand = {
   markName?: string;
+  // Inputs with a reduced schema skip commands whose mark or node they lack
+  typeName?: string;
   run: (editor: Editor) => boolean;
 };
 
@@ -30,16 +32,16 @@ const EDITOR_COMMANDS: Partial<Record<KeyboardShortcutId, EditorCommand>> = {
   strikethrough: { markName: 'strike', run: (editor) => editor.commands.toggleStrike() },
   monospace: { markName: 'code', run: toggleRichEditorCode },
   spoiler: { markName: 'spoiler', run: (editor) => editor.commands.toggleMark('spoiler') },
-  link: { run: (editor) => openRichEditorFormatterControl(editor, 'link') },
-  date: { run: (editor) => openRichEditorFormatterControl(editor, 'date') },
-  blockquote: { run: (editor) => editor.commands.toggleBlockquote() },
+  link: { typeName: 'link', run: (editor) => openRichEditorFormatterControl(editor, 'link') },
+  date: { typeName: 'date', run: (editor) => openRichEditorFormatterControl(editor, 'date') },
+  blockquote: { typeName: 'blockquote', run: (editor) => editor.commands.toggleBlockquote() },
   clearFormatting: { run: clearRichEditorFormatting },
   subscript: { markName: 'subscript', run: (editor) => editor.commands.toggleSubscript() },
   superscript: { markName: 'superscript', run: (editor) => editor.commands.toggleSuperscript() },
   paragraph: { run: (editor) => editor.commands.setParagraph() },
-  codeBlock: { run: (editor) => editor.commands.toggleCodeBlock() },
-  bulletList: { run: (editor) => editor.commands.toggleBulletList() },
-  orderedList: { run: (editor) => editor.commands.toggleOrderedList() },
+  codeBlock: { typeName: 'codeBlock', run: (editor) => editor.commands.toggleCodeBlock() },
+  bulletList: { typeName: 'bulletList', run: (editor) => editor.commands.toggleBulletList() },
+  orderedList: { typeName: 'orderedList', run: (editor) => editor.commands.toggleOrderedList() },
 };
 const EDITOR_SHORTCUT_IDS = Object.keys(EDITOR_COMMANDS) as KeyboardShortcutId[];
 const DEFAULT_EDITOR_COMBOS = buildDefaultEditorCombos();
@@ -77,7 +79,8 @@ function handleKeyDown(editor: Editor, e: KeyboardEvent) {
     if (!resolved) continue;
 
     const command = EDITOR_COMMANDS[id]!;
-    if (getIsConditionMet(editor, resolved, settings, command) && command.run(editor)) {
+    if (getIsCommandAvailable(editor, command) && getIsConditionMet(editor, resolved, settings, command)
+      && command.run(editor)) {
       markKeyboardShortcutHandled(e);
       return true;
     }
@@ -88,6 +91,10 @@ function handleKeyDown(editor: Editor, e: KeyboardEvent) {
   const releasedDefault = DEFAULT_EDITOR_COMBOS.get(combo);
 
   return Boolean(releasedDefault && getIsConditionMet(editor, releasedDefault, settings, releasedDefault.command));
+}
+
+function getIsCommandAvailable(editor: Editor, { markName, typeName = markName }: EditorCommand) {
+  return !typeName || Boolean(editor.schema.marks[typeName] || editor.schema.nodes[typeName]);
 }
 
 function getIsConditionMet(
