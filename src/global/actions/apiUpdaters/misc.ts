@@ -186,13 +186,17 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
           const isChannel = webApp.isJoinChatBroadcast ?? Boolean(chat && isChatChannel(chat));
 
           if (result.type === 'webView') {
-            const { botId, peerId: webAppPeerId, isJoinChatBroadcast } = webApp;
+            const {
+              botId, peerId: webAppPeerId, isJoinChatBroadcast, isSameOrigin,
+            } = webApp;
             actions.closeBrowserTab({ key: webAppKey, skipClosingConfirmation: true, tabId });
             actions.openChatInviteWebView({
               botId,
               url: result.url,
               queryId,
               peerId: webAppPeerId || peerId,
+              // The decision carries only a URL, so the replaced page's restriction still applies
+              isSameOrigin,
               isBroadcast: isJoinChatBroadcast ?? isChannel,
               tabId,
             });
