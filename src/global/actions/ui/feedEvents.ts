@@ -267,6 +267,8 @@ function getIsTimedActionCovered<T extends GlobalState>(global: T, action: Timed
       return isModalOpen && modalState !== 'minimized';
     }
     case 'chat':
+      // The reader does not come back to a closed feed, so the chat covers nothing anymore
+      if (action.isInNewsFeed && !tabState.newsFeed.isOpen) return false;
       return getIsWindowAway() || !getIsTapPlaceShown(global, action);
     default:
       return getIsWindowAway();

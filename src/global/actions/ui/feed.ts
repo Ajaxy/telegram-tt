@@ -136,11 +136,16 @@ addActionHandler('processOpenChatOrThread', (global, actions, payload): ActionRe
     return isChatFromFeedPending ? updateNewsFeed(global, { isChatFromFeedPending: undefined }, tabId) : undefined;
   }
 
-  // A chat opened by a link shows the temporary chat first, so the mark and the hold pass on to the chat replacing it,
+  // A chat opened by a link shows the temporary chat first, so the mark passes on to the chat replacing it,
   // unless the reader opened another chat meanwhile: a chat list click replaces the history, a link does not
   const isReplacingTemporaryChat = openedFromFeedChatId === TMP_CHAT_ID && !shouldReplaceHistory;
   const isFromFeed = Boolean(firstChatId) && (isChatFromFeedPending || isReplacingTemporaryChat);
   const canSlideOverFeed = isFromFeed && newsFeed.isOpen && messageLists.length === 1;
+
+  // Only a chat opened from the feed leads back to it
+  if (firstChatId && !isFromFeed && newsFeed.isOpen) {
+    global = updateNewsFeed(global, { isOpen: false, translationOffer: undefined }, tabId);
+  }
 
   return updateNewsFeed(global, {
     openedFromFeedChatId: isFromFeed ? firstChatId : undefined,
@@ -150,7 +155,7 @@ addActionHandler('processOpenChatOrThread', (global, actions, payload): ActionRe
   }, tabId);
 });
 
-// A failed link leaves through here, not through `processOpenChatOrThread`, so the mark and the hold leave with it
+// A failed link leaves through here, not through `processOpenChatOrThread`, so the mark leaves with it
 addActionHandler('openPreviousChat', (global, actions, payload): ActionReturnType => {
   const { tabId = getCurrentTabId() } = payload || {};
   const { messageLists, newsFeed } = selectTabState(global, tabId);

@@ -62,7 +62,8 @@ const NewsFeedColumn = ({
     // A phone keeps the island while the chat list slides over the column, as it keeps a chat
     closeDuration: isMobile ? LAYER_ANIMATION_DURATION_MS : isReduced ? REDUCED_CLOSE_DURATION : CLOSE_DURATION,
     noOpenTransition: !isAnimated,
-    noCloseTransition: !canAnimate,
+    // An island closed by a chat is under it already, so it would only stay in the way of the chat
+    noCloseTransition: !canAnimate || isChatOpen,
     withShouldRender: true,
   });
 
@@ -140,10 +141,11 @@ const NewsFeedColumn = ({
     isKeyboardUsedRef.current && Boolean(document.activeElement?.matches(':focus-visible'))
   ));
 
-  // Read during render, while the island that closes still holds the focus
+  // Read during render, while the island that closes still holds the focus.
+  // A chat that closed the island takes the focus itself.
   useSyncEffect(([prevIsOpen]) => {
-    if (prevIsOpen && !isOpen) shouldReturnFocusRef.current = getIsFocusMovedByKeyboard();
-  }, [isOpen]);
+    if (prevIsOpen && !isOpen) shouldReturnFocusRef.current = !isChatOpen && getIsFocusMovedByKeyboard();
+  }, [isOpen, isChatOpen]);
 
   useEffectWithPrevDeps(([prevIsOpen]) => {
     if (isOpen && !prevIsOpen) {
@@ -187,6 +189,13 @@ const NewsFeedColumn = ({
     if (prevIsCovered && !isCovered && canAnimate && !isTablet && isOpen) returningRef.current = true;
   }, [isCovered, canAnimate, isTablet, isOpen]);
   const forceUpdate = useForceUpdate();
+
+  // An island closed by a chat may leave in the middle of its way back
+  useSyncEffect(() => {
+    if (shouldRender) return;
+    returningRef.current = false;
+    coveredFocusRef.current = undefined;
+  }, [shouldRender]);
 
   const handleAnimationEnd = useLastCallback((e: React.AnimationEvent<HTMLDivElement>) => {
     if ((e.target !== e.currentTarget && e.target !== ref.current) || !returningRef.current) return;

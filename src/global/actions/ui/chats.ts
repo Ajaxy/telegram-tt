@@ -11,6 +11,7 @@ import {
   updateChatTranslationTone,
   updateCurrentMessageList,
   updateMessageTranslationTone,
+  updateNewsFeed,
   updateRequestedChatTranslation,
 } from '../../reducers';
 import { updateTabState } from '../../reducers/tabs';
@@ -58,6 +59,11 @@ addActionHandler('processOpenChatOrThread', (global, actions, payload): ActionRe
       },
     }, tabId);
   }
+  // A chat chosen in place of another one starts over, even when it is the one the feed led to
+  if (shouldReplaceHistory && tabState.newsFeed.openedFromFeedChatId && currentMessageList?.chatId !== chatId) {
+    global = updateNewsFeed(global, { openedFromFeedChatId: undefined }, tabId);
+  }
+
   actions.hideEffectInComposer({ tabId });
 
   actions.closeStoryViewer({ tabId });
