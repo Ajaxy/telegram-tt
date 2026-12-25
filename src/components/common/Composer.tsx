@@ -1033,18 +1033,20 @@ const Composer = ({
     sendMessage({ ...params, confirmedStars, ...(isInMessageList && { noCurrentStoryReply: true }) });
   });
 
-  const clearSentDraft = useLastCallback((shouldKeepReply?: boolean) => {
+  const clearSentDraft = useLastCallback((options?: Partial<ActionPayloads['clearDraft']>) => {
     // A story composer saves no draft, so the one its chat has comes from the message list
     if (isInStoryViewer) return;
 
-    clearDraft({ chatId, threadId, isLocalOnly: true, shouldKeepReply });
+    clearDraft({ chatId, threadId, ...options });
   });
 
   const sendMessageAndResetComposer = useLastCallback((
     params: ActionPayloads['sendMessage'], shouldPreserveInput?: boolean,
   ) => {
+    if (!checkSuggestedPostBalance()) return;
+
     sendMessageWithPrice(params);
-    clearSentDraft();
+    clearSentDraft({ shouldKeepText: shouldPreserveInput });
     requestMeasure(() => {
       resetComposer(shouldPreserveInput);
     });
@@ -1325,6 +1327,7 @@ const Composer = ({
     editedMessage: editingMessage,
     isEditHidden,
     isDisabled: isInStoryViewer || Boolean(requestedDraft) || (!hasSuggestedPost && isMonoforum),
+    isBlocked: isComposerBlocked,
     hasUnresolvedMedia: hasRichMediaBlocking,
   });
 
@@ -1442,7 +1445,7 @@ const Composer = ({
     return true;
   });
 
-  const [handleEditComplete, handleEditCancel] = useEditing(
+  const [handleEditComplete, finishEditing] = useEditing(
     getRichMessage,
     updateRichMessage,
     editingMessage,
@@ -1451,7 +1454,7 @@ const Composer = ({
     chatId,
     threadId,
     messageListType,
-    draft,
+    isSendTextBlocked ? undefined : draft,
     editingDraft,
   );
 
@@ -1622,7 +1625,7 @@ const Composer = ({
     if (hasRichMediaBlocking) return;
 
     if (editingMessage) {
-      handleEditCancel();
+      finishEditing();
     }
   });
 
@@ -1673,6 +1676,20 @@ const Composer = ({
     }
 
     return true;
+  });
+
+  // Runs before the input and the draft are cleared, so the message and the offer stay for after the top-up
+  const checkSuggestedPostBalance = useLastCallback(() => {
+    const global = getGlobal();
+    const currentDraft = selectDraft(global, chatId, threadId);
+    // As the send does, which leaves the offer out when forwarding
+    const topUp = !currentDraft?.replyInfo && !isForwarding
+      ? getSuggestedPostTopUp(global, currentDraft?.suggestedPostInfo)
+      : undefined;
+    if (!topUp) return true;
+
+    openStarsBalanceModal(topUp);
+    return false;
   });
 
   const canSendAttachments = (attachmentsToSend: ApiAttachment[]): boolean => {
@@ -1745,32 +1762,35 @@ const Composer = ({
         entities,
         attachments: prepareAttachmentsToSend(attachmentsToSend, sendCompressed),
       });
-    } else {
-      sendMessageWithPrice({
-        messageList: currentMessageList,
-        text,
-        entities,
-        scheduledAt,
-        scheduleRepeatPeriod,
-        isSilent,
-        shouldUpdateStickerSetOrder,
-        // Stickers cannot have a caption
-        attachments: prepareAttachmentsToSend(attachmentsToSend, sendCompressed, canSendStickers && !text),
-        shouldGroupMessages: sendGrouped,
-        isInvertedMedia,
-        shouldSendForwards: true,
-      }, confirmedStars);
+      finishEditing();
+      return;
     }
+
+    if (!checkSuggestedPostBalance()) return;
+
+    sendMessageWithPrice({
+      messageList: currentMessageList,
+      text,
+      entities,
+      scheduledAt,
+      scheduleRepeatPeriod,
+      isSilent,
+      shouldUpdateStickerSetOrder,
+      // Stickers cannot have a caption
+      attachments: prepareAttachmentsToSend(attachmentsToSend, sendCompressed, canSendStickers && !text),
+      shouldGroupMessages: sendGrouped,
+      isInvertedMedia,
+      shouldSendForwards: true,
+      shouldClearDraft: isInMessageList && !isComposerBlocked,
+    }, confirmedStars);
 
     lastMessageSendTimeSecondsRef.current = getServerTime();
 
-    clearSentDraft();
-
-    const shouldSkipCollapseLatch = Boolean(editingMessage) || Boolean(scheduledAt && !isInScheduledList);
+    clearSentDraft({ isLocalOnly: !isComposerBlocked, shouldKeepText: isComposerBlocked });
 
     // Wait until message animation starts
     requestMeasure(() => {
-      resetComposer(false, shouldSkipCollapseLatch);
+      resetComposer(false, Boolean(scheduledAt && !isInScheduledList));
     });
   });
 
@@ -1897,35 +1917,36 @@ const Composer = ({
         }
         if (!checkSlowMode()) return;
 
-        const effectId = effect?.id;
-        if (areEffectsSupported) saveEffectInDraft({ chatId, threadId, effectId: undefined });
-
         if (editingMessage) {
           editMessage({
             messageList: currentMessageList,
             text: '',
             richMessage: richMessageToSend,
           });
-        } else {
-          sendMessageWithPrice({
-            messageList: currentMessageList,
-            richMessage: richMessageToSend,
-            scheduledAt,
-            scheduleRepeatPeriod,
-            isSilent,
-            shouldUpdateStickerSetOrder,
-            effectId,
-            shouldSendForwards: true,
-          }, confirmedStars);
+          finishEditing();
+          return;
         }
 
-        lastMessageSendTimeSecondsRef.current = getServerTime();
-        clearSentDraft(isForwarding);
+        const effectId = effect?.id;
+        if (areEffectsSupported) saveEffectInDraft({ chatId, threadId, effectId: undefined });
 
-        const shouldSkipCollapseLatch = Boolean(editingMessage) || Boolean(scheduledAt && !isInScheduledList);
+        sendMessageWithPrice({
+          messageList: currentMessageList,
+          richMessage: richMessageToSend,
+          scheduledAt,
+          scheduleRepeatPeriod,
+          isSilent,
+          shouldUpdateStickerSetOrder,
+          effectId,
+          shouldSendForwards: true,
+          shouldClearDraft: isInMessageList,
+        }, confirmedStars);
+
+        lastMessageSendTimeSecondsRef.current = getServerTime();
+        clearSentDraft({ isLocalOnly: true, shouldKeepReply: isForwarding });
 
         requestMeasure(() => {
-          resetComposer(false, shouldSkipCollapseLatch);
+          resetComposer(false, Boolean(scheduledAt && !isInScheduledList));
         });
         return;
       }
@@ -1996,11 +2017,12 @@ const Composer = ({
           webPageMediaSize: shouldSkipWebPagePreview ? undefined : attachmentSettings.webPageMediaSize,
           webPageUrl: shouldUseWebPagePreview ? webPagePreview.url : undefined,
           shouldSendForwards: true,
+          shouldClearDraft: isInMessageList,
         }, confirmedStars);
       }
 
       lastMessageSendTimeSecondsRef.current = getServerTime();
-      clearSentDraft(isForwarding);
+      clearSentDraft({ isLocalOnly: true, shouldKeepText: isComposerBlocked, shouldKeepReply: isForwarding });
 
       if (IS_IOS && messageInput && messageInput === document.activeElement) {
         applyIosAutoCapitalizationFix(messageInput);
@@ -2020,19 +2042,7 @@ const Composer = ({
     shouldSkipWebPagePreview?: boolean,
     shouldSkipAiRewrite?: boolean,
   ) => {
-    if (!validateEphemeralReply()) return;
-
-    // Checked before the input and the draft are cleared, so the text and the offer stay for after the top-up
-    const freshGlobal = getGlobal();
-    const freshDraft = selectDraft(freshGlobal, chatId, threadId);
-    // As the send does, which leaves the offer out when forwarding
-    const topUp = !freshDraft?.replyInfo && !isForwarding
-      ? getSuggestedPostTopUp(freshGlobal, freshDraft?.suggestedPostInfo)
-      : undefined;
-    if (topUp) {
-      openStarsBalanceModal(topUp);
-      return;
-    }
+    if (!validateEphemeralReply() || !checkSuggestedPostBalance()) return;
 
     if (!currentMessageList && !storyId) {
       return;
@@ -2348,8 +2358,8 @@ const Composer = ({
       const { id, queryId, isSilent } = args;
       sendInlineBotResult({
         id,
-        chatId,
-        threadId,
+        chatId: messageList.chatId,
+        threadId: messageList.threadId,
         queryId,
         scheduledAt,
         isSilent: isSilent || isSilentPosting,
@@ -2477,11 +2487,12 @@ const Composer = ({
           scheduleRepeatPeriod,
           currentMessageList!,
         );
+        // Another chat may have opened while the calendar was shown
+        clearSentDraft({ chatId, threadId, shouldKeepText: true });
         requestMeasure(() => {
           resetComposer(true);
         });
       });
-      clearSentDraft();
     } else {
       handleSingleMessageWithPaymentConfirmation(
         sendMessageAndResetComposer, { messageList: currentMessageList, gif, isSilent }, true,
@@ -2520,6 +2531,9 @@ const Composer = ({
           scheduleRepeatPeriod,
           currentMessageList!,
         );
+        clearSentDraft({ chatId, threadId, shouldKeepText: shouldPreserveInput });
+        // The input now holds another chat's text when one opened while the calendar was shown
+        if (isInMessageList && !selectIsForCurrentMessageList(getGlobal(), chatId, threadId, messageListType)) return;
         requestMeasure(() => {
           resetComposer(shouldPreserveInput, !isInScheduledList);
         });
@@ -2563,10 +2577,12 @@ const Composer = ({
           scheduleRepeatPeriod,
           currentMessageList!,
         );
-      });
-      clearSentDraft();
-      requestMeasure(() => {
-        resetComposer(false, Boolean(isScheduleRequested && !isInScheduledList));
+        clearSentDraft({ chatId, threadId });
+        // The input now holds another chat's text when one opened while the calendar was shown
+        if (!selectIsForCurrentMessageList(getGlobal(), chatId, threadId, messageListType)) return;
+        requestMeasure(() => {
+          resetComposer(false, !isInScheduledList);
+        });
       });
     } else {
       handleSingleMessageWithPaymentConfirmation(
@@ -2735,7 +2751,7 @@ const Composer = ({
   });
 
   const clearConvertedDraft = useLastCallback((source: ConvertedCheckListSource) => {
-    clearDraft({ chatId: source.chatId, threadId: source.threadId, isLocalOnly: true });
+    clearDraft({ chatId: source.chatId, threadId: source.threadId });
 
     if (source.chatId !== chatId || source.threadId !== threadId) {
       return;

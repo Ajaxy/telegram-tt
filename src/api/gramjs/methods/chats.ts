@@ -14,6 +14,7 @@ import {
   type ApiChatReactions,
   type ApiDraft,
   type ApiGroupCall,
+  type ApiInputReplyInfo,
   type ApiMessage,
   type ApiMissingInvitedUser,
   type ApiPeer,
@@ -623,9 +624,13 @@ export async function requestChatUpdate({
 export function saveDraft({
   chat,
   draft,
+  replyInfo,
+  monoforumPeer,
 }: {
   chat: ApiChat;
   draft?: ApiDraft;
+  replyInfo?: ApiInputReplyInfo;
+  monoforumPeer?: ApiPeer;
 }) {
   const richMessage = draft?.richMessage && buildInputRichMessage(draft.richMessage);
   if (draft?.richMessage && !richMessage) {
@@ -637,7 +642,9 @@ export function saveDraft({
     message: draft?.richMessage ? DEFAULT_PRIMITIVES.STRING : draft?.text?.text || DEFAULT_PRIMITIVES.STRING,
     entities: draft?.richMessage ? undefined : draft?.text?.entities?.map(buildMtpMessageEntity),
     richMessage,
-    replyTo: draft?.replyInfo && buildInputReplyTo(draft.replyInfo),
+    replyTo: replyInfo ? buildInputReplyTo(replyInfo) : monoforumPeer && new GramJs.InputReplyToMonoForum({
+      monoforumPeerId: buildInputPeer(monoforumPeer.id, monoforumPeer.accessHash),
+    }),
     suggestedPost: draft?.suggestedPostInfo && buildInputSuggestedPost(draft.suggestedPostInfo),
   }));
 }

@@ -1032,6 +1032,7 @@ export interface ActionPayloads {
     chatId: string;
     threadId?: ThreadId;
     isLocalOnly?: boolean;
+    shouldKeepText?: boolean;
     shouldKeepReply?: boolean;
     shouldKeepSuggestedPost?: boolean;
   };

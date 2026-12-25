@@ -217,7 +217,8 @@ export function setupCaching() {
   if (isCaching) return;
 
   isCaching = true;
-  unsubscribeFromBeforeUnload = onBeforeUnload(updateCacheForced, true);
+  // Actions dispatched by the callbacks before it start in a microtask
+  unsubscribeFromBeforeUnload = onBeforeUnload(() => queueMicrotask(updateCacheForced), true);
   window.addEventListener('blur', updateCacheForced);
   addCallback(updateCacheThrottled);
 }

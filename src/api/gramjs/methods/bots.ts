@@ -129,7 +129,6 @@ export async function sendInlineBotResult({
 }) {
   const randomId = generateRandomBigInt();
   const request = new GramJs.messages.SendInlineBotResult({
-    clearDraft: true,
     randomId,
     queryId: BigInt(queryId),
     peer: buildInputPeer(chat.id, chat.accessHash),

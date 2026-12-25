@@ -152,7 +152,7 @@ const useEditing = (
     });
   });
 
-  const handleEditCancel = useLastCallback(() => {
+  const finishEditing = useLastCallback(() => {
     resetComposer(false, true);
     setEditingDraft({ chatId, threadId, type, draft: undefined });
     restoreNewDraftAfterEditing();
@@ -184,9 +184,7 @@ const useEditing = (
       entities,
     });
 
-    resetComposer(false, true);
-    setEditingDraft({ chatId, threadId, type, draft: undefined });
-    restoreNewDraftAfterEditing();
+    finishEditing();
   });
 
   const handleBlur = useLastCallback(() => {
@@ -200,7 +198,7 @@ const useEditing = (
   useBackgroundMode(handleBlur);
   useBeforeUnload(handleBlur);
 
-  return [handleEditComplete, handleEditCancel];
+  return [handleEditComplete, finishEditing];
 };
 
 function buildEditingDraft(richMessage: ApiInputRichMessage): EditingDraft | undefined {

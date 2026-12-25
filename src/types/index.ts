@@ -992,6 +992,8 @@ export type SendMessageParams = {
   shouldGroupMessages?: boolean;
   shouldUpdateStickerSetOrder?: boolean;
   wasDrafted?: boolean;
+  shouldClearDraft?: boolean;
+  sentAt?: number;
   isInvertedMedia?: true;
   effectId?: string;
   webPageMediaSize?: WebPageMediaSize;

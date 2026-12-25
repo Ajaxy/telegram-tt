@@ -774,6 +774,7 @@ addActionHandler('sendMessage', async (global, actions, payload): Promise<void> 
     entities: payload.richMessage ? undefined : payload.entities,
     richMessage: payload.richMessage,
     isPending: messagePriceInStars ? true : undefined,
+    sentAt: getServerTime(),
     ...suggestedMessage && { isInvertedMedia: suggestedMessage?.isInvertedMedia },
   };
 
@@ -1087,7 +1088,7 @@ addActionHandler('saveDraft', (global, actions, payload): ActionReturnType => {
 
 addActionHandler('clearDraft', (global, actions, payload): ActionReturnType => {
   const {
-    chatId, threadId = MAIN_THREAD_ID, isLocalOnly, shouldKeepReply, shouldKeepSuggestedPost,
+    chatId, threadId = MAIN_THREAD_ID, isLocalOnly, shouldKeepText, shouldKeepReply, shouldKeepSuggestedPost,
   } = payload;
   const currentDraft = selectDraft(global, chatId, threadId);
   if (!currentDraft) {
@@ -1095,9 +1096,15 @@ addActionHandler('clearDraft', (global, actions, payload): ActionReturnType => {
   }
 
   const currentReplyInfo = currentDraft.replyInfo;
+  // Monoforum doesn't support drafts outside threads
+  const textDraft = shouldKeepText && !selectChat(global, chatId)?.isMonoforum
+    && (currentDraft.text || currentDraft.richMessage) ? currentDraft : undefined;
 
-  const newDraft: ApiDraft | undefined = (shouldKeepReply && currentReplyInfo)
+  const newDraft: ApiDraft | undefined = textDraft || (shouldKeepReply && currentReplyInfo)
     || (shouldKeepSuggestedPost && currentDraft.suggestedPostInfo) ? {
+      text: textDraft?.text,
+      richMessage: textDraft?.richMessage,
+      effectId: textDraft?.effectId,
       replyInfo: shouldKeepReply ? currentReplyInfo : undefined,
       suggestedPostInfo: shouldKeepSuggestedPost ? currentDraft.suggestedPostInfo : undefined,
     } : undefined;
@@ -1303,6 +1310,10 @@ async function saveDraft<T extends GlobalState>({
   if (!chat || (user && isDeletedUser(user))) return;
 
   const replyInfo = selectMessageReplyInfo(global, chatId, threadId, draft?.replyInfo);
+  const prevReplyInfo = selectDraft(global, chatId, threadId)?.replyInfo;
+  // Replies from Saved Messages carry the field too, but only direct messages have a draft per user
+  const prevMonoforumPeerId = prevReplyInfo?.type === 'message' && selectIsMonoforumAdmin(global, chatId)
+    ? prevReplyInfo.monoforumPeerId : undefined;
 
   const newDraft: ApiDraft | undefined = draft ? {
     ...draft,
@@ -1320,6 +1331,10 @@ async function saveDraft<T extends GlobalState>({
   const result = await callApi('saveDraft', {
     chat,
     draft: newDraft,
+    // `messages.saveDraft` has no other field for the topic or the user, so clearing their draft needs these too.
+    // Elsewhere the server would keep an empty draft that replies to the thread.
+    replyInfo: newDraft || chat.isForum ? replyInfo : undefined,
+    monoforumPeer: !newDraft && prevMonoforumPeerId ? selectPeer(global, prevMonoforumPeerId) : undefined,
   });
 
   if (!result || !newDraft) return;
@@ -2825,6 +2840,19 @@ async function sendMessage<T extends GlobalState>(global: T, params: SendMessage
   await sendWithUploadProgress(global, Boolean(params.attachment), (progressCallback) => (
     callApi('sendMessage', params, progressCallback)
   ), params.localMessage);
+
+  const {
+    chat, attachment, messageList, shouldClearDraft, sentAt,
+  } = params;
+  if (!attachment || !messageList || !shouldClearDraft) return;
+
+  // The request has cleared the server draft, which could already hold the text typed during the upload
+  global = getGlobal();
+  const draft = selectDraft(global, messageList.chatId, messageList.threadId);
+  if ((!draft?.text && !draft?.richMessage) || draft.replyInfo?.type === 'ephemeral') return;
+  if (draft.date! < sentAt!) return; // The sent caption, loaded again from the server during the upload
+
+  await callApi('saveDraft', { chat: chat!, draft, replyInfo: draft.replyInfo });
 }
 
 export async function sendEphemeralMessages<T extends GlobalState>(
@@ -3678,7 +3706,7 @@ addActionHandler('openChatOrTopicWithReplyInDraft', (global, actions, payload): 
   actions.openThread({ chatId: toChatId, threadId, tabId });
   actions.closeMediaViewer({ tabId });
   actions.exitMessageSelectMode({ tabId });
-  actions.clearDraft({ chatId: currentChatId, threadId: currentThreadId });
+  actions.clearDraft({ chatId: currentChatId, threadId: currentThreadId, shouldKeepText: true });
 });
 
 addActionHandler('setForwardChatOrTopic', async (global, actions, payload): Promise<void> => {
