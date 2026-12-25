@@ -894,6 +894,7 @@ const groupedUploads: Record<string, {
   singleMediaByIndex: Record<number, GramJs.InputSingleMedia>;
   localMessages: Record<string, ApiMessage>;
   cancelSendingStatusTimeouts: Record<string, NoneToVoidFunction>;
+  droppedCaption?: ApiFormattedText;
 }> = {};
 
 function sendGroupedMedia(
@@ -950,62 +951,67 @@ function sendGroupedMedia(
     if (attachment.gif) {
       inputMedia = buildInputMediaDocument(attachment.gif, attachment.shouldSendAsSpoiler);
     } else {
-      let media;
       try {
-        media = await uploadMedia(chat, localMessage, attachment, onProgress!);
+        const media = await uploadMedia(chat, localMessage, attachment, onProgress!);
+        inputMedia = await fetchInputMedia(
+          buildInputPeer(chat.id, chat.accessHash),
+          media,
+        );
       } catch (err) {
         if (DEBUG) {
           // eslint-disable-next-line no-console
           console.warn(err);
         }
-
-        groupedUploads[groupedId].counter--;
-
-        await prevMediaQueue;
-
-        return;
       }
-
-      inputMedia = await fetchInputMedia(
-        buildInputPeer(chat.id, chat.accessHash),
-        media,
-      );
     }
 
     await prevMediaQueue;
 
-    if (!inputMedia) {
+    // An uploaded item can still be canceled while it waits for the previous ones
+    if (inputMedia && !onProgress?.isCanceled) {
+      groupedUploads[groupedId].singleMediaByIndex[groupIndex] = new GramJs.InputSingleMedia({
+        media: inputMedia,
+        randomId,
+        message: text,
+        entities: entities ? entities.map(buildMtpMessageEntity) : undefined,
+      });
+      groupedUploads[groupedId].localMessages[randomId.toString()] = localMessage;
+      groupedUploads[groupedId].cancelSendingStatusTimeouts[randomId.toString()] = cancelSendingStatusTimeout;
+    } else {
       groupedUploads[groupedId].counter--;
-
-      if (DEBUG) {
-        // eslint-disable-next-line no-console
-        console.warn('Failed to upload grouped media');
-      }
-
-      return;
+      if (text) groupedUploads[groupedId].droppedCaption = { text, entities };
     }
-
-    groupedUploads[groupedId].singleMediaByIndex[groupIndex] = new GramJs.InputSingleMedia({
-      media: inputMedia,
-      randomId,
-      message: text,
-      entities: entities ? entities.map(buildMtpMessageEntity) : undefined,
-    });
-    groupedUploads[groupedId].localMessages[randomId.toString()] = localMessage;
-    groupedUploads[groupedId].cancelSendingStatusTimeouts[randomId.toString()] = cancelSendingStatusTimeout;
 
     if (Object.keys(groupedUploads[groupedId].singleMediaByIndex).length < groupedUploads[groupedId].counter) {
       return;
     }
 
-    const { singleMediaByIndex, localMessages, cancelSendingStatusTimeouts } = groupedUploads[groupedId];
+    const {
+      singleMediaByIndex, localMessages, cancelSendingStatusTimeouts, droppedCaption,
+    } = groupedUploads[groupedId];
     delete groupedUploads[groupedId];
-    const count = Object.values(singleMediaByIndex).length;
+    const multiMedia = Object.values(singleMediaByIndex); // Object keys are usually ordered
+    const count = multiMedia.length;
+    if (!count) return;
+
+    if (droppedCaption) {
+      const isMediaAlbum = attachment.quick && !attachment.shouldSendAsFile;
+      const captionMedia = multiMedia[isMediaAlbum ? 0 : count - 1];
+      captionMedia.message = droppedCaption.text;
+      captionMedia.entities = droppedCaption.entities?.map(buildMtpMessageEntity);
+
+      const captionKey = captionMedia.randomId.toString();
+      const captionMessage = localMessages[captionKey];
+      localMessages[captionKey] = {
+        ...captionMessage,
+        content: { ...captionMessage.content, text: droppedCaption },
+      };
+    }
 
     const request = new GramJs.messages.SendMultiMedia({
       clearDraft: shouldClearDraft || undefined,
       peer: buildInputPeer(chat.id, chat.accessHash),
-      multiMedia: Object.values(singleMediaByIndex), // Object keys are usually ordered
+      multiMedia,
       replyTo: replyInfo && buildInputReplyTo(replyInfo),
       ...(isSilent && { silent: isSilent }),
       ...(scheduledAt && { scheduleDate: scheduledAt }),
