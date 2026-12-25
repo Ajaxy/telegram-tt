@@ -67,6 +67,7 @@ import {
   buildCollectionByKey,
   omit,
   partition,
+  pick,
   split,
   unique,
   uniqueByField,
@@ -179,6 +180,7 @@ import {
   selectIsChatWithSelf,
   selectIsCurrentUserFrozen,
   selectIsCurrentUserPremium,
+  selectIsForceReplyPending,
   selectIsMonoforumAdmin,
   selectIsPeerPaidMessagesStarsUnknown,
   selectIsVoiceTranscriptionLocal,
@@ -1188,6 +1190,39 @@ addActionHandler('resetDraftReplyInfo', (global, actions, payload): ActionReturn
     draft: newDraft,
     isLocalOnly: Boolean(newDraft) || currentDraft?.replyInfo?.type === 'ephemeral',
   });
+});
+
+addActionHandler('applyForceReply', (global, actions, payload): ActionReturnType => {
+  const {
+    chatId, threadId, messageId, tabId = getCurrentTabId(),
+  } = payload;
+  const message = selectChatMessageOrEphemeral(global, chatId, messageId);
+  if (!message || !selectIsForceReplyPending(global, threadId, message, tabId)) return undefined;
+
+  global = replaceThreadLocalStateParam(global, chatId, threadId, 'handledForceReply', pick(message, ['id', 'date']));
+
+  const isAnswered = selectListedIds(global, chatId, threadId)?.some((id) => {
+    const answer = selectChatMessage(global, chatId, id);
+    return answer?.isOutgoing && answer.replyInfo?.type === 'message' && answer.replyInfo.replyToMsgId === messageId;
+  });
+  if (isAnswered) return global;
+
+  const draft = selectDraft(global, chatId, threadId);
+  saveDraft({
+    global,
+    chatId,
+    threadId,
+    draft: {
+      ...draft,
+      replyInfo: { type: message.isEphemeral ? 'ephemeral' : 'message', replyToMsgId: messageId },
+      // Opening a chat with an old request must not move it up in the chat list
+      date: draft?.date || message.date,
+    },
+    isLocalOnly: true,
+    noLocalTimeUpdate: true,
+  });
+
+  return undefined;
 });
 
 addActionHandler('updateDraftSuggestedPostInfo', (global, actions, payload): ActionReturnType => {

@@ -258,23 +258,6 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
       global = updateEphemeralMessage(global, message);
       setGlobal(global);
       scheduleEphemeralExpiration(global);
-
-      if (update['@type'] === 'newEphemeralMessage' && update.shouldForceReply && !message.anchorMsgId) {
-        Object.values(global.byTabId).forEach(({ id: tabId }) => {
-          if (!isEphemeralMessageInCurrentThread(global, tabId, message)) return;
-
-          setTimeout(() => {
-            global = getGlobal();
-            if (!isEphemeralMessageInCurrentThread(global, tabId, message)) return;
-
-            actions.updateDraftReplyInfo({
-              type: 'ephemeral',
-              replyToMsgId: message.id,
-              tabId,
-            });
-          }, ANIMATION_DELAY);
-        });
-      }
       break;
     }
 
@@ -285,7 +268,7 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
 
     case 'newMessage': {
       const {
-        chatId, id, message, shouldForceReply, wasDrafted, poll, webPages,
+        chatId, id, message, wasDrafted, poll, webPages,
       } = update;
       const chat = selectChat(global, chatId);
       const isLocal = isMessageLocal(message);
@@ -377,12 +360,6 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
           if (!isLocal) {
             setTimeout(() => {
               global = getGlobal();
-              if (shouldForceReply) {
-                actions.updateDraftReplyInfo({
-                  replyToMsgId: id,
-                  tabId,
-                });
-              }
               global = updateChatLastMessage(global, chatId, newMessage);
               setGlobal(global);
             }, ANIMATION_DELAY);
@@ -619,7 +596,7 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
 
     case 'updateMessage': {
       const {
-        chatId, id, message, poll, webPages, isFromNew, isFull, shouldForceReply,
+        chatId, id, message, poll, webPages, isFromNew, isFull,
       } = update;
 
       const currentMessage = selectChatMessage(global, chatId, id);
@@ -649,7 +626,6 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
             message: update.message,
             poll: update.poll,
             webPages: update.webPages,
-            shouldForceReply,
           });
         }
 
@@ -1892,24 +1868,6 @@ export function deleteEphemeralMessagesWithAnimation<T extends GlobalState>(
     setGlobal(global);
     scheduleEphemeralExpiration(global);
   }, ANIMATION_DELAY);
-}
-
-function isEphemeralMessageInCurrentThread<T extends GlobalState>(
-  global: T,
-  tabId: number,
-  message: ApiMessage,
-) {
-  const currentMessageList = selectCurrentMessageList(global, tabId);
-  if (!currentMessageList
-    || currentMessageList.chatId !== message.chatId
-    || currentMessageList.type !== 'thread') {
-    return false;
-  }
-
-  const currentThreadId = Number(currentMessageList.threadId);
-  return currentThreadId === MAIN_THREAD_ID
-    ? message.ephemeralTopMsgId === undefined
-    : message.ephemeralTopMsgId === currentThreadId;
 }
 
 function deleteScheduledMessages<T extends GlobalState>(

@@ -834,6 +834,7 @@ export interface ThreadLocalState {
   editingScheduledDraft?: EditingDraft;
 
   draft?: ApiDraft;
+  handledForceReply?: Pick<ApiMessage, 'id' | 'date'>;
 
   noWebPage?: boolean;
   webPagePreviewId?: string;

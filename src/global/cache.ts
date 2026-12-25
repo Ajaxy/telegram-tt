@@ -630,7 +630,8 @@ function clearCachedDraftLocalFlags(cached: GlobalState) {
   Object.values(cached.messages.byChatId).forEach(({ threadsById }) => {
     Object.values(threadsById).forEach(({ localState }) => {
       const { draft } = localState;
-      if (!draft) return;
+      // Drafts of ephemeral replies exist only here, and losing one could make its text public
+      if (!draft || draft.replyInfo?.type === 'ephemeral') return;
 
       draft.isLocal = undefined;
     });

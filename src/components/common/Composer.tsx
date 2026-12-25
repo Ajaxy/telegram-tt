@@ -102,7 +102,6 @@ import {
   selectChatFullInfo,
   selectChatHistoryTtl,
   selectChatMessage,
-  selectChatMessageOrEphemeral,
   selectChatType,
   selectComposerTargetRequest,
   selectCurrentMessageList,
@@ -114,6 +113,7 @@ import {
   selectIsChatWithSelf,
   selectIsCurrentUserFrozen,
   selectIsCurrentUserPremium,
+  selectIsForceReplyPending,
   selectIsInSelectMode,
   selectIsPeerPaidMessagesStarsUnknown,
   selectIsPremiumPurchaseBlocked,
@@ -122,7 +122,7 @@ import {
   selectIsSpeechToTextAvailable,
   selectLanguageCode,
   selectMessageReplyInfo,
-  selectNewestMessageWithBotKeyboardButtons,
+  selectNewestMessageWithReplyMarkup,
   selectNotifyDefaults,
   selectNotifyException,
   selectPeer,
@@ -318,6 +318,8 @@ type StateProps = {
   aiTones?: ApiAiComposeToneType[];
   botKeyboardMessageId?: number;
   botKeyboardPlaceholder?: string;
+  replyPlaceholder?: string;
+  pendingForceReplyId?: number;
   hiddenBotKeyboardId?: number;
   hasActiveMiddleSearch?: boolean;
   withScheduledButton?: boolean;
@@ -486,6 +488,8 @@ const Composer = ({
   aiTones,
   botKeyboardMessageId,
   botKeyboardPlaceholder,
+  replyPlaceholder,
+  pendingForceReplyId,
   hiddenBotKeyboardId,
   hasActiveMiddleSearch,
   inputPlaceholder,
@@ -612,6 +616,7 @@ const Composer = ({
     openAiMessageEditorModal,
     openStarsBalanceModal,
     setHiddenBotKeyboardId,
+    applyForceReply,
   } = getActions();
 
   const lang = useLang();
@@ -1186,6 +1191,11 @@ const Composer = ({
     && !isBotKeyboardSuppressed;
   const isBotKeyboardOpen = isBotKeyboardShown && !isRichInputExpansionActive;
   const isKeyboardSlotOpen = isBotKeyboardShown || (isSymbolMenuInKeyboardSlot && isSymbolMenuShown);
+
+  useEffect(() => {
+    if (!pendingForceReplyId) return;
+    applyForceReply({ chatId, threadId, messageId: pendingForceReplyId });
+  }, [chatId, pendingForceReplyId, threadId]);
 
   const hideBotKeyboard = useLastCallback(() => {
     setHiddenBotKeyboardId({ chatId, threadId, messageId: botKeyboardMessageId });
@@ -2976,6 +2986,7 @@ const Composer = ({
 
     if (!isComposerBlocked) {
       if (slowModePlaceholder) return slowModePlaceholder;
+      if (replyPlaceholder && !editingMessage) return replyPlaceholder;
       if (isBotKeyboardOpen && botKeyboardPlaceholder) return botKeyboardPlaceholder;
       if (inputPlaceholder) return inputPlaceholder;
       if (paidMessagesStars) {
@@ -3021,7 +3032,8 @@ const Composer = ({
   }, [
     activeRecording, botKeyboardPlaceholder, chat, inputPlaceholder, isBotKeyboardOpen, isChannel, isComposerBlocked,
     isInStoryViewer, isSilentPosting, lang, replyToTopic, isReplying, threadId, windowWidth, paidMessagesStars,
-    hasSuggestedPost, slowModePlaceholder, stealthMode?.activeUntil, user?.canManageBotForumTopics,
+    hasSuggestedPost, slowModePlaceholder, replyPlaceholder, editingMessage, stealthMode?.activeUntil,
+    user?.canManageBotForumTopics,
   ]);
 
   useEffect(() => {
@@ -4109,8 +4121,7 @@ export default memo(withGlobal<OwnProps>(
     const paidMessagesStars = selectPeerPaidMessagesStars(global, chatId);
 
     const chatFullInfo = !isChatWithUser ? selectChatFullInfo(global, chatId) : undefined;
-    const messageWithActualBotKeyboard = (isChatWithBot || !isChatWithUser)
-      && selectNewestMessageWithBotKeyboardButtons(global, chatId, threadId);
+    const replyMarkupMessage = selectNewestMessageWithReplyMarkup(global, chatId, threadId);
     const {
       shouldSuggestStickers, shouldSuggestCustomEmoji, shouldUpdateStickerSetOrder, shouldPaidMessageAutoApprove,
       lastRecordMessageMode,
@@ -4126,10 +4137,7 @@ export default memo(withGlobal<OwnProps>(
       : undefined;
     const baseEmojiKeywords = global.emojiKeywords[BASE_EMOJI_KEYWORD_LANG];
     const emojiKeywords = language !== BASE_EMOJI_KEYWORD_LANG ? global.emojiKeywords[language] : undefined;
-    const botKeyboardMessageId = messageWithActualBotKeyboard ? messageWithActualBotKeyboard.id : undefined;
-    const keyboardMessage = botKeyboardMessageId
-      ? selectChatMessageOrEphemeral(global, chatId, botKeyboardMessageId)
-      : undefined;
+    const keyboardMessage = replyMarkupMessage?.keyboardButtons ? replyMarkupMessage : undefined;
     const { currentUserId } = global;
     const currentUser = selectUser(global, currentUserId!)!;
     const defaultSendAsId = chatFullInfo ? chatFullInfo?.sendAsId || currentUserId : undefined;
@@ -4156,6 +4164,7 @@ export default memo(withGlobal<OwnProps>(
     const story = storyId && selectPeerStory(global, chatId, storyId);
     const sentStoryReaction = story && 'sentReaction' in story ? story.sentReaction : undefined;
     const draft = selectDraft(global, chatId, threadId);
+    const draftReplyMessage = selectDraftReplyMessage(global, chatId, threadId);
     const replyToMessage = draft?.replyInfo
       ? selectChatMessage(global, chatId, draft.replyInfo.replyToMsgId)
       : undefined;
@@ -4220,8 +4229,12 @@ export default memo(withGlobal<OwnProps>(
       ),
       autoDeletePeriod: autoDeletePeriod || undefined,
       isInScheduledList,
-      botKeyboardMessageId,
+      botKeyboardMessageId: keyboardMessage?.id,
       botKeyboardPlaceholder: keyboardMessage?.keyboardPlaceholder,
+      replyPlaceholder: type === 'messageList' ? draftReplyMessage?.keyboardPlaceholder : undefined,
+      pendingForceReplyId: type === 'messageList' && messageListType === 'thread' && isForCurrentMessageList
+        && replyMarkupMessage && selectIsForceReplyPending(global, threadId, replyMarkupMessage)
+        ? replyMarkupMessage.id : undefined,
       hiddenBotKeyboardId: selectTabThreadParam(global, chatId, threadId, 'hiddenBotKeyboardId'),
       hasActiveMiddleSearch: Boolean(selectCurrentMiddleSearch(global)),
       isForwarding,
@@ -4254,8 +4267,7 @@ export default memo(withGlobal<OwnProps>(
       editingId,
       editingDraft,
       composerTargetRequest: selectComposerTargetRequest(global, chatId, threadId, messageListType),
-      canShowReply: draft?.replyInfo?.type === 'ephemeral'
-        || Boolean(selectDraftReplyMessage(global, chatId, threadId)),
+      canShowReply: draft?.replyInfo?.type === 'ephemeral' || Boolean(draftReplyMessage),
       requestedDraft,
       requestedDraftFiles,
       requestedRichInputMedia: type === 'messageList' ? tabState.requestedRichInputMedia : undefined,

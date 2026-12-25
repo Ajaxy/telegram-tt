@@ -153,16 +153,14 @@ export function updater(update: Update) {
     const ephemeralMessage = update.message;
     if (ephemeralMessage.welcomeTemplate) return;
 
-    const { media, replyMarkup } = ephemeralMessage;
+    const { media } = ephemeralMessage;
     const message = buildApiEphemeralMessage(ephemeralMessage);
     const webPages = media ? buildWebPagesFromMedia(media) : undefined;
     if (update instanceof GramJs.UpdateNewEphemeralMessage) {
-      const shouldForceReply = getShouldForceReply(replyMarkup);
       sendApiUpdate({
         '@type': 'newEphemeralMessage',
         message,
         webPages,
-        shouldForceReply,
       });
     } else {
       sendApiUpdate({
@@ -188,7 +186,6 @@ export function updater(update: Update) {
     let message: ApiMessage | undefined;
     let poll: ApiMessagePoll | undefined;
     let webPages: ApiWebPage[] | undefined;
-    let shouldForceReply: boolean | undefined;
 
     if (update instanceof GramJs.UpdateShortChatMessage) {
       message = buildApiMessageFromShortChat(update);
@@ -215,9 +212,6 @@ export function updater(update: Update) {
         poll = buildMessagePollFromMedia(media);
         webPages = buildWebPagesFromMedia(media);
       }
-
-      shouldForceReply = 'replyMarkup' in mtpMessage
-        && getShouldForceReply(mtpMessage.replyMarkup, message.isMentioned);
     }
 
     if (update instanceof GramJs.UpdateNewScheduledMessage) {
@@ -237,7 +231,6 @@ export function updater(update: Update) {
         id: message.id,
         chatId: message.chatId,
         message,
-        shouldForceReply,
         poll,
         webPages,
         isFromNew: true,
@@ -1391,19 +1384,6 @@ export function updater(update: Update) {
     const params = typeof update === 'object' && 'className' in update ? update.className : update;
     log('UNEXPECTED UPDATE', params);
   }
-}
-
-function getShouldForceReply(replyMarkup: GramJs.TypeReplyMarkup | undefined, isMentioned?: boolean) {
-  if (replyMarkup instanceof GramJs.ReplyInlineMarkup) {
-    return Boolean(replyMarkup.forceReply);
-  }
-
-  if (replyMarkup instanceof GramJs.ReplyKeyboardForceReply
-    || (replyMarkup instanceof GramJs.ReplyKeyboardMarkup && replyMarkup.forceReply)) {
-    return !replyMarkup.selective || Boolean(isMentioned);
-  }
-
-  return false;
 }
 
 function isChatDialogPeer(

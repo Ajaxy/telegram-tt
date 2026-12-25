@@ -42,7 +42,7 @@ import {
   selectPeer,
   selectTabState,
 } from '../../selectors';
-import { selectThreadLocalStateParam, selectThreadReadState } from '../../selectors/threads';
+import { selectDraft, selectThreadLocalStateParam, selectThreadReadState } from '../../selectors/threads';
 
 const TYPING_STATUS_CLEAR_DELAY = 6000; // 6 seconds
 const INVALIDATE_FULL_CHAT_FIELDS = new Set<keyof ApiChat>([
@@ -512,15 +512,17 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
     }
 
     case 'draftMessage': {
-      const {
-        chatId, threadId, draft,
-      } = update;
+      const { chatId, draft } = update;
+      const threadId = update.threadId || MAIN_THREAD_ID;
       const chat = global.chats.byId[chatId];
       if (!chat) {
         return undefined;
       }
 
-      global = replaceThreadLocalStateParam(global, chatId, threadId || MAIN_THREAD_ID, 'draft', draft);
+      // The text typed for an ephemeral reply must not become a public message
+      if (selectDraft(global, chatId, threadId)?.replyInfo?.type === 'ephemeral') return undefined;
+
+      global = replaceThreadLocalStateParam(global, chatId, threadId, 'draft', draft);
       return global;
     }
 

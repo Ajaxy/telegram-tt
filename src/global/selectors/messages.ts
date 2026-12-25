@@ -1178,7 +1178,7 @@ export function selectSelectedMessagesCount<T extends GlobalState>(
   return messageIds ? messageIds.length : 0;
 }
 
-export function selectNewestMessageWithBotKeyboardButtons<T extends GlobalState>(
+export function selectNewestMessageWithReplyMarkup<T extends GlobalState>(
   global: T, chatId: string, threadId: ThreadId = MAIN_THREAD_ID,
   ...[tabId = getCurrentTabId()]: TabArgs<T>
 ): ApiMessage | undefined {
@@ -1204,7 +1204,7 @@ export function selectNewestMessageWithBotKeyboardButtons<T extends GlobalState>
       if (!message || (newerThan && !isMessageNewer(message, newerThan))) continue;
 
       if (oldestDate === undefined || message.date < oldestDate) oldestDate = message.date;
-      if (selectShouldDisplayReplyKeyboard(global, message) && isMessageNewer(message, keyboardMessage)) {
+      if (selectShouldApplyReplyMarkup(global, message) && isMessageNewer(message, keyboardMessage)) {
         keyboardMessage = message;
       }
       if (selectShouldHideReplyKeyboard(global, message) && isMessageNewer(message, hideKeyboardMessage)) {
@@ -1229,7 +1229,7 @@ export function selectNewestMessageWithBotKeyboardButtons<T extends GlobalState>
       : message.ephemeralTopMsgId === topicId;
     if (!isInThread || (oldestDate !== undefined && message.date < oldestDate)) return;
 
-    if (selectShouldDisplayReplyKeyboard(global, message) && isMessageNewer(message, keyboardMessage)) {
+    if (selectShouldApplyReplyMarkup(global, message) && isMessageNewer(message, keyboardMessage)) {
       keyboardMessage = message;
     }
     if (selectShouldHideReplyKeyboard(global, message) && isMessageNewer(message, hideKeyboardMessage)) {
@@ -1242,6 +1242,25 @@ export function selectNewestMessageWithBotKeyboardButtons<T extends GlobalState>
   }
 
   return keyboardMessage;
+}
+
+export function selectIsForceReplyPending<T extends GlobalState>(
+  global: T, threadId: ThreadId, message: ApiMessage,
+  ...[tabId = getCurrentTabId()]: TabArgs<T>
+) {
+  const { chatId, shouldForceReply } = message;
+  const { draft, editingId, handledForceReply } = selectThreadLocalState(global, chatId, threadId) || {};
+  if (!shouldForceReply || editingId || draft?.suggestedPostInfo) return false;
+  // An older request must not return when the handled one is deleted
+  if (!isMessageNewer(message, handledForceReply)) return false;
+  if (!selectIsViewportNewest(global, chatId, threadId, tabId)) return false;
+
+  const replyInfo = getExplicitReplyInfo(threadId, draft?.replyInfo);
+  if (!replyInfo) return true;
+
+  // An ephemeral reply is kept even without its message, as the text typed for it must not become public
+  return replyInfo.type === 'message' && !replyInfo.replyToPeerId && replyInfo.replyToMsgId === handledForceReply?.id
+    && !selectChatMessage(global, chatId, replyInfo.replyToMsgId);
 }
 
 function selectShouldHideReplyKeyboard<T extends GlobalState>(global: T, message: ApiMessage) {
@@ -1261,14 +1280,16 @@ function selectShouldHideReplyKeyboard<T extends GlobalState>(global: T, message
   return true;
 }
 
-function selectShouldDisplayReplyKeyboard<T extends GlobalState>(global: T, message: ApiMessage) {
+function selectShouldApplyReplyMarkup<T extends GlobalState>(global: T, message: ApiMessage) {
   const {
     keyboardButtons,
+    shouldForceReply,
     shouldHideKeyboardButtons,
     isKeyboardSelective,
     isMentioned,
+    isOutgoing,
   } = message;
-  if (!keyboardButtons || shouldHideKeyboardButtons) return false;
+  if (isOutgoing || !(keyboardButtons || shouldForceReply) || shouldHideKeyboardButtons) return false;
 
   if (isKeyboardSelective) {
     if (isMentioned) return true;
@@ -1280,7 +1301,7 @@ function selectShouldDisplayReplyKeyboard<T extends GlobalState>(global: T, mess
   return true;
 }
 
-function isMessageNewer(message: ApiMessage, previousMessage?: ApiMessage) {
+function isMessageNewer(message: ApiMessage, previousMessage?: Pick<ApiMessage, 'id' | 'date'>) {
   return !previousMessage
     || message.date > previousMessage.date
     || (message.date === previousMessage.date && message.id > previousMessage.id);

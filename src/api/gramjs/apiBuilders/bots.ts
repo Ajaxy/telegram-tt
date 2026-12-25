@@ -46,6 +46,14 @@ import { buildStickerFromDocument } from './symbols';
 export function buildReplyButtons(
   replyMarkup: GramJs.TypeReplyMarkup | undefined,
 ): ApiReplyKeyboard | undefined {
+  if (replyMarkup instanceof GramJs.ReplyKeyboardForceReply) {
+    return {
+      shouldForceReply: true,
+      keyboardPlaceholder: replyMarkup.placeholder,
+      isKeyboardSelective: replyMarkup.selective,
+    };
+  }
+
   if (!(replyMarkup instanceof GramJs.ReplyKeyboardMarkup || replyMarkup instanceof GramJs.ReplyInlineMarkup)) {
     return undefined;
   }
@@ -54,10 +62,13 @@ export function buildReplyButtons(
     return buttons.map((button) => buildReplyButton(button));
   });
 
-  if (markup.every((row) => !row.length)) return undefined;
+  const hasButtons = markup.some((row) => row.length);
+  if (!hasButtons && !replyMarkup.forceReply) return undefined;
 
   return {
-    [replyMarkup instanceof GramJs.ReplyKeyboardMarkup ? 'keyboardButtons' : 'inlineButtons']: markup,
+    [replyMarkup instanceof GramJs.ReplyKeyboardMarkup ? 'keyboardButtons' : 'inlineButtons']:
+      hasButtons ? markup : undefined,
+    shouldForceReply: replyMarkup.forceReply,
     keyboardPlaceholder: replyMarkup instanceof GramJs.ReplyKeyboardMarkup ? replyMarkup.placeholder : undefined,
     isKeyboardSingleUse: replyMarkup instanceof GramJs.ReplyKeyboardMarkup ? replyMarkup.singleUse : undefined,
     isKeyboardSelective: replyMarkup instanceof GramJs.ReplyKeyboardMarkup ? replyMarkup.selective : undefined,

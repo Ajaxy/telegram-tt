@@ -1356,6 +1356,11 @@ export interface ActionPayloads {
     chatId: string;
     threadId: ThreadId;
   };
+  applyForceReply: {
+    chatId: string;
+    threadId: ThreadId;
+    messageId: number;
+  } & WithTabId;
   updateDraftSuggestedPostInfo: Partial<ApiInputSuggestedPostInfo> & WithTabId;
   resetDraftSuggestedPostInfo: WithTabId | undefined;
   initDraftFromSuggestedMessage: {

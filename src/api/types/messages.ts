@@ -855,6 +855,7 @@ export interface ApiMessage {
   hasUnreadMention?: boolean;
   inlineButtons?: ApiKeyboardButtons;
   keyboardButtons?: ApiKeyboardButtons;
+  shouldForceReply?: boolean;
   keyboardPlaceholder?: string;
   isKeyboardSingleUse?: boolean;
   isKeyboardSelective?: boolean;
@@ -1146,6 +1147,7 @@ export type KeyboardButtonNoForwardsRequest = ApiKeyboardButton & {
 
 export type ApiKeyboardButtons = ApiKeyboardButton[][];
 export type ApiReplyKeyboard = {
+  shouldForceReply?: boolean;
   keyboardPlaceholder?: string;
   isKeyboardSingleUse?: boolean;
   isKeyboardSelective?: boolean;

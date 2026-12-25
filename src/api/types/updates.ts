@@ -270,7 +270,6 @@ export type ApiUpdateNewMessage = {
   chatId: string;
   id: number;
   message: ApiMessage;
-  shouldForceReply?: boolean;
   wasDrafted?: boolean;
   poll?: ApiMessagePoll;
   webPages?: ApiWebPage[];
@@ -279,7 +278,6 @@ export type ApiUpdateNewMessage = {
 export type ApiUpdateNewEphemeralMessage = {
   '@type': 'newEphemeralMessage';
   message: ApiMessage;
-  shouldForceReply?: boolean;
   webPages?: ApiWebPage[];
 };
 
@@ -301,7 +299,6 @@ export type ApiUpdateMessage = {
   id: number;
   poll?: ApiMessagePoll;
   webPages?: ApiWebPage[];
-  shouldForceReply?: boolean;
   isFromNew?: true;
 } & (
   {

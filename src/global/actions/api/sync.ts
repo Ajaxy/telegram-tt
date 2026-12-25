@@ -506,8 +506,8 @@ function preserveThreads<T extends GlobalState>(global: T) {
       const threadId = Number(stringThreadId);
       if (preservedByChatId[chatId]?.threadsById[threadId]) return;
 
-      const { draft, editingId, editingDraft } = thread.localState;
-      const hasLocalComposerState = Boolean(draft || editingId || editingDraft);
+      const { draft, editingId, editingDraft, handledForceReply } = thread.localState;
+      const hasLocalComposerState = Boolean(draft || editingId || editingDraft || handledForceReply);
       // Forum unread counters use the last known topic states until the topics are loaded again
       const isTopic = Boolean(selectTopic(global, chatId, threadId));
       if (threadId !== MAIN_THREAD_ID && !hasLocalComposerState && !isTopic) return;
@@ -524,7 +524,9 @@ function preserveThreads<T extends GlobalState>(global: T) {
           ...preservedByChatId[chatId]?.threadsById,
           [threadId]: {
             ...thread,
-            localState: omitUndefined({ draft, editingId, editingDraft }),
+            localState: omitUndefined({
+              draft, editingId, editingDraft, handledForceReply,
+            }),
           },
         },
       };
