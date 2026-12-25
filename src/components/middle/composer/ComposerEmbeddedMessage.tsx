@@ -14,10 +14,9 @@ import {
 import {
   selectCanAnimateInterface,
   selectChat,
-  selectChatMessage,
   selectChatMessageOrEphemeral,
+  selectDraftReplyMessage,
   selectEditingMessage,
-  selectEphemeralMessage,
   selectForwardedSender,
   selectIsChatWithSelf,
   selectIsCurrentUserPremium,
@@ -522,9 +521,10 @@ export default memo(withGlobal<OwnProps>(
       shouldPreventComposerAnimation,
     } = selectTabState(global);
 
-    const editingId = messageListType === 'scheduled'
+    const currentEditingId = messageListType === 'scheduled'
       ? selectEditingScheduledId(global, chatId, threadId)
       : selectEditingId(global, chatId, threadId);
+    const editingId = shouldForceShowEditing ? currentEditingId : undefined;
     const shouldAnimate = selectCanAnimateInterface(global) && !shouldPreventComposerAnimation;
     const isForwarding = toChatId === chatId;
     const forwardedMessages = forwardMessageIds
@@ -543,9 +543,7 @@ export default memo(withGlobal<OwnProps>(
     } else if (isForwarding && forwardMessageIds!.length === 1) {
       message = forwardedMessages?.[0];
     } else if (replyInfo && !shouldForceShowEditing) {
-      message = replyInfo.type === 'ephemeral'
-        ? selectEphemeralMessage(global, chatId, replyInfo.replyToMsgId)
-        : selectChatMessage(global, replyInfo.replyToPeerId || chatId, replyInfo.replyToMsgId);
+      message = selectDraftReplyMessage(global, chatId, threadId);
     }
 
     let sender: ApiPeer | undefined;

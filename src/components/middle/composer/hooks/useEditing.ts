@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState } from '../../../../lib/teact/teact';
+import { useEffect, useLayoutEffect } from '../../../../lib/teact/teact';
 import { getActions } from '../../../../global';
 
 import type {
@@ -10,7 +10,7 @@ import { ApiMessageEntityTypes } from '../../../../api/types';
 
 import { EDITABLE_INPUT_CSS_SELECTOR } from '../../../../config';
 import { requestMeasure } from '../../../../lib/fasterdom/fasterdom';
-import { getExplicitReplyInfo, hasMessageMedia } from '../../../../global/helpers';
+import { hasMessageMedia } from '../../../../global/helpers';
 import focusEditableElement from '../../../../util/focusEditableElement';
 import { buildRichMessageFromFormatted, getRichInputAsFormatted } from '../../../ui/textInput/richText';
 
@@ -36,37 +36,30 @@ const useEditing = (
   type: MessageListType,
   draft?: ApiDraft,
   editingDraft?: EditingDraft,
-): [VoidFunction, VoidFunction, boolean] => {
+): [VoidFunction, VoidFunction] => {
   const {
     editMessage, setEditingDraft, toggleMessageWebPage, openDeleteMessageModal,
   } = getActions();
-  const [shouldForceShowEditing, setShouldForceShowEditing] = useState(false);
 
-  const replyingToId = getExplicitReplyInfo(threadId, draft?.replyInfo)?.replyToMsgId;
-
-  useEffectWithPrevDeps(([prevEditedMessage, prevReplyingToId]) => {
+  useEffectWithPrevDeps(([prevEditedMessage, prevChatId, prevThreadId, prevType]) => {
     if (!editedMessage) {
       return;
     }
 
-    if (replyingToId && prevReplyingToId !== replyingToId) {
-      replaceRichMessage(undefined);
-      setShouldForceShowEditing(false);
-      return;
-    }
+    // Message ids can repeat in another chat or in the scheduled list
+    const isListChanged = chatId !== prevChatId || threadId !== prevThreadId || type !== prevType;
 
-    if (prevEditedMessage?.id === editedMessage.id && replyingToId === prevReplyingToId) {
+    if (!isListChanged && prevEditedMessage?.id === editedMessage.id) {
       return;
     }
 
     const restoredRichMessage = editingDraft?.richMessage
       || (editingDraft?.text?.length ? buildRichMessageFromFormatted(editingDraft) : undefined);
-    const nextRichMessage = !prevEditedMessage && restoredRichMessage
+    const nextRichMessage = (isListChanged || !prevEditedMessage) && restoredRichMessage
       ? restoredRichMessage
       : editedMessage.content.richMessage || buildRichMessageFromFormatted(editedMessage.content.text);
 
     replaceRichMessage(nextRichMessage);
-    setShouldForceShowEditing(true);
 
     requestMeasure(() => {
       const messageInput = document.querySelector<HTMLDivElement>(EDITABLE_INPUT_CSS_SELECTOR);
@@ -74,7 +67,7 @@ const useEditing = (
         focusEditableElement(messageInput, true);
       }
     });
-  }, [editedMessage, replyingToId, editingDraft, replaceRichMessage]);
+  }, [editedMessage, chatId, threadId, type, editingDraft, replaceRichMessage]);
 
   useEffect(() => {
     if (!editedMessage) {
@@ -207,7 +200,7 @@ const useEditing = (
   useBackgroundMode(handleBlur);
   useBeforeUnload(handleBlur);
 
-  return [handleEditComplete, handleEditCancel, shouldForceShowEditing];
+  return [handleEditComplete, handleEditCancel];
 };
 
 function buildEditingDraft(richMessage: ApiInputRichMessage): EditingDraft | undefined {

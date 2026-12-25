@@ -44,6 +44,7 @@ import {
   canSendReaction,
   getAllowedAttachmentOptions,
   getCanPostInChat,
+  getExplicitReplyInfo,
   getHasAdminRight,
   getIsSavedDialog,
   getMessageAudio,
@@ -326,6 +327,15 @@ export function selectChatMessageOrEphemeral<T extends GlobalState>(
   const anchorId = ephemeral?.anchorMsgId || messageId;
   return selectChatAnchoredMessages(global, chatId)?.[anchorId]
     || selectChatMessage(global, chatId, anchorId) || ephemeral;
+}
+
+export function selectDraftReplyMessage<T extends GlobalState>(global: T, chatId: string, threadId: ThreadId) {
+  const replyInfo = getExplicitReplyInfo(threadId, selectDraft(global, chatId, threadId)?.replyInfo);
+  if (!replyInfo) return undefined;
+
+  return replyInfo.type === 'ephemeral'
+    ? selectEphemeralMessage(global, chatId, replyInfo.replyToMsgId)
+    : selectChatMessage(global, replyInfo.replyToPeerId || chatId, replyInfo.replyToMsgId);
 }
 
 export function selectScheduledMessage<T extends GlobalState>(global: T, chatId: string, messageId: number) {

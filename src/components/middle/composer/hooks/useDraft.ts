@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef } from '../../../../lib/teact/teact'
 import { getActions } from '../../../../global';
 
 import type { ApiDraft, ApiInputRichMessage, ApiMessage } from '../../../../api/types';
-import type { ThreadId } from '../../../../types';
+import type { MessageListType, ThreadId } from '../../../../types';
 import type { Signal } from '../../../../util/signals';
 import { ApiMessageEntityTypes } from '../../../../api/types';
 
@@ -26,18 +26,22 @@ const useDraft = ({
   draft,
   chatId,
   threadId,
+  messageListType,
   getRichMessage,
   replaceRichMessage,
   editedMessage,
+  isEditHidden,
   isDisabled,
   hasUnresolvedMedia,
 }: {
   draft?: ApiDraft;
   chatId: string;
   threadId: ThreadId;
+  messageListType: MessageListType;
   getRichMessage: Signal<ApiInputRichMessage>;
   replaceRichMessage: (richMessage?: ApiDraft['richMessage']) => void;
   editedMessage?: ApiMessage;
+  isEditHidden?: boolean;
   isDisabled?: boolean;
   hasUnresolvedMedia?: boolean;
 }) => {
@@ -64,7 +68,7 @@ const useDraft = ({
   const isEditing = Boolean(editedMessage);
 
   const updateDraft = useLastCallback((prevState: { chatId?: string; threadId?: ThreadId } = {}) => {
-    if (isDisabled || isEditing || !isTouchedRef.current) return;
+    if (isDisabled || !isTouchedRef.current) return;
 
     const richMessage = getRichMessage();
     const currentRichMessage = richMessage.blocks.length ? richMessage : undefined;
@@ -97,17 +101,29 @@ const useDraft = ({
     }
   });
 
+  // Not checked in `updateDraft`, as effect cleanups already see `isEditing` of the next message list there
+  const updateCurrentDraft = useLastCallback(() => {
+    if (!isEditing) updateDraft();
+  });
+
   const runDebouncedForSaveDraft = useRunDebounced(DRAFT_DEBOUNCE, true, undefined, [chatId, threadId]);
 
   // Restore draft on chat change
-  useLayoutEffectWithPrevDeps(([prevChatId, prevThreadId, prevDraft]) => {
+  useLayoutEffectWithPrevDeps(([prevChatId, prevThreadId, prevDraft, prevMessageListType, prevEditedMessage]) => {
+    // `Composer` keeps the input when only the list type changes, as the lists of a thread share the draft
+    const isLeavingEdit = Boolean(prevEditedMessage) && (isEditHidden || messageListType !== prevMessageListType);
+    // Precedes the `isDisabled` check, as channel direct messages have edits but no saved drafts
+    if (isLeavingEdit) {
+      replaceRichMessage(undefined);
+    }
+
     if (isDisabled) {
       return;
     }
     const isTouched = isTouchedRef.current;
     const shouldUpdateSuggestedPost = draft?.suggestedPostInfo && !prevDraft?.suggestedPostInfo;
 
-    if (chatId === prevChatId && threadId === prevThreadId) {
+    if (!isLeavingEdit && chatId === prevChatId && threadId === prevThreadId) {
       // Saved drafts omit unfinished media, so restoring them would discard local uploads
       if (hasUnresolvedMedia) return;
       if (isTouched && !draft) return; // Prevent reset from other client if we have local edits
@@ -145,7 +161,10 @@ const useDraft = ({
       ?.map((entity) => entity.type === ApiMessageEntityTypes.CustomEmoji && entity.documentId)
       .filter(Boolean) || [];
     if (customEmojiIds.length) loadCustomEmojis({ ids: customEmojiIds });
-  }, [chatId, threadId, draft, replaceRichMessage, editedMessage, isDisabled, hasUnresolvedMedia]);
+  }, [
+    chatId, threadId, draft, messageListType, editedMessage, isEditHidden, replaceRichMessage, isDisabled,
+    hasUnresolvedMedia,
+  ]);
 
   // Save draft on chat change. Should be layout effect to read correct editor value on cleanup
   useLayoutEffect(() => {
@@ -168,7 +187,7 @@ const useDraft = ({
     }
 
     if (!getRichMessage().blocks.length) {
-      updateDraft();
+      updateCurrentDraft();
 
       return;
     }
@@ -178,15 +197,15 @@ const useDraft = ({
 
     runDebouncedForSaveDraft(() => {
       if (chatIdRef.current === scopedСhatId && threadIdRef.current === scopedThreadId) {
-        updateDraft();
+        updateCurrentDraft();
       }
     });
   }, [
-    chatIdRef, getRichMessage, isDisabled, runDebouncedForSaveDraft, threadIdRef, updateDraft,
+    chatIdRef, getRichMessage, isDisabled, runDebouncedForSaveDraft, threadIdRef, updateCurrentDraft,
   ]);
 
-  useBackgroundMode(updateDraft);
-  useBeforeUnload(updateDraft);
+  useBackgroundMode(updateCurrentDraft);
+  useBeforeUnload(updateCurrentDraft);
 };
 
 export default useDraft;
