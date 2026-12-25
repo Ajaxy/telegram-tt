@@ -11,3 +11,7 @@ export function getServerTimeOffset() {
 export function getServerTime() {
   return Math.floor(Date.now() / 1000) + serverTimeOffset;
 }
+
+export function getServerDate() {
+  return new Date(getServerTime() * 1000);
+}

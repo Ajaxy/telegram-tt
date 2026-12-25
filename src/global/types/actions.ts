@@ -3206,6 +3206,10 @@ export interface ActionPayloads {
     startX: number;
     startY: number;
   } & WithTabId;
+  requestNewYear: {
+    year: number;
+  } & WithTabId;
+  closeNewYear: WithTabId | undefined;
 
   updateAttachmentSettings: {
     defaultAttachmentCompression?: AttachmentCompression;

@@ -1901,6 +1901,7 @@
 "MenuSettings" = "Settings";
 "MenuMore" = "More";
 "MenuNightMode" = "Night Mode";
+"MenuHolidayEffects" = "Holiday Effects";
 "AriaMenuEnableNightMode" = "Enable night mode";
 "AriaMenuDisableNightMode" = "Disable night mode";
 "AriaSettingsEditProfilePhoto" = "Edit profile photo";
@@ -5050,6 +5051,8 @@
 "PeerPickerUnknownPeer" = "No peer or category with ID {id}";
 "SettingsTestServerLogin" = "Login on Test Server";
 "SettingsStartWave" = "Start wave";
+"SettingsLaunchNewYear" = "Celebrate New Year";
+"SettingsForceSnow" = "Snow all year round";
 "SettingsVaporizeButton" = "Vaporize this button";
 "DebugDownloadLog" = "Download log";
 "SettingsAllowHttp" = "Allow HTTP Transport";

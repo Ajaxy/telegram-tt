@@ -881,6 +881,9 @@ export type TabState = {
     startX: number;
     startY: number;
   };
+  newYearCelebration?: {
+    year: number;
+  };
 
   urlAuth?: {
     button?: {

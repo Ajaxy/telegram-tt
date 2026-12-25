@@ -1546,6 +1546,7 @@ export interface LangPair {
   'MenuSettings': undefined;
   'MenuMore': undefined;
   'MenuNightMode': undefined;
+  'MenuHolidayEffects': undefined;
   'AriaMenuEnableNightMode': undefined;
   'AriaMenuDisableNightMode': undefined;
   'AriaSettingsEditProfilePhoto': undefined;
@@ -3723,6 +3724,8 @@ export interface LangPair {
   'ChatNameCopied': undefined;
   'SettingsTestServerLogin': undefined;
   'SettingsStartWave': undefined;
+  'SettingsLaunchNewYear': undefined;
+  'SettingsForceSnow': undefined;
   'SettingsVaporizeButton': undefined;
   'DebugDownloadLog': undefined;
   'SettingsAllowHttp': undefined;

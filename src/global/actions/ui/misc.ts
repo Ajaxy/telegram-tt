@@ -552,6 +552,24 @@ addActionHandler('requestWave', (global, actions, payload): ActionReturnType => 
   }, tabId);
 });
 
+addActionHandler('requestNewYear', (global, actions, payload): ActionReturnType => {
+  const { year, tabId = getCurrentTabId() } = payload;
+
+  if (!selectCanAnimateInterface(global)) return undefined;
+
+  return updateTabState(global, {
+    newYearCelebration: { year },
+  }, tabId);
+});
+
+addActionHandler('closeNewYear', (global, actions, payload): ActionReturnType => {
+  const { tabId = getCurrentTabId() } = payload || {};
+
+  return updateTabState(global, {
+    newYearCelebration: undefined,
+  }, tabId);
+});
+
 addActionHandler('updateAttachmentSettings', (global, actions, payload): ActionReturnType => {
   return {
     ...global,

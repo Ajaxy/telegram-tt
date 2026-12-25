@@ -12,9 +12,9 @@ import { getStickerMediaHash } from '../../../global/helpers';
 import { selectIsPremiumPurchaseBlocked } from '../../../global/selectors';
 import { IS_OFFSET_PATH_SUPPORTED } from '../../../util/browser/windowEnvironment';
 import buildClassName from '../../../util/buildClassName';
-import { buildCollectionByKey } from '../../../util/iteratees';
 import { formatDateTime } from '../../../util/localization/dateFormat';
 import * as mediaLoader from '../../../util/mediaLoader';
+import getNumberStickers from '../helpers/getNumberStickers';
 import renderText from '../helpers/renderText';
 
 import useTimeout from '../../../hooks/schedulers/useTimeout';
@@ -27,7 +27,6 @@ import StickerView from '../StickerView';
 
 import styles from './UserBirthday.module.scss';
 
-const NUMBER_EMOJI_SUFFIX = '\uFE0F\u20E3';
 const NUMBER_STICKER_SIZE = 128;
 const EFFECT_EMOJIS = ['🎉', '🎆', '🎈'];
 const EFFECT_SIZE = 288;
@@ -82,14 +81,8 @@ const UserBirthday = ({
   }, [birthday, lang]);
 
   const numbersForAge = useMemo(() => {
-    if (!age || !isToday) return undefined;
-    const numbers = birthdayNumbers?.stickers?.filter(({ emoji }) => emoji?.endsWith(NUMBER_EMOJI_SUFFIX));
-    if (!numbers) return undefined;
-    const byEmoji = buildCollectionByKey(numbers, 'emoji');
-
-    const ageDigits = age.toString().split('');
-    return ageDigits.map((digit) => byEmoji[digit + NUMBER_EMOJI_SUFFIX]);
-  }, [age, birthdayNumbers?.stickers, isToday]);
+    return age && isToday ? getNumberStickers(birthdayNumbers, age) : undefined;
+  }, [age, birthdayNumbers, isToday]);
 
   const effectSticker = useMemo(() => {
     if (!isToday) return undefined;

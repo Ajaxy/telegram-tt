@@ -55,4 +55,7 @@ export interface SharedSettings {
   isSpeechParagraphsDisabled?: boolean;
   lastSpeechLanguage?: string;
   isNewsFeedExpanded?: boolean;
+  lastCelebratedYear?: number;
+  areHolidayEffectsDisabled?: boolean;
+  shouldForceSnow?: boolean;
 }
