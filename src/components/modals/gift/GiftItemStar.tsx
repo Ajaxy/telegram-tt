@@ -213,6 +213,7 @@ function GiftItemStar({
         <Button
           className={buildClassName(
             styles.buy,
+            !isGiftUnique && !isAuction && styles.starsPrice,
             withTransferBadge && styles.transferBadge,
             isLongPrice && styles.longPrice,
           )}

@@ -55,7 +55,11 @@
 
 .selected-item {
   color: var(--color-text-secondary);
-  background-color: var(--color-background-secondary);
+  background-color: var(--color-island);
+
+  .pinned & {
+    background-color: var(--color-background-secondary);
+  }
 }
 
 :global(html.theme-dark) {

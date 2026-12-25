@@ -99,7 +99,11 @@
   margin-inline: -0.75rem; // Account for padding
   padding: 1rem;
 
-  background-color: var(--color-background-secondary);
+  background-color: var(--color-background);
+
+  :global(html.theme-dark) & {
+    background-color: var(--color-background-secondary);
+  }
 }
 
 .switcherStarIcon {

@@ -15,7 +15,7 @@
 
   color: #fff;
 
-  background-color: var(--color-background-secondary);
+  background-color: var(--gift-card-color, var(--color-background-secondary));
   outline: 0.125rem solid transparent;
 
   transition: outline-color 0.15s ease-out;
