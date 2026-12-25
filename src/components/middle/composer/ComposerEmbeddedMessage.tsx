@@ -8,7 +8,9 @@ import type {
 } from '../../../api/types';
 import type { MessageListType, ThemeKey, ThreadId } from '../../../types/index';
 
-import { canEditMediaInEditor, isChatChannel, stripCustomEmoji } from '../../../global/helpers';
+import {
+  canEditMediaInEditor, getExplicitReplyInfo, isChatChannel, stripCustomEmoji,
+} from '../../../global/helpers';
 import {
   selectCanAnimateInterface,
   selectChat,
@@ -27,7 +29,6 @@ import {
 import { selectIsMediaNsfw } from '../../../global/selectors/media';
 import { selectDraft, selectEditingId, selectEditingScheduledId } from '../../../global/selectors/threads';
 import buildClassName from '../../../util/buildClassName';
-import captureEscKeyListener from '../../../util/captureEscKeyListener';
 import { unique } from '../../../util/iteratees';
 
 import useAppLayout from '../../../hooks/useAppLayout';
@@ -62,7 +63,6 @@ type StateProps = {
   forwardsHaveWidgets?: boolean;
   isCurrentUserPremium?: boolean;
   isContextMenuDisabled?: boolean;
-  isReplyToDiscussion?: boolean;
   isInChangingRecipientMode?: boolean;
   shouldPreventComposerAnimation?: boolean;
   senderChat?: ApiChat;
@@ -78,11 +78,13 @@ type StateProps = {
 type OwnProps = {
   shouldForceShowEditing?: boolean;
   isHidden?: boolean;
+  isForCurrentMessageList: boolean;
   chatId: string;
   threadId: ThreadId;
   messageListType: MessageListType;
   onClear?: NoneToVoidFunction;
   onIsOpenChange?: (isOpen: boolean) => void;
+  captureEsc?: (handler: () => boolean | undefined) => NoneToVoidFunction;
 };
 
 const CLOSE_DURATION = 350;
@@ -91,7 +93,6 @@ const ComposerEmbeddedMessage = (props: OwnProps & StateProps) => {
   const {
     shouldAnimate,
     isMessageProtected,
-    isReplyToDiscussion,
     isInChangingRecipientMode,
     forwardMessageIds,
     fromChatId,
@@ -100,9 +101,11 @@ const ComposerEmbeddedMessage = (props: OwnProps & StateProps) => {
     suggestedPostInfo,
     shouldForceShowEditing,
     isHidden,
+    isForCurrentMessageList,
     message,
     forwardedMessagesCount,
     onIsOpenChange,
+    captureEsc,
   } = props;
 
   const {
@@ -155,7 +158,7 @@ const ComposerEmbeddedMessage = (props: OwnProps & StateProps) => {
     if (isShowingSuggestedPost) return true;
     return false;
   })();
-  const isOpen = isShown && !isReplyToTopicStart && !isReplyToDiscussion && !isHidden;
+  const isOpen = isShown && !isReplyToTopicStart && !isHidden;
 
   useEffect(() => {
     onIsOpenChange?.(isOpen);
@@ -227,9 +230,16 @@ const ComposerEmbeddedMessage = (props: OwnProps & StateProps) => {
     onClear?.();
   });
 
-  useEffect(() => (isShown && !isHidden ? captureEscKeyListener(clearEmbedded) : undefined), [
-    isShown, isHidden, clearEmbedded,
-  ]);
+  const handleEsc = useLastCallback(() => {
+    if (!isForCurrentMessageList) return false;
+
+    clearEmbedded();
+    return undefined;
+  });
+
+  // Not `isOpen`, as a reply to a topic start is only shown in the input placeholder
+  const canClear = isShown && !isHidden;
+  useEffect(() => (canClear ? captureEsc?.(handleEsc) : undefined), [canClear, captureEsc, handleEsc]);
 
   const {
     isContextMenuOpen, contextMenuAnchor, handleContextMenu,
@@ -522,7 +532,7 @@ export default memo(withGlobal<OwnProps>(
       .filter(Boolean);
 
     const draft = selectDraft(global, chatId, threadId);
-    const replyInfo = draft?.replyInfo;
+    const replyInfo = getExplicitReplyInfo(threadId, draft?.replyInfo);
     const suggestedPostInfo = draft?.suggestedPostInfo;
     const replyToPeerId = replyInfo?.type === 'message' ? replyInfo.replyToPeerId : undefined;
     const senderChat = replyToPeerId ? selectChat(global, replyToPeerId) : undefined;
@@ -579,9 +589,6 @@ export default memo(withGlobal<OwnProps>(
     const isContextMenuDisabled = replyInfo?.type === 'ephemeral'
       || (isForwarding && forwardMessageIds!.length === 1 && Boolean(message?.content.storyData));
 
-    const isReplyToDiscussion = replyInfo?.type !== 'ephemeral'
-      && replyInfo?.replyToMsgId === threadId && !replyToPeerId;
-
     const isMediaNsfw = message && selectIsMediaNsfw(global, message);
 
     return {
@@ -598,7 +605,6 @@ export default memo(withGlobal<OwnProps>(
       forwardsHaveWidgets,
       isCurrentUserPremium: selectIsCurrentUserPremium(global),
       isContextMenuDisabled,
-      isReplyToDiscussion,
       isInChangingRecipientMode: isModalShown,
       shouldPreventComposerAnimation,
       senderChat,

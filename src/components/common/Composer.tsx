@@ -278,6 +278,7 @@ type OwnProps = {
   onForward?: NoneToVoidFunction;
   onFocus?: NoneToVoidFunction;
   onBlur?: NoneToVoidFunction;
+  captureEmbeddedMessageEsc?: (handler: () => boolean | undefined) => NoneToVoidFunction;
 };
 
 type StateProps = {
@@ -554,6 +555,7 @@ const Composer = ({
   onFocus,
   onBlur,
   onForward,
+  captureEmbeddedMessageEsc,
 }: OwnProps & StateProps) => {
   const {
     sendMessage,
@@ -3462,7 +3464,9 @@ const Composer = ({
         <>
           <ComposerEmbeddedMessage
             onClear={handleEmbeddedClear}
+            isForCurrentMessageList={isForCurrentMessageList}
             onIsOpenChange={setIsEmbeddedMessageOpen}
+            captureEsc={captureEmbeddedMessageEsc}
             shouldForceShowEditing={Boolean(shouldForceShowEditing && editingMessage)}
             isHidden={isRichInputExpansionActive}
             chatId={chatId}

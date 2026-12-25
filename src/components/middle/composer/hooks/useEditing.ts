@@ -10,7 +10,7 @@ import { ApiMessageEntityTypes } from '../../../../api/types';
 
 import { EDITABLE_INPUT_CSS_SELECTOR } from '../../../../config';
 import { requestMeasure } from '../../../../lib/fasterdom/fasterdom';
-import { hasMessageMedia } from '../../../../global/helpers';
+import { getExplicitReplyInfo, hasMessageMedia } from '../../../../global/helpers';
 import focusEditableElement from '../../../../util/focusEditableElement';
 import { buildRichMessageFromFormatted, getRichInputAsFormatted } from '../../../ui/textInput/richText';
 
@@ -42,7 +42,7 @@ const useEditing = (
   } = getActions();
   const [shouldForceShowEditing, setShouldForceShowEditing] = useState(false);
 
-  const replyingToId = draft?.replyInfo?.replyToMsgId;
+  const replyingToId = getExplicitReplyInfo(threadId, draft?.replyInfo)?.replyToMsgId;
 
   useEffectWithPrevDeps(([prevEditedMessage, prevReplyingToId]) => {
     if (!editedMessage) {

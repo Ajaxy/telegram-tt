@@ -310,6 +310,8 @@ function MiddleColumn({
   const middleColumnRef = useRef<HTMLDivElement>();
   useChatTheme(middleColumnRef, chatId, theme, serverThemeSettings, withInterfaceAnimations, actionMessageBg);
   const dropAreaHideTimeoutRef = useRef<number>();
+  // A list, as `Transition` can keep a second `Composer` of the same chat mounted
+  const embeddedMessageEscHandlersRef = useRef<(() => boolean | undefined)[]>([]);
   const isViewportAnimatingRef = useRef(false);
   const getIsKeyboardAnimating = useLastCallback(() => isViewportAnimatingRef.current);
 
@@ -367,16 +369,29 @@ function MiddleColumn({
     middleColumnRef,
   );
 
-  useEffect(() => {
-    return chatId
-      ? captureEscKeyListener(() => {
-        // Let the Right Column (profile, management, etc.) handle Esc first while it is open
-        if (isRightColumnShown) return false;
-        openChat({ id: undefined });
-        return undefined;
-      })
-      : undefined;
-  }, [chatId, openChat, isRightColumnShown]);
+  const captureEmbeddedMessageEsc = useLastCallback((handler: () => boolean | undefined) => {
+    const releaseEsc = captureEscKeyListener(handler);
+    const handlers = embeddedMessageEscHandlersRef.current;
+    handlers.push(handler);
+
+    return () => {
+      releaseEsc();
+      handlers.splice(handlers.indexOf(handler), 1);
+    };
+  });
+
+  const handleEsc = useLastCallback(() => {
+    // Child effects run first, so the handlers of open chat content can be below this one in the stack
+    if (isRightColumnShown || hasActiveMiddleSearch) return false;
+    // Called directly, as the topic panel can be between this handler and the one of the composer block
+    if (embeddedMessageEscHandlersRef.current.some((handler) => handler() !== false)) return undefined;
+
+    openChat({ id: undefined });
+    return undefined;
+  });
+
+  // Re-capturing for any other reason than a new chat would cover the handlers of its content, such as message selection
+  useEffect(() => (chatId ? captureEscKeyListener(handleEsc) : undefined), [chatId, handleEsc]);
 
   useSyncEffect(() => {
     setDropAreaState(DropAreaState.None);
@@ -662,6 +677,7 @@ function MiddleColumn({
                     messageListType={renderingMessageListType!}
                     dropAreaState={dropAreaState}
                     onDropHide={handleHideDropArea}
+                    captureEmbeddedMessageEsc={captureEmbeddedMessageEsc}
                     isReady={isReady}
                     isMobile={isMobile}
                     editableInputId={EDITABLE_INPUT_ID}

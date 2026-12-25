@@ -689,6 +689,17 @@ export function prepareMessageReplyInfo(
   };
 }
 
+// `prepareMessageReplyInfo` makes every draft in a thread reply to the thread itself, which is not a reply for the user
+export function getExplicitReplyInfo(threadId: ThreadId, replyInfo?: ApiInputDraftReplyInfo) {
+  if (replyInfo?.type !== 'message' || replyInfo.replyToMsgId !== Number(threadId)) return replyInfo;
+
+  const { replyToPeerId, quoteText, quoteRich, todoItemId, pollOption } = replyInfo;
+  const hasExplicitTarget = replyToPeerId || quoteText || quoteRich?.length || todoItemId !== undefined
+    || pollOption !== undefined;
+
+  return hasExplicitTarget ? replyInfo : undefined;
+}
+
 export function getOutgoingMessagesCount({
   attachmentsCount = 0, hasText, isGrouped, forwardedCount = 0,
 }: {
