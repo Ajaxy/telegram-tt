@@ -328,10 +328,6 @@ const ForwardRecipientPicker = ({
     executeForward();
   });
 
-  const viewportFooter = useMemo(() => (
-    <div className="picker-list-spacer" />
-  ), []);
-
   const selectedCount = selectedIds.length;
   const showComposer = selectedCount >= 2;
   const { totalStars: displayedTotalStars } = useFrozenProps(
@@ -454,7 +450,6 @@ const ForwardRecipientPicker = ({
         searchPlaceholder={lang('Search')}
         isMultiSelect={isMultiSelect}
         footer={footerContent}
-        viewportFooter={viewportFooter}
         onSelectRecipient={handleSelectRecipient}
         onSelectedIdsChange={handleSelectedIdsChange}
         onClose={handleClose}

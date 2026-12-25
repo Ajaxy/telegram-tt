@@ -61,7 +61,6 @@ export type OwnProps = {
   withFolders?: boolean;
   headerAction?: TeactNode;
   footer?: TeactNode;
-  viewportFooter?: TeactNode;
   loadMore?: NoneToVoidFunction;
   onSelectRecipient: (peerId: string, threadId?: ThreadId) => void;
   onSelectedIdsChange?: (ids: ChatSelectionKey[]) => void;
@@ -106,7 +105,6 @@ const RecipientPicker = ({
   withFolders,
   headerAction,
   footer,
-  viewportFooter,
   loadMore,
   onSelectRecipient,
   onSelectedIdsChange,
@@ -343,7 +341,6 @@ const RecipientPicker = ({
       renderSearchRow={renderSearchRow}
       subheader={subheaderContent}
       footer={footer}
-      viewportFooter={viewportFooter}
       listActiveKey={activeFolderIndex}
       selectedIds={isMultiSelect ? selectedIds : undefined}
       onSearchChange={setSearch}

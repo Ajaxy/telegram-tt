@@ -66,7 +66,6 @@ export type OwnProps = {
   subheader?: TeactNode;
   renderSearchRow?: (props: SearchRowRenderProps) => TeactNode;
   footer?: TeactNode;
-  viewportFooter?: TeactNode;
   selectedIds?: ChatSelectionKey[];
   loadMore?: NoneToVoidFunction;
   onSearchChange: (search: string) => void;
@@ -107,7 +106,6 @@ const ChatOrUserPicker = ({
   subheader,
   renderSearchRow,
   footer,
-  viewportFooter,
   listActiveKey,
   selectedIds,
   animationLevel,
@@ -389,13 +387,11 @@ const ChatOrUserPicker = ({
                 />
               );
             })}
-            {Boolean(viewportFooter) && (
-              <div
-                key="spacer"
-                className="picker-list-spacer"
-                style={`top: ${topicIds.length * TOPIC_ITEM_HEIGHT_PX}px`}
-              />
-            )}
+            <div
+              key="spacer"
+              className="picker-list-spacer"
+              style={`top: ${topicIds.length * TOPIC_ITEM_HEIGHT_PX}px`}
+            />
           </InfiniteScroll>
         ) : topicIds && !topicIds.length ? (
           <p className="no-results">{lang('NothingFound')}</p>
@@ -438,7 +434,6 @@ const ChatOrUserPicker = ({
             isOpen={isOpen}
             viewportIds={viewportIds}
             maxHeight={chatOrUserIds.length * PEER_PICKER_ITEM_HEIGHT_PX}
-            viewportFooter={viewportFooter}
             onLoadMore={getMore}
             onSelect={handleChatSelect}
             renderItem={renderChatItem}
@@ -484,7 +479,6 @@ type ChatListContentProps = {
   isOpen: boolean;
   viewportIds?: string[];
   maxHeight: number;
-  viewportFooter?: TeactNode;
   onLoadMore: InfiniteScrollProps['onLoadMore'];
   onSelect: (index: number) => void;
   renderItem: (id: string, index: number) => TeactNode;
@@ -495,7 +489,6 @@ function ChatListContent({
   isOpen,
   viewportIds,
   maxHeight,
-  viewportFooter,
   onLoadMore,
   onSelect,
   onKeyDownHandlerUpdate,
@@ -524,9 +517,7 @@ function ChatListContent({
           onKeyDown={handleKeyDown}
         >
           {viewportIds.map(renderItem)}
-          {Boolean(viewportFooter) && (
-            <div key="spacer" className="picker-list-spacer" style={`top: ${maxHeight}px`} />
-          )}
+          <div key="spacer" className="picker-list-spacer" style={`top: ${maxHeight}px`} />
         </InfiniteScroll>
       ) : viewportIds && !viewportIds.length ? (
         <p className="no-results">{lang('NothingFound')}</p>
