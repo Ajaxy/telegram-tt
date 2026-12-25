@@ -10,8 +10,10 @@ import { LeftColumnContent, SettingsScreens } from '../../../types';
 import {
   selectCanSetPasscode,
   selectCurrentMessageList,
+  selectIsChatOpenedFromNewsFeed,
   selectIsCurrentUserPremium,
   selectIsForumPanelOpen,
+  selectIsNewsFeedAvailable,
   selectTabState,
   selectTheme,
 } from '../../../global/selectors';
@@ -37,6 +39,7 @@ import Button from '../../ui/Button';
 import SearchInput from '../../ui/SearchInput';
 import ShowTransition from '../../ui/ShowTransition';
 import ConnectionStatusOverlay from '../ConnectionStatusOverlay';
+import NewsToggleIcon from './NewsToggleIcon';
 import StatusButton from './StatusButton';
 
 import './LeftMainHeader.scss';
@@ -65,6 +68,9 @@ type StateProps = {
   hasPasscode?: boolean;
   canSetPasscode?: boolean;
   isForumPanelOpen?: boolean;
+  isNewsFeedAvailable?: boolean;
+  isNewsFeedOpen?: boolean;
+  isNewsFeedHighlighted?: boolean;
 } & Pick<GlobalState, 'connectionState' | 'isSyncing' | 'isFetchingDifference'>;
 
 const CLEAR_DATE_SEARCH_PARAM = { date: undefined };
@@ -94,6 +100,9 @@ const LeftMainHeader = ({
   canSetPasscode,
   isFoldersSidebarShown,
   isForumPanelOpen,
+  isNewsFeedAvailable,
+  isNewsFeedOpen,
+  isNewsFeedHighlighted,
   onSearchQuery,
   onReset,
 }: OwnProps & StateProps) => {
@@ -105,6 +114,8 @@ const LeftMainHeader = ({
     openSettingsScreen,
     searchMessagesGlobal,
     closeForumPanel,
+    openNewsFeed,
+    closeNewsFeed,
   } = getActions();
 
   const lang = useLang();
@@ -147,7 +158,18 @@ const LeftMainHeader = ({
     lockScreen: handleLockScreenHotkey,
   } : undefined), [canSetPasscode]));
 
+  const isNewsFeedShown = isNewsFeedOpen && !isMessageListOpen;
+
+  const handleNewsToggle = useLastCallback(() => {
+    if (isNewsFeedShown) {
+      closeNewsFeed();
+    } else {
+      openNewsFeed();
+    }
+  });
+
   const lockScreenLabel = useKeyboardShortcutHint(lang('ShortcutsControllerOthersLockByPasscode'), 'lockScreen');
+  const newsLabel = useKeyboardShortcutHint(lang('NewsTitle'), 'openNews');
 
   const MainButton = useMemo(() => {
     return ({ onTrigger, isOpen }: { onTrigger: () => void; isOpen?: boolean }) => (
@@ -246,7 +268,9 @@ const LeftMainHeader = ({
     <div className="LeftMainHeader">
       <div
         id="LeftMainHeader"
-        className="left-header"
+        className={buildClassName(
+          'left-header', isSearchRelevant && 'search-active', shouldSkipTransition && 'no-animation',
+        )}
         data-tauri-drag-region={IS_WITH_WINDOW_BUTTONS ? true : undefined}
       >
         {lang.isRtl && <div className="DropdownMenuFiller" />}
@@ -284,7 +308,27 @@ const LeftMainHeader = ({
             canShow={withStoryToggler}
           />
         </SearchInput>
-        {isCurrentUserPremium && <StatusButton />}
+        {isNewsFeedAvailable && (
+          <div className="search-yielding-button news-toggle-wrapper" inert={isSearchRelevant}>
+            <Button
+              round
+              ripple={!isMobile}
+              size="smaller"
+              color="translucent"
+              noFastClick
+              className="news-toggle"
+              ariaLabel={newsLabel}
+              onClick={handleNewsToggle}
+            >
+              <NewsToggleIcon isActive={Boolean(isNewsFeedHighlighted)} />
+            </Button>
+          </div>
+        )}
+        {isCurrentUserPremium && (
+          <div className="search-yielding-button" inert={isSearchRelevant}>
+            <StatusButton />
+          </div>
+        )}
         {hasPasscode && (
           <Button
             round
@@ -293,7 +337,7 @@ const LeftMainHeader = ({
             color="translucent"
             ariaLabel={lockScreenLabel}
             onClick={handleLockScreen}
-            className={buildClassName(!isCurrentUserPremium && 'extra-spacing')}
+            className={buildClassName('lock-button', !isCurrentUserPremium && 'extra-spacing')}
             iconName="unlock"
           />
         )}
@@ -316,6 +360,7 @@ const LeftMainHeader = ({
 export default memo(withGlobal<OwnProps>(
   (global): Complete<StateProps> => {
     const tabState = selectTabState(global);
+    const { messageLists } = tabState;
     const {
       query: searchQuery, fetchingStatus, chatId, minDate,
     } = tabState.globalSearch;
@@ -342,6 +387,10 @@ export default memo(withGlobal<OwnProps>(
       hasPasscode: Boolean(global.passcode.hasPasscode),
       canSetPasscode: selectCanSetPasscode(global),
       isForumPanelOpen,
+      isNewsFeedAvailable: selectIsNewsFeedAvailable(global),
+      isNewsFeedOpen: tabState.newsFeed.isOpen,
+      isNewsFeedHighlighted: tabState.newsFeed.isOpen
+        && (!messageLists.length || selectIsChatOpenedFromNewsFeed(global, messageLists[0].chatId)),
     };
   },
 )(LeftMainHeader));

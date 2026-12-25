@@ -1,20 +1,29 @@
 import {
   memo, useEffect, useMemo, useRef, useState,
 } from '../../../lib/teact/teact';
-import { getActions, withGlobal } from '../../../global';
+import { getActions, getGlobal, withGlobal } from '../../../global';
 
 import type { ApiChatFolder, ApiFeedSettings, ApiInterestCategory } from '../../../api/types';
+import type { NewsFeedSettingsScreen } from '../../../global/types';
 import type { AnimationLevel } from '../../../types';
 
 import { ALL_FOLDER_ID } from '../../../config';
-import { selectTabState, selectTranslationLanguage } from '../../../global/selectors';
+import {
+  selectIsNewsFeedAvailable, selectSavingNewsInterestIds, selectTabState, selectTranslationLanguage,
+} from '../../../global/selectors';
 import { selectSharedSettings } from '../../../global/selectors/sharedState';
 import { IS_TRANSLATION_SUPPORTED } from '../../../util/browser/windowEnvironment';
 import buildClassName from '../../../util/buildClassName';
+import captureEscKeyListener from '../../../util/captureEscKeyListener';
+import { omitUndefined } from '../../../util/iteratees';
 import { MEMO_EMPTY_ARRAY } from '../../../util/memo';
 import { resolveTransitionName } from '../../../util/resolveTransitionName';
 import { renderTextWithEntities } from '../../common/helpers/renderTextWithEntities';
+import {
+  applyListChoices, chooseListItem, chooseListItems, type ListChoices,
+} from './helpers/listChoices';
 
+import useEffectWithPrevDeps from '../../../hooks/useEffectWithPrevDeps';
 import useHistoryBack from '../../../hooks/useHistoryBack';
 import useLang from '../../../hooks/useLang';
 import useLastCallback from '../../../hooks/useLastCallback';
@@ -30,7 +39,7 @@ import NewsSettingsLanguages from './NewsSettingsLanguages';
 
 import styles from './NewsSettings.module.scss';
 
-type OwnProps = {
+export type OwnProps = {
   isActive: boolean;
   onClose: NoneToVoidFunction;
 };
@@ -47,6 +56,7 @@ type StateProps = {
   defaultTranslateToLanguage: string;
   animationLevel: AnimationLevel;
   shouldSkipHistoryAnimations?: boolean;
+  requestedScreen?: NewsFeedSettingsScreen;
 };
 
 type Values = {
@@ -56,6 +66,8 @@ type Values = {
   isArchiveIncluded: boolean;
   filterIds: number[];
 };
+
+type SingleValues = Omit<Values, 'doNotTranslateLanguages' | 'filterIds'>;
 
 enum Screen {
   Main,
@@ -84,17 +96,28 @@ const NewsSettings = ({
   defaultTranslateToLanguage,
   animationLevel,
   shouldSkipHistoryAnimations,
+  requestedScreen,
   onClose,
 }: OwnProps & StateProps) => {
   const {
     loadNewsInterestCategories, loadNewsFeedSettings, loadNewsHiddenChannels, saveNewsFeedSettings,
+    resetNewsFeedSettingsScreen,
   } = getActions();
   const lang = useLang();
 
   const [screen, setScreen] = useState(Screen.Main);
-  const [interestDraft, setInterestDraft] = useState<number[] | undefined>();
+
+  useEffect(() => {
+    if (requestedScreen !== 'doNotTranslate') return;
+
+    setScreen(Screen.DoNotTranslate);
+    resetNewsFeedSettingsScreen();
+  }, [requestedScreen]);
   // Only what the user changed, so that the saved values stay up to date under it
-  const [draft, setDraft] = useState<Partial<Values>>({});
+  const [draft, setDraft] = useState<Partial<SingleValues>>({});
+  const [interestChoices, setInterestChoices] = useState<ListChoices<number>>();
+  const [languageChoices, setLanguageChoices] = useState<ListChoices<string>>();
+  const [folderChoices, setFolderChoices] = useState<ListChoices<number>>();
 
   useEffect(() => {
     loadNewsFeedSettings();
@@ -109,12 +132,33 @@ const NewsSettings = ({
   const savedValues = useMemo(() => settings && buildValues(settings, defaultTranslateToLanguage), [
     settings, defaultTranslateToLanguage,
   ]);
-  const values = savedValues && { ...savedValues, ...draft };
-  const interestIds = interestDraft ?? selectedInterestIds;
+  const values = useMemo(() => savedValues && {
+    ...savedValues,
+    ...draft,
+    doNotTranslateLanguages: applyListChoices(savedValues.doNotTranslateLanguages, languageChoices),
+    filterIds: applyListChoices(savedValues.filterIds, folderChoices),
+  }, [savedValues, draft, languageChoices, folderChoices]);
+  const interestIds = useMemo(() => (
+    applyListChoices(selectedInterestIds, interestChoices)
+  ), [selectedInterestIds, interestChoices]);
 
-  const updateDraft = useLastCallback((update: Partial<Values>) => {
+  const updateDraft = useLastCallback((update: Partial<SingleValues>) => {
     setDraft((current) => ({ ...current, ...update }));
   });
+
+  // A value saved elsewhere while the screen is open, as by a chip in the feed, is newer than its draft
+  useEffectWithPrevDeps(([prevSavedValues]) => {
+    if (!prevSavedValues || !savedValues || prevSavedValues === savedValues) return;
+
+    setDraft((current) => omitUndefined({
+      isTranslateEnabled: prevSavedValues.isTranslateEnabled === savedValues.isTranslateEnabled
+        ? current.isTranslateEnabled : undefined,
+      translateToLanguage: prevSavedValues.translateToLanguage === savedValues.translateToLanguage
+        ? current.translateToLanguage : undefined,
+      isArchiveIncluded: prevSavedValues.isArchiveIncluded === savedValues.isArchiveIncluded
+        ? current.isArchiveIncluded : undefined,
+    }));
+  }, [savedValues]);
 
   const isClosedRef = useRef(false);
 
@@ -126,7 +170,7 @@ const NewsSettings = ({
     // Folders deleted since they were saved do not count
     const getVisibleFolderIds = (ids: number[]) => ids.filter((id) => folderIds.includes(id));
 
-    const isInterestsChanged = interestDraft && !areSameItems(interestDraft, selectedInterestIds);
+    const isInterestsChanged = !areSameItems(interestIds, selectedInterestIds);
     const isDoNotTranslateChanged = values && savedValues
       && !areSameItems(values.doNotTranslateLanguages, savedValues.doNotTranslateLanguages);
     const isForYouChanged = values && savedValues && (
@@ -143,7 +187,7 @@ const NewsSettings = ({
 
     if (isInterestsChanged || isForYouChanged || isSourcesChanged) {
       saveNewsFeedSettings({
-        interestIds: isInterestsChanged ? interestDraft : undefined,
+        interestIds: isInterestsChanged ? interestIds : undefined,
         forYou: isForYouChanged ? {
           translateToLang: values.isTranslateEnabled ? values.translateToLanguage : undefined,
           doNotTranslateLangs: isDoNotTranslateChanged ? values.doNotTranslateLanguages : undefined,
@@ -156,16 +200,18 @@ const NewsSettings = ({
     }
   });
 
-  // Closing News with the settings open keeps the changes too
+  // Leaving the settings by other means keeps the changes too, unless the server turned News off
   useEffect(() => () => {
-    if (!isClosedRef.current) saveChanges();
+    if (!isClosedRef.current && selectIsNewsFeedAvailable(getGlobal())) saveChanges();
   }, []);
 
   const handleClose = useLastCallback(() => {
     saveChanges();
     isClosedRef.current = true;
-    setInterestDraft(undefined);
     setDraft({});
+    setInterestChoices(undefined);
+    setLanguageChoices(undefined);
+    setFolderChoices(undefined);
     onClose();
   });
 
@@ -180,15 +226,22 @@ const NewsSettings = ({
   useHistoryBack({ isActive, onBack: handleClose });
   useHistoryBack({ isActive: isActive && screen !== Screen.Main, onBack: () => setScreen(Screen.Main) });
 
+  useEffect(() => (isActive && screen !== Screen.Main ? captureEscKeyListener(() => {
+    setScreen(Screen.Main);
+  }) : undefined), [isActive, screen]);
+
   const handleToggleInterest = useLastCallback((id: number) => {
-    setInterestDraft(
-      interestIds.includes(id) ? interestIds.filter((currentId) => currentId !== id) : [...interestIds, id],
-    );
+    setInterestChoices((current) => chooseListItem(current, selectedInterestIds, id, !interestIds.includes(id)));
   });
 
   const handleToggleFolder = useLastCallback((id: number, isChecked: boolean) => {
-    const filterIds = values!.filterIds.filter((currentId) => currentId !== id);
-    updateDraft({ filterIds: isChecked ? [...filterIds, id] : filterIds });
+    setFolderChoices((current) => chooseListItem(current, savedValues!.filterIds, id, isChecked));
+  });
+
+  const handleDoNotTranslateChange = useLastCallback((languages: string[]) => {
+    setLanguageChoices((current) => chooseListItems(
+      current, savedValues!.doNotTranslateLanguages, values!.doNotTranslateLanguages, languages,
+    ));
   });
 
   const languageNames = useMemo(() => new Intl.DisplayNames([lang.code], { type: 'language' }), [lang.code]);
@@ -317,7 +370,7 @@ const NewsSettings = ({
           <NewsSettingsLanguages
             selectedLanguages={values!.doNotTranslateLanguages}
             isMultiple
-            onChange={(languages) => updateDraft({ doNotTranslateLanguages: languages })}
+            onChange={handleDoNotTranslateChange}
           />
         );
       case Screen.HiddenChannels:
@@ -329,7 +382,7 @@ const NewsSettings = ({
 
   return (
     <div className={styles.root}>
-      <div className="left-header">
+      <div className="left-header secondary">
         <Button
           round
           size="smaller"
@@ -379,7 +432,8 @@ export default memo(withGlobal<OwnProps>(
     return {
       settings,
       interestCategories,
-      selectedInterestIds,
+      // A save on its way, as from the feed, is the choice the draft builds on
+      selectedInterestIds: selectSavingNewsInterestIds(global) || selectedInterestIds,
       hasInterestsError: hasCategoriesError,
       orderedFolderIds: orderedIds,
       foldersById,
@@ -388,6 +442,7 @@ export default memo(withGlobal<OwnProps>(
       defaultTranslateToLanguage: selectTranslationLanguage(global),
       animationLevel,
       shouldSkipHistoryAnimations: selectTabState(global).shouldSkipHistoryAnimations,
+      requestedScreen: selectTabState(global).newsFeed.settingsScreen,
     };
   },
 )(NewsSettings));

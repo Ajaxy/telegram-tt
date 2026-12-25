@@ -3,6 +3,7 @@ import { getActions, withGlobal } from '../../../global';
 
 import type { ApiChat } from '../../../api/types';
 
+import { selectIsLoadingNewsHiddenChannels } from '../../../global/selectors';
 import buildClassName from '../../../util/buildClassName';
 import { MEMO_EMPTY_ARRAY } from '../../../util/memo';
 
@@ -92,10 +93,13 @@ const NewsHiddenChannels = ({
 
 export default memo(withGlobal(
   (global): Complete<StateProps> => {
-    const { chatIds = MEMO_EMPTY_ARRAY, isLoading, hasError } = global.newsFeed?.hiddenChannels || {};
+    const { chatIds = MEMO_EMPTY_ARRAY, hasError } = global.newsFeed?.hiddenChannels || {};
 
     return {
-      chatIds, chatsById: global.chats.byId, isLoading, hasError,
+      chatIds,
+      chatsById: global.chats.byId,
+      isLoading: selectIsLoadingNewsHiddenChannels(global),
+      hasError,
     };
   },
 )(NewsHiddenChannels));

@@ -80,6 +80,7 @@ const Blockquote = ({
   return (
     <span
       className={buildClassName(styles.root, className, shouldCollapse && styles.collapsed)}
+      data-nested-control={canExpand ? true : undefined}
       onClick={canExpand ? handleExpand : undefined}
     >
       <blockquote
@@ -102,6 +103,7 @@ const Blockquote = ({
           <div
             className={buildClassName(styles.collapseIcon, !isToggleDisabled && styles.clickable)}
             contentEditable={false}
+            data-nested-control={!isToggleDisabled ? true : undefined}
             onClick={!isToggleDisabled ? handleToggle : undefined}
             aria-hidden
           >

@@ -149,6 +149,7 @@ const MediaViewer = ({
     closeMediaViewer,
     openForwardMenu,
     focusMessage,
+    setNewsFeedChatPending,
     toggleChatInfo,
     searchChatMediaMessages,
     loadMoreProfilePhotos,
@@ -397,13 +398,18 @@ const MediaViewer = ({
     if (origin === MediaViewerOrigin.Ephemeral) return;
     if (!chatId || !messageId) return;
 
+    const openMessage = () => {
+      if (isNewsFeedPost) setNewsFeedChatPending({ isPending: true });
+      focusMessage({ chatId, threadId, messageId });
+    };
+
     if (isMobile) {
       setTimeout(() => {
         toggleChatInfo({ force: false }, { forceSyncOnIOs: true });
-        focusMessage({ chatId, threadId, messageId });
+        openMessage();
       }, ANIMATION_DURATION);
     } else {
-      focusMessage({ chatId, threadId, messageId });
+      openMessage();
     }
   });
 
@@ -601,6 +607,7 @@ const MediaViewer = ({
           <SenderInfo
             key={media?.id}
             item={currentItem}
+            isNewsFeedPost={isNewsFeedPost}
           />
         </Transition>
         <MediaViewerActions

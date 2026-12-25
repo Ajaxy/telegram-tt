@@ -217,22 +217,26 @@ const SearchInput = ({
       <Transition
         name="fade"
         shouldCleanup
-        activeKey={Number(isLoading)}
+        activeKey={Number(Boolean(withBackIcon && isLoading))}
         className="icon-container-right"
         slideClassName="icon-container-slide"
       >
         {withBackIcon && isLoading ? (
           <Loading color={spinnerColor} backgroundColor={spinnerBackgroundColor} onClick={onSpinnerClick} />
         ) : (
-          (value || canClose) && onReset && (
-            <Button
-              round
-              size="tiny"
-              color="translucent"
-              iconName="close"
-              onClick={onReset}
-            />
-          )
+          // The slide gets its classes when the key changes, so it is there before the button shows
+          <>
+            {(value || canClose) && onReset && (
+              <Button
+                round
+                size="tiny"
+                color="translucent"
+                iconName="close"
+                ariaLabel={lang('Clear')}
+                onClick={onReset}
+              />
+            )}
+          </>
         )}
       </Transition>
     </div>

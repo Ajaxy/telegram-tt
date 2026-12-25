@@ -4,6 +4,7 @@ import type {
   GlobalState, NewsFeedPageItem, NewsFeedPageType, TabArgs, TabState,
 } from '../types';
 import { MAIN_THREAD_ID } from '../../api/types';
+import { LeftColumnContent, SettingsScreens } from '../../types';
 
 import { isUserId } from '../../util/entities/ids';
 import { getCurrentTabId } from '../../util/establishMultitabRole';
@@ -24,6 +25,15 @@ export function selectIsNewsFeedAvailable<T extends GlobalState>(global: T) {
   return newsFeed !== 'disabled';
 }
 
+export function selectIsNewsSettingsOpen<T extends GlobalState>(
+  global: T,
+  ...[tabId = getCurrentTabId()]: TabArgs<T>
+) {
+  const { contentKey, settingsScreen } = selectTabState(global, tabId).leftColumn;
+
+  return contentKey === LeftColumnContent.Settings && settingsScreen === SettingsScreens.News;
+}
+
 export function selectIsNewsFeedItemShown<T extends GlobalState>(global: T, item: NewsFeedPageItem) {
   if (item === 'interests') return true;
 
@@ -34,7 +44,28 @@ export function selectIsNewsFeedItemShown<T extends GlobalState>(global: T, item
     && selectChatMessage(global, chatId, messageId));
 }
 
+// Only the tab that sent a request clears its mark, so the one left by a closed tab does not count
+export function selectSavingNewsInterestIds<T extends GlobalState>(global: T) {
+  const { savingInterests } = global.newsFeed || {};
+  return savingInterests && global.byTabId[savingInterests.ownerTabId] ? savingInterests.ids : undefined;
+}
+
+export function selectIsLoadingNewsHiddenChannels<T extends GlobalState>(global: T) {
+  const { loadingTabId } = global.newsFeed?.hiddenChannels || {};
+  return Boolean(loadingTabId && global.byTabId[loadingTabId]);
+}
+
 export type FeedEventTarget = Pick<ApiFeedEvent, 'chat' | 'messageId' | 'via'>;
+
+export function selectIsChatOpenedFromNewsFeed<T extends GlobalState>(
+  global: T,
+  chatId: string,
+  ...[tabId = getCurrentTabId()]: TabArgs<T>
+) {
+  const { newsFeed, messageLists } = selectTabState(global, tabId);
+
+  return Boolean(newsFeed.isOpen && newsFeed.openedFromFeedChatId === chatId && messageLists.length === 1);
+}
 
 export function selectNewsFeedPage<T extends GlobalState, P extends NewsFeedPageType>(
   global: T,

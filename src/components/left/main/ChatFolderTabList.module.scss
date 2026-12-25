@@ -58,6 +58,9 @@
     // the rows as a curtain instead of rising off the column
     @supports (backdrop-filter: blur(0)) {
       :global(html.theme-light body:not(.no-glass-effect)) & {
+        // The opaque active tab takes a stronger fill to stand out from the tinted glass around it
+        --color-primary-opacity: var(--color-primary-opacity-hover);
+
         box-shadow: 0 0.625rem 1.25rem -0.625rem rgba(0, 0, 0, 0.08);
       }
     }

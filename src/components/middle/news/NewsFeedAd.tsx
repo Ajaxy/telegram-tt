@@ -46,6 +46,7 @@ type OwnProps = {
   appearIndex?: number;
   withFadeIn?: boolean;
   observeIntersectionForMedia?: ObserveFn;
+  isPeek?: boolean;
 };
 
 type StateProps = {
@@ -67,6 +68,7 @@ const NewsFeedAd = ({
   appearIndex,
   withFadeIn,
   observeIntersectionForMedia,
+  isPeek,
   isExpanded,
   theme,
   canAutoLoadMedia,
@@ -172,12 +174,13 @@ const NewsFeedAd = ({
       ref={ref}
       className={buildClassName(
         styles.post,
-        isExpanded && styles.postExpanded,
+        isExpanded ? styles.postExpanded : styles.postCompact,
         isExpanded && styles.adExpanded,
+        isPeek && styles.postPeek,
         entrance.className,
       )}
-      style={buildStyle(entrance.style, buildVtnNames(`ad-${vtnId}`))}
-      data-feed-ad-id={ad.randomId}
+      style={!isPeek ? buildStyle(entrance.style, buildVtnNames(`ad-${vtnId}`)) : undefined}
+      data-feed-ad-id={!isPeek ? ad.randomId : undefined}
       aria-label={[lang('SponsoredMessageAd'), ad.title, text?.text].filter(Boolean).join(', ')}
       {...clickableProps}
       onMouseDown={handleBeforeContextMenu}
@@ -205,8 +208,8 @@ const NewsFeedAd = ({
         )}
       </div>
       {!isExpanded && hasMedia && (
-        <div ref={mediaRef} className={buildClassName(styles.thumbs, styles.thumbs1)}>
-          <NewsFeedPostThumb media={ad} withDuration observeIntersection={observeIntersectionForMedia} />
+        <div ref={mediaRef} className={styles.thumbs}>
+          <NewsFeedPostThumb media={ad} observeIntersection={observeIntersectionForMedia} />
         </div>
       )}
       {contextMenuAnchor && (
@@ -231,8 +234,8 @@ const NewsFeedAd = ({
 };
 
 export default memo(withGlobal<OwnProps>(
-  (global, { ad }): Complete<StateProps> => ({
-    isExpanded: selectSharedSettings(global).isNewsFeedExpanded,
+  (global, { ad, isPeek }): Complete<StateProps> => ({
+    isExpanded: isPeek || selectSharedSettings(global).isNewsFeedExpanded,
     theme: selectTheme(global),
     // An ad has no chat to take download settings from, and native clients always load its media
     canAutoLoadMedia: true,

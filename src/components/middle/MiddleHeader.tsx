@@ -22,6 +22,7 @@ import {
   selectChat,
   selectCurrentMiddleSearch,
   selectCustomEmoji,
+  selectIsChatOpenedFromNewsFeed,
   selectIsChatWithSelf,
   selectIsInSelectMode,
   selectIsRightColumnShown,
@@ -78,6 +79,7 @@ type StateProps = {
   typingStatusByPeerId?: Record<string, ApiTypingStatus>;
   isSelectModeActive?: boolean;
   isLeftColumnShown?: boolean;
+  isOpenedFromNewsFeed?: boolean;
   isRightColumnShown?: boolean;
   messagesCount?: number;
   isChatWithSelf?: boolean;
@@ -99,6 +101,7 @@ const MiddleHeader = ({
   typingStatusByPeerId,
   isSelectModeActive,
   isLeftColumnShown,
+  isOpenedFromNewsFeed,
   chat,
   messagesCount,
   isComments,
@@ -207,7 +210,7 @@ const MiddleHeader = ({
     }
 
     if (messageListType === 'thread' && currentTransitionKey === 0) {
-      if (!isTablet || shouldShowCloseButton) {
+      if (!isTablet || shouldShowCloseButton || isOpenedFromNewsFeed) {
         openChat({ id: undefined }, { forceOnHeavyAnimation: true });
       } else {
         toggleLeftColumn();
@@ -227,7 +230,7 @@ const MiddleHeader = ({
       isBackButtonActiveRef.current
       && messageListType === 'thread'
       && currentTransitionKey === 0
-      && (!isTablet || shouldShowCloseButton)
+      && (!isTablet || shouldShowCloseButton || isOpenedFromNewsFeed)
     ) {
       e.stopPropagation(); // Stop propagation to prevent chat re-opening on tablets
     }
@@ -304,7 +307,9 @@ const MiddleHeader = ({
     const displayChatId = chat?.isMonoforum ? chat.linkedMonoforumId! : realChatId;
     return (
       <>
-        {(isLeftColumnHideable || currentTransitionKey > 0) && renderBackButton(shouldShowCloseButton, !isSavedDialog)}
+        {(isLeftColumnHideable || currentTransitionKey > 0 || isOpenedFromNewsFeed) && renderBackButton(
+          shouldShowCloseButton, !isSavedDialog && !isOpenedFromNewsFeed,
+        )}
         <div
           className="chat-info-wrapper"
           data-testid="chat-header-info"
@@ -435,6 +440,7 @@ export default memo(withGlobal<OwnProps>(
     return {
       typingStatusByPeerId,
       isLeftColumnShown,
+      isOpenedFromNewsFeed: selectIsChatOpenedFromNewsFeed(global, chatId),
       isRightColumnShown: selectIsRightColumnShown(global, isMobile),
       isSelectModeActive: selectIsInSelectMode(global),
       chat,

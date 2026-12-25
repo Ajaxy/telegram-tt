@@ -32,6 +32,7 @@ import { getPromptInstall } from '../../../util/installPrompt';
 import { switchPermanentWebVersion } from '../../../util/permanentWebVersion';
 import { getSystemTheme } from '../../../util/systemTheme';
 
+import useAppLayout from '../../../hooks/useAppLayout';
 import useFlag from '../../../hooks/useFlag';
 import { useFolderManagerForUnreadCounters } from '../../../hooks/useFolderManager';
 import useLang from '../../../hooks/useLang';
@@ -108,6 +109,7 @@ const LeftSideMenuItems = ({
     openWalletModal,
   } = getActions();
   const lang = useLang();
+  const { isMobile, isTablet } = useAppLayout();
   const isHolidaySeason = useIsHolidaySeason();
   const [isSwitchToWebKDialogOpen, openSwitchToWebKDialog, closeSwitchToWebKDialog] = useFlag();
 
@@ -233,7 +235,7 @@ const LeftSideMenuItems = ({
       >
         {lang('MenuContacts')}
       </MenuItem>
-      {isNewsFeedAvailable && (
+      {isNewsFeedAvailable && !isMobile && !isTablet && (
         <MenuItem
           icon="news"
           onClick={onSelectNews}

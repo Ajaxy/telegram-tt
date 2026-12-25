@@ -1,0 +1,194 @@
+@use "../../../styles/mixins";
+
+$easing: cubic-bezier(0.4, 0, 0.2, 1);
+$open-duration: 300ms;
+$close-duration: 250ms;
+$reduced-open-duration: 200ms;
+$reduced-close-duration: 150ms;
+$max-width: 44rem;
+
+// Spans the column, so the island slides away by the same distance as the chat that replaces it slides in
+.slot {
+  pointer-events: none;
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+}
+
+.island {
+  // The focused search field lies on the glass as a lighter layer of it, as in the columns
+  --color-island: color-mix(in srgb, var(--color-background) var(--glass-tint), transparent);
+
+  pointer-events: auto;
+
+  position: absolute;
+  inset: calc(1rem + var(--middle-header-player-height, 0px)) 1rem 1rem;
+  transform: scale(0.96);
+
+  max-width: $max-width;
+  margin-inline: auto;
+
+  visibility: hidden;
+
+  transition: transform $close-duration $easing, visibility 0s $close-duration;
+
+  &:global(.open) {
+    transform: none;
+    visibility: visible;
+    transition: transform $open-duration $easing, visibility 0s;
+  }
+
+  :global(body.no-page-transitions) & {
+    transition: none;
+  }
+
+  // Posts lie on the glass, so hover and pressed fills are translucent, as in the left column lists
+  @include mixins.with-glass {
+    --color-chat-hover: var(--color-interactive-element-hover);
+    --color-item-active: var(--color-interactive-element-active);
+  }
+}
+
+// The header and the posts are separate glass panes. They fade themselves, as opacity on the island would cut
+// their glass off from what it blurs
+.pane {
+  opacity: 0;
+  transition: opacity $close-duration $easing;
+
+  @include mixins.glass-surface(var(--color-background));
+
+  .island:global(.open) & {
+    opacity: 1;
+    transition: opacity $open-duration $easing;
+  }
+
+  :global(body.no-page-transitions) & {
+    transition: none;
+  }
+}
+
+.reduced {
+  transform: none;
+  transition: visibility 0s $reduced-close-duration;
+
+  &:global(.open) {
+    transition: visibility 0s;
+  }
+
+  .pane {
+    transition-duration: $reduced-close-duration;
+  }
+
+  &:global(.open) .pane {
+    transition-duration: $reduced-open-duration;
+  }
+}
+
+.phone {
+  inset: var(--middle-header-player-height, 0px) 0 0;
+  transform: none;
+
+  max-width: none;
+
+  visibility: visible;
+  background-color: var(--color-background);
+
+  transition: none;
+
+  &:global(.open) {
+    transition: none;
+  }
+}
+
+.yielding > .island {
+  pointer-events: none;
+}
+
+.yielding:not(.fading) {
+  animation: news-slot-slide-out var(--top-stack-transition) both;
+}
+
+.returning:not(.fading) {
+  animation: news-slot-slide-out-backwards var(--top-stack-transition);
+}
+
+.fading.yielding > .island {
+  animation: news-island-shift-out var(--top-stack-transition) both;
+}
+
+.fading.returning > .island {
+  animation: news-island-shift-out-backwards var(--top-stack-transition);
+}
+
+// A phone has no panes, so its island fades itself
+.fading.yielding > .phone {
+  animation-name: news-island-fade-out;
+}
+
+.fading.returning > .phone {
+  animation-name: news-island-fade-out-backwards;
+}
+
+.fading.yielding .pane {
+  animation: news-pane-fade-out var(--top-stack-transition) both;
+}
+
+.fading.returning .pane {
+  animation: news-pane-fade-out-backwards var(--top-stack-transition);
+}
+
+@keyframes news-slot-slide-out {
+  to {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes news-slot-slide-out-backwards {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes news-island-shift-out {
+  to {
+    transform: translateX(-1.5rem);
+  }
+}
+
+@keyframes news-island-shift-out-backwards {
+  from {
+    transform: translateX(-1.5rem);
+  }
+}
+
+@keyframes news-island-fade-out {
+  to {
+    transform: translateX(-1.5rem);
+    opacity: 0;
+  }
+}
+
+@keyframes news-island-fade-out-backwards {
+  from {
+    transform: translateX(-1.5rem);
+    opacity: 0;
+  }
+}
+
+@keyframes news-pane-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes news-pane-fade-out-backwards {
+  from {
+    opacity: 0;
+  }
+}
+
+// A chat over the feed hides it without unmounting: skipped rendering also stops its media, and the scroll stays
+.island.covered {
+  content-visibility: hidden;
+  visibility: hidden;
+}

@@ -17,6 +17,7 @@ import useScrollNotch from '../../../hooks/useScrollNotch';
 import useSyncEffect from '../../../hooks/useSyncEffect';
 import useSettingsHighlight from './hooks/useSettingsHighlight';
 
+import NewsSettings from '../../middle/news/NewsSettings';
 import Transition from '../../ui/Transition';
 import SettingsFolders from './folders/SettingsFolders';
 import SettingsKeyboardShortcuts from './keyboardShortcuts/SettingsKeyboardShortcuts';
@@ -576,6 +577,11 @@ const Settings = ({
           />
         );
 
+      case SettingsScreens.News:
+        return (
+          <NewsSettings isActive={isActive && isScreenActive} onClose={handleReset} />
+        );
+
       default:
         return undefined;
     }
@@ -589,16 +595,19 @@ const Settings = ({
   ) {
     return (
       <>
-        <SettingsHeader
-          currentScreen={currentScreen}
-          onReset={handleReset}
-          editedFolderId={foldersState.folderId}
-          hasProfileBackground={hasProfileBackground}
-          searchSessionId={searchSessionId}
-          getSearchQuery={getSearchQuery}
-          onSearchOpen={handleSearchOpen}
-          onSearchQueryChange={setSearchQuery}
-        />
+        {/* News settings have a header of their own, with the titles of the screens inside them */}
+        {currentScreen !== SettingsScreens.News && (
+          <SettingsHeader
+            currentScreen={currentScreen}
+            onReset={handleReset}
+            editedFolderId={foldersState.folderId}
+            hasProfileBackground={hasProfileBackground}
+            searchSessionId={searchSessionId}
+            getSearchQuery={getSearchQuery}
+            onSearchOpen={handleSearchOpen}
+            onSearchQueryChange={setSearchQuery}
+          />
+        )}
         {renderCurrentSectionContent(isScreenActive, activeKey)}
       </>
     );
@@ -611,6 +620,8 @@ const Settings = ({
       name={resolveTransitionName('layers', animationLevel, shouldSkipTransition)}
       activeKey={currentScreen}
       renderCount={TRANSITION_RENDER_COUNT}
+      shouldCleanup
+      cleanupOnlyKey={SettingsScreens.News}
       shouldWrap
       withSwipeControl
     >

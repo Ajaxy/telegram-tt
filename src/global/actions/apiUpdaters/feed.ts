@@ -8,14 +8,15 @@ import {
   mergeNewsFeedMessages,
 } from '../../helpers';
 import { addActionHandler, setGlobal } from '../../index';
-import { removeNewsFeedPosts, updateNewsFeedPage, updateNewsInterests } from '../../reducers';
+import { removeNewsFeedPosts, updateNewsFeedPage } from '../../reducers';
 import { selectChat, selectNewsFeedMessage, selectNewsFeedPage } from '../../selectors';
+import { applyFeedSettingsUpdate } from '../api/feed';
 
 addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
   // Translation settings apply to the posts already shown, while the tab is not switched
   if (update['@type'] === 'updateNewsFeedSettings') {
     const current = global.newsFeed?.settings;
-    global = updateNewsInterests(global, { settings: update.settings });
+    global = applyFeedSettingsUpdate(global, update.settings);
     setGlobal(global);
 
     // Sources changed elsewhere make the loaded Added posts and their offsets outdated, so it is reloaded at once

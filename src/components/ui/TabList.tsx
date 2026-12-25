@@ -38,6 +38,7 @@ type OwnProps = {
   itemAlignment?: 'vertical' | 'horizontal';
   withFadeMask?: boolean;
   fadeMaskClassName?: string;
+  withKeyboardNavigation?: boolean;
   onSwitchTab: (index: number) => void;
   renderExtra?: (tab: TabWithProperties, index: number) => TeactNode;
   onFileHoverOpen?: (index: number) => void;
@@ -54,6 +55,7 @@ const TabList = ({
   itemAlignment,
   withFadeMask,
   fadeMaskClassName,
+  withKeyboardNavigation,
   renderExtra,
   onSwitchTab,
   onFileHoverOpen,
@@ -119,6 +121,13 @@ const TabList = ({
     setMenuTabIndex(undefined);
   });
 
+  const handleTabKeyDown = useLastCallback((index: number, e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+
+    e.preventDefault();
+    handleTabClick(index);
+  });
+
   const getTriggerElement = useLastCallback(() => menuTargetRef.current);
   const getRootElement = useLastCallback(() => containerRef.current);
   const getMenuElement = useLastCallback(
@@ -135,6 +144,7 @@ const TabList = ({
     const customEmojiId = tab.customEmojiDocumentId
       || (typeof tab.emoticon === 'object' ? tab.emoticon.documentId : undefined);
     const stringEmoticon = typeof tab.emoticon === 'string' ? tab.emoticon : undefined;
+    const isFocusable = withKeyboardNavigation && !isIndicator;
 
     return (
       <div
@@ -145,7 +155,11 @@ const TabList = ({
           itemAlignment === 'vertical' && styles.vertical,
           stretched && styles.stretched,
         )}
+        role={isFocusable ? 'tab' : undefined}
+        aria-selected={isFocusable ? index === activeTab : undefined}
+        tabIndex={isFocusable ? 0 : undefined}
         onClick={() => handleTabClick(index)}
+        onKeyDown={isFocusable ? (e) => handleTabKeyDown(index, e) : undefined}
         data-testid={isIndicator ? undefined : tab.testId}
         data-file-hover-open={onFileHoverOpen ? true : undefined}
         onFileHoverOpen={onFileHoverOpen ? (e) => handleFileHoverOpen(index, e) : undefined}
@@ -173,6 +187,7 @@ const TabList = ({
   const tabListElement = (
     <div
       ref={containerRef}
+      role={withKeyboardNavigation ? 'tablist' : undefined}
       className={buildClassName(
         'TabList',
         styles.container,

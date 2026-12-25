@@ -14,7 +14,7 @@ import {
 
 import {
   selectCurrentChat, selectIsChatListPanelOpen, selectIsCurrentUserFrozen, selectIsForumPanelOpen,
-  selectIsNewsFeedAvailable, selectPeerHasProfileBackground, selectTabState,
+  selectIsNewsFeedAvailable, selectIsNewsSettingsOpen, selectPeerHasProfileBackground, selectTabState,
 } from '../../global/selectors';
 import { selectSharedSettings } from '../../global/selectors/sharedState';
 import { IS_TOUCH_ENV } from '../../util/browser/windowEnvironment';
@@ -35,7 +35,6 @@ import Transition from '../ui/Transition';
 import ArchivedChats from './ArchivedChats.async';
 import LeftMain from './main/LeftMain';
 import NewChat from './newChat/NewChat.async';
-import NewsFeed from './news/NewsFeed.async';
 import Settings from './settings/Settings.async';
 
 import './LeftColumn.scss';
@@ -58,6 +57,8 @@ type StateProps = {
   hasPasscode?: boolean;
   nextFoldersAction?: ReducerAction<FoldersActions>;
   isChatOpen: boolean;
+  isNewsFeedOpen?: boolean;
+  isNewsSettingsOpen: boolean;
   isAppUpdateAvailable?: boolean;
   isForumPanelOpen?: boolean;
   isChatListPanelOpen?: boolean;
@@ -76,7 +77,6 @@ enum ContentType {
   // eslint-disable-next-line @typescript-eslint/no-shadow
   Settings,
   Archived,
-  News,
 
   NewGroup,
 
@@ -100,6 +100,8 @@ function LeftColumn({
   hasPasscode,
   nextFoldersAction,
   isChatOpen,
+  isNewsFeedOpen,
+  isNewsSettingsOpen,
   isAppUpdateAvailable,
   isForumPanelOpen,
   isChatListPanelOpen,
@@ -124,6 +126,7 @@ function LeftColumn({
     openLeftColumnContent,
     openSettingsScreen,
     openQuickChatPicker,
+    openNewsFeed,
   } = getActions();
 
   const [contactsFilter, setContactsFilter] = useState<string>('');
@@ -136,9 +139,6 @@ function LeftColumn({
   switch (contentKey) {
     case LeftColumnContent.Archived:
       contentType = ContentType.Archived;
-      break;
-    case LeftColumnContent.News:
-      contentType = ContentType.News;
       break;
     case LeftColumnContent.Settings:
       contentType = ContentType.Settings;
@@ -441,17 +441,23 @@ function LeftColumn({
     setGlobalSearchChatId({ id: forumPanelChatId });
   });
 
+  const isScreenOverChatList = contentKey !== LeftColumnContent.ChatList && contentKey !== LeftColumnContent.Archived;
+
+  // A screen over the chat list keeps its listener while chats open and close, so Esc closes the screens and the
+  // news feed in the reverse order of opening
+  useEffect(() => (isScreenOverChatList ? captureEscKeyListener(() => {
+    handleReset();
+  }) : undefined), [contentKey, isScreenOverChatList, handleReset]);
+
   useEffect(
     () => {
       const isArchived = contentKey === LeftColumnContent.Archived;
       const isChatList = contentKey === LeftColumnContent.ChatList;
-      const noChatOrPanelOpen = !isChatOpen && !isChatListPanelOpen;
-      // We listen for escape key only in these cases:
-      // 1. When we are in archived chats and no chat or chat-list panel is open.
-      // 2. When we are in any other screen except chat list and archived chat list.
-      // 3. When we are in chat list and first chat folder is active and no chat or chat-list panel is open.
-      if ((isArchived && noChatOrPanelOpen) || (!isChatList && !isArchived)
-        || (isFirstChatFolderActive && noChatOrPanelOpen)) {
+      const noChatOrPanelOpen = !isChatOpen && !isChatListPanelOpen && !isNewsFeedOpen;
+      // We also listen for escape key in these cases:
+      // 1. When we are in archived chats and no chat, chat-list panel or news feed is open.
+      // 2. When we are in chat list and first chat folder is active and no chat, chat-list panel or news feed is open.
+      if ((isArchived && noChatOrPanelOpen) || (isChatList && isFirstChatFolderActive && noChatOrPanelOpen)) {
         return captureEscKeyListener(() => {
           handleReset();
         });
@@ -459,8 +465,15 @@ function LeftColumn({
         return undefined;
       }
     },
-    [isFirstChatFolderActive, contentKey, handleReset, isChatOpen, isChatListPanelOpen],
+    [isFirstChatFolderActive, contentKey, handleReset, isChatOpen, isChatListPanelOpen, isNewsFeedOpen],
   );
+
+  // The server may turn News off while its settings are open
+  useEffect(() => {
+    if (isNewsSettingsOpen && !isNewsFeedAvailable) {
+      handleReset(true);
+    }
+  }, [isNewsSettingsOpen, isNewsFeedAvailable, handleReset]);
 
   const handleHotkeySearch = useLastCallback(() => {
     if (contentKey === LeftColumnContent.GlobalSearch) {
@@ -482,7 +495,7 @@ function LeftColumn({
   const handleHotkeyNews = useLastCallback(() => {
     if (!isNewsFeedAvailable) return false;
 
-    openLeftColumnContent({ contentKey: LeftColumnContent.News });
+    openNewsFeed();
     return true;
   });
 
@@ -514,13 +527,6 @@ function LeftColumn({
     }
   }, [clearTwoFaError, loadPasswordInfo, settingsScreen]);
 
-  // The server may turn News off while it is open, so the column goes back to the chat list
-  useEffect(() => {
-    if (contentKey === LeftColumnContent.News && !isNewsFeedAvailable) {
-      openLeftColumnContent({ contentKey: undefined });
-    }
-  }, [contentKey, isNewsFeedAvailable]);
-
   useSyncEffect(() => {
     if (nextFoldersAction) {
       foldersDispatch(nextFoldersAction);
@@ -535,7 +541,7 @@ function LeftColumn({
     }
 
     return captureControlledSwipe(ref.current!, {
-      excludedClosestSelector: '.ProfileInfo, .color-picker, .hue-picker, .TabList, .no-swipe-back',
+      excludedClosestSelector: '.ProfileInfo, .color-picker, .hue-picker, .TabList',
       selectorToPreventScroll: '#Settings .custom-scroll',
       onSwipeRightStart: handleReset,
       onCancel: () => {
@@ -559,8 +565,6 @@ function LeftColumn({
             isStoryRibbonShown={isArchivedStoryRibbonShown}
           />
         );
-      case ContentType.News:
-        return <NewsFeed isActive={isActive} onReset={handleReset} />;
       case ContentType.Settings:
         return (
           <Settings
@@ -680,6 +684,8 @@ export default memo(withGlobal<OwnProps>(
       hasPasscode,
       nextFoldersAction,
       isChatOpen,
+      isNewsFeedOpen: tabState.newsFeed.isOpen,
+      isNewsSettingsOpen: selectIsNewsSettingsOpen(global),
       isAppUpdateAvailable,
       isForumPanelOpen,
       isChatListPanelOpen,

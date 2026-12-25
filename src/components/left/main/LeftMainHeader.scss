@@ -1,5 +1,13 @@
 @use "../../../styles/mixins";
 
+// Room for the menu, the search with story avatars and the feed's button, then for each button after them
+$news-toggle-room: 14.6875rem;
+$header-button-room: 3rem;
+
+.LeftMainHeader {
+  container: left-main-header / inline-size;
+}
+
 #LeftMainHeader {
   position: relative;
 
@@ -131,6 +139,38 @@
     margin-left: 0.5rem;
   }
 
+  .news-toggle {
+    margin-inline-start: 0.5rem;
+  }
+
+  // Kept at the end of its box, so a button stays inside the header while the box collapses
+  .search-yielding-button {
+    display: flex;
+    justify-content: flex-end;
+    width: $header-button-room;
+    /* stylelint-disable-next-line plugin/no-low-performance-animation-properties */
+    transition: width 0.25s, opacity 0.15s 0.1s;
+
+    body.no-page-transitions & {
+      transition: none;
+    }
+  }
+
+  &.no-animation .search-yielding-button {
+    transition: none;
+  }
+
+  &.search-active .search-yielding-button {
+    width: 0;
+    opacity: 0;
+    transition-delay: 0s;
+
+    // After the status the lock button has no gap of its own
+    &:has(+ .lock-button:not(.extra-spacing)) {
+      width: 0.5rem;
+    }
+  }
+
   .StatusButton {
     .emoji-status-effect {
       top: 50%;
@@ -188,6 +228,21 @@
     border-radius: var(--border-radius-forum-avatar);
 
     corner-shape: squircle;
+  }
+
+  // The desktop main menu also opens the feed, so there its button gives way to the status and the lock
+  @media (min-width: 926px) {
+    @container left-main-header (width < #{$news-toggle-room + $header-button-room}) {
+      &:is(:has(.StatusButton), :has(.lock-button)) .news-toggle-wrapper {
+        display: none;
+      }
+    }
+
+    @container left-main-header (width < #{$news-toggle-room + 2 * $header-button-room}) {
+      &:has(.StatusButton):has(.lock-button) .news-toggle-wrapper {
+        display: none;
+      }
+    }
   }
 }
 

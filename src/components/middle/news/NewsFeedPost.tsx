@@ -1,6 +1,6 @@
 import type { ElementRef } from '../../../lib/teact/teact';
 import {
-  memo, useCallback, useMemo, useRef, useState,
+  memo, useCallback, useEffect, useMemo, useRef, useState,
 } from '../../../lib/teact/teact';
 import { getActions, withGlobal } from '../../../global';
 
@@ -9,20 +9,21 @@ import type {
 } from '../../../api/types';
 import type { GlobalState, NewsFeedPageType } from '../../../global/types';
 import type { ObserveFn } from '../../../hooks/useIntersectionObserver';
-import type { TranslatedMessage } from '../../../types';
+import type { ThemeKey, TranslatedMessage } from '../../../types';
 import { ApiMessageEntityTypes } from '../../../api/types';
 
 import {
-  getChatTitle, getMessageDocument, getMessagePhoto, getMessageVideo,
+  getChatTitle, getMessageDocument, getMessageIsSpoiler, getMessagePhoto, getMessageVideo,
 } from '../../../global/helpers';
 import { NEWS_FEED_SURFACES } from '../../../global/helpers/feed';
 import { getPeerTitle } from '../../../global/helpers/peers';
 import { buildMessagePreview, previewToPlainText } from '../../../global/helpers/preview/messagePreview';
 import {
   selectChat, selectChatMessage, selectForwardedSender, selectFullWebPageFromMessage, selectMessageTranslation,
-  selectNewsFeedMessage, selectNewsFeedRecommendation,
+  selectNewsFeedMessage, selectNewsFeedRecommendation, selectTheme,
 } from '../../../global/selectors';
 import { selectSharedSettings } from '../../../global/selectors/sharedState';
+import { IS_TOUCH_ENV } from '../../../util/browser/windowEnvironment';
 import buildClassName from '../../../util/buildClassName';
 import buildStyle from '../../../util/buildStyle';
 import { parseSearchResultKey, type SearchResultKey } from '../../../util/keys/searchResultKey';
@@ -32,12 +33,16 @@ import { formatIntegerCompact } from '../../../util/text/textFormat';
 import renderText from '../../common/helpers/renderText';
 import { renderTextWithEntities } from '../../common/helpers/renderTextWithEntities';
 
-import { useShallowSelector } from '../../../hooks/data/useSelector';
+import useSelector from '../../../hooks/data/useSelector';
+import useMessageMediaHash from '../../../hooks/media/useMessageMediaHash';
 import useClickable from '../../../hooks/useClickable';
 import useContextMenuHandlers from '../../../hooks/useContextMenuHandlers';
-import { useOnIntersect } from '../../../hooks/useIntersectionObserver';
+import useFlag from '../../../hooks/useFlag';
+import { useIsIntersecting, useOnIntersect } from '../../../hooks/useIntersectionObserver';
 import useLang from '../../../hooks/useLang';
 import useLastCallback from '../../../hooks/useLastCallback';
+import useMedia from '../../../hooks/useMedia';
+import usePeerColor from '../../../hooks/usePeerColor';
 import useTextHighlight from '../../../hooks/useTextHighlight';
 import useMessageReadMetrics from '../../middle/message/hooks/useMessageReadMetrics';
 import useEntranceAnimation from './hooks/useEntranceAnimation';
@@ -64,8 +69,11 @@ type OwnProps = {
   withFadeIn?: boolean;
   observeIntersectionForReading?: ObserveFn;
   observeIntersectionForMedia?: ObserveFn;
-  onNotInterested?: (page: NewsFeedPageType, chatId: string, messageId: number, groupMessageIds?: number[]) => void;
+  isPeek?: boolean;
+  isFaded?: boolean;
+  onNotInterested?: (chatId: string, messageId: number, groupMessageIds?: number[]) => void;
   onHideChannel?: (chatId: string) => void;
+  onContextMenuToggle?: (key: SearchResultKey, isOpen: boolean) => void;
 };
 
 type StateProps = {
@@ -77,13 +85,13 @@ type StateProps = {
   translateToLanguage?: string;
   doNotTranslateLanguages?: string[];
   translation?: TranslatedMessage;
+  theme: ThemeKey;
+  shouldDetectLanguage?: boolean;
 };
 
 export const AVATAR_SIZE = 16;
-export const EXPANDED_AVATAR_SIZE = 36;
-export const INTERACTIVE_SELECTOR = 'a, button, [role="button"]';
-const MAX_THUMBS = 3;
-const MAX_DURATION_THUMBS = 2;
+export const EXPANDED_AVATAR_SIZE = 42;
+export const INTERACTIVE_SELECTOR = 'a, button, [role="button"], [data-nested-control]';
 const HIGHLIGHT_CUT_MIN_OFFSET = 40;
 const HIGHLIGHT_CUT_LOOKBEHIND = 20;
 const PREVIEW_ENTITY_TYPES = new Set<string>([
@@ -105,8 +113,11 @@ const NewsFeedPost = ({
   withFadeIn,
   observeIntersectionForReading,
   observeIntersectionForMedia,
+  isPeek,
+  isFaded,
   onNotInterested,
   onHideChannel,
+  onContextMenuToggle,
   message,
   chat,
   forwardSender,
@@ -115,16 +126,21 @@ const NewsFeedPost = ({
   translateToLanguage,
   doNotTranslateLanguages,
   translation,
+  theme,
+  shouldDetectLanguage,
 }: OwnProps & StateProps) => {
   const { openNewsFeedPost, focusMessage } = getActions();
   const lang = useLang();
   const ref = useRef<HTMLDivElement>();
   const entrance = useEntranceAnimation({ appearIndex, withFadeIn });
+  const { className: peerColorClass, style: peerColorStyle } = usePeerColor({ peer: chat, theme });
 
   const isShown = Boolean(message && chat);
   useOnIntersect(ref, isShown ? observeIntersectionForReading : undefined);
 
-  const [isTextExpanded, setIsTextExpanded] = useState(false);
+  const [isHovered, markHovered, unmarkHovered] = useFlag();
+
+  const [isTextExpanded, setIsTextExpanded] = useState(Boolean(isPeek));
   const [isCut, setIsCut] = useState(false);
   useMessageReadMetrics({
     messageRef: ref,
@@ -137,13 +153,28 @@ const NewsFeedPost = ({
     feedAttribution: { recommendation, role: !isExpanded ? 'card' : isCut ? 'cut' : 'whole' },
   });
 
-  const thumbKeysSelector = useCallback((global: GlobalState) => (
-    (groupKeys || [messageKey]).filter((key) => hasPostThumbnail(global, key)).slice(0, MAX_THUMBS)
+  const thumbKeySelector = useCallback((global: GlobalState) => (
+    (groupKeys || [messageKey]).filter((key) => hasPostThumbnail(global, key))
+      .reduce<SearchResultKey | undefined>((firstKey, key) => (
+        !firstKey || parseSearchResultKey(key)[1] < parseSearchResultKey(firstKey)[1] ? key : firstKey
+      ), undefined)
   ), [groupKeys, messageKey]);
-  const thumbKeys = useShallowSelector(thumbKeysSelector);
+  const thumbKey = useSelector(thumbKeySelector);
+
+  // The compact view shows this picture, so the display mode's switch finds it loaded, as the thumbnail preloads
+  // the expanded one
+  const thumbMessageSelector = useCallback((global: GlobalState) => (
+    thumbKey ? selectNewsFeedMessage(global, thumbKey) : undefined
+  ), [thumbKey]);
+  const thumbMessage = useSelector(thumbMessageSelector);
+  const thumbMediaHash = useMessageMediaHash(thumbMessage, 'pictogram');
+  const isInView = useIsIntersecting(ref, isExpanded ? observeIntersectionForMedia : undefined);
+  useMedia(thumbMediaHash, !isExpanded || !isInView || !thumbMessage || getMessageIsSpoiler(thumbMessage));
 
   const [isOriginalShown, setIsOriginalShown] = useState(false);
-  const postTranslation = useNewsFeedTranslation(message, translation, translateToLanguage, doNotTranslateLanguages);
+  const postTranslation = useNewsFeedTranslation(
+    message, translation, translateToLanguage, doNotTranslateLanguages, shouldDetectLanguage ? messageKey : undefined,
+  );
   const shownTranslation = isOriginalShown ? undefined : postTranslation;
 
   const text = useMemo(() => {
@@ -168,7 +199,18 @@ const NewsFeedPost = ({
 
   const getTriggerElement = useLastCallback(() => ref.current);
 
+  useEffect(() => {
+    if (!isContextMenuOpen || !onContextMenuToggle) return undefined;
+
+    onContextMenuToggle(messageKey, true);
+    return () => onContextMenuToggle(messageKey, false);
+  }, [isContextMenuOpen, messageKey, onContextMenuToggle]);
+
   const groupMessageIds = useMemo(() => groupKeys?.map((key) => parseSearchResultKey(key)[1]), [groupKeys]);
+
+  const handleExpandText = useLastCallback(() => {
+    setIsTextExpanded(true);
+  });
 
   const handleOpen = useLastCallback((e: React.MouseEvent<HTMLDivElement>) => {
     if (isContextMenuOpen) return;
@@ -216,7 +258,6 @@ const NewsFeedPost = ({
   const ariaLabel = [
     title, date, previewToPlainText(buildMessagePreview(message, { lang, thumbs: 'external' }), lang),
   ].filter(Boolean).join(', ');
-  const thumbsCount = thumbKeys.length;
   const [, lastMessageId] = parseSearchResultKey(groupKeys?.[groupKeys.length - 1] || messageKey);
 
   const forwardTitle = message.forwardInfo && (
@@ -226,16 +267,24 @@ const NewsFeedPost = ({
   return (
     <div
       ref={ref}
-      className={buildClassName(styles.post, isExpanded && styles.postExpanded, entrance.className)}
-      style={buildStyle(entrance.style, buildVtnNames(messageKey))}
-      data-feed-date={message.date}
-      data-feed-chat-id={message.chatId}
-      data-feed-message-id={lastMessageId}
+      className={buildClassName(
+        styles.post, isExpanded ? styles.postExpanded : styles.postCompact, isPeek && styles.postPeek,
+        isFaded && styles.postFaded, entrance.className,
+      )}
+      inert={isFaded || undefined}
+      // The peek is not a card of the list, so the list's queries and transitions leave it out
+      style={!isPeek ? buildStyle(entrance.style, buildVtnNames(messageKey)) : undefined}
+      data-feed-date={!isPeek ? message.date : undefined}
+      data-feed-chat-id={!isPeek ? message.chatId : undefined}
+      data-feed-message-id={!isPeek ? lastMessageId : undefined}
+      data-news-key={!isPeek ? messageKey : undefined}
       aria-label={!isExpanded ? ariaLabel : undefined}
       {...clickableProps}
       onMouseDown={handleBeforeContextMenu}
       onContextMenu={handleContextMenu}
       onAnimationEnd={entrance.handleAnimationEnd}
+      onMouseEnter={!isExpanded && !IS_TOUCH_ENV ? markHovered : undefined}
+      onMouseLeave={!isExpanded && !IS_TOUCH_ENV ? unmarkHovered : undefined}
     >
       {isExpanded && <Avatar className={styles.avatar} peer={chat} size={EXPANDED_AVATAR_SIZE} />}
       <div className={styles.content}>
@@ -243,7 +292,8 @@ const NewsFeedPost = ({
           {!isExpanded && <Avatar className={styles.avatar} peer={chat} size={AVATAR_SIZE} />}
           <span
             ref={titleRef}
-            className={styles.title}
+            className={buildClassName(styles.title, isExpanded && peerColorClass)}
+            style={isExpanded ? peerColorStyle : undefined}
             dir="auto"
             aria-label={isExpanded ? ariaLabel : undefined}
             {...titleClickableProps}
@@ -257,17 +307,19 @@ const NewsFeedPost = ({
             </span>
           )}
           <NewsFeedPostDate date={message.date} />
+          {isExpanded && <Icon name="next" className={styles.chevron} />}
         </div>
         {isExpanded ? (
           <NewsFeedPostBubble
             page={page}
             messageKeys={groupKeys || [messageKey]}
             translatedMessageId={shownTranslation?.text ? message.id : undefined}
+            translatedText={shownTranslation?.text}
             translateToLanguage={translateToLanguage}
             isTextExpanded={isTextExpanded}
-            isCut={isCut}
             observeIntersectionForMedia={observeIntersectionForMedia}
             onCutChange={setIsCut}
+            onExpand={handleExpandText}
           />
         ) : (
           <div ref={textRef} className={buildClassName(styles.text, !text && styles.textEmpty)} dir="auto">
@@ -288,17 +340,14 @@ const NewsFeedPost = ({
           </div>
         )}
       </div>
-      {!isExpanded && thumbsCount > 0 && (
-        <div className={buildClassName(styles.thumbs, styles[`thumbs${thumbsCount}`])}>
-          {thumbKeys.map((key, index) => (
-            <NewsFeedPostThumb
-              key={key}
-              messageKey={key}
-              className={thumbsCount === MAX_THUMBS && index === 0 ? styles.thumbTall : undefined}
-              withDuration={thumbsCount <= MAX_DURATION_THUMBS}
-              observeIntersection={observeIntersectionForMedia}
-            />
-          ))}
+      {!isExpanded && thumbKey && (
+        <div className={styles.thumbs}>
+          <NewsFeedPostThumb
+            key={thumbKey}
+            messageKey={thumbKey}
+            isHovered={isHovered}
+            observeIntersection={observeIntersectionForMedia}
+          />
         </div>
       )}
       {contextMenuAnchor && (
@@ -368,25 +417,29 @@ export function buildVtnNames(key: string) {
 }
 
 export default memo(withGlobal<OwnProps>(
-  (global, { page, messageKey }): Complete<StateProps> => {
+  (global, { page, messageKey, isPeek }): Complete<StateProps> => {
     const [chatId, messageId] = parseSearchResultKey(messageKey);
 
     const message = selectChatMessage(global, chatId, messageId);
     // Added is not translated
     const { forYouTranslateToLang, forYouDoNotTranslateLangs } = page !== 'added'
       ? global.newsFeed?.settings || {} : {};
+    const isTranslationAsked = selectSharedSettings(global).isNewsFeedTranslationAsked;
 
     return {
       message,
       chat: selectChat(global, chatId),
       forwardSender: message && selectForwardedSender(global, message),
       recommendation: selectNewsFeedRecommendation(global, page, messageKey),
-      isExpanded: selectSharedSettings(global).isNewsFeedExpanded,
+      isExpanded: isPeek || selectSharedSettings(global).isNewsFeedExpanded,
+      theme: selectTheme(global),
       translateToLanguage: forYouTranslateToLang,
       doNotTranslateLanguages: forYouDoNotTranslateLangs,
       translation: forYouTranslateToLang
         ? selectMessageTranslation(global, chatId, messageId, getTranslationCacheKey(forYouTranslateToLang))
         : undefined,
+      shouldDetectLanguage: page === 'forYou' && !isPeek && !isTranslationAsked && !forYouTranslateToLang
+        && Boolean(global.newsFeed?.settings),
     };
   },
 )(NewsFeedPost));

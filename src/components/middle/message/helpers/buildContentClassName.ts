@@ -25,6 +25,7 @@ export function buildContentClassName(
     withVoiceTranscription,
     peerColorClass,
     hasOutsideReactions,
+    isInvertedMedia,
   }: {
     poll?: ApiMessagePoll;
     webPage?: ApiWebPage;
@@ -42,6 +43,7 @@ export function buildContentClassName(
     withVoiceTranscription?: boolean;
     peerColorClass?: string;
     hasOutsideReactions?: boolean;
+    isInvertedMedia?: boolean;
   } = {},
 ) {
   const { paidMedia } = getMessageContent(message);
@@ -58,7 +60,6 @@ export function buildContentClassName(
   const hasFactCheck = Boolean(message.factCheck?.text);
 
   const isRoundVideo = video?.mediaType === 'video' && video.isRound;
-  const isInvertedMedia = message.isInvertedMedia;
   const isInvertibleMedia = photo || (video && !isRoundVideo) || album || webPage;
 
   const classNames = [MESSAGE_CONTENT_CLASS_NAME];

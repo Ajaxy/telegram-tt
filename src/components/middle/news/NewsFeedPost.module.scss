@@ -1,5 +1,11 @@
+@use "../../../styles/mixins";
+
+$cell-radius: 1.25rem;
+$media-radius: 0.875rem;
+
 .post {
   cursor: var(--custom-cursor, pointer);
+  scroll-margin-block: calc(var(--news-header-solid) + var(--news-header-fade)) 1rem;
 
   isolation: isolate;
   position: relative;
@@ -34,15 +40,17 @@
     color: var(--color-primary);
   }
 
+  // The post stays highlighted while the pointer is over its nested controls
   @media (hover: hover) {
-    &:hover:where(:not(:has([data-nested-control]:hover)))::before {
+    &:hover::before {
       background-color: var(--color-chat-hover);
     }
   }
 }
 
-.post:not(:last-child)::after,
-.skeleton:not(:last-child)::after {
+.postCompact:not(:last-child)::after,
+.skeletonCompact:not(:last-child)::after,
+.dismissedCompact:not(:last-child)::after {
   content: "";
 
   position: absolute;
@@ -122,33 +130,10 @@
 .thumbs {
   overflow: hidden;
   display: grid;
+  grid-template-columns: 4.5rem;
   flex-shrink: 0;
-  gap: 0.25rem;
 
   height: 4.5rem;
-}
-
-.thumbs1 {
-  grid-template-columns: 4.5rem;
-}
-
-.thumbs2 {
-  grid-template-columns: 3rem 3rem;
-}
-
-.thumbs3 {
-  grid-template-columns: 2.1875rem 2.1875rem;
-  grid-template-rows: 2.1875rem 2.1875rem;
-  gap: 0.125rem;
-  border-radius: 0.5rem;
-
-  .thumb {
-    border-radius: 0;
-  }
-}
-
-.thumbTall {
-  grid-row: span 2;
 }
 
 .thumb {
@@ -166,6 +151,16 @@
 .thumbImage {
   width: 100%;
   height: 100%;
+  object-fit: cover;
+}
+
+.thumbVideo {
+  position: absolute;
+  inset: 0;
+
+  width: 100%;
+  height: 100%;
+
   object-fit: cover;
 }
 
@@ -192,7 +187,7 @@
   position: relative;
   display: flex;
   gap: 0.75rem;
-  padding: 0.75rem 0.5625rem;
+  padding: 0.75rem;
 }
 
 .skeletonContent {
@@ -255,6 +250,10 @@
   border-radius: 0.5rem;
 }
 
+.skeletonCompact {
+  padding-inline: 0.5625rem;
+}
+
 .skeletonThumb {
   flex-shrink: 0;
   width: 4.5rem;
@@ -267,14 +266,46 @@
   top: 0.25rem;
 }
 
+// Posts out of view skip layout and paint, so a switch of the display mode lays out only the visible ones.
+// Rows are light and keep their real heights, which the switch's anchor measures above the viewport.
+.postExpanded {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 30rem;
+  padding: 0.75rem;
+
+  &::before {
+    inset: 0;
+    border-radius: $cell-radius;
+  }
+}
+
 .headerExpanded {
-  height: 1.25rem;
+  gap: 0.5rem;
+  height: 1.3125rem;
   margin-bottom: 0.25rem;
 
   .title {
-    font-size: 0.9375rem;
-    line-height: 1.25rem;
+    flex: 1 1 auto;
+
+    margin-inline-end: 0.25rem;
+
+    font-size: 1rem;
+    line-height: 1.3125rem;
+    color: var(--accent-color);
   }
+
+  .views,
+  .date {
+    font-size: 0.875rem;
+    line-height: 1.125rem;
+  }
+}
+
+.chevron {
+  flex-shrink: 0;
+  margin-inline-start: -0.25rem;
+  font-size: 1.125rem;
+  color: var(--color-text-secondary);
 }
 
 .views {
@@ -293,10 +324,12 @@
 }
 
 .bubble {
-  --feed-background: var(--color-background);
-
   container-type: inline-size;
   overflow-x: clip;
+
+  // The clip leaves room for the hover fill of "Show more", which starts before the text
+  margin-inline: -0.5rem;
+  padding-inline: 0.5rem;
 
   :global(.Message) {
     // A percentage resolves against the shrink-wrapped bubble, so an album sized by it collapses
@@ -328,10 +361,25 @@
 
   // Bubble rules square the corners that meet the text, headers or footers
   :global(.message-content > .content-inner > :is(.media-inner, .Album)) {
-    --border-top-left-radius: var(--border-radius-messages-small) !important;
-    --border-top-right-radius: var(--border-radius-messages-small) !important;
-    --border-bottom-left-radius: var(--border-radius-messages-small) !important;
-    --border-bottom-right-radius: var(--border-radius-messages-small) !important;
+    --border-top-left-radius: #{$media-radius} !important;
+    --border-top-right-radius: #{$media-radius} !important;
+    --border-bottom-left-radius: #{$media-radius} !important;
+    --border-bottom-right-radius: #{$media-radius} !important;
+  }
+
+  :global(.message-content.text.is-inverted-media > .content-inner > :is(.media-inner, .Album)) {
+    margin-top: 0.625rem;
+  }
+
+  :global(.message-content.media:not(.custom-shape, .web-page) > .content-inner > .media-inner) {
+    --media-max-height: 25rem;
+
+    // The message sizes itself by its content, so the post's width comes from the bubble container
+    width: 100cqi;
+
+    &::before {
+      width: 100cqi;
+    }
   }
 
   // Until thumbnails are drawn, media shows the skeleton's color, not the chat's dark video backdrop
@@ -346,27 +394,30 @@
   :global(.Message) + :global(.Message) {
     margin-top: 0.25rem;
   }
-}
 
-.bubbleClamped :global(.text-content) {
-  overflow: hidden;
-  max-height: 10lh;
-}
-
-.bubbleCut :global(.text-content) {
-  &::after {
+  :global(.news-feed-show-more) {
     cursor: var(--custom-cursor, pointer);
-    content: var(--show-more);
 
-    position: absolute;
-    inset-inline-end: 0;
-    bottom: 0;
+    display: block;
 
-    padding-inline-start: 2rem;
+    margin-top: 0.25rem;
+    margin-inline-start: -0.5rem;
+    padding: 0 0.5rem;
+    border: none;
+    border-radius: 0.5rem;
 
+    font: inherit;
     color: var(--color-links);
 
-    background: linear-gradient(to right, transparent, var(--feed-background) 2rem);
+    background: none;
+    outline: none;
+
+    transition: background-color 150ms;
+
+    &:hover,
+    &:focus-visible {
+      background-color: var(--accent-background-color);
+    }
   }
 }
 
@@ -405,8 +456,172 @@
   cursor: var(--custom-cursor, pointer);
 }
 
+.postFaded {
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 160ms ease-in;
+
+  :global(body.no-page-transitions) & {
+    transition: none;
+  }
+}
+
+// The peek measures its size at once, before `auto` would lay the post out
+.postPeek {
+  content-visibility: visible;
+}
+
+.dismissed {
+  --dismissed-inset: 0.625rem;
+  --dismissed-gap: 0.625rem;
+  --dismissed-icon: 1.5rem;
+
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  justify-content: center;
+
+  min-width: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--color-borders);
+  border-radius: $cell-radius;
+
+  corner-shape: squircle;
+}
+
+.dismissedCompact {
+  --dismissed-inset: 0.5625rem;
+  --dismissed-gap: 0.375rem;
+  --dismissed-icon: 1rem;
+
+  position: relative;
+
+  gap: 0.25rem;
+
+  padding: 0.5rem 0;
+  border: none;
+  border-radius: 0;
+}
+
+.dismissedHeader {
+  display: flex;
+  gap: var(--dismissed-gap);
+  align-items: center;
+
+  min-width: 0;
+  padding-inline: var(--dismissed-inset);
+
+  font-size: 0.9375rem;
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.25rem;
+
+  .dismissedCompact & {
+    font-size: 0.875rem;
+  }
+}
+
+.dismissedIcon {
+  flex-shrink: 0;
+
+  width: var(--dismissed-icon);
+
+  font-size: 1.25rem;
+  color: var(--color-text-secondary);
+  text-align: center;
+
+  .dismissedCompact & {
+    font-size: var(--dismissed-icon);
+  }
+}
+
+.dismissedAvatar {
+  flex-shrink: 0;
+}
+
+.dismissedTitle {
+  overflow: hidden;
+  flex: 1 1 auto;
+
+  min-width: 0;
+
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dismissedUndo {
+  flex-shrink: 0;
+
+  padding: 0;
+  border: none;
+
+  font: inherit;
+  color: var(--color-primary);
+
+  background: none;
+
+  @media (hover: hover) {
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  @include mixins.no-pointer-focus-ring;
+}
+
+.dismissedOptions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+
+  .dismissedCompact & {
+    gap: 0.1875rem;
+  }
+}
+
+.dismissedOption {
+  display: flex;
+  gap: var(--dismissed-gap);
+  align-items: center;
+
+  min-width: 0;
+  height: 2.5rem;
+  padding-inline: var(--dismissed-inset);
+  border: none;
+  border-radius: 0.75rem;
+
+  font: inherit;
+  font-size: 0.9375rem;
+  color: var(--color-text);
+  text-align: start;
+
+  background-color: var(--color-interactive-element-hover);
+
+  transition: background-color 150ms;
+
+  .dismissedCompact & {
+    height: 1.625rem;
+    border-radius: 0.5rem;
+    font-size: 0.875rem;
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      background-color: var(--color-interactive-element-active);
+    }
+  }
+
+  @include mixins.no-pointer-focus-ring;
+}
+
+.dismissedOptionText {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 // The display mode's switch and a hidden post name posts on screen before or after them: the rest go with the root
-:global(:is(.active-vt-newsDisplayMode, .active-vt-newsHidePost)) .post[data-in-view] {
+:global(:is(.active-vt-newsDisplayMode, .active-vt-newsHidePost)) :is(.post, .dismissed)[data-in-view] {
   view-transition-class: newsPost;
   view-transition-name: var(--vtn-post);
 }
@@ -434,19 +649,16 @@
   .thumbs > :nth-child(1),
   .adMedia,
   .bubble > :global(.Message:first-child .content-inner > .media-inner),
-  .bubble > :global(.Message:first-child .content-inner > .Album > :nth-child(1)),
-  .bubble > :global(.Message:first-child .WebPage .media-inner) {
+  .bubble > :global(.Message:first-child .content-inner > .Album > :nth-child(1)) {
     view-transition-class: var(--vtc-media);
     view-transition-name: var(--vtn-media-1);
   }
 
-  .thumbs > :nth-child(2),
   .bubble > :global(.Message:first-child .content-inner > .Album > :nth-child(2)) {
     view-transition-class: var(--vtc-media);
     view-transition-name: var(--vtn-media-2);
   }
 
-  .thumbs > :nth-child(3),
   .bubble > :global(.Message:first-child .content-inner > .Album > :nth-child(3)) {
     view-transition-class: var(--vtc-media);
     view-transition-name: var(--vtn-media-3);
@@ -461,11 +673,17 @@
   }
 }
 
-:global(.active-vt-newsHidePost) .post[data-in-view="hidden"] {
+:global(.active-vt-newsHidePost) :is(.post, .dismissed)[data-in-view="hidden"] {
   view-transition-class: newsHiddenPost;
 }
 
-// Posts that enter the compact viewport were off screen, where their expanded media has not loaded
+// Posts that enter the compact viewport were off screen and have no old parts, so each appears as a whole card
 :global(.active-vt-newsCollapse) .post[data-in-view="ahead"] {
-  --vtc-media: newsMediaAhead;
+  .avatar,
+  .title,
+  .text,
+  .thumbs > :nth-child(1),
+  .adMedia {
+    view-transition-name: none;
+  }
 }

@@ -171,8 +171,10 @@ addActionHandler('processOpenChatOrThread', (global, actions, payload): ActionRe
     return undefined;
   }
 
+  const tabState = selectTabState(global, tabId);
+
   return updateTabState(global, {
-    isLeftColumnShown: selectTabState(global, tabId).messageLists.length === 0,
+    isLeftColumnShown: tabState.messageLists.length === 0 && !tabState.newsFeed.isOpen,
   }, tabId);
 });
 
@@ -236,9 +238,9 @@ addActionHandler('toggleStoryStatistics', (global, actions, payload): ActionRetu
 });
 
 addActionHandler('toggleLeftColumn', (global, actions, payload): ActionReturnType => {
-  const { tabId = getCurrentTabId() } = payload || {};
+  const { force, tabId = getCurrentTabId() } = payload || {};
   return updateTabState(global, {
-    isLeftColumnShown: !selectTabState(global, tabId).isLeftColumnShown,
+    isLeftColumnShown: force ?? !selectTabState(global, tabId).isLeftColumnShown,
   }, tabId);
 });
 

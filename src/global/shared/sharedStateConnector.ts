@@ -53,6 +53,8 @@ function onMessage(event: MessageEvent<ClientBoundMessageEvent>) {
       const state = migrateSharedCache(data.state, undefined, INITIAL_SHARED_STATE);
       updateGlobal({
         ...state,
+        // An initial tab sends no changes, and the worker outlives a reload, so its defaults would replace the saved ones
+        isInitial: undefined,
         settings: { ...INITIAL_SHARED_STATE.settings, ...state.settings },
       });
 

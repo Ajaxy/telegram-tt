@@ -158,6 +158,7 @@ import type { MediaEditorSettings, MediaEditorStoryResult, StoryWidget } from '.
 import type { ClipboardTextFormat, MessageCopyRequest } from '../../types/messageCopy';
 import type { WebApp, WebAppMediaKind, WebAppOutboundEvent } from '../../types/webapp';
 import type { KeyboardShortcutId } from '../../util/keyboardShortcuts/registry';
+import type { SearchResultKey } from '../../util/keys/searchResultKey';
 import type { RegularLangFnParameters } from '../../util/localization';
 import type { DownloadableMedia } from '../helpers';
 import type { SharedState } from './sharedState';
@@ -165,8 +166,10 @@ import type {
   AiEditorContent,
   GiftWalletOperation,
   NewsFeedAdAnchor,
+  NewsFeedDismissalReason,
   NewsFeedPageType,
   NewsFeedQuickPreviewPost,
+  NewsFeedSettingsScreen,
   ReactionDeletionContext,
   TabState,
 } from './tabState';
@@ -446,7 +449,7 @@ export interface ActionPayloads {
   setIsUiReady: {
     uiReadyState: 0 | 1 | 2;
   } & WithTabId;
-  toggleLeftColumn: WithTabId | undefined;
+  toggleLeftColumn: ({ force?: boolean } & WithTabId) | undefined;
 
   addChatMembers: {
     chatId: string;
@@ -587,6 +590,22 @@ export interface ActionPayloads {
   markNewsFeedRead: {
     position: ApiFeedPosition;
   } & WithTabId;
+  markNewsFeedSeen: {
+    keys: SearchResultKey[];
+  };
+  setNewsFeedForYouShown: {
+    isShown: boolean;
+  } & WithTabId;
+  markNewsFeedAllRead: WithTabId | undefined;
+  openNewsFeed: WithTabId | undefined;
+  closeNewsFeed: WithTabId | undefined;
+  openNewsFeedSettings: ({ screen?: NewsFeedSettingsScreen } & WithTabId) | undefined;
+  resetNewsFeedSettingsScreen: WithTabId | undefined;
+  setNewsFeedTranslationOffer: { languages?: string[] } & WithTabId;
+  setNewsFeedChatPending: {
+    isPending: boolean;
+  } & WithTabId;
+  finishNewsFeedChatAppearance: WithTabId | undefined;
   openNewsFeedPost: {
     page: NewsFeedPageType;
     chatId: string;
@@ -597,7 +616,7 @@ export interface ActionPayloads {
     page: NewsFeedPageType;
     chatId: string;
     messageId: number;
-    action: 'open_post' | 'forward';
+    action: 'open_post' | 'forward' | 'hide_channel';
     // The server tracks forwards to chats itself
     kind?: 'copy_link';
   } & WithTabId;
@@ -636,7 +655,9 @@ export interface ActionPayloads {
     isInNews: boolean;
   } & WithTabId;
   invalidateNewsFeedAdded: undefined;
-  loadNewsFeedSettings: undefined;
+  loadNewsFeedSettings: {
+    shouldApplyView?: boolean;
+  } | undefined;
   setNewsFeedSelectedTab: {
     isAdded: boolean;
   };
@@ -653,10 +674,30 @@ export interface ActionPayloads {
   } & WithTabId;
   loadNewsHiddenChannels: {
     isRefresh?: boolean;
-  };
+  } & WithTabId;
   toggleNewsChannelHidden: {
     chatId: string;
     isHidden: boolean;
+  } & WithTabId;
+  dismissNewsFeedPost: {
+    chatId: string;
+    messageId: number;
+    groupMessageIds?: number[];
+  } & WithTabId;
+  saveNewsFeedTranslation: {
+    translateToLang?: string;
+    doNotTranslateLangs?: string[];
+    isAnswer?: boolean;
+  } & WithTabId;
+  undoNewsFeedDismissal: {
+    key: SearchResultKey;
+  } & WithTabId;
+  chooseNewsFeedDismissalReason: {
+    key: SearchResultKey;
+    reason: NewsFeedDismissalReason;
+  } & WithTabId;
+  finishNewsFeedDismissals: {
+    keys?: SearchResultKey[];
   } & WithTabId;
   translateNewsFeedPosts: {
     posts: { chatId: string; messageId: number }[];

@@ -52,7 +52,12 @@ const FactCheck = ({ factCheck, isToggleDisabled }: OwnProps) => {
   }
 
   return (
-    <PeerColorWrapper peerColor={COLOR} className={styles.root} onClick={canExpand ? handleExpand : undefined}>
+    <PeerColorWrapper
+      peerColor={COLOR}
+      className={styles.root}
+      data-nested-control={canExpand ? true : undefined}
+      onClick={canExpand ? handleExpand : undefined}
+    >
       <div
         ref={cutoutRef}
         className={buildClassName(styles.cutoutWrapper, isCollapsed && styles.collapsed)}
@@ -70,6 +75,7 @@ const FactCheck = ({ factCheck, isToggleDisabled }: OwnProps) => {
       {isCollapsible && (
         <div
           className={buildClassName(styles.collapseIcon, !isToggleDisabled && styles.clickable)}
+          data-nested-control={!isToggleDisabled ? true : undefined}
           onClick={!isToggleDisabled ? handleToggle : undefined}
           aria-hidden
         >

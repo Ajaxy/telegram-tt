@@ -21,6 +21,39 @@
   view-transition-name: news-interests;
 }
 
+:global(:is(.active-vt-newsDisplayMode, .active-vt-newsHidePost)) .prompt {
+  view-transition-class: newsBlock;
+  view-transition-name: news-translation-prompt;
+}
+
+// The translation prompt has no divider and asks in a larger title
+.prompt {
+  padding: 1.25rem 0.75rem;
+  text-align: center;
+}
+
+.promptTitle {
+  margin: 0 0 0.875rem;
+
+  font-size: 1rem;
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.3125rem;
+  color: var(--color-text);
+}
+
+.promptActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: center;
+}
+
+.promptButton {
+  width: auto;
+  padding-inline: 1.125rem;
+  border-radius: 1.25rem;
+}
+
 // Centred in the channel name's font, as other clients show it
 .title {
   margin: 0 0 0.5rem;

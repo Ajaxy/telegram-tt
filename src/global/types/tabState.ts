@@ -247,6 +247,8 @@ export type NewsFeedPage = {
   // Search asks for all results again with a growing limit, counted by what the server returned, hidden ones too
   serverItemsCount?: number;
   readMaxPosition?: ApiFeedPosition;
+  // When For You left the screen, by the local clock, kept until its return is handled
+  leftAt?: number;
   recommendationByKey?: Record<SearchResultKey, ApiFeedRecommendation>;
   ads?: NewsFeedAds;
   refreshCount: number;
@@ -274,6 +276,23 @@ export type NewsFeedVisit = {
   chatId: string;
   messageIds: number[];
   recommendation: ApiFeedRecommendation;
+};
+
+export type NewsFeedSettingsScreen = 'doNotTranslate';
+
+export type NewsFeedDismissalReason = 'channel' | 'similar';
+
+export type NewsFeedDismissal = {
+  chatId: string;
+  messageId: number;
+  // The dislike that hid the post, so a late answer to an earlier one leaves this card alone
+  ratingId: number;
+  messageIds: number[];
+  reason?: NewsFeedDismissalReason;
+  // A request for the card is still running, so it keeps its post until the answer
+  isPending?: boolean;
+  // The card was asked to leave while a request ran and leaves after it
+  isFinishing?: boolean;
 };
 
 export type TabState = {
@@ -465,11 +484,19 @@ export type TabState = {
   };
 
   newsFeed: {
+    isOpen?: boolean;
     forYou: NewsFeedPage;
     added: NewsFeedPage;
     search: NewsFeedPage & { query: string };
+    isChatFromFeedPending?: boolean;
     openedFromFeedChatId?: string;
+    isChatAppearing?: boolean;
     pendingChannelActionChatIds?: string[];
+    dismissals?: Record<SearchResultKey, NewsFeedDismissal>;
+    // The News Settings screen to open on, taken by the settings once they show it
+    settingsScreen?: NewsFeedSettingsScreen;
+    // Languages the translation prompt offers not to translate, kept while the feed is open
+    translationOffer?: string[];
     visit?: NewsFeedVisit;
   };
 

@@ -1,3 +1,5 @@
+@use "../../../styles/mixins";
+
 .root:global(.MessageContextMenu) :global(.MessageContextMenu_items) {
   padding-top: 0;
 }
@@ -38,6 +40,8 @@
       background: var(--color-interactive-element-active);
     }
   }
+
+  @include mixins.no-pointer-focus-ring;
 }
 
 .rateIcon {

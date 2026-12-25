@@ -34,7 +34,7 @@ const LeftSideMenuDropdown = ({
   className,
 }: OwnProps) => {
   const {
-    openLeftColumnContent, closeForumPanel, closeCommunityPanel, openSettingsScreen, setIsUiReady,
+    openLeftColumnContent, closeForumPanel, closeCommunityPanel, openSettingsScreen, setIsUiReady, openNewsFeed,
   } = getActions();
   const pendingAccountSwitchRef = useRef<VoidFunction>();
   const isSwitchingAccountRef = useRef(false);
@@ -60,7 +60,7 @@ const LeftSideMenuDropdown = ({
   });
 
   const handleSelectNews = useLastCallback(() => {
-    openLeftColumnContent({ contentKey: LeftColumnContent.News });
+    openNewsFeed();
   });
 
   const handleSelectArchived = useLastCallback(() => {

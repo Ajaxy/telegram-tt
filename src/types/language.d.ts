@@ -3900,6 +3900,9 @@ export interface LangPair {
   'NewsForYou': undefined;
   'NewsAdded': undefined;
   'NewsRefresh': undefined;
+  'NewsMarkAllRead': undefined;
+  'NewsNewPosts': undefined;
+  'NewsSearchPlaceholder': undefined;
   'NewsDisplayCompact': undefined;
   'NewsDisplayExpanded': undefined;
   'NewsPostRated': undefined;
@@ -3933,6 +3936,13 @@ export interface LangPair {
   'NewsHiddenChannelsAbout': undefined;
   'NewsHiddenChannelsUnhide': undefined;
   'NewsHideChannel': undefined;
+  'NewsHiddenTitle': undefined;
+  'NewsHiddenNotLikeThis': undefined;
+  'NewsFeedbackLess': undefined;
+  'NewsTranslationTranslate': undefined;
+  'NewsTranslationNotNow': undefined;
+  'NewsTranslationDoNotTranslate': undefined;
+  'NewsTranslationOther': undefined;
   'ChannelAddToNews': undefined;
   'ChannelAddedToNews': undefined;
   'ChannelAddedToChats': undefined;
@@ -6672,6 +6682,15 @@ export interface LangPairWithVariables<V = LangVariable> {
   'NewsChannelHidden': {
     'title': V;
   };
+  'NewsHiddenNotFromChannel': {
+    'title': V;
+  };
+  'NewsHiddenChannelDone': {
+    'title': V;
+  };
+  'NewsTranslationAsk': {
+    'language': V;
+  };
   'ChannelAddedToNewsBulletin': {
     'title': V;
   };
@@ -7571,6 +7590,9 @@ export interface LangPairPluralWithVariables<V = LangVariable> {
     'count': V;
   };
   'PageTitleNotifications': {
+    'count': V;
+  };
+  'NewsNewPostsCount': {
     'count': V;
   };
   'ShortMinutesAgo': {
@@ -8591,6 +8613,8 @@ export interface LangKeyGroups {
       | 'ActionCreatedChatYou'
       | 'AiToneCreated'
       | 'NewsChannelHidden'
+      | 'NewsHiddenNotFromChannel'
+      | 'NewsHiddenChannelDone'
       | 'ChannelAddedToNewsBulletin'
       | 'ChannelAddedToChatsBulletin'
       | 'ChannelRemovedFromNewsBulletin'
@@ -9187,7 +9211,8 @@ export interface LangKeyGroups {
       | 'SettingsLanguageDesc'
       | 'AddedToDoNotTranslate'
       | 'DoNotTranslateLanguage'
-      | 'TranslateToButton';
+      | 'TranslateToButton'
+      | 'NewsTranslationAsk';
     variables: 'language';
   };
   'from,to': {
@@ -9588,6 +9613,7 @@ export interface LangPluralKeyGroups {
       | 'Voice'
       | 'SeenByUsers'
       | 'PageTitleNotifications'
+      | 'NewsNewPostsCount'
       | 'ShortMinutesAgo'
       | 'ShortHoursAgo'
       | 'BoostStoriesPerDay'

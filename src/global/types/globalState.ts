@@ -626,14 +626,14 @@ export type GlobalState = {
     selectedInterestIds?: number[];
     isSavedInSession?: boolean;
     hasCategoriesError?: boolean;
-    isSavingInterests?: boolean;
+    savingInterests?: { ids: number[]; ownerTabId: number };
     settings?: ApiFeedSettings;
     hasSettingsError?: boolean;
     hiddenChannels?: {
       chatIds: string[];
       count: number;
       nextOffset?: string;
-      isLoading?: boolean;
+      loadingTabId?: number;
       hasError?: boolean;
     };
   };

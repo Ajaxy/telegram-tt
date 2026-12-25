@@ -28,6 +28,9 @@ type Group = {
 const GROUP_PSEUDO_ELEMENT = /^::view-transition-group\((.+)\)$/;
 const SCALED_PART = /^news-(avatar|media-\d+)-/;
 const MEDIA_INDEX = /^news-media-(\d+)-(.+)$/;
+const SCALED_STEPS = 8;
+const THUMBNAIL_FADE_SHARE = 0.35;
+const NO_CORNERS = [0, 0, 0, 0];
 
 // Chrome animates group sizes on the main thread, so groups get transform and clip keyframes that the compositor runs
 export default function composeDisplayModeTransition(
@@ -48,7 +51,7 @@ export default function composeDisplayModeTransition(
 
   // Avatars and media scale the larger box's picture, cropped as `object-fit: cover` crops the smaller one
   const animateScaledGroup = (
-    name: string, from: Box, to: Box, timing: Timing, fromPart?: MediaPart, toPart?: MediaPart,
+    name: string, from: Box, to: Box, timing: Timing, fromPart?: MediaPart, toPart?: MediaPart, isPaired?: boolean,
   ) => {
     const isGrowing = from.width * from.height < to.width * to.height;
     const [small, large] = isGrowing ? [from, to] : [to, from];
@@ -61,20 +64,51 @@ export default function composeDisplayModeTransition(
     const cropTop = picture.y + (picture.height - small.height / scale) / 2;
     const cropRight = large.width - cropLeft - small.width / scale;
     const cropBottom = large.height - cropTop - small.height / scale;
-    const corners = smallPart?.corners;
-    const hasClip = Math.max(cropLeft, cropTop, cropRight, cropBottom) > 0.5 || Boolean(corners?.some(Boolean));
-    // The clip is drawn before the scale, so the thumbnail's corners grow by its inverse
-    const round = corners ? ` round ${corners.map((radius) => `${radius / scale}px`).join(' ')}` : '';
+    const smallCorners = smallPart?.corners || NO_CORNERS;
+    const largeCorners = largePart?.corners || NO_CORNERS;
+    const smallMatrix = new DOMMatrix(
+      `${small.transform} translate(${-cropLeft * scale}px, ${-cropTop * scale}px) scale(${scale})`,
+    );
+    const largeMatrix = new DOMMatrix(large.transform);
 
-    const smallFrame: Keyframe = {
-      transform: `${small.transform} translate(${-cropLeft * scale}px, ${-cropTop * scale}px) scale(${scale})`,
-      ...(hasClip && { clipPath: `inset(${cropTop}px ${cropRight}px ${cropBottom}px ${cropLeft}px${round})` }),
-    };
-    const largeFrame: Keyframe = {
-      transform: large.transform || 'none',
-      ...(hasClip && { clipPath: `inset(0px${corners ? ' round 0px' : ''})` }),
-    };
-    animateGroup(name, isGrowing ? [smallFrame, largeFrame] : [largeFrame, smallFrame], timing);
+    // The clip is drawn before the scale, so each step rounds by the scale it has then, and the corners change
+    // evenly from the thumbnail's to the media's instead of bulging midway
+    const frames = Array.from({ length: SCALED_STEPS + 1 }, (_, step): Keyframe => {
+      const progress = step / SCALED_STEPS;
+      const matrix = interpolateMatrix(smallMatrix, largeMatrix, progress);
+      const insets = [cropTop, cropRight, cropBottom, cropLeft].map((inset) => inset * (1 - progress));
+      const corners = smallCorners.map((radius, i) => (
+        (radius + (largeCorners[i] - radius) * progress) / matrix.a
+      ));
+
+      return {
+        offset: isGrowing ? progress : 1 - progress,
+        transform: matrix.toString(),
+        clipPath: `inset(${insets.map((inset) => `${inset}px`).join(' ')} round ${
+          corners.map((radius) => `${radius}px`).join(' ')})`,
+      };
+    });
+    animateGroup(name, isGrowing ? frames : frames.reverse(), timing);
+
+    // The larger picture can be a crop, as an album cell is, that lacks what the thumbnail shows, so the thumbnail's
+    // own snapshot covers the cropped area at its end and fades into the larger one
+    if (isPaired && smallPart) {
+      const thumbnailBox = {
+        left: `${cropLeft}px`,
+        top: `${cropTop}px`,
+        width: `${small.width / scale}px`,
+        height: `${small.height / scale}px`,
+      };
+      const shownFrame = { ...thumbnailBox, opacity: 1 };
+      const hiddenFrame = { ...thumbnailBox, opacity: 0, offset: THUMBNAIL_FADE_SHARE };
+      replacements.push(scope.animate(
+        isGrowing
+          ? [shownFrame, hiddenFrame, { ...thumbnailBox, opacity: 0 }]
+          : [{ ...thumbnailBox, opacity: 0 }, { ...hiddenFrame, offset: 1 - THUMBNAIL_FADE_SHARE }, shownFrame],
+        { ...timing, fill: 'both', pseudoElement: `::view-transition-${isGrowing ? 'old' : 'new'}(${name})` },
+      ));
+      rules.push(`.${scope.classList[0]}::view-transition-${isGrowing ? 'old' : 'new'}(${name}) { z-index: 1; }`);
+    }
 
     const selector = `.${scope.classList[0]}::view-transition-group(${name})`;
     rules.push(`${selector} { width: ${large.width}px; height: ${large.height}px; transform-origin: 0 0; }`);
@@ -104,7 +138,7 @@ export default function composeDisplayModeTransition(
       return;
     }
 
-    animateScaledGroup(name, from, to, timing, oldParts[name], newParts[name]);
+    animateScaledGroup(name, from, to, timing, oldParts[name], newParts[name], true);
   });
 
   // Album items past the thumbnails exist in one mode only, so they gather into the last thumbnail's slot and fade
@@ -118,17 +152,27 @@ export default function composeDisplayModeTransition(
     }
     const { transform, width, height } = getComputedStyle(scope, `::view-transition-group(${name})`);
     const box = toBox({ transform, width, height });
-    if (!slotName || !box) return;
+    const isLeaving = Boolean(oldParts[name]);
+    const pseudoElement = `::view-transition-${isLeaving ? 'old' : 'new'}(${name})`;
+
+    if (!slotName) {
+      const sharedTiming = Object.values(groups)[0]?.timing;
+      if (sharedTiming) {
+        replacements.push(scope.animate({ opacity: isLeaving ? [1, 0] : [0, 1] }, {
+          ...sharedTiming, fill: 'both', pseudoElement,
+        }));
+      }
+      return;
+    }
+    if (!box) return;
 
     const { from: slotFrom, to: slotTo, timing } = groups[slotName];
-    const isLeaving = Boolean(oldParts[name]);
     if (isLeaving) {
       animateScaledGroup(name, box, slotTo, timing, oldParts[name], newParts[slotName]);
     } else {
       animateScaledGroup(name, slotFrom, box, timing, oldParts[slotName], newParts[name]);
     }
 
-    const pseudoElement = `::view-transition-${isLeaving ? 'old' : 'new'}(${name})`;
     replacements.push(scope.animate({ opacity: isLeaving ? [1, 0] : [0, 1] }, {
       ...timing, fill: 'both', pseudoElement,
     }));
@@ -241,4 +285,12 @@ function toBox(keyframe?: Record<string, string | number | null | undefined>): B
     width,
     height,
   };
+}
+
+// Groups only move and scale, so their matrices interpolate component-wise, as Chrome interpolates them
+function interpolateMatrix(from: DOMMatrix, to: DOMMatrix, progress: number) {
+  const mix = (a: number, b: number) => a + (b - a) * progress;
+  return new DOMMatrix([
+    mix(from.a, to.a), mix(from.b, to.b), mix(from.c, to.c), mix(from.d, to.d), mix(from.e, to.e), mix(from.f, to.f),
+  ]);
 }

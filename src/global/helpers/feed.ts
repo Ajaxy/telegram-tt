@@ -5,6 +5,7 @@ import type {
   NewsFeedAds, NewsFeedPage, NewsFeedPageType, TabState,
 } from '../types';
 
+import { NEWS_FEED_RELOAD_AFTER } from '../../config';
 import { getRawPeerId, isChannelId, isUserId } from '../../util/entities/ids';
 import {
   getSearchResultKey, parseSearchResultKey, type SearchResultKey,
@@ -20,6 +21,10 @@ export function areFeedSourcesEqual(settings: ApiFeedSettings, other: ApiFeedSet
   return Boolean(settings.shouldExcludeArchive) === Boolean(other.shouldExcludeArchive)
     && settings.filterIds.length === other.filterIds.length
     && settings.filterIds.every((id) => other.filterIds.includes(id));
+}
+
+export function getIsNewsFeedPageExpired(page: NewsFeedPage) {
+  return page.leftAt !== undefined && Date.now() - page.leftAt >= NEWS_FEED_RELOAD_AFTER;
 }
 
 export function buildFeedPositionFromMessage(message: ApiMessage): ApiFeedPosition {

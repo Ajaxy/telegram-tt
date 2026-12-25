@@ -17,9 +17,13 @@ export type ObserveFn = (target: HTMLElement, targetCallback?: TargetCallback) =
 
 interface IntersectionController {
   root?: HTMLElement;
+  margin?: number | string;
   observer: IntersectionObserver;
+  targets: Set<HTMLElement>;
+  callbacks: Map<HTMLElement, CallbackManager<TargetCallback>>;
   addCallback: (element: HTMLElement, callback: TargetCallback) => void;
   removeCallback: (element: HTMLElement, callback: TargetCallback) => void;
+  cancel: NoneToVoidFunction;
   destroy: NoneToVoidFunction;
 }
 
@@ -88,9 +92,11 @@ export function useIntersectionObserver({
     };
   }, [isDisabled]);
 
-  function initController() {
-    const callbacks = new Map<HTMLElement, CallbackManager<TargetCallback>>();
+  const initController = useLastCallback((previous?: IntersectionController) => {
+    const callbacks = previous?.callbacks || new Map<HTMLElement, CallbackManager<TargetCallback>>();
+    const targets = previous?.targets || new Set<HTMLElement>();
     const entriesAccumulator = new Map<Element, IntersectionObserverEntry>();
+    let isCancelled = false;
 
     let observerCallback: typeof observerCallbackSync;
     if (typeof throttleScheduler === 'function') {
@@ -104,6 +110,8 @@ export function useIntersectionObserver({
     }
 
     function observerCallbackSync() {
+      if (isCancelled) return;
+
       if (freezeFlagsRef.current) {
         onUnfreezeRef.current = observerCallback;
         return;
@@ -161,20 +169,39 @@ export function useIntersectionObserver({
       },
     );
 
-    function destroy() {
-      callbacks.clear();
+    // A new observer takes over the targets of the one it replaces, whose pending entries are dropped
+    previous?.cancel();
+    targets.forEach((target) => observer.observe(target));
+
+    function cancel() {
+      isCancelled = true;
       observer.disconnect();
       entriesAccumulator.clear();
     }
 
+    function destroy() {
+      cancel();
+      callbacks.clear();
+      targets.clear();
+    }
+
     controllerRef.current = {
       root: rootRef.current,
+      margin,
       observer,
+      targets,
+      callbacks,
       addCallback,
       removeCallback,
+      cancel,
       destroy,
     };
-  }
+  });
+
+  useEffect(() => {
+    const controller = controllerRef.current;
+    if (controller && controller.margin !== margin) initController(controller);
+  }, [margin, initController]);
 
   const observe = useLastCallback((target, targetCallback) => {
     // Root element can be remounted while the hook owner stays, leaving the observer bound to a detached root
@@ -190,17 +217,23 @@ export function useIntersectionObserver({
 
     const controller = controllerRef.current!;
     controller.observer.observe(target);
+    controller.targets.add(target);
 
     if (targetCallback) {
       controller.addCallback(target, targetCallback);
     }
 
     return () => {
+      // The observer may have been replaced since, so the target leaves the current one
+      const current = controllerRef.current;
+      if (!current) return;
+
       if (targetCallback) {
-        controller.removeCallback(target, targetCallback);
+        current.removeCallback(target, targetCallback);
       }
 
-      controller.observer.unobserve(target);
+      current.targets.delete(target);
+      current.observer.unobserve(target);
     };
   });
 

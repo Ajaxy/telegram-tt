@@ -29,7 +29,7 @@ type OwnProps = {
   isOriginalShown?: boolean;
   onToggleOriginal: NoneToVoidFunction;
   getTriggerElement: () => HTMLElement | undefined;
-  onNotInterested?: (page: NewsFeedPageType, chatId: string, messageId: number, groupMessageIds?: number[]) => void;
+  onNotInterested?: (chatId: string, messageId: number, groupMessageIds?: number[]) => void;
   onHideChannel?: (chatId: string) => void;
   onClose: NoneToVoidFunction;
   onCloseAnimationEnd: NoneToVoidFunction;
@@ -68,7 +68,7 @@ const NewsFeedPostContextMenu = ({
 
   const handleRate = (isLike: boolean) => {
     if (!isLike && onNotInterested) {
-      onNotInterested(page, chatId, messageId, groupMessageIds);
+      onNotInterested(chatId, messageId, groupMessageIds);
     } else {
       rateNewsFeedPost({
         chatId, messageId, isLike, groupMessageIds,
@@ -95,6 +95,9 @@ const NewsFeedPostContextMenu = ({
   });
 
   const handleHideChannel = useLastCallback(() => {
+    reportNewsFeedEvent({
+      page, chatId, messageId, action: 'hide_channel',
+    });
     if (onHideChannel) {
       onHideChannel(chatId);
     } else {

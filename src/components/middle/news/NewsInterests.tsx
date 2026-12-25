@@ -37,24 +37,14 @@ const NewsInterests = ({
   const entrance = useEntranceAnimation({ appearIndex, withFadeIn });
 
   const handleChipClick = useLastCallback((e: React.MouseEvent<HTMLButtonElement>) => {
-    const chip = e.currentTarget;
-    const id = Number(chip.dataset.categoryId);
-    const rect = chip.getBoundingClientRect();
-    const x = e.clientX ? e.clientX - rect.left : rect.width / 2;
-    const y = e.clientY ? e.clientY - rect.top : rect.height / 2;
-
-    requestMutation(() => {
-      chip.style.setProperty('--fill-origin-x', `${x}px`);
-      chip.style.setProperty('--fill-origin-y', `${y}px`);
-    });
-
-    onToggle(id);
+    setChipFillOrigin(e);
+    onToggle(Number(e.currentTarget.dataset.categoryId));
   });
 
   if (!categories?.length) {
     return hasError ? (
       <div className={styles.retry}>
-        <Button size="smaller" color="translucent" onClick={onRetry}>{lang('Retry')}</Button>
+        <Button size="smaller" color="translucent" noFastClick onClick={onRetry}>{lang('Retry')}</Button>
       </div>
     ) : undefined;
   }
@@ -99,5 +89,17 @@ const NewsInterests = ({
     </div>
   );
 };
+
+export function setChipFillOrigin(e: React.MouseEvent<HTMLButtonElement>) {
+  const chip = e.currentTarget;
+  const rect = chip.getBoundingClientRect();
+  const x = e.clientX ? e.clientX - rect.left : rect.width / 2;
+  const y = e.clientY ? e.clientY - rect.top : rect.height / 2;
+
+  requestMutation(() => {
+    chip.style.setProperty('--fill-origin-x', `${x}px`);
+    chip.style.setProperty('--fill-origin-y', `${y}px`);
+  });
+}
 
 export default memo(NewsInterests);

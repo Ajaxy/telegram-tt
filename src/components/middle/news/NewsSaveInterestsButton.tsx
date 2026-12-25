@@ -35,6 +35,7 @@ const NewsSaveInterestsButton = ({
         isLoading={isLoading}
         ariaLabel={`${label}, ${count}`}
         noForcedUpperCase
+        noFastClick
         onClick={onClick}
       >
         {label}

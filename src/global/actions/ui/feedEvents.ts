@@ -3,7 +3,6 @@ import { addCallback } from '../../../lib/teact/teactn';
 import type { ApiFeedAttribution, ApiFeedEvent, ApiFeedSurface } from '../../../api/types';
 import type { ActionReturnType, GlobalState, NewsFeedPageType } from '../../types';
 import { MAIN_THREAD_ID } from '../../../api/types';
-import { LeftColumnContent } from '../../../types';
 
 import { getCurrentTabId } from '../../../util/establishMultitabRole';
 import { buildSearchResultKey } from '../../../util/keys/searchResultKey';
@@ -244,7 +243,7 @@ function checkTimedAction<T extends GlobalState>(global: T) {
 
 function getIsTapPlaceShown<T extends GlobalState>(global: T, { tabId, tapChatId, isInNewsFeed }: TimedAction) {
   const tabState = selectTabState(global, tabId);
-  if (isInNewsFeed && tabState.leftColumn.contentKey !== LeftColumnContent.News) return false;
+  if (isInNewsFeed && !tabState.newsFeed.isOpen) return false;
 
   return selectCurrentMessageList(global, tabId)?.chatId === tapChatId;
 }

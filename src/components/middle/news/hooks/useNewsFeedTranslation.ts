@@ -5,6 +5,7 @@ import type { ApiMessage } from '../../../../api/types';
 import type { TranslatedMessage } from '../../../../types';
 
 import { throttle } from '../../../../util/schedulers';
+import { setNewsFeedPostLanguage } from '../helpers/newsFeedLanguages';
 
 import useDerivedState from '../../../../hooks/useDerivedState';
 import useTextLanguage from '../../../../hooks/useTextLanguage';
@@ -18,16 +19,20 @@ type PendingPost = { chatId: string; messageId: number; length: number };
 
 const PENDING_BY_LANGUAGE = new Map<string, PendingPost[]>();
 
-// For You posts are translated as set in News Settings, when their language is neither the target nor excluded
 export default function useNewsFeedTranslation(
   message: ApiMessage | undefined,
   translation: TranslatedMessage | undefined,
   toLanguageCode?: string,
   doNotTranslateLanguages?: string[],
+  languageKey?: string,
 ) {
   const text = message?.content.text?.text;
-  const getLanguage = useTextLanguage(text, !toLanguageCode);
+  const getLanguage = useTextLanguage(text, !toLanguageCode && !languageKey);
   const language = useDerivedState(getLanguage);
+
+  useEffect(() => {
+    if (languageKey) setNewsFeedPostLanguage(languageKey, text, language);
+  }, [languageKey, text, language]);
 
   const shouldTranslate = Boolean(
     message && text && toLanguageCode && language && language !== toLanguageCode

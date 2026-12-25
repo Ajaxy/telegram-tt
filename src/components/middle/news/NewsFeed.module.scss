@@ -1,0 +1,872 @@
+@use "../../../styles/mixins";
+
+$header-height: 3.5rem;
+$header-gap: 1rem;
+$body-fade: 0.75rem;
+$row-padding: 0.375rem;
+$search-row: 2.875rem;
+$tabs-row: 3rem;
+$tool-size: 2.5rem;
+$tools-gap: 0.125rem;
+$phone-tools-gap: 0.25rem;
+$narrow-header-fade: 1rem;
+$tiny-header-height: $header-height + $tabs-row + $search-row + $row-padding;
+$mode-button-hidden-at: 9.5rem;
+$narrow-island: 36rem;
+$tiny-island: 20.5rem;
+$posts-max-width: 42rem;
+$refresh-turn: 800ms;
+$phone-row: 3.5rem;
+$phone-tabs-row: 4rem;
+$phone-header-solid: $phone-row + $phone-tabs-row;
+$list-mask: linear-gradient(
+  to bottom,
+  transparent var(--news-header-solid),
+  #000 calc(var(--news-header-solid) + var(--news-header-fade))
+);
+
+.root {
+  position: relative;
+  container: news-island / inline-size;
+  height: 100%;
+}
+
+.header {
+  position: absolute;
+  z-index: 3;
+  inset-inline: 0;
+  top: 0;
+
+  display: grid;
+  grid-template-areas: "lead search actions";
+  grid-template-columns: minmax(max-content, 1fr) minmax(12rem, 30rem) minmax(max-content, 1fr);
+  gap: 0.5rem;
+  align-items: center;
+
+  height: $header-height;
+  padding-inline: 0.25rem 0.5rem;
+  border-radius: 2rem;
+}
+
+.lead {
+  display: flex;
+  grid-area: lead;
+  gap: 0.25rem;
+  align-items: center;
+  justify-self: start;
+
+  min-width: 0;
+}
+
+.tabs {
+  min-width: 0;
+}
+
+// Light glass takes a tint from the backdrop around the opaque active tab, so the tab needs a stronger fill
+.tabList {
+  @supports (backdrop-filter: blur(0)) {
+    :global(html.theme-light body:not(.no-glass-effect)) & {
+      --color-primary-opacity: var(--color-primary-opacity-hover);
+    }
+  }
+}
+
+.markAllRead {
+  transform: scale(0.6);
+  opacity: 0;
+  transition: opacity 0.15s, transform 0.15s;
+}
+
+.markAllReadShown {
+  transform: none;
+  opacity: 1;
+}
+
+.search {
+  --refresh-size: 2.25rem;
+
+  position: relative;
+  display: flex;
+  grid-area: search;
+  min-width: 0;
+}
+
+.searchInput {
+  flex: 1 1 auto;
+
+  // Room for the refresh button after the field's own padding, with the parent to outweigh `.SearchInput`
+  .search & {
+    padding-inline-end: calc(var(--refresh-size) + 0.4375rem);
+  }
+
+  :global(.form-control:placeholder-shown) {
+    padding-inline-end: 0;
+    text-overflow: ellipsis;
+  }
+
+  :global(.icon-container-right .Button) {
+    color: var(--color-primary);
+  }
+
+  // An empty field has no clear button, so its slot leaves the room to the placeholder
+  :global(.form-control:placeholder-shown ~ .icon-container-right) {
+    width: 0;
+    margin-inline-start: 0;
+  }
+}
+
+.refreshButton {
+  position: absolute;
+  inset-inline-end: 0.25rem;
+  top: 50%;
+  transform: translateY(-50%);
+
+  :global(.Button) {
+    width: var(--refresh-size);
+    height: var(--refresh-size);
+    color: var(--color-text-secondary);
+  }
+}
+
+.refreshIconSpinning {
+  animation: refresh-spin $refresh-turn linear infinite;
+
+  :global(body.no-page-transitions) & {
+    animation: none;
+  }
+}
+
+.actions,
+.tools {
+  display: flex;
+  gap: $tools-gap;
+  align-items: center;
+}
+
+.actions {
+  grid-area: actions;
+  justify-self: end;
+}
+
+// Mark All as Read is the first of the tools and takes room only while it is shown, so the box clips its start
+.tools {
+  overflow: hidden;
+  justify-content: flex-end;
+  width: 2 * $tool-size + $tools-gap;
+
+  /* stylelint-disable-next-line plugin/no-low-performance-animation-properties */
+  transition: width 0.25s;
+
+  :global(body.no-page-transitions) & {
+    transition: none;
+  }
+}
+
+.toolsWithMarkAllRead {
+  width: 3 * $tool-size + 2 * $tools-gap;
+}
+
+.toolsMenu {
+  display: none;
+}
+
+.body {
+  --news-header-solid: 0px;
+  --news-header-fade: #{$body-fade};
+
+  position: absolute;
+  inset: ($header-height + $header-gap) 0 0;
+
+  overflow: hidden;
+
+  border-radius: var(--border-radius-island);
+
+  corner-shape: squircle;
+}
+
+// A narrow header stays in one row, with its tools in a menu
+@container news-island (max-width: #{$narrow-island}) {
+  .header {
+    grid-template-columns: max-content minmax(0, 1fr) max-content;
+  }
+
+  .tools {
+    display: none;
+  }
+
+  .toolsMenu {
+    display: block;
+  }
+}
+
+@container news-island (max-width: #{$tiny-island}) {
+  .header {
+    grid-template-areas:
+      "lead . actions"
+      "tabs tabs tabs"
+      "search search search";
+    grid-template-columns: max-content minmax(0, 1fr) max-content;
+    grid-template-rows: $header-height $tabs-row $search-row;
+    row-gap: 0;
+    column-gap: 0.25rem;
+    align-content: start;
+
+    height: $tiny-header-height;
+  }
+
+  .lead {
+    display: contents;
+  }
+
+  .tabs {
+    grid-area: tabs;
+    align-self: start;
+  }
+
+  .body {
+    top: $tiny-header-height + $header-gap;
+  }
+}
+
+@container news-island (max-width: #{$mode-button-hidden-at}) {
+  .modeButton {
+    display: none;
+  }
+}
+
+.headerPhone {
+  grid-template-areas:
+    "back search tools"
+    "tabs tabs tabs";
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
+  grid-template-rows: $phone-row $phone-tabs-row;
+  gap: 0 0.25rem;
+
+  height: $phone-header-solid;
+  padding-inline: 0.5rem;
+  border-radius: 0;
+
+  .closeButton {
+    grid-area: back;
+  }
+
+  // The tools give way to the search while it is used, as the buttons of the left column header do.
+  // Reversed, they keep Mark All as Read at the edge of the screen, and the box clips it from there.
+  .tools {
+    display: flex;
+    grid-area: tools;
+    flex-direction: row-reverse;
+    gap: $phone-tools-gap;
+
+    width: 2 * $tool-size + $phone-tools-gap;
+
+    /* stylelint-disable-next-line plugin/no-low-performance-animation-properties */
+    transition: width 0.25s, opacity 0.15s 0.1s, visibility 0s;
+
+    :global(body.no-page-transitions) & {
+      transition: none;
+    }
+  }
+
+  .toolsWithMarkAllRead {
+    width: 3 * $tool-size + 2 * $phone-tools-gap;
+  }
+
+  &:has(.search:focus-within) .tools,
+  .toolsYielding {
+    width: 0;
+    visibility: hidden;
+    opacity: 0;
+
+    /* stylelint-disable-next-line plugin/no-low-performance-animation-properties */
+    transition: width 0.25s, opacity 0.15s, visibility 0s 0.25s;
+  }
+
+  .tabs {
+    grid-area: tabs;
+    align-self: center;
+    justify-self: center;
+  }
+}
+
+.rootPhone .body {
+  --news-header-solid: #{$phone-header-solid};
+  --news-header-fade: #{$narrow-header-fade};
+
+  position: relative;
+  inset: auto;
+
+  overflow: visible;
+
+  height: 100%;
+  border-radius: 0;
+}
+
+.rootPhone .newPosts {
+  top: $phone-header-solid;
+}
+
+.pages {
+  position: relative;
+  height: 100%;
+}
+
+// Skipped rendering keeps the scroll, and keeps the hidden posts out of the search's transitions
+.pagesHidden {
+  content-visibility: hidden;
+  visibility: hidden;
+}
+
+.transition {
+  height: 100%;
+}
+
+.body:global(:is(.active-vt-newsDisplayMode, .active-vt-newsHidePost)) {
+  // Chrome stretches the scope's snapshot into its box while rendering is paused, so nothing may paint outside it
+  overflow: clip;
+
+  // Posts travel in their own groups, which the list's mask under the header does not reach
+  &::view-transition-group-children(:global(.newsList)) {
+    overflow: clip;
+    mask-image: $list-mask;
+  }
+
+  // Chrome runs the UA blend mode and border animations on the main thread, restyling every pseudo-element each frame
+  &::view-transition-group-children(*) {
+    animation: none;
+  }
+
+  // Posts travel inside the list's group, so the scroller still clips them
+  .list {
+    view-transition-class: newsList;
+    view-transition-name: match-element;
+
+    view-transition-group: contain;
+  }
+}
+
+// The display mode's switch, as iOS morphs it: rows, avatars and lines travel; media keeps its picture
+.body:global(.active-vt-newsDisplayMode) {
+  &::view-transition-group(*) {
+    animation-duration: 450ms;
+    animation-timing-function: cubic-bezier(0.25, 1, 0.5, 1);
+  }
+
+  &::view-transition-old(*) {
+    mix-blend-mode: plus-lighter;
+    animation-name: fade-out;
+  }
+
+  &::view-transition-new(*) {
+    mix-blend-mode: plus-lighter;
+    animation-name: fade-in;
+  }
+
+  // Text, rows and lines keep their natural size, so they neither stretch nor get cut; their fades barely overlap
+  &::view-transition-old(:global(.newsText)),
+  &::view-transition-new(:global(.newsText)),
+  &::view-transition-old(:global(.newsPost)),
+  &::view-transition-new(:global(.newsPost)),
+  &::view-transition-old(:global(.newsLine)),
+  &::view-transition-new(:global(.newsLine)) {
+    inline-size: auto;
+  }
+
+  &::view-transition-old(:global(.newsText)),
+  &::view-transition-old(:global(.newsPost)) {
+    animation-name: news-vt-fade-out;
+  }
+
+  &::view-transition-new(:global(.newsText)),
+  &::view-transition-new(:global(.newsPost)) {
+    animation-name: news-vt-fade-in;
+  }
+
+  &::view-transition-old(:global(.newsMedia)),
+  &::view-transition-new(:global(.newsMedia)) {
+    block-size: 100%;
+    object-fit: cover;
+    mix-blend-mode: normal;
+    animation: none;
+  }
+
+  &::view-transition-old(:global(.newsBlock)) {
+    opacity: 0;
+    animation: none;
+  }
+
+  &::view-transition-new(:global(.newsBlock)) {
+    mix-blend-mode: normal;
+    animation: none;
+  }
+}
+
+// A hidden post fades out while the posts after it close the gap
+.body:global(.active-vt-newsHidePost) {
+  &::view-transition-group(*) {
+    animation-duration: 300ms;
+    animation-timing-function: cubic-bezier(0.25, 1, 0.5, 1);
+  }
+
+  // Posts that stay look the same before and after, so only their new state shows
+  &::view-transition-old(*) {
+    opacity: 0;
+    animation: none;
+  }
+
+  &::view-transition-new(*) {
+    animation: none;
+  }
+
+  // The fill keeps it hidden until the transition ends, which can be a frame after the fade
+  &::view-transition-old(:global(.newsHiddenPost)) {
+    opacity: 1;
+    animation: news-vt-fade-out 300ms both;
+  }
+}
+
+// Media travels as the expanded picture, as the thumbnail is too small to scale up
+.body:global(.active-vt-newsExpand)::view-transition-old(:global(.newsMedia)),
+.body:global(.active-vt-newsCollapse)::view-transition-new(:global(.newsMedia)) {
+  opacity: 0;
+}
+
+@keyframes news-vt-fade-out {
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes news-vt-fade-in {
+  0%,
+  25% {
+    opacity: 0;
+  }
+}
+
+.searchResults {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+}
+
+// A slide of the tabs' `Transition`, which takes its children by position: one root, and no position of its own
+.page {
+  height: 100%;
+}
+
+.list {
+  position: relative;
+
+  container: news-feed / inline-size;
+  overflow-y: scroll;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+
+  height: 100%;
+
+  mask-image: $list-mask;
+
+  @include mixins.scrollable-padding(
+    calc(var(--news-header-solid) + var(--news-header-fade) - 0.25rem), 1rem, 1.5rem
+  );
+}
+
+.listWithNotch {
+  border-top: 1px solid transparent;
+  transition: border-color 200ms ease;
+}
+
+.listScrolled {
+  border-top-color: var(--color-borders);
+}
+
+.listWithSaveButton {
+  padding-bottom: 4.5rem;
+}
+
+.posts,
+.skeletonsColumn {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 0.5rem;
+
+  width: 100%;
+  max-width: $posts-max-width;
+  margin-inline: auto;
+}
+
+.posts {
+  transform: translateY(var(--pull-offset));
+}
+
+.postsCompact {
+  gap: 0;
+}
+
+.newPosts {
+  cursor: var(--custom-cursor, pointer);
+
+  position: absolute;
+  z-index: 3;
+  inset-inline: 0;
+  top: 0.75rem;
+
+  overflow: hidden;
+  display: flex;
+  gap: 0.375rem;
+  align-items: center;
+
+  width: fit-content;
+  height: 2.25rem;
+  margin-inline: auto;
+  padding-inline: 0.75rem 1rem;
+  border: none;
+  border-radius: 1.125rem;
+
+  font-size: 0.9375rem;
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-primary);
+  white-space: nowrap;
+
+  transition: background-color 150ms;
+
+  @include mixins.glass-fill;
+
+  &:hover {
+    @include mixins.glass-fill(var(--color-background-secondary));
+  }
+
+  @include mixins.no-pointer-focus-ring;
+}
+
+.newPostsAnimated {
+  animation: news-pill-in 300ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+// A page fading in or out cuts the pill's glass off from the posts it blurs, so the pill comes in after the page
+.transition :global(.Transition_slide-from) .newPosts,
+.transition :global(.Transition_slide-to) .newPosts {
+  visibility: hidden;
+  animation: none;
+}
+
+.newPostsIcon {
+  transform: rotate(180deg);
+  font-size: 1.25rem;
+}
+
+// Opacity would fade the blurred backdrop together with the pill, showing the posts under it sharp
+@keyframes news-pill-in {
+  from {
+    transform: translateY(-0.75rem) scale(0.4);
+  }
+}
+
+// `inert` lets a held pointer reach the cards under the layer
+.peekLayer {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  padding: 1rem;
+
+  background-color: rgba(0, 0, 0, 0.12);
+}
+
+.peekLayerPending {
+  opacity: 0;
+}
+
+.peekCard {
+  position: relative;
+
+  overflow: hidden;
+
+  width: min(100%, #{$posts-max-width});
+  max-height: 100%;
+  border-radius: 1.25rem;
+
+  background-color: var(--color-background);
+  box-shadow: 0 0.25rem 1.5rem rgba(0, 0, 0, 0.15);
+}
+
+// The post fades into the card, so the feed does not show through it
+.peekCardOverflow::after {
+  content: "";
+
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+
+  height: 4rem;
+
+  background-image: linear-gradient(to bottom, transparent, var(--color-background));
+}
+
+.peekLeaving {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+}
+
+.showMoreFeed {
+  display: flex;
+  justify-content: center;
+  padding-block: 5rem;
+}
+
+.showMoreButton {
+  width: auto;
+  padding-inline: 1rem;
+  font-weight: var(--font-weight-semibold);
+}
+
+.pullIndicator {
+  pointer-events: none;
+
+  position: absolute;
+  top: var(--news-header-solid);
+  left: 50%;
+  transform:
+    translate(-50%, calc(var(--pull-offset, 0px) / 2 - 50%))
+    scale(min(1, var(--pull-progress, 0)));
+
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+
+  color: var(--color-primary);
+
+  opacity: min(1, calc(var(--pull-progress, 0) * 1.5));
+  background-color: var(--color-background);
+  box-shadow: 0 0.125rem 0.5rem var(--color-default-shadow);
+
+  :global(html.theme-dark) & {
+    border: 1px solid var(--color-borders);
+    box-shadow: none;
+  }
+}
+
+.pullIcon {
+  --pull-arc: clamp(0, calc((min(var(--pull-progress, 0), 1) - 0.4) * 5 / 3), 1);
+
+  transform: rotate(calc(var(--pull-arc) * 72deg - 45deg + max(0, var(--pull-progress, 0) - 1) * 324deg));
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.pullSpinner {
+  transform-origin: 20px 20px;
+}
+
+.pullArc {
+  fill: none;
+  stroke: currentColor;
+  stroke-dasharray: calc(var(--pull-arc) * 80) 100;
+  stroke-linecap: square;
+  stroke-width: 2.25;
+}
+
+.pullArrowRotator {
+  transform-origin: 20px 20px;
+  transform: rotate(calc(var(--pull-arc) * 288deg));
+}
+
+.pullArrow {
+  transform-origin: top;
+  transform-box: fill-box;
+  transform: scale(var(--pull-arc));
+  fill: currentColor;
+}
+
+.listPullRefreshing .pullSpinner {
+  animation: refresh-spin 1s linear infinite;
+}
+
+.listPullAnimating {
+  .posts,
+  .empty,
+  .pullIndicator,
+  .pullIcon,
+  .pullArrowRotator,
+  .pullArrow {
+    transition:
+      transform 180ms cubic-bezier(0.37, 0, 0.63, 1),
+      opacity 180ms cubic-bezier(0.37, 0, 0.63, 1);
+  }
+
+  .pullArc {
+    transition: stroke-dasharray 180ms cubic-bezier(0.37, 0, 0.63, 1);
+  }
+}
+
+// Skeletons are gone by the time the first post starts to rise, as on iOS
+.initialSkeletons {
+  flex-shrink: 0;
+  transition: opacity 100ms ease-out;
+  animation: fade-in 200ms ease-out backwards;
+
+  &:not(:global(.open)) {
+    opacity: 0;
+  }
+
+  &:global(.closing) {
+    pointer-events: none;
+    position: absolute;
+    inset: 0 0 auto;
+    padding: inherit;
+  }
+}
+
+.fadeIn {
+  animation: fade-in 200ms ease-out both;
+}
+
+// The curve follows iOS's critically damped spring, which starts from rest instead of jumping
+.appear {
+  animation: appear 450ms cubic-bezier(0.18, 0.05, 0.22, 1) both;
+  // The first post waits two steps, so the skeletons are gone before it moves
+  animation-delay: calc(min(var(--appear-index) + 2, 8) * 45ms);
+}
+
+.empty {
+  transform: translateY(var(--pull-offset));
+
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  align-items: center;
+
+  padding: 1.5rem;
+
+  text-align: center;
+
+  animation: fade-in 200ms ease-out both;
+}
+
+.emptyFull {
+  flex-grow: 1;
+  justify-content: center;
+}
+
+.emptyClickable {
+  cursor: var(--custom-cursor, pointer);
+}
+
+.emptySticker {
+  position: relative;
+
+  width: 8.125rem;
+  height: 8.125rem;
+
+  opacity: 0;
+
+  transition: opacity 200ms ease-out;
+}
+
+.emptyStickerReady {
+  opacity: 1;
+}
+
+.emptyTitle {
+  margin: 1rem 0 0;
+
+  font-size: 1.25rem;
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.5rem;
+  color: var(--color-text);
+}
+
+.emptyRetry {
+  width: auto;
+  margin-top: 1rem;
+}
+
+.emptySubtitle {
+  margin: 0.5rem 0 0;
+  font-size: 0.875rem;
+  line-height: 1.125rem;
+  color: var(--color-text-secondary);
+}
+
+.saveButtonWrapper {
+  pointer-events: none;
+
+  position: absolute;
+  z-index: 3;
+  inset-inline: 0;
+  bottom: 0.75rem;
+  transform: translateY(0.625rem) scale(0.7);
+
+  display: flex;
+  justify-content: center;
+
+  opacity: 0;
+
+  transition:
+    opacity 320ms cubic-bezier(0.23, 1, 0.32, 1),
+    transform 320ms cubic-bezier(0.23, 1, 0.32, 1);
+
+  &:global(.open) {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+.saveButton {
+  pointer-events: auto;
+
+  gap: 0.5rem;
+
+  width: auto;
+  padding-inline: 1.25rem 0.75rem;
+
+  box-shadow: 0 0.25rem 0.75rem rgba(0, 0, 0, 0.15);
+}
+
+.saveCounter {
+  font-size: 0.8125rem;
+}
+
+@keyframes appear {
+  from {
+    transform: translateY(0.75rem);
+    opacity: 0;
+  }
+
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes refresh-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}

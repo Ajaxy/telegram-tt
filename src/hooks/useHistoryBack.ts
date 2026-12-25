@@ -5,6 +5,7 @@ import { requestMeasure } from '../lib/fasterdom/fasterdom';
 import { IS_IOS } from '../util/browser/windowEnvironment';
 import useEffectOnce from './useEffectOnce';
 import useLastCallback from './useLastCallback';
+import { useStateRef } from './useStateRef';
 import useSyncEffect from './useSyncEffect';
 
 const PATH_BASE = `${window.location.pathname}${window.location.search}`;
@@ -249,6 +250,7 @@ export default function useHistoryBack({
   ensureHistoryInitialized();
 
   const lastOnBack = useLastCallback(onBack);
+  const isActiveRef = useStateRef(isActive);
 
   // Active index of the record
   const indexRef = useRef<number>();
@@ -305,7 +307,7 @@ export default function useHistoryBack({
   useEffectOnce(() => {
     isFirstRenderRef.current = false;
     return () => {
-      if (!isActive || wasReplacedRef.current) return;
+      if (!isActiveRef.current || wasReplacedRef.current) return;
       processBack();
     };
   });

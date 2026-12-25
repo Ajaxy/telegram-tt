@@ -10,8 +10,6 @@ export default function usePrevDuringAnimation<T>(current: T, duration?: number)
   const forceUpdate = useForceUpdate();
   // eslint-disable-next-line no-null/no-null
   const isCurrentPresent = current !== undefined && current !== null;
-  // eslint-disable-next-line no-null/no-null
-  const isPrevPresent = prev !== undefined && prev !== null;
 
   if (isCurrentPresent && timeoutRef.current) {
     // eslint-disable-next-line @eslint-react/purity
@@ -19,15 +17,15 @@ export default function usePrevDuringAnimation<T>(current: T, duration?: number)
     timeoutRef.current = undefined;
   }
 
-  useSyncEffect(() => {
-    // When `current` becomes empty
-    if (duration && !isCurrentPresent && isPrevPresent && !timeoutRef.current) {
+  useSyncEffect(([, , wasCurrentPresent]) => {
+    // Only when `current` becomes empty, not when `duration` changes while it is empty
+    if (duration && !isCurrentPresent && wasCurrentPresent && !timeoutRef.current) {
       timeoutRef.current = window.setTimeout(() => {
         timeoutRef.current = undefined;
         forceUpdate();
       }, duration);
     }
-  }, [duration, forceUpdate, isCurrentPresent, isPrevPresent]);
+  }, [duration, forceUpdate, isCurrentPresent]);
 
   return (!timeoutRef.current || !duration || isCurrentPresent ? current : prev)!;
 }

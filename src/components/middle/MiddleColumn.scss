@@ -22,6 +22,10 @@
     opacity: 1;
   }
 
+  &.news-feed-chat-sliding {
+    overflow: clip;
+  }
+
   .messages-layout {
     --slide-transition: var(--top-stack-transition);
 
@@ -45,6 +49,27 @@
         flex-direction: column;
         align-items: center;
       }
+    }
+
+    &.news-feed-chat-appearing {
+      animation: slide-in var(--top-stack-transition) both;
+    }
+
+    &.news-feed-chat-leaving {
+      pointer-events: none;
+      animation: slide-in-backwards var(--top-stack-transition) both;
+    }
+
+    &.news-feed-chat-reduced.news-feed-chat-appearing {
+      animation:
+        fade-in-opacity var(--top-stack-transition) both,
+        slide-fade-in-move var(--top-stack-transition) both;
+    }
+
+    &.news-feed-chat-reduced.news-feed-chat-leaving {
+      animation:
+        fade-in-backwards-opacity var(--top-stack-transition) both,
+        slide-fade-in-backwards-move var(--top-stack-transition) both;
     }
   }
 

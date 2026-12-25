@@ -174,11 +174,12 @@ const ChatFolders = ({
 
   const isNotInFirstFolderRef = useRef();
   isNotInFirstFolderRef.current = !isInFirstFolder;
+  // Captured when a non-first folder opens, as its history record is, so Esc and Back agree on what closes first
   useEffect(() => (isNotInFirstFolderRef.current ? captureEscKeyListener(() => {
     if (isNotInFirstFolderRef.current) {
       setActiveChatFolder({ activeChatFolder: FIRST_FOLDER_INDEX });
     }
-  }) : undefined), [activeChatFolder, setActiveChatFolder]);
+  }) : undefined), [isInFirstFolder, setActiveChatFolder]);
 
   useHistoryBack({
     isActive: !isInFirstFolder,

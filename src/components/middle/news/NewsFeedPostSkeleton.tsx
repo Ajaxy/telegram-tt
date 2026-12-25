@@ -32,7 +32,7 @@ const NewsFeedPostSkeleton = ({ isExpanded }: StateProps) => {
   }
 
   return (
-    <div className={styles.skeleton}>
+    <div className={buildClassName(styles.skeleton, styles.skeletonCompact)}>
       <div className={styles.skeletonContent}>
         <div className={styles.skeletonHeader}>
           <Skeleton className={styles.skeletonAvatar} animation="wave" />

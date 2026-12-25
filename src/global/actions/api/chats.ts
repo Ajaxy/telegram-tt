@@ -438,6 +438,14 @@ addActionHandler('openThread', async (global, actions, payload): Promise<void> =
     actions.openPreviousChat({ tabId });
   };
 
+  // The temporary chat of a link to the comments has nothing to show once the link fails
+  const closeTemporaryChat = () => {
+    const currentGlobal = getGlobal();
+    if (selectCurrentMessageList(currentGlobal, tabId)?.chatId === TMP_CHAT_ID) {
+      actions.openPreviousChat({ tabId });
+    }
+  };
+
   if (!isComments) {
     actions.processOpenChatOrThread({
       chatId,
@@ -478,6 +486,7 @@ addActionHandler('openThread', async (global, actions, payload): Promise<void> =
       tabId,
     });
 
+    closeTemporaryChat();
     openPreviousChat();
     return;
   }
@@ -486,6 +495,7 @@ addActionHandler('openThread', async (global, actions, payload): Promise<void> =
   chatId ??= result.chatId;
 
   if (!chatId) {
+    closeTemporaryChat();
     openPreviousChat();
     return;
   }
@@ -2236,7 +2246,17 @@ addActionHandler('openChatByUsername', async (global, actions, payload): Promise
 
   const chatByUsername = await fetchChatByUsername(global, username);
 
-  if (!chatByUsername) return;
+  if (!chatByUsername) {
+    if (!isWebApp) {
+      const currentGlobal = getGlobal();
+      if (selectCurrentMessageList(currentGlobal, tabId)?.chatId === TMP_CHAT_ID) {
+        actions.openPreviousChat({ tabId });
+      }
+      actions.showNotification({ message: { key: 'NoUsernameFound' }, tabId });
+    }
+
+    return;
+  }
 
   if (isWebApp && chatByUsername) {
     const theme = extractCurrentThemeParams();

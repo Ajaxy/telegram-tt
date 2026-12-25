@@ -25,6 +25,7 @@ import './SenderInfo.scss';
 
 type OwnProps = {
   item?: MediaViewerItem;
+  isNewsFeedPost?: boolean;
 };
 
 type StateProps = {
@@ -37,11 +38,13 @@ const ANIMATION_DURATION = 350;
 const SenderInfo = ({
   owner,
   item,
+  isNewsFeedPost,
 }: OwnProps & StateProps) => {
   const {
     closeMediaViewer,
     focusMessage,
     toggleChatInfo,
+    setNewsFeedChatPending,
   } = getActions();
 
   const lang = useLang();
@@ -53,14 +56,18 @@ const SenderInfo = ({
     if (item?.type !== 'message') return;
 
     const message = item.message;
+    const openMessage = () => {
+      if (isNewsFeedPost) setNewsFeedChatPending({ isPending: true });
+      focusMessage({ chatId: message.chatId, messageId: message.id });
+    };
 
     if (isMobile) {
       setTimeout(() => {
         toggleChatInfo({ force: false }, { forceSyncOnIOs: true });
-        focusMessage({ chatId: message.chatId, messageId: message.id });
+        openMessage();
       }, ANIMATION_DURATION);
     } else {
-      focusMessage({ chatId: message.chatId, messageId: message.id });
+      openMessage();
     }
   });
 

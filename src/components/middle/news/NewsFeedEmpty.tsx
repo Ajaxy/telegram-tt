@@ -78,7 +78,7 @@ const NewsFeedEmpty = ({
       <h3 className={styles.emptyTitle}>{lang(titleKey)}</h3>
       <p className={styles.emptySubtitle}>{lang(subtitleKey)}</p>
       {isError && onClick && (
-        <Button className={styles.emptyRetry} size="smaller" color="translucent" onClick={onClick}>
+        <Button className={styles.emptyRetry} size="smaller" color="translucent" noFastClick onClick={onClick}>
           {lang('Retry')}
         </Button>
       )}

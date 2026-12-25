@@ -1,0 +1,38 @@
+.root {
+  position: relative;
+  display: block;
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.outline,
+.filled {
+  pointer-events: none;
+
+  position: absolute;
+  inset: 0;
+
+  width: 100%;
+  height: 100%;
+
+  transition: opacity 200ms;
+
+  :global(body.no-page-transitions) & {
+    transition: none;
+  }
+}
+
+.filled {
+  transform-origin: 50% 88.5%;
+  opacity: 0;
+}
+
+.active {
+  .outline {
+    opacity: 0;
+  }
+
+  .filled {
+    opacity: 1;
+  }
+}

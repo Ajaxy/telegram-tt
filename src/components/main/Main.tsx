@@ -24,6 +24,7 @@ import {
   selectIsCurrentUserPremium,
   selectIsForwardModalOpen,
   selectIsMediaViewerOpen,
+  selectIsNewsSettingsOpen,
   selectIsReactionPickerOpen,
   selectIsRightColumnShown,
   selectIsStoryViewerOpen,
@@ -658,7 +659,7 @@ const Main = ({
       shouldExtendChatWallpaper={!isMobile}
       withSnapshot
       browserColorMode={!IS_IOS || !isMobile ? undefined
-        : isMiddleColumnOpen && !isLeftColumnOpen && !isRightColumnOpen ? 'wallpaper' : 'surface'}
+        : chatId && !isLeftColumnOpen && !isRightColumnOpen ? 'wallpaper' : 'surface'}
     >
       {IS_TAURI && IS_MAC_OS && (
         <div className="tauri-drag-region" data-tauri-drag-region />
@@ -775,6 +776,7 @@ export default memo(withGlobal<OwnProps>(
       payment,
       limitReachedModal,
       deleteFolderDialogModal,
+      newsFeed,
     } = selectTabState(global);
 
     const selectedGiftAuction = selectTabSelectedGiftAuction(global);
@@ -795,7 +797,8 @@ export default memo(withGlobal<OwnProps>(
       currentUserId,
       hasCurrentUser: Boolean(selectUser(global, currentUserId!)),
       isLeftColumnOpen: isLeftColumnShown,
-      isMiddleColumnOpen: Boolean(chatId),
+      isMiddleColumnOpen: Boolean(chatId)
+        || Boolean(newsFeed.isOpen && !(isMobile && selectIsNewsSettingsOpen(global))),
       isRightColumnOpen: selectIsRightColumnShown(global, isMobile),
       isMediaViewerOpen: selectIsMediaViewerOpen(global),
       isStoryViewerOpen: selectIsStoryViewerOpen(global),

@@ -8,10 +8,12 @@ import type { PaneState } from './hooks/useHeaderPane';
 import { MAIN_THREAD_ID } from '../../api/types';
 
 import {
-  ANIMATION_END_DELAY,
+  ANIMATION_LEVEL_MAX,
   ANONYMOUS_USER_ID,
   EDITABLE_INPUT_CSS_SELECTOR,
   EDITABLE_INPUT_ID,
+  LAYER_ANIMATION_DURATION_MS,
+  SLIDE_TRANSITION_DURATION,
   SUPPORTED_PHOTO_CONTENT_TYPES,
   SUPPORTED_VIDEO_CONTENT_TYPES,
   TMP_CHAT_ID,
@@ -97,6 +99,7 @@ import MessageList from './MessageList';
 import MessageSelectToolbar from './MessageSelectToolbar';
 import MiddleHeader from './MiddleHeader';
 import MiddleHeaderPanesIsland from './MiddleHeaderPanesIsland';
+import NewsFeedColumn from './news/NewsFeedColumn';
 import AudioPlayer from './panes/AudioPlayer';
 import PremiumRequiredPlaceholder from './PremiumRequiredPlaceholder';
 import ReactorListModal from './ReactorListModal.async';
@@ -112,6 +115,8 @@ interface OwnProps {
 
 type StateProps = {
   chatId?: string;
+  isNewsFeedOpen?: boolean;
+  isNewsFeedChatAppearing?: boolean;
   threadId?: ThreadId;
   isComments?: boolean;
   messageListType?: MessageListType;
@@ -181,7 +186,6 @@ function isVideo(item: DataTransferItem) {
   return item.kind === 'file' && item.type && SUPPORTED_VIDEO_CONTENT_TYPES.has(item.type);
 }
 
-const LAYER_ANIMATION_DURATION_MS = 450 + ANIMATION_END_DELAY;
 const KEYBOARD_SETTLE_DURATION = 400;
 const DROP_AREA_HIDE_TIMEOUT_MS = 150;
 
@@ -214,6 +218,8 @@ function MiddleColumn({
   hasActiveMiddleSearch,
   isRichInputExpanded,
   isSelectModeActive,
+  isNewsFeedOpen,
+  isNewsFeedChatAppearing,
   isSeenByModalOpen,
   isPrivacySettingsNoticeModalOpen,
   isReactorListModalOpen,
@@ -260,6 +266,8 @@ function MiddleColumn({
     loadFullChat,
     setLeftColumnWidth,
     resetLeftColumnWidth,
+    finishNewsFeedChatAppearance,
+    toggleLeftColumn,
   } = getActions();
 
   const { isTablet, isDesktop } = useAppLayout();
@@ -277,7 +285,14 @@ function MiddleColumn({
     getLoadingPinnedId,
   } = usePinnedMessage(chatId, threadId, pinnedIds);
 
-  const closeAnimationDuration = isMobile ? LAYER_ANIMATION_DURATION_MS : undefined;
+  const handleChatAppearEnd = useLastCallback((e: React.AnimationEvent<HTMLDivElement>) => {
+    if (e.target === e.currentTarget) finishNewsFeedChatAppearance();
+  });
+
+  const isOverNewsFeed = Boolean(isNewsFeedOpen && !isTablet && withInterfaceAnimations);
+  const isChatLeaving = isOverNewsFeed && !chatId;
+  const closeAnimationDuration = isMobile && !isNewsFeedOpen ? LAYER_ANIMATION_DURATION_MS
+    : isChatLeaving ? SLIDE_TRANSITION_DURATION : undefined;
 
   const renderingChatId = usePrevDuringAnimation(chatId, closeAnimationDuration);
   const renderingThreadId = usePrevDuringAnimation(threadId, closeAnimationDuration);
@@ -510,12 +525,19 @@ function MiddleColumn({
   });
 
   const handleTabletFocus = useLastCallback(() => {
+    // Without a chat, `openChat` would close the channel that a press on a feed post opens
+    if (!chatId && isNewsFeedOpen) {
+      toggleLeftColumn({ force: false });
+      return;
+    }
+
     openChat({ id: chatId });
   });
 
   const className = buildClassName(
     MASK_IMAGE_DISABLED ? 'mask-image-disabled' : 'mask-image-enabled',
     isUiReady && 'ui-ready',
+    (isNewsFeedChatAppearing || (isChatLeaving && renderingChatId)) && 'news-feed-chat-sliding',
   );
 
   const messagingDisabledClassName = buildClassName(
@@ -611,6 +633,7 @@ function MiddleColumn({
         />
       )}
       <div id="middle-column-portals" />
+      <NewsFeedColumn />
       <AudioPlayer
         isIsland
         isHidden={hasActiveMiddleSearch || isRichInputExpanded || (isTablet && isLeftColumnShown)}
@@ -618,7 +641,16 @@ function MiddleColumn({
       />
       {Boolean(renderingChatId && renderingThreadId) && (
         <>
-          <div className="messages-layout" onDragEnter={renderingCanPost ? handleDragEnter : undefined}>
+          <div
+            className={buildClassName(
+              'messages-layout',
+              isNewsFeedChatAppearing && 'news-feed-chat-appearing',
+              isChatLeaving && 'news-feed-chat-leaving',
+              animationLevel !== ANIMATION_LEVEL_MAX && 'news-feed-chat-reduced',
+            )}
+            onDragEnter={renderingCanPost ? handleDragEnter : undefined}
+            onAnimationEnd={isNewsFeedChatAppearing ? handleChatAppearEnd : undefined}
+          >
             <MiddleHeader
               chatId={renderingChatId!}
               threadId={renderingThreadId!}
@@ -766,7 +798,7 @@ export default memo(withGlobal<OwnProps>(
       messageLists, isLeftColumnShown, activeEmojiInteractions,
       seenByModal, reactorModal, shouldSkipHistoryAnimations,
       chatLanguageModal, privacySettingsNoticeModal,
-      uiReadyState, isRichInputExpanded, pendingBotStart,
+      uiReadyState, isRichInputExpanded, pendingBotStart, newsFeed,
     } = selectTabState(global);
     const currentMessageList = selectCurrentMessageList(global);
     const { leftColumnWidth } = global;
@@ -795,6 +827,8 @@ export default memo(withGlobal<OwnProps>(
       activeEmojiInteractions,
       leftColumnWidth,
       isUiReady: uiReadyState >= 1,
+      isNewsFeedOpen: newsFeed.isOpen,
+      isNewsFeedChatAppearing: newsFeed.isChatAppearing,
     };
 
     if (!currentMessageList) {

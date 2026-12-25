@@ -202,6 +202,7 @@ export interface AccountSettings {
   doNotTranslate: string[];
   translationTone?: TranslationTone;
   shouldPaidMessageAutoApprove: boolean;
+  isNewsFeedAddedOpen?: boolean;
 }
 
 export type IAnchorPosition = {
@@ -328,6 +329,7 @@ export enum SettingsScreens {
   Passkeys,
   KeyboardShortcuts,
   Speech,
+  News,
 }
 
 export type StickerSetOrReactionsSetOrRecent = Pick<ApiStickerSet, (
@@ -345,7 +347,6 @@ export enum LeftColumnContent {
   NewChannelStep2,
   NewGroupStep1,
   NewGroupStep2,
-  News,
 }
 
 export enum GlobalSearchContent {

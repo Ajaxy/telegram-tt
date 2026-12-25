@@ -104,6 +104,8 @@ export const GLOBAL_TOPIC_SEARCH_SLICE = 5;
 export const NEWS_FEED_SLICE = 30;
 export const NEWS_HIDDEN_CHANNELS_SLICE = 50;
 export const NEWS_FEED_DEBOUNCE_MS = 500;
+export const NEWS_FEED_OUTDATED_AFTER = 10 * 60 * 1000;
+export const NEWS_FEED_RELOAD_AFTER = 60 * 60 * 1000;
 export const MEMBERS_SLICE = 30;
 export const PROFILE_POLLS_SLICE = 20;
 export const SAVED_MUSIC_SLICE = 30;
@@ -264,6 +266,8 @@ export const MUTE_INDEFINITE_TIMESTAMP = MAX_INT_32;
 export const UNMUTE_TIMESTAMP = 0;
 
 export const ANIMATION_END_DELAY = 100;
+// The slide of a layer on a phone, such as the middle column over the chat list
+export const LAYER_ANIMATION_DURATION_MS = 450 + ANIMATION_END_DELAY;
 export const ANIMATION_WAVE_MIN_INTERVAL = 200;
 export const MESSAGE_APPEARANCE_DELAY = 10;
 

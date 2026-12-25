@@ -14,6 +14,7 @@ import type {
   ApiAvailableEffect,
   ApiAvailableReaction,
   ApiChat,
+  ApiFormattedText,
   ApiKeyboardButton,
   ApiMessage,
   ApiMessageOutgoingStatus,
@@ -259,6 +260,8 @@ type OwnProps = {
   isNewsFeedPost?: boolean;
   // Set only once the translation is there, so the message does not request one itself
   newsFeedTranslationLanguage?: string;
+  newsFeedCutText?: ApiFormattedText;
+  onNewsFeedTextExpand?: NoneToVoidFunction;
   memoFirstUnreadIdRef?: { current: number | undefined };
   getIsMessageListReady?: Signal<boolean>;
   containerRef?: ElementRef<HTMLDivElement>;
@@ -399,6 +402,8 @@ const Message = ({
   noReplies,
   isPreview,
   isNewsFeedPost,
+  newsFeedCutText,
+  onNewsFeedTextExpand,
   appearanceOrder,
   isJustAdded,
   isFirstInGroup,
@@ -878,8 +883,10 @@ const Message = ({
   );
 
   const text = textMessage && getMessageContent(textMessage).text;
+  // As in the native clients, News shows photos and videos under the text
+  const isNewsFeedGallery = Boolean(isNewsFeedPost && !paidMedia && (isAlbum || photo || (video && !isRoundVideo)));
   // Unsupported media can keep the flag, but its plate has no caption to put above it
-  const isInvertedMedia = Boolean(message.isInvertedMedia) && !isUnsupported;
+  const isInvertedMedia = (Boolean(message.isInvertedMedia) || isNewsFeedGallery) && !isUnsupported;
 
   const replyToMsgId = messageReplyInfo?.replyToMsgId;
   const replyToPeerId = messageReplyInfo?.type === 'message' ? messageReplyInfo.replyToPeerId : undefined;
@@ -942,7 +949,8 @@ const Message = ({
   const currentTranslatedText = shouldTranslate ? translatedText || previousTranslatedText : undefined;
   const currentTranslatedRichMessage = shouldTranslate
     ? translatedRichMessage || (isTranslationPending !== false ? previousTranslatedRichMessage : undefined) : undefined;
-  const forcedText = (isShowingSummary && summary?.text)
+  const forcedText = newsFeedCutText
+    || (isShowingSummary && summary?.text)
     || (requestedTranslationLanguage ? currentTranslatedText : undefined);
   const forcedRichMessage = requestedTranslationLanguage ? currentTranslatedRichMessage : undefined;
   // Quote offsets refer to the original text, not a summary or translation
@@ -1021,6 +1029,7 @@ const Message = ({
     withVoiceTranscription,
     peerColorClass,
     hasOutsideReactions,
+    isInvertedMedia,
   }), hasWideMedia && 'with-wide-media', hasWidgetTimeOverlay && 'widget-time-overlay',
   // The time takes the widget's corner on the interface's side, whatever the direction of the message's content
   hasWidgetTimeOverlay && lang.isRtl && 'widget-time-overlay-rtl');
@@ -1316,7 +1325,7 @@ const Message = ({
       hasForwardedCustomShape && 'forwarded-custom-shape',
       hasSubheader && 'with-subheader',
     );
-    const hasCustomAppendix = isLastInGroup
+    const hasCustomAppendix = !isNewsFeedPost && isLastInGroup
       && (!hasText || (isInvertedMedia && !hasFactCheck && reactionsPosition !== 'inside')) && !withCommentButton;
     const textContentClass = buildClassName(
       'text-content',
@@ -1602,6 +1611,7 @@ const Message = ({
             {hasText && !hasAnimatedEmoji && !isUnsupported && (
               <div className={textContentClass} dir="auto" ref={textRef}>
                 {renderMessageText()}
+                {newsFeedCutText && renderNewsFeedShowMore()}
                 {hasFactCheck && (
                   <FactCheck factCheck={factCheck} isToggleDisabled={isInSelectMode} />
                 )}
@@ -1656,6 +1666,7 @@ const Message = ({
         {hasText && !hasAnimatedEmoji && (
           <div className={textContentClass} dir="auto" ref={textRef}>
             {renderMessageText()}
+            {newsFeedCutText && renderNewsFeedShowMore()}
             {!hasContentAfterText && isMetaInText && renderReactionsAndMeta()}
           </div>
         )}
@@ -1675,6 +1686,14 @@ const Message = ({
         )}
 
       </>
+    );
+  }
+
+  function renderNewsFeedShowMore() {
+    return (
+      <button type="button" className="news-feed-show-more" onClick={onNewsFeedTextExpand}>
+        {lang('ShowMore')}
+      </button>
     );
   }
 

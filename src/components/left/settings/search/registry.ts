@@ -4,7 +4,7 @@ import type { RegularLangKey } from '../../../../types/language';
 import type { IconBackdropColor } from '../../../gili/primitives/IconBackdrop';
 import { SettingsScreens } from '../../../../types';
 
-import { IS_IOS, IS_MAC_OS } from '../../../../util/browser/windowEnvironment';
+import { IS_IOS, IS_MAC_OS, IS_TRANSLATION_SUPPORTED } from '../../../../util/browser/windowEnvironment';
 import { uniqueByField } from '../../../../util/iteratees';
 import { getIsKeyboardShortcutAvailable } from '../../../../util/keyboardShortcuts';
 import { KEYBOARD_SHORTCUT_IDS, KEYBOARD_SHORTCUTS } from '../../../../util/keyboardShortcuts/registry';
@@ -141,6 +141,14 @@ export const SETTINGS_SEARCH_SECTIONS: SettingsSearchSection[] = [
     keywordsKey: 'SettingsKeywordsSessions',
     icon: 'devices-filled',
     iconBg: 'blue',
+  },
+  {
+    screen: SettingsScreens.News,
+    parent: SettingsScreens.Main,
+    titleKey: 'NewsSettings',
+    icon: 'news',
+    iconBg: 'blue',
+    requires: 'isNewsFeedAvailable',
   },
 
   {
@@ -387,6 +395,14 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
   ...buildEntries(SettingsScreens.ActiveSessions, ['AuthSessionsCurrentSession'], { requires: 'areSessionsLoaded' }),
   ...buildEntries(SettingsScreens.ActiveSessions, ['TerminateAllSessions'], { requires: 'hasOtherSessions' }),
   ...buildEntries(SettingsScreens.ActiveWebsites, ['WebSessionsTitle', 'AuthSessionsLogOutApplications']),
+
+  ...buildEntries(SettingsScreens.News, ['NewsSettingsInterests', 'NewsSettingsArchive']),
+  ...buildEntries(SettingsScreens.News, IS_TRANSLATION_SUPPORTED ? ['NewsSettingsTranslate'] : []),
+  ...buildEntries(SettingsScreens.News, ['NewsSettingsTranslateTo', 'DoNotTranslate'], {
+    requires: 'isNewsTranslationEnabled',
+  }),
+  ...buildEntries(SettingsScreens.News, ['NewsSettingsFolders'], { requires: 'hasChatFolders' }),
+  ...buildEntries(SettingsScreens.News, ['NewsHiddenChannels'], { requires: 'hasNewsHiddenChannels' }),
 
   ...buildEntries(SettingsScreens.Privacy, [
     'PrivacyTitle', 'SettingsWindowSystem', 'SettingsTitleChatName', 'DeleteMyAccount', 'DeleteAccountIfAwayFor',

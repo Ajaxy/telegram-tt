@@ -34,7 +34,7 @@ export type ApiFeedSurface = 'channel' | 'discussion' | 'feed' | 'added' | 'chan
   | 'group' | 'saved' | 'chat_list';
 
 export type ApiFeedEventAction = 'forward' | 'open_link' | 'open_media' | 'open_iv' | 'open_channel' | 'open_post'
-  | 'list_view';
+  | 'list_view' | 'hide_channel';
 
 export type ApiFeedEventVia = {
   peer: ApiPeer;
