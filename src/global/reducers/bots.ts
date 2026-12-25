@@ -160,7 +160,8 @@ export function removeBrowserTabFromOpenList<T extends GlobalState>(
   const updatedOpenedTabs = { ...openedTabs };
   delete updatedOpenedTabs[key];
   const newOpenedKeys = openedOrderedKeys.filter((tabKey) => tabKey !== key);
-  const newSessionKeys = browser.sessionKeys.filter((tabKey) => updatedOpenedTabs[tabKey]);
+  // Closed keys keep their place, since shifting the rendered list would reload the tabs after them
+  const newSessionKeys = newOpenedKeys.length ? browser.sessionKeys : [];
   const isRemovedTabActive = activeTabKey === key;
 
   global = updateTabState(global, {
@@ -217,7 +218,6 @@ export function clearOpenedBrowserTabs<T extends GlobalState>(
     };
   }
   const newOpenedKeys = browser.openedOrderedKeys.filter((tabKey) => tabsNotAllowedToClose[tabKey]);
-  const newSessionKeys = browser.sessionKeys.filter((tabKey) => tabsNotAllowedToClose[tabKey]);
 
   return updateTabState(global, {
     browser: {
@@ -226,7 +226,6 @@ export function clearOpenedBrowserTabs<T extends GlobalState>(
       isMoreAppsTabActive: false,
       openedTabs: tabsNotAllowedToClose,
       openedOrderedKeys: newOpenedKeys,
-      sessionKeys: newSessionKeys,
     },
   }, tabId);
 }

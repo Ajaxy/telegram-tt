@@ -35,6 +35,8 @@ import buildStyle from '../../../util/buildStyle.ts';
 import { buildColorFromHex, buildHexFromColor } from '../../../util/colors';
 import download from '../../../util/download';
 import { isLiteralObject } from '../../../util/iteratees';
+import { raiseModalDialogs } from '../../../util/modalDialogs';
+import { getOpenModalCount } from '../../../util/openModals';
 import { extractCurrentThemeParams, FALLBACK_THEME_PARAMS, validateHexColor } from '../../../util/themeStyle';
 import { callApi } from '../../../api/gramjs';
 import { REM } from '../../common/helpers/mediaDimensions';
@@ -47,7 +49,8 @@ import useFlag from '../../../hooks/useFlag';
 import useLang from '../../../hooks/useLang';
 import useLastCallback from '../../../hooks/useLastCallback';
 import useSyncEffect from '../../../hooks/useSyncEffect';
-import useFullscreen, { checkIfFullscreen } from '../../../hooks/window/useFullscreen';
+import useFullscreen, { checkIfFullscreen, safeExitFullscreen } from '../../../hooks/window/useFullscreen';
+import useFrameFocusGuard, { checkIfModalBelowFrame } from './hooks/useFrameFocusGuard';
 import usePopupLimit from './hooks/usePopupLimit';
 import useWebAppFrame from './hooks/useWebAppFrame';
 import useWebAppMediaAccess from './hooks/useWebAppMediaAccess';
@@ -196,13 +199,40 @@ const WebAppTab = ({
     }, COLLAPSING_WAIT);
   });
 
+  const frameRef = useRef<HTMLIFrameElement>();
   const fullscreenElementRef = useRef<HTMLElement>();
 
   useEffect(() => {
     fullscreenElementRef.current = document.querySelector('#portals') as HTMLElement;
   }, []);
 
-  const [, setFullscreen, exitFullscreen] = useFullscreen(fullscreenElementRef, exitFullScreenCallback);
+  // Only native dialogs can be shown above a frame in fullscreen
+  const exitFrameFullscreenIfCovering = useLastCallback(() => {
+    requestMeasure(() => {
+      const frame = frameRef.current;
+      if (!frame || document.fullscreenElement !== frame) return;
+
+      const modals = Array.from(document.querySelectorAll('.Modal:not(dialog)'));
+      if (modals.some((element) => !element.contains(frame) && !checkIfModalBelowFrame(element, frame))) {
+        safeExitFullscreen();
+      }
+    });
+  });
+
+  useEffect(() => getOpenModalCount.subscribe(exitFrameFullscreenIfCovering), [exitFrameFullscreenIfCovering]);
+
+  const enterFullscreenCallback = useLastCallback(() => {
+    const { fullscreenElement } = document;
+    // The app can also put its own frame in fullscreen, without asking the client
+    if (fullscreenElement === frameRef.current || (isActive && fullscreenElement === fullscreenElementRef.current)) {
+      raiseModalDialogs();
+      exitFrameFullscreenIfCovering();
+    }
+  });
+
+  const [, setFullscreen, exitFullscreen] = useFullscreen(
+    fullscreenElementRef, exitFullScreenCallback, enterFullscreenCallback,
+  );
 
   const { appName, backgroundColor } = webApp || {};
   const {
@@ -231,6 +261,13 @@ const WebAppTab = ({
     if (!webAppKey) return;
     closeBrowserTab({ key: webAppKey });
   });
+
+  const handleFocusGrabLimit = useLastCallback(() => {
+    if (!webAppKey) return;
+    closeBrowserTab({ key: webAppKey, skipClosingConfirmation: true });
+  });
+
+  useFrameFocusGuard(frameRef, Boolean(isInForeground), handleFocusGrabLimit);
 
   const [themeParams, setThemeParams] = useState(FALLBACK_THEME_PARAMS);
 
@@ -261,8 +298,6 @@ const WebAppTab = ({
 
     updateCurrentWebApp({ headerColor: color });
   }, [themeHeaderColor, headerColorFromEvent, headerColorFromSettings]);
-
-  const frameRef = useRef<HTMLIFrameElement>();
 
   const lang = useLang();
   const isOpen = modal?.isModalOpen || false;
@@ -1323,6 +1358,7 @@ const WebAppTab = ({
         sandbox={WEB_APP_SANDBOX_ATTRIBUTES}
         allow={allowAttribute}
         allowFullScreen
+        inert={!isInForeground}
         ref={frameRef}
       />
       {!isMinimizedState && (

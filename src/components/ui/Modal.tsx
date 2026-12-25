@@ -8,6 +8,7 @@ import type { TextPart } from '../../types';
 import buildClassName from '../../util/buildClassName';
 import captureKeyboardListeners from '../../util/captureKeyboardListeners';
 import { disableDirectTextInput, enableDirectTextInput } from '../../util/directInputManager';
+import { showModalDialog } from '../../util/modalDialogs';
 import { countOpenModal } from '../../util/openModals';
 import trapFocus from '../../util/trapFocus';
 
@@ -174,7 +175,7 @@ const Modal = (props: OwnProps) => {
     }
 
     if (!dialog.open) {
-      dialog.showModal();
+      showModalDialog(dialog);
     }
 
     return () => {

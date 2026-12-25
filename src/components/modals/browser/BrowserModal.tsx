@@ -38,6 +38,7 @@ import useDraggable from '../../../hooks/useDraggable';
 import useHorizontalScroll from '../../../hooks/useHorizontalScroll';
 import useLang from '../../../hooks/useLang';
 import useLastCallback from '../../../hooks/useLastCallback';
+import { safeExitFullscreen } from '../../../hooks/window/useFullscreen';
 
 import Avatar from '../../common/Avatar';
 import Icon from '../../common/icons/Icon';
@@ -169,6 +170,11 @@ const BrowserModal = ({
   if (isFullScreen) {
     shouldSkipNextMaximizedSizeCacheRef.current = true;
   }
+
+  // An app can be closed without leaving fullscreen first
+  useEffect(() => {
+    if (!isOpen && document.fullscreenElement?.id === 'portals') safeExitFullscreen();
+  }, [isOpen]);
 
   const supportMultiTabMode = !isMobile;
   const ref = useRef<HTMLDivElement>();

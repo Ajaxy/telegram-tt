@@ -54,6 +54,7 @@ import { IS_MAC_OS } from '../../util/browser/windowEnvironment';
 import captureKeyboardListeners from '../../util/captureKeyboardListeners';
 import { disableDirectTextInput, enableDirectTextInput } from '../../util/directInputManager';
 import { isUserId } from '../../util/entities/ids';
+import { showModalDialog } from '../../util/modalDialogs';
 import { MEDIA_VIEWER_MEDIA_QUERY } from '../common/helpers/mediaDimensions';
 import { renderMessageText } from '../common/helpers/renderMessageText';
 import selectViewableMedia from './helpers/getViewableMedia';
@@ -346,7 +347,7 @@ const MediaViewer = ({
 
     if (shouldKeepDialogOpen) {
       if (!dialog.open) {
-        dialog.showModal();
+        showModalDialog(dialog);
       }
       return;
     }

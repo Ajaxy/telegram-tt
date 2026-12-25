@@ -87,7 +87,10 @@ const Notification = ({
   useEffect(() => {
     if (!portalElement) return undefined;
 
-    const handleDialogClose = () => setPortalElement(undefined);
+    const handleDialogClose = () => {
+      // The event is asynchronous, so the dialog may be open again
+      if (!portalElement.open) setPortalElement(undefined);
+    };
     portalElement.addEventListener('close', handleDialogClose);
 
     return () => portalElement.removeEventListener('close', handleDialogClose);

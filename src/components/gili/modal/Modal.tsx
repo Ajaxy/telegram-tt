@@ -17,6 +17,7 @@ import captureKeyboardListeners from '../../../util/captureKeyboardListeners';
 import { waitForAnimationEnd } from '../../../util/cssAnimationEndListeners';
 import Deferred from '../../../util/Deferred';
 import { disableDirectTextInput, enableDirectTextInput } from '../../../util/directInputManager';
+import { showModalDialog } from '../../../util/modalDialogs';
 import { countOpenModal } from '../../../util/openModals';
 import animateToPictureInPicture from './animateToPictureInPicture';
 
@@ -284,7 +285,7 @@ const Modal = ({
     if (isPictureInPicture) {
       dialogElement.show();
     } else {
-      dialogElement.showModal();
+      showModalDialog(dialogElement);
     }
   });
 

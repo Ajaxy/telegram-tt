@@ -69,6 +69,7 @@ import { omit } from '../../../util/iteratees';
 import { getIsKeyboardShortcut } from '../../../util/keyboardShortcuts';
 import { cancelVideoProcessing, requestVideoProcessing } from '../../../util/launchVideoProcessingWorker';
 import * as mediaLoader from '../../../util/mediaLoader';
+import { countOpenModal } from '../../../util/openModals';
 import { resolveTransitionName } from '../../../util/resolveTransitionName';
 import { formatFileSize, getUtf8Length } from '../../../util/text/textFormat';
 import { exportEditedMedia } from '../../../util/videoProcessingQueue';
@@ -483,6 +484,7 @@ const MediaEditor = ({
 
   useEffect(() => (isOpen ? dispatchPriorityPlaybackEvent() : undefined), [isOpen]);
   useEffect(() => (isOpen ? enterDarkModalScope() : undefined), [isOpen]);
+  useEffect(() => (isOpen ? countOpenModal() : undefined), [isOpen]);
 
   useEffect(() => {
     if (!isOpen || !canAddStickers) return;
