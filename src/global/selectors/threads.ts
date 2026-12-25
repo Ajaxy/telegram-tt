@@ -99,12 +99,12 @@ export function selectEditingDraft<T extends GlobalState>(global: T, chatId: str
   return selectThreadLocalStateParam(global, chatId, threadId, 'editingDraft');
 }
 
-export function selectEditingScheduledId<T extends GlobalState>(global: T, chatId: string) {
-  return selectThreadLocalStateParam(global, chatId, MAIN_THREAD_ID, 'editingScheduledId');
+export function selectEditingScheduledId<T extends GlobalState>(global: T, chatId: string, threadId: ThreadId) {
+  return selectThreadLocalStateParam(global, chatId, threadId, 'editingScheduledId');
 }
 
-export function selectEditingScheduledDraft<T extends GlobalState>(global: T, chatId: string) {
-  return selectThreadLocalStateParam(global, chatId, MAIN_THREAD_ID, 'editingScheduledDraft');
+export function selectEditingScheduledDraft<T extends GlobalState>(global: T, chatId: string, threadId: ThreadId) {
+  return selectThreadLocalStateParam(global, chatId, threadId, 'editingScheduledDraft');
 }
 
 export function selectDraft<T extends GlobalState>(global: T, chatId: string, threadId: ThreadId) {

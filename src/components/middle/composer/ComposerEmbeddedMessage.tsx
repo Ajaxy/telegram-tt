@@ -523,7 +523,7 @@ export default memo(withGlobal<OwnProps>(
     } = selectTabState(global);
 
     const editingId = messageListType === 'scheduled'
-      ? selectEditingScheduledId(global, chatId)
+      ? selectEditingScheduledId(global, chatId, threadId)
       : selectEditingId(global, chatId, threadId);
     const shouldAnimate = selectCanAnimateInterface(global) && !shouldPreventComposerAnimation;
     const isForwarding = toChatId === chatId;

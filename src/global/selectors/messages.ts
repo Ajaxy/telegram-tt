@@ -342,7 +342,7 @@ export function selectEditingMessage<T extends GlobalState>(
   global: T, chatId: string, threadId: ThreadId, messageListType: MessageListType,
 ) {
   if (messageListType === 'scheduled') {
-    const messageId = selectEditingScheduledId(global, chatId);
+    const messageId = selectEditingScheduledId(global, chatId, threadId);
     return messageId ? selectScheduledMessage(global, chatId, messageId) : undefined;
   } else {
     const messageId = selectEditingId(global, chatId, threadId);

@@ -1483,12 +1483,12 @@ addActionHandler('deleteScheduledMessages', (global, actions, payload): ActionRe
     return;
   }
 
-  const { chatId } = currentMessageList;
+  const { chatId, threadId } = currentMessageList;
   const chat = selectChat(global, chatId)!;
 
   void callApi('deleteScheduledMessages', { chat, messageIds });
 
-  const editingId = selectEditingScheduledId(global, chatId);
+  const editingId = selectEditingScheduledId(global, chatId, threadId);
   if (editingId && messageIds.includes(editingId)) {
     actions.setEditingId({ messageId: undefined, tabId });
   }

@@ -4076,7 +4076,7 @@ export default memo(withGlobal<OwnProps>(
     const isCurrentUserPremium = selectIsCurrentUserPremium(global);
 
     const editingDraft = messageListType === 'scheduled'
-      ? selectEditingScheduledDraft(global, chatId)
+      ? selectEditingScheduledDraft(global, chatId, threadId)
       : selectEditingDraft(global, chatId, threadId);
 
     const story = storyId && selectPeerStory(global, chatId, storyId);
