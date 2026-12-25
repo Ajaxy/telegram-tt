@@ -96,7 +96,7 @@ const QuickPreviewModalHeader = ({
       <Button
         round
         color="translucent"
-        size="tiny"
+        size="smaller"
         ariaLabel={lang('Close')}
         onClick={onClose}
         className={styles.closeButton}
