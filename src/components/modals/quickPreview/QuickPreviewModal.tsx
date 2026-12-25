@@ -79,7 +79,7 @@ const QuickPreviewModal = ({
       className={styles.root}
       contentClassName={styles.content}
     >
-      <Wallpaper className={styles.column} isStatic onClick={handleContentClick}>
+      <Wallpaper className={styles.column} chatId={renderingChatId} isStatic onClick={handleContentClick}>
         <div className={styles.messagesLayout}>
           <MessageList
             chatId={renderingChatId}
@@ -97,8 +97,8 @@ const QuickPreviewModal = ({
   );
 };
 
-export default memo(withGlobal<OwnProps>((global): Complete<StateProps> => {
-  const { background: customBackground, backgroundColor } = selectChatWallpaperSettings(global) || {};
+export default memo(withGlobal<OwnProps>((global, { modal }): Complete<StateProps> => {
+  const { background: customBackground, backgroundColor } = selectChatWallpaperSettings(global, modal?.chatId) || {};
 
   return {
     customBackground,

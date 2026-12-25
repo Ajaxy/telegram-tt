@@ -1,61 +1,59 @@
+import type { GpuDeviceHold } from '../../lib/gpu/device';
+
+import { acquireGpuDevice } from '../../lib/gpu/device';
 import { easeThemeSwitch, THEME_SWITCH_DURATION_MS } from '../switchTheme';
 
 // Matches Telegram macOS's `SoftwareGradientBackground` and `BackgroundGradientView`
 
-const VERTEX_SHADER_SOURCE = `
-  attribute vec4 a_position;
+const SHADER = `
+struct Uniforms {
+  colors: array<vec4f, 4>,
+  positions: array<vec4f, 4>,
+  linearDirection: vec2f,
+  resolution: vec2f,
+  colorCount: f32,
+}
 
-  void main() {
-    gl_Position = a_position;
+@group(0) @binding(0) var<uniform> u: Uniforms;
+
+@vertex
+fn vs(@builtin(vertex_index) index: u32) -> @builtin(position) vec4f {
+  let corner = vec2f(f32((index << 1u) & 2u), f32(index & 2u));
+  return vec4f(corner * 2.0 - 1.0, 0.0, 1.0);
+}
+
+fn weight(position: vec2f, colorPosition: vec2f) -> f32 {
+  let value = max(0.0, 0.92 - distance(position, colorPosition));
+  return value * value * value;
+}
+
+@fragment
+fn fs(@builtin(position) fragCoord: vec4f) -> @location(0) vec4f {
+  // Native freeform rendering and the CPU fallback sample pixel indices
+  var position = (fragCoord.xy - 0.5) / u.resolution;
+
+  if (u.colorCount < 3.0) {
+    let ratio = select(clamp(dot(position - 0.5, u.linearDirection) + 0.5, 0.0, 1.0), 0.0, u.colorCount < 2.0);
+    return vec4f(mix(u.colors[0].rgb, u.colors[1].rgb, ratio) / 255.0, 1.0);
   }
-`;
 
-const FRAGMENT_SHADER_SOURCE = `
-  precision highp float;
+  let centered = position - 0.5;
+  let swirlFactor = 0.35 * length(centered);
+  let theta = swirlFactor * swirlFactor * 0.8 * 8.0;
+  let sinTheta = sin(theta);
+  let cosTheta = cos(theta);
+  position = clamp(vec2f(
+    centered.x * cosTheta - centered.y * sinTheta,
+    centered.x * sinTheta + centered.y * cosTheta,
+  ) + 0.5, vec2f(0.0), vec2f(1.0));
 
-  uniform vec2 resolution;
-  uniform float colorCount;
-  uniform vec2 linearDirection;
-
-  uniform vec3 color1;
-  uniform vec3 color2;
-  uniform vec3 color3;
-  uniform vec3 color4;
-
-  uniform vec2 color1Pos;
-  uniform vec2 color2Pos;
-  uniform vec2 color3Pos;
-  uniform vec2 color4Pos;
-
-  void main() {
-    vec2 position = gl_FragCoord.xy / resolution.xy;
-    position.y = 1.0 - position.y;
-    // Native freeform rendering and the CPU fallback sample pixel indices
-    position -= 0.5 / resolution;
-
-    if (colorCount < 3.0) {
-      float ratio = colorCount < 2.0 ? 0.0 : clamp(dot(position - 0.5, linearDirection) + 0.5, 0.0, 1.0);
-      gl_FragColor = vec4(mix(color1, color2, ratio) / 255.0, 1.0);
-      return;
-    }
-
-    vec2 centered = position - 0.5;
-    float swirlFactor = 0.35 * length(centered);
-    float theta = swirlFactor * swirlFactor * 0.8 * 8.0;
-    float sinTheta = sin(theta);
-    float cosTheta = cos(theta);
-    position = clamp(vec2(
-      centered.x * cosTheta - centered.y * sinTheta,
-      centered.x * sinTheta + centered.y * cosTheta
-    ) + 0.5, 0.0, 1.0);
-
-    float dp1 = pow(max(0.0, 0.92 - distance(position, color1Pos)), 3.0);
-    float dp2 = pow(max(0.0, 0.92 - distance(position, color2Pos)), 3.0);
-    float dp3 = pow(max(0.0, 0.92 - distance(position, color3Pos)), 3.0);
-    float dp4 = colorCount > 3.0 ? pow(max(0.0, 0.92 - distance(position, color4Pos)), 3.0) : 0.0;
-    gl_FragColor = vec4((color1 * dp1 + color2 * dp2 + color3 * dp3 + color4 * dp4)
-      / (255.0 * (dp1 + dp2 + dp3 + dp4)), 1.0);
-  }
+  let dp1 = weight(position, u.positions[0].xy);
+  let dp2 = weight(position, u.positions[1].xy);
+  let dp3 = weight(position, u.positions[2].xy);
+  let dp4 = select(0.0, weight(position, u.positions[3].xy), u.colorCount > 3.0);
+  return vec4f((u.colors[0].rgb * dp1 + u.colors[1].rgb * dp2 + u.colors[2].rgb * dp3 + u.colors[3].rgb * dp4)
+    / (255.0 * (dp1 + dp2 + dp3 + dp4)), 1.0);
+}
 `;
 
 const KEY_POINTS = [
@@ -73,8 +71,13 @@ const ANIMATION_SPEED = 0.1;
 const POSITION_EPSILON = 0.01;
 const COLOR_POINT_COUNT = 4;
 const KEY_POINT_STEP = 2;
-const VERTEX_COMPONENT_COUNT = 2;
-const VERTEX_COUNT = 6;
+// `Uniforms` in the shader: 4 colors and 4 positions of 16 bytes each, then 2 + 2 + 1 floats padded to 16 bytes
+const UNIFORM_FLOAT_COUNT = 40;
+const POSITIONS_OFFSET = 16;
+const LINEAR_DIRECTION_OFFSET = 32;
+const RESOLUTION_OFFSET = 34;
+const COLOR_COUNT_OFFSET = 36;
+const UNIFORM_VECTOR_SIZE = 4;
 const STATIC_GRADIENT_SIZE = 64;
 const BLEND_POWER = 3;
 const BLEND_RADIUS = 0.92;
@@ -105,77 +108,38 @@ export function scrollGradientBackground() {
   ACTIVE_RENDERERS.forEach((renderer) => renderer.advancePosition());
 }
 
-type WebGlResources = {
-  context: WebGLRenderingContext;
-  program: WebGLProgram;
-  vertexShader: WebGLShader;
-  fragmentShader: WebGLShader;
-  positionBuffer: WebGLBuffer;
-  colorLocations: (WebGLUniformLocation | undefined)[];
-  colorPositionLocations: (WebGLUniformLocation | undefined)[];
-  colorCountLocation: WebGLUniformLocation;
-  linearDirectionLocation: WebGLUniformLocation;
+type GpuResources = {
+  hold: GpuDeviceHold;
+  context: GPUCanvasContext;
+  pipeline: GPURenderPipeline;
+  buffer: GPUBuffer;
+  bindGroup: GPUBindGroup;
 };
 
-// The reusable setup compiles shaders and uploads geometry after initialization or context restoration
-function setupWebGl(canvas: HTMLCanvasElement, context: WebGLRenderingContext): WebGlResources | undefined {
-  if (context.isContextLost()) {
-    return undefined;
-  }
+function setupGpu(canvas: HTMLCanvasElement, hold: GpuDeviceHold): GpuResources | undefined {
+  const context = canvas.getContext('webgpu');
+  if (!context) return undefined;
 
-  const vertexShader = createShader(context, context.VERTEX_SHADER, VERTEX_SHADER_SOURCE);
-  const fragmentShader = createShader(context, context.FRAGMENT_SHADER, FRAGMENT_SHADER_SOURCE);
-  if (!vertexShader || !fragmentShader) {
-    releasePartialWebGl(context, { vertexShader, fragmentShader });
-    return undefined;
-  }
+  const { device, format } = hold;
+  context.configure({ device, format, alphaMode: 'opaque' });
 
-  const program = createProgram(context, vertexShader, fragmentShader);
-  if (!program) {
-    releasePartialWebGl(context, { vertexShader, fragmentShader });
-    return undefined;
-  }
-
-  context.useProgram(program);
-
-  const positionAttributeLocation = context.getAttribLocation(program, 'a_position');
-  const positionBuffer = context.createBuffer();
-  if (!positionBuffer) {
-    releasePartialWebGl(context, { program, vertexShader, fragmentShader });
-    return undefined;
-  }
-
-  context.bindBuffer(context.ARRAY_BUFFER, positionBuffer);
-  context.bufferData(context.ARRAY_BUFFER, new Float32Array([
-    -1, -1, 1, -1, -1, 1,
-    -1, 1, 1, -1, 1, 1,
-  ]), context.STATIC_DRAW);
-  context.enableVertexAttribArray(positionAttributeLocation);
-  context.vertexAttribPointer(positionAttributeLocation, VERTEX_COMPONENT_COUNT, context.FLOAT, false, 0, 0);
-  context.viewport(0, 0, canvas.width, canvas.height);
-
-  // The fixed canvas size allows uploading the resolution only during setup
-  const resolutionLocation = context.getUniformLocation(program, 'resolution');
-  if (resolutionLocation) {
-    context.uniform2fv(resolutionLocation, [canvas.width, canvas.height]);
-  }
+  const module = device.createShaderModule({ code: SHADER });
+  const pipeline = device.createRenderPipeline({
+    layout: 'auto',
+    vertex: { module, entryPoint: 'vs' },
+    fragment: { module, entryPoint: 'fs', targets: [{ format }] },
+  });
+  const buffer = device.createBuffer({
+    size: UNIFORM_FLOAT_COUNT * Float32Array.BYTES_PER_ELEMENT,
+    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+  });
+  const bindGroup = device.createBindGroup({
+    layout: pipeline.getBindGroupLayout(0),
+    entries: [{ binding: 0, resource: { buffer } }],
+  });
 
   return {
-    context,
-    program,
-    vertexShader,
-    fragmentShader,
-    positionBuffer,
-    colorCountLocation: context.getUniformLocation(program, 'colorCount')!,
-    linearDirectionLocation: context.getUniformLocation(program, 'linearDirection')!,
-    colorLocations: Array.from(
-      { length: COLOR_POINT_COUNT },
-      (_value, index) => context.getUniformLocation(program, `color${index + 1}`) ?? undefined,
-    ),
-    colorPositionLocations: Array.from(
-      { length: COLOR_POINT_COUNT },
-      (_value, index) => context.getUniformLocation(program, `color${index + 1}Pos`) ?? undefined,
-    ),
+    hold, context, pipeline, buffer, bindGroup,
   };
 }
 
@@ -193,13 +157,14 @@ export function createGradientRenderer(
   if (!outputContext) return undefined;
 
   // Keep drawable pixels separate from the GPU context so a reset cannot blank the wallpaper or bubble source
-  const webGlCanvas = document.createElement('canvas');
-  webGlCanvas.width = canvas.width;
-  webGlCanvas.height = canvas.height;
-  // Keep the GPU frame available for copying into the display canvas
-  const webGlContext = webGlCanvas.getContext('webgl', { alpha: false, antialias: false, preserveDrawingBuffer: true });
+  const gpuCanvas = document.createElement('canvas');
+  gpuCanvas.width = canvas.width;
+  gpuCanvas.height = canvas.height;
 
-  let resources: WebGlResources | undefined;
+  // The device starts asynchronously, so the CPU draws the same gradient until then and without WebGPU
+  let resources: GpuResources | undefined;
+  let isDestroyed = false;
+  const uniforms = new Float32Array(UNIFORM_FLOAT_COUNT);
 
   let colorVectors = buildColorVectors(colors);
   let targetColorVectors = colorVectors;
@@ -231,25 +196,39 @@ export function createGradientRenderer(
   }
 
   function render() {
-    if (!resources || resources.context.isContextLost()) {
+    if (!resources) {
       drawGradient(outputContext!, colorVectors, currentPositions, linearDirection);
       options?.onRender?.();
       return;
     }
-    const { context, colorLocations, colorPositionLocations, colorCountLocation, linearDirectionLocation } = resources;
+    const {
+      hold: { device }, context, pipeline, buffer, bindGroup,
+    } = resources;
 
-    context.uniform1f(colorCountLocation, colorVectors.length);
-    context.uniform2fv(linearDirectionLocation, linearDirection);
-    colorVectors.forEach((color, index) => context.uniform3fv(colorLocations[index]!, color));
+    colorVectors.forEach((color, index) => uniforms.set(color, index * UNIFORM_VECTOR_SIZE));
     currentPositions.forEach((position, index) => {
-      context.uniform2fv(colorPositionLocations[index]!, position);
+      uniforms.set(position, POSITIONS_OFFSET + index * UNIFORM_VECTOR_SIZE);
     });
-    context.drawArrays(context.TRIANGLES, 0, VERTEX_COUNT);
-    if (context.isContextLost()) {
-      drawGradient(outputContext!, colorVectors, currentPositions, linearDirection);
-    } else {
-      outputContext!.drawImage(webGlCanvas, 0, 0);
-    }
+    uniforms.set(linearDirection, LINEAR_DIRECTION_OFFSET);
+    uniforms.set([gpuCanvas.width, gpuCanvas.height], RESOLUTION_OFFSET);
+    uniforms[COLOR_COUNT_OFFSET] = colorVectors.length;
+    device.queue.writeBuffer(buffer, 0, uniforms);
+
+    const encoder = device.createCommandEncoder();
+    const pass = encoder.beginRenderPass({
+      colorAttachments: [{
+        view: context.getCurrentTexture().createView(),
+        loadOp: 'clear',
+        storeOp: 'store',
+      }],
+    });
+    pass.setPipeline(pipeline);
+    pass.setBindGroup(0, bindGroup);
+    pass.draw(3);
+    pass.end();
+    device.queue.submit([encoder.finish()]);
+    // The current texture stays readable until the task ends
+    outputContext!.drawImage(gpuCanvas, 0, 0);
     options?.onRender?.();
   }
 
@@ -310,34 +289,44 @@ export function createGradientRenderer(
     }
   }
 
-  function releaseWebGl() {
-    if (resources) releasePartialWebGl(webGlContext!, resources);
-    // Free the context slot immediately (browsers cap live WebGL contexts) instead of waiting
-    // for the canvas to be garbage-collected
-    webGlContext?.getExtension('WEBGL_lose_context')?.loseContext();
+  function releaseGpu() {
+    if (!resources) return;
+    resources.buffer.destroy();
+    resources.context.unconfigure();
+    resources.hold.release();
     resources = undefined;
   }
 
-  function handleContextLost(e: Event) {
-    e.preventDefault();
-    resources = undefined;
-    cancelAnimations();
-    colorVectors = targetColorVectors;
-    colorMorphStartedAt = undefined;
+  async function startGpu() {
+    const hold = await acquireGpuDevice();
+    if (!hold) return;
+    if (isDestroyed) {
+      hold.release();
+      return;
+    }
+
+    resources = setupGpu(gpuCanvas, hold);
+    if (!resources) {
+      hold.release();
+      return;
+    }
+
+    void hold.device.lost.then((info) => {
+      if (resources?.hold !== hold) return;
+      releaseGpu();
+      cancelAnimations();
+      colorVectors = targetColorVectors;
+      colorMorphStartedAt = undefined;
+      render();
+      if (info.reason !== 'destroyed') void startGpu();
+    });
     render();
   }
 
-  function handleContextRestored() {
-    resources = setupWebGl(webGlCanvas, webGlContext!);
-    render();
-  }
-
-  webGlCanvas.addEventListener('webglcontextlost', handleContextLost);
-  webGlCanvas.addEventListener('webglcontextrestored', handleContextRestored);
   canvas.addEventListener('contextrestored', render);
 
-  resources = webGlContext ? setupWebGl(webGlCanvas, webGlContext) : undefined;
   render();
+  void startGpu();
 
   const renderer: GradientRenderer = {
     update(newColors: string[], shouldSnap?: boolean, newRotation?: number, aspectRatio?: number) {
@@ -346,8 +335,7 @@ export function createGradientRenderer(
       // Snap without morphing when entering masked mode: there the gradient shows through the
       // pattern doodles, so easing bright light colors down to dark ones flashes the doodles.
       // A running loop settles on its own next frame (colors are already at target).
-      if (shouldSnap || !resources || resources.context.isContextLost()
-        || targetColorVectors.length !== colorVectors.length) {
+      if (shouldSnap || !resources || targetColorVectors.length !== colorVectors.length) {
         colorVectors = targetColorVectors.map((color) => [...color]);
         colorMorphStartedAt = undefined;
         render();
@@ -358,18 +346,16 @@ export function createGradientRenderer(
       ensureAnimating();
     },
     advancePosition() {
-      if (options?.noPositionAnimation || !resources || resources.context.isContextLost()
-        || colorVectors.length < MIN_FREEFORM_COLORS) return;
+      if (options?.noPositionAnimation || !resources || colorVectors.length < MIN_FREEFORM_COLORS) return;
       targetPositions = pickTargetPositions();
       ensureAnimating();
     },
     destroy() {
       ACTIVE_RENDERERS.delete(renderer);
-      webGlCanvas.removeEventListener('webglcontextlost', handleContextLost);
-      webGlCanvas.removeEventListener('webglcontextrestored', handleContextRestored);
+      isDestroyed = true;
       canvas.removeEventListener('contextrestored', render);
       cancelAnimations();
-      releaseWebGl();
+      releaseGpu();
     },
   };
 
@@ -494,52 +480,4 @@ function buildLinearDirection(rotation = 0, aspectRatio = 1) {
   const angle = normalizedRotation * DEGREES_TO_RADIANS;
   // Native rotation keeps the gradient's length equal to the wallpaper height
   return [-Math.sin(angle) * aspectRatio, Math.cos(angle)];
-}
-
-function createShader(context: WebGLRenderingContext, type: number, source: string): WebGLShader | undefined {
-  const shader = context.createShader(type);
-  if (!shader) return undefined;
-
-  context.shaderSource(shader, source);
-  context.compileShader(shader);
-
-  if (!context.getShaderParameter(shader, context.COMPILE_STATUS)) {
-    context.deleteShader(shader);
-    return undefined;
-  }
-
-  return shader;
-}
-
-function createProgram(
-  context: WebGLRenderingContext, vertexShader: WebGLShader, fragmentShader: WebGLShader,
-): WebGLProgram | undefined {
-  const program = context.createProgram();
-  if (!program) return undefined;
-
-  context.attachShader(program, vertexShader);
-  context.attachShader(program, fragmentShader);
-  context.linkProgram(program);
-
-  if (!context.getProgramParameter(program, context.LINK_STATUS)) {
-    context.deleteProgram(program);
-    return undefined;
-  }
-
-  return program;
-}
-
-function releasePartialWebGl(
-  context: WebGLRenderingContext,
-  resources: {
-    program?: WebGLProgram;
-    vertexShader?: WebGLShader;
-    fragmentShader?: WebGLShader;
-    positionBuffer?: WebGLBuffer;
-  },
-) {
-  if (resources.positionBuffer) context.deleteBuffer(resources.positionBuffer);
-  if (resources.program) context.deleteProgram(resources.program);
-  if (resources.vertexShader) context.deleteShader(resources.vertexShader);
-  if (resources.fragmentShader) context.deleteShader(resources.fragmentShader);
 }

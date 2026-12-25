@@ -28,7 +28,7 @@ type OwnProps = {
   style?: string;
   // Disables interaction with the wrapped content (used for non-interactive message previews).
   inert?: boolean;
-  // Previews don't animate: draw the same gradient once on a 2D canvas instead of a live WebGL renderer.
+  // Previews don't animate: draw the same gradient once on a 2D canvas instead of a live WebGPU renderer.
   isStatic?: boolean;
   backgroundMode?: 'default' | 'lockScreen';
   browserColorMode?: 'wallpaper' | 'surface';
@@ -81,7 +81,7 @@ const Wallpaper = ({
   shouldUseSystemTheme,
 }: OwnProps & StateProps) => {
   // With the send animation disabled the gradient never moves, so the 2D render is identical
-  // and no WebGL context is spent
+  // and no GPU work is spent
   const isStaticGradient = isStatic || !canAnimateGradient;
 
   const background = useChatBackground({
@@ -128,7 +128,7 @@ const Wallpaper = ({
         >
           {background.hasGradient && (
             <canvas
-              // A canvas can hold only one context type, so switching between the animated (WebGL)
+              // A canvas can hold only one context type, so switching between the animated (GPU-backed)
               // and static (2D) renderers must recreate the element
               key={isStaticGradient ? 'static' : 'animated'}
               ref={background.gradientCanvasRef}

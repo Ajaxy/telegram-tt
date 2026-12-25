@@ -29,7 +29,7 @@ type ChatBackgroundParams = {
   wallpaper: IThemeSettings;
   serverWallpaper?: ApiWallpaper;
   fallbackWallpaper?: IThemeSettings;
-  // Previews don't animate: draw the same gradient once on a 2D canvas instead of a live WebGL renderer.
+  // Previews don't animate: draw the same gradient once on a 2D canvas instead of a live WebGPU renderer.
   isStatic?: boolean;
   canAnimatePatternSwap?: boolean;
   source?: WallpaperStorageSource;

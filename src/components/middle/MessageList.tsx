@@ -344,8 +344,9 @@ const MessageList = ({
 
   // We update local cached `scrollOffsetRef` when opening chat.
   // Then we update global version every second on scrolling.
+  // Quick preview opens at the unread divider or the bottom, as it doesn't save its own offset either
   const scrollOffsetRef = useRef<number>(
-    (type === 'thread' && (
+    (type === 'thread' && !isQuickPreview && (
       selectScrollOffset(getGlobal(), chatId, threadId)
       || selectLastScrollOffset(getGlobal(), chatId, threadId)
     ))
