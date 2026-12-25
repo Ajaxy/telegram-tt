@@ -412,7 +412,7 @@ const Profile = ({
       arr.push({ type: 'stories', key: 'ProfileTabStories' });
     }
 
-    if (hasGiftsTab) {
+    if (hasGiftsTab && !isChannel) {
       arr.push({ type: 'gifts', key: 'ProfileTabGifts' });
     }
 
@@ -430,6 +430,12 @@ const Profile = ({
 
     if (!isOwnProfile) {
       arr.push(...TABS);
+    }
+
+    // Channels show gifts after files
+    if (hasGiftsTab && isChannel) {
+      const filesTabIndex = arr.findIndex((tab) => tab.type === 'documents');
+      arr.splice(filesTabIndex + 1, 0, { type: 'gifts', key: 'ProfileTabGifts' });
     }
 
     // Voice messages filter currently does not work in forum topics. Return it when it's fixed on the server side.
