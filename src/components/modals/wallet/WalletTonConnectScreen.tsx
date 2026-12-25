@@ -73,9 +73,15 @@ type AppHostOwnProps = {
 
 type TransferMessage = ApiTonConnectTransaction['messages'][number];
 
+type RequestedActionProps = {
+  action: ApiTonConnectEmulatedAction;
+  message: TransferMessage;
+};
+
 type TransferActionProps = {
   action: ApiTonConnectEmulatedAction;
   message?: TransferMessage;
+  isAttachedGrams?: boolean;
 };
 
 const ADDRESS_EDGE_LENGTH = 6;
@@ -161,6 +167,9 @@ const WalletTonConnectScreen = ({
   const hasMissingMetadata = review && (
     review.actions.some(isMissingMetadata) || review.effects.some(isMissingMetadata)
   );
+  const shouldShowEstimateNote = review && !review.issue && (
+    review.effects.length > 0 || review.actions.some(isUncertainAsset)
+  );
   const fiatFee = preview?.fee !== undefined
     ? formatTonInFiat(preview.fee, tonUsdRate, currency, currencyRate, lang.code, { isPrecise: true })
     : undefined;
@@ -227,7 +236,7 @@ const WalletTonConnectScreen = ({
         {review && !shouldShowCard && (
           <Island className={styles.preview} role="group" aria-label={lang('WalletConnectPreview')}>
             {review.actions.map((action, index) => (
-              <TransferAction key={index} action={action} message={transaction!.messages[index]} />
+              <RequestedAction key={index} action={action} message={transaction!.messages[index]} />
             ))}
           </Island>
         )}
@@ -238,6 +247,9 @@ const WalletTonConnectScreen = ({
               {review.effects.map((action, index) => <TransferAction key={index} action={action} />)}
             </Island>
           </>
+        )}
+        {shouldShowEstimateNote && (
+          <IslandDescription className={styles.estimateNote}>{lang('WalletConnectEstimateNote')}</IslandDescription>
         )}
         {review?.issue && (
           <IslandDescription className={buildClassName(styles.description, styles.dangerLabel)}>
@@ -351,30 +363,59 @@ function isMissingMetadata({ asset, assetAmount }: ApiTonConnectEmulatedAction) 
   return asset && (!asset.name || (assetAmount !== undefined && asset.decimals === undefined));
 }
 
-const TransferAction = memo(({ action, message }: TransferActionProps) => {
+function isUncertainAsset({ isToSelf, isUnconfirmed }: ApiTonConnectEmulatedAction) {
+  return isToSelf || isUnconfirmed;
+}
+
+const RequestedAction = memo(({ action, message }: RequestedActionProps) => {
+  const attachedGrams = useMemo<ApiTonConnectEmulatedAction>(() => ({
+    type: 'callContract', address: message.address, amount: message.amount, isOutgoing: true,
+  }), [message]);
+
+  if (!action.asset) return <TransferAction action={action} message={message} />;
+
+  const assetRow = <TransferAction key="asset" action={action} />;
+  const gramRow = <TransferAction key="gram" action={attachedGrams} message={message} isAttachedGrams />;
+
+  // The contract may keep the Grams and move no asset, so they lead unless the asset is seen leaving the wallet
+  return <>{isUncertainAsset(action) ? [gramRow, assetRow] : [assetRow, gramRow]}</>;
+});
+
+const TransferAction = memo(({
+  action, message, isAttachedGrams,
+}: TransferActionProps) => {
   const lang = useLang();
-  const { type, amount, address, asset, assetAmount, isOutgoing, comment } = action;
-  const sign = type !== 'callContract' || isOutgoing === undefined ? '' : isOutgoing ? '−' : '+';
+  const {
+    type, amount, address, asset, assetAmount, isOutgoing, comment, isToSelf, isUnconfirmed,
+  } = action;
+  const isIncoming = type === 'deposit' || isOutgoing === false;
+  const sign = isIncoming ? '+' : (isOutgoing || type === 'withdraw') && !isToSelf ? '−' : '';
   const tokenAmount = assetAmount !== undefined && (asset?.decimals === undefined
     ? lang('WalletConnectRawUnits', { amount: formatJettonAmount(lang, assetAmount, 0) }, {
       pluralValue: Number(assetAmount),
     })
     : formatJettonAmount(lang, assetAmount, asset.decimals));
-  const attached = message && asset && formatTonTextFromNanos(lang, BigInt(message.amount));
-  const isNamedTransfer = type === 'jettonTransfer' && message && asset?.name;
-  const addressLabel = isOutgoing === undefined || type === 'callContract' ? lang('WalletTransactionAddress')
+  const titleKey = isAttachedGrams ? 'WalletConnectSendToContract'
+    : type === 'jettonTransfer' && isOutgoing && !isToSelf ? 'WalletConnectActionSend' : EMULATED_ACTION_KEYS[type];
+  const addressLabel = !isAttachedGrams && (isOutgoing === undefined || type === 'callContract')
+    ? lang('WalletTransactionAddress')
     : lang(isOutgoing ? 'WalletTransactionRecipient' : 'WalletTransactionSender');
   const title = (
     <span className={styles.line}>
-      {!isNamedTransfer && lang(EMULATED_ACTION_KEYS[type])}
-      {amount && <bdi className={styles.amount}>{`${sign}${formatTonTextFromNanos(lang, BigInt(amount))}`}</bdi>}
+      {lang(titleKey)}
+      {amount && (
+        <bdi className={styles.amount} dir="ltr">
+          {BigInt(amount) > 0n && sign}
+          {formatTonTextFromNanos(lang, BigInt(amount))}
+        </bdi>
+      )}
       {(tokenAmount || asset?.name) && (
-        <bdi className={styles.amount}>
+        <bdi className={styles.amount} dir="ltr">
+          {tokenAmount && assetAmount !== '0' && sign}
           {tokenAmount}
           {asset?.name && <bdi>{` ${asset.name}`}</bdi>}
         </bdi>
       )}
-      {attached && <bdi className={styles.attached}>{`+ ${attached}`}</bdi>}
     </span>
   );
 
@@ -387,16 +428,17 @@ const TransferAction = memo(({ action, message }: TransferActionProps) => {
           {title}
           {address && (
             <span className={styles.shortAddress}>
-              {`${addressLabel} `}
-              <bdi>{shortenAddress(address, ADDRESS_EDGE_LENGTH)}</bdi>
+              {`${addressLabel} · `}
+              <bdi>{isToSelf ? lang('WalletConnectOwnWallet') : shortenAddress(address, ADDRESS_EDGE_LENGTH)}</bdi>
             </span>
           )}
           {asset && (
             <span className={styles.shortAddress}>
-              {`${lang('WalletConnectAssetAddress')} `}
+              {`${lang('WalletConnectAssetAddress')} · `}
               <bdi>{shortenAddress(asset.address, ADDRESS_EDGE_LENGTH)}</bdi>
             </span>
           )}
+          {isUnconfirmed && <span className={styles.info}>{lang('WalletConnectAssetUnverified')}</span>}
           {message?.stateInit && <span className={styles.info}>{lang('WalletConnectStateInit')}</span>}
           {comment && (
             <span className={styles.comment}>
@@ -411,10 +453,6 @@ const TransferAction = memo(({ action, message }: TransferActionProps) => {
         {address && <AddressField label={addressLabel} address={address} />}
         {asset && <AddressField label={lang('WalletConnectAssetAddress')} address={asset.address} />}
         {asset?.collection && <AddressField label={lang('WalletConnectCollection')} address={asset.collection} />}
-        {attached && <span className={styles.info}>{lang('WalletConnectAttached', { amount: attached })}</span>}
-        {message && asset && type !== 'nftTransfer' && (
-          <AddressField label={lang('WalletTransactionAddress')} address={message.address} />
-        )}
         {message && <ContractData message={message} />}
       </div>
     </details>
@@ -532,9 +570,9 @@ function ContractData({ message }: { message: TransferMessage }) {
   return (
     <>
       {message.payload && message.comment === undefined && (
-        <details className={styles.data} open={!message.asset}>
+        <details open={!message.asset}>
           <summary onClick={handleSummaryClick}>{lang('WalletConnectContractData')}</summary>
-          {message.payload}
+          <div className={styles.data}>{message.payload}</div>
         </details>
       )}
       {message.stateInit && (

@@ -2917,7 +2917,12 @@ export interface LangPair {
   'WalletConnectActionDeployContract': undefined;
   'WalletConnectActionCollectible': undefined;
   'WalletConnectActionToken': undefined;
+  'WalletConnectActionSend': undefined;
   'WalletConnectAssetAddress': undefined;
+  'WalletConnectAssetUnverified': undefined;
+  'WalletConnectSendToContract': undefined;
+  'WalletConnectOwnWallet': undefined;
+  'WalletConnectEstimateNote': undefined;
   'WalletConnectEffects': undefined;
   'WalletConnectActionBurn': undefined;
   'WalletConnectAssetMissing': undefined;
@@ -6176,9 +6181,6 @@ export interface LangPairWithVariables<V = LangVariable> {
   'WalletConnectFee': {
     'amount': V;
   };
-  'WalletConnectAttached': {
-    'amount': V;
-  };
   'WalletConnectBalanceNote': {
     'amount': V;
   };
@@ -8267,7 +8269,6 @@ export interface LangKeyGroups {
       | 'WalletAlsoHaveOldWallets'
       | 'WalletAlsoHaveEarnings'
       | 'WalletConnectFee'
-      | 'WalletConnectAttached'
       | 'WalletConnectBalanceNote'
       | 'WalletStakingUnlocking'
       | 'WalletStakingProcessing'

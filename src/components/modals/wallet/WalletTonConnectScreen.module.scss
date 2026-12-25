@@ -66,6 +66,13 @@
   text-align: center;
 }
 
+.estimateNote {
+  margin-block: -0.5rem;
+  padding-block: 0.25rem;
+  text-align: center;
+  text-wrap: balance;
+}
+
 .dangerLabel {
   color: var(--color-error);
 }
@@ -186,6 +193,7 @@
   flex-wrap: wrap;
   gap: 0.125rem 0.5rem;
   align-items: baseline;
+  justify-content: space-between;
 
   line-height: 1.25rem;
 }
@@ -193,11 +201,6 @@
 .amount {
   font-weight: var(--font-weight-semibold);
   font-variant-numeric: tabular-nums;
-}
-
-.attached {
-  font-variant-numeric: tabular-nums;
-  color: var(--color-text-secondary);
 }
 
 .shortAddress,
@@ -221,7 +224,16 @@
 }
 
 .row .message {
+  gap: 0.75rem;
   margin-top: 0.75rem;
+
+  .data {
+    font-family: var(--font-family-monospace);
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+    text-wrap: balance;
+    word-break: break-all;
+  }
 }
 
 // The answers to the request sit together on one island

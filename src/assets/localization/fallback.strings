@@ -3932,8 +3932,12 @@
 "WalletConnectActionDeployContract" = "Deploy Contract";
 "WalletConnectActionCollectible" = "Collectible Transfer";
 "WalletConnectActionToken" = "Token Transfer";
+"WalletConnectActionSend" = "Send";
 "WalletConnectAssetAddress" = "Asset contract";
-"WalletConnectAttached" = "Attached to the message: {amount}";
+"WalletConnectAssetUnverified" = "Requested, but not verified";
+"WalletConnectSendToContract" = "Send to contract";
+"WalletConnectOwnWallet" = "Your wallet";
+"WalletConnectEstimateNote" = "This preview is an estimate. Incoming transfers are not guaranteed.";
 "WalletConnectEffects" = "Estimated changes";
 "WalletConnectActionBurn" = "Burn tokens";
 "WalletConnectAssetMissing" = "Couldn't verify this asset. Reopen the request to try again.";

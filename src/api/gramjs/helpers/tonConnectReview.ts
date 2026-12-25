@@ -68,7 +68,14 @@ export function buildTonConnectReview(
     }
 
     actions.push({
-      type, address: destination, asset: details, assetAmount: asset.amount, isOutgoing: true, comment: asset.comment,
+      type,
+      address: destination,
+      asset: details,
+      assetAmount: asset.amount,
+      isOutgoing: true,
+      comment: asset.comment,
+      isToSelf: recipient ? toRawAddress(recipient) === own : undefined,
+      isUnconfirmed: match < 0 || emulation?.isFailed || emulation?.isIncomplete,
     });
   }
 

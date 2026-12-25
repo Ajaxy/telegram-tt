@@ -86,6 +86,9 @@ export interface ApiTonConnectEmulatedAction {
   comment?: string;
   // The other side of the action
   address?: string;
+  isToSelf?: boolean;
+  // Set on a requested asset action unless a complete and successful emulation shows it
+  isUnconfirmed?: boolean;
 }
 
 export interface ApiTonConnectEmulation {
