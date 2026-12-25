@@ -11,7 +11,8 @@ import type { PreviewEntity } from '../../types/preview';
 import { ApiMessageEntityTypes } from '../../api/types';
 
 import { getIsGpuCanvasAvailable } from '../../lib/gpuCanvas/gpuCanvas';
-import { extractMessageText, stripCustomEmoji } from '../../global/helpers';
+import { extractMessageText } from '../../global/helpers';
+import buildClassName from '../../util/buildClassName';
 import { renderTextWithEntities } from './helpers/renderTextWithEntities';
 
 import useDerivedState from '../../hooks/useDerivedState';
@@ -25,9 +26,9 @@ import TypingWrapper from './TypingWrapper';
 
 interface OwnProps {
   messageOrStory: ApiMessage | ApiStory;
+  className?: string;
   threadId?: ThreadId;
   forcedText?: ApiFormattedText;
-  isForAnimation?: boolean;
   emojiSize?: number;
   isProtected?: boolean;
   observeIntersectionForLoading?: ObserveFn;
@@ -48,8 +49,8 @@ const MIN_CUSTOM_EMOJIS_FOR_SHARED_CANVAS = 3;
 
 function MessageText({
   messageOrStory,
+  className,
   forcedText,
-  isForAnimation,
   emojiSize,
   isProtected,
   observeIntersectionForLoading,
@@ -70,9 +71,7 @@ function MessageText({
 
   const lang = useLang();
 
-  const formattedText = forcedText || extractMessageText(messageOrStory);
-  const adaptedFormattedText = isForAnimation && formattedText ? stripCustomEmoji(formattedText) : formattedText;
-  const { text, entities } = adaptedFormattedText || {};
+  const { text, entities } = forcedText || extractMessageText(messageOrStory) || {};
 
   const containerId = useUniqueId();
 
@@ -132,15 +131,19 @@ function MessageText({
     );
   }
 
+  const content = (
+    <span className={buildClassName('message-text-content', className)}>{renderText(textToRender)}</span>
+  );
+
   if (withSharedCanvas) {
     return (
       <SharedCanvas isGpu={isGpuCanvas} contentKey={textCacheBusterRef.current}>
-        {renderText(textToRender)}
+        {content}
       </SharedCanvas>
     );
   }
 
-  return <>{renderText(textToRender)}</>;
+  return content;
 }
 
 export function getShouldUseSharedCanvas(entities: PreviewEntity[] | undefined, canUseGpuCanvas: boolean) {

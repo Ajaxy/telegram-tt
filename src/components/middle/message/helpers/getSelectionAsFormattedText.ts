@@ -66,6 +66,7 @@ export function captureMessageCopyRequest(
 export function getSelectionAsHtml(range: Range) {
   const clonedSelection = range.cloneContents();
   selectionContainer.appendChild(clonedSelection);
+  selectionContainer.querySelectorAll('.message-text-content').forEach((el) => el.replaceWith(...el.childNodes));
 
   const html = wrapHtmlWithSemanticAncestors(range, selectionContainer.innerHTML);
   selectionContainer.innerHTML = '';

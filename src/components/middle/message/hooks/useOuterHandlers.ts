@@ -89,7 +89,8 @@ export default function useOuterHandlers(
   function handleTap(e: React.MouseEvent<HTMLDivElement, MouseEvent>) {
     if (IS_ANDROID) {
       const target = e.target as HTMLDivElement;
-      if (!target.classList.contains('text-content') && !target.classList.contains('Message')) {
+      const isText = target.classList.contains('text-content') || target.classList.contains('message-text-content');
+      if (!isText && !target.classList.contains('Message')) {
         return;
       }
 

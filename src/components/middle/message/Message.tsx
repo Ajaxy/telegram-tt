@@ -1183,7 +1183,7 @@ const Message = ({
     markTypingDraftDone({ chatId, messageId });
   });
 
-  function renderMessageText(isForAnimation?: boolean) {
+  function renderMessageText() {
     if (!textMessage) return undefined;
 
     if (textMessage.content.richMessage) {
@@ -1217,7 +1217,7 @@ const Message = ({
       <MessageText
         messageOrStory={textMessage}
         forcedText={forcedText}
-        isForAnimation={isForAnimation}
+        className={isNewTextPending ? 'text-loading' : undefined}
         emojiSize={emojiSize}
         isProtected={isProtected}
         observeIntersectionForLoading={observeIntersectionForLoading}
@@ -1232,20 +1232,6 @@ const Message = ({
         canAnimateTextStreaming={canAnimateTextStreaming}
         onTypingAnimationEnd={handleTypingAnimationEnd}
       />
-    );
-  }
-
-  function renderMessageTextAnimation() {
-    if (textMessage?.content.richMessage) {
-      return undefined;
-    }
-
-    return (
-      <div className="translation-animation">
-        <div className="text-loading">
-          {renderMessageText(true)}
-        </div>
-      </div>
     );
   }
 
@@ -1616,7 +1602,6 @@ const Message = ({
             {hasText && !hasAnimatedEmoji && !isUnsupported && (
               <div className={textContentClass} dir="auto" ref={textRef}>
                 {renderMessageText()}
-                {isNewTextPending && renderMessageTextAnimation()}
                 {hasFactCheck && (
                   <FactCheck factCheck={factCheck} isToggleDisabled={isInSelectMode} />
                 )}
@@ -1671,7 +1656,6 @@ const Message = ({
         {hasText && !hasAnimatedEmoji && (
           <div className={textContentClass} dir="auto" ref={textRef}>
             {renderMessageText()}
-            {isNewTextPending && renderMessageTextAnimation()}
             {!hasContentAfterText && isMetaInText && renderReactionsAndMeta()}
           </div>
         )}

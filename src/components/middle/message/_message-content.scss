@@ -104,14 +104,9 @@
     }
   }
 
-  .translation-animation {
-    pointer-events: none;
-
-    position: absolute;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    left: 0;
+  // Stays in the DOM without a box so that turning the loading shimmer on does not remount the text
+  .message-text-content {
+    display: contents;
   }
 
   .text-loading {
@@ -122,8 +117,6 @@
 
     border-radius: 0.25rem;
 
-    color: transparent;
-
     background-image: linear-gradient(to right, transparent 10%, var(--animation-color) 50%, transparent 90%);
     background-size: var(--background-gradient-size);
     box-decoration-break: clone;
@@ -132,10 +125,6 @@
 
     .theme-dark & {
       --animation-color: var(--color-skeleton-foreground);
-    }
-
-    .emoji {
-      opacity: 0;
     }
   }
 
@@ -1161,16 +1150,10 @@ blockquote, .blockquote {
 
 @keyframes text-loading {
   0% {
-    opacity: 1;
     background-position-x: 0;
   }
 
-  50% {
-    opacity: 0.8;
-  }
-
   100% {
-    opacity: 1;
     background-position-x: var(--background-gradient-size);
   }
 }
