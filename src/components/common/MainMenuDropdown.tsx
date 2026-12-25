@@ -43,6 +43,7 @@ const LeftSideMenuDropdown = ({
   const lang = useLang();
 
   const versionString = IS_BETA ? `${APP_VERSION} Beta (${APP_REVISION})` : (DEBUG ? APP_REVISION : APP_VERSION);
+  const tauriPrefix = window.tauri?.version ? `Tauri ${window.tauri.version} | ` : '';
 
   // Disable dropdown menu RTL animation for resize
   const {
@@ -151,7 +152,7 @@ const LeftSideMenuDropdown = ({
         onBotMenuOpened={markBotMenuOpen}
         onBotMenuClosed={unmarkBotMenuOpen}
         onSwitchAccount={handleSwitchAccount}
-        footer={`${APP_NAME} ${versionString}`}
+        footer={`${tauriPrefix}${APP_NAME} ${versionString}`}
       />
     </DropdownMenu>
   );
