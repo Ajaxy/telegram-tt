@@ -1370,7 +1370,6 @@ export interface ActionPayloads {
   initShared: { force?: boolean } | undefined;
   switchMultitabRole: {
     isMasterTab: boolean;
-    isProvisional?: boolean;
   } & WithTabId;
   openChatInNewTab: {
     chatId: string;

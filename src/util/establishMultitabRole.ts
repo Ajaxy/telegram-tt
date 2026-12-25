@@ -1,163 +1,97 @@
 import { IS_TAURI } from './browser/globalEnvironment';
 import { createCallbackManager } from './callbacks';
-import { ESTABLISH_BROADCAST_CHANNEL_NAME } from './multiaccount';
+import { DATA_BROADCAST_CHANNEL_NAME, ESTABLISH_BROADCAST_CHANNEL_NAME } from './multiaccount';
+import { onBeforeUnload } from './schedulers';
 
 import Deferred from './Deferred';
 
-const ESTABLISH_TIMEOUT = 100;
-
-const { addCallback, runCallbacks } = createCallbackManager<(isMasterTab: boolean, isProvisional?: boolean) => void>();
-const { addCallback: addCallbackTokenDied, runCallbacks: runCallbacksTokenDied } = createCallbackManager();
+const { addCallback, runCallbacks } = createCallbackManager<(isMasterTab: boolean) => void>();
+const {
+  addCallback: addCallbackTokenDied, runCallbacks: runCallbacksTokenDied,
+} = createCallbackManager<(token: number) => void>();
 const token = Number(Math.random().toString().substring(2));
 const collectedTokens = new Set([token]);
 const channel = new BroadcastChannel(ESTABLISH_BROADCAST_CHANNEL_NAME);
+const initialEstablishment = new Deferred();
+const firstLockGrant = new Deferred();
+const tabClosed = new Deferred();
 
 let isEstablished = false;
-const initialEstablishment = new Deferred();
-let masterToken: number | undefined;
-let isWaitingForMaster = false;
-let reestablishToken: number | undefined;
+let isMaster = false;
+let hasLock = false;
+let queuedLockRequest: AbortController | undefined;
+let lockRequestId = 0;
 let isChannelClosed = false;
-let hasPendingElection = false;
-
-// Another tab can finish its election while this tab is still restoring its cache
-channel.onmessage = ({ data }: MessageEvent<EstablishMessage>) => {
-  if (data?.collectedTokens) hasPendingElection = true;
-};
 
 type EstablishMessage = {
-  collectedTokens: Set<number>;
-  masterToken?: number;
+  collectedTokens?: Set<number>;
   tokenDied?: number;
-  reestablishToken?: number;
-  shouldGiveUpMaster?: boolean;
-  hasGaveUpMaster?: boolean;
 };
 
 const handleMessage = ({ data }: { data: EstablishMessage }) => {
-  if (!data) return;
-
-  if (data.hasGaveUpMaster && isWaitingForMaster) {
-    masterToken = token;
-    isWaitingForMaster = false;
-    initialEstablishment.resolve();
-    runCallbacks(true);
-    return;
-  }
-
-  if (data.shouldGiveUpMaster) {
-    if (masterToken === token) {
-      runCallbacks(false);
-      channel.postMessage({ hasGaveUpMaster: true });
-    }
-    masterToken = data.masterToken;
-    return;
-  }
-
-  if (data.tokenDied) {
+  if (data?.tokenDied) {
     runCallbacksTokenDied(data.tokenDied);
     collectedTokens.delete(data.tokenDied);
-    if (data.tokenDied === masterToken) {
-      collectedTokens.delete(data.tokenDied);
-      masterToken = undefined;
-      isEstablished = false;
-      reestablishToken = data.tokenDied;
-
-      channel.postMessage({
-        collectedTokens,
-        masterToken,
-        reestablishToken,
-      });
-      if (collectedTokens.size === 1) {
-        isEstablished = true;
-        masterToken = token;
-        reestablishToken = undefined;
-        initialEstablishment.resolve();
-        runCallbacks(true);
-      }
-    }
   }
 
-  if (data.collectedTokens) {
-    if (!data.reestablishToken && reestablishToken) {
-      return;
-    }
-    if (data.reestablishToken && reestablishToken !== data.reestablishToken) {
-      data.collectedTokens.delete(data.reestablishToken);
-
-      reestablishToken = data.reestablishToken;
-    }
-    const prevLength = collectedTokens.size;
-    data.collectedTokens.forEach((l) => collectedTokens.add(l));
-    if (reestablishToken) data.collectedTokens.delete(reestablishToken);
-
-    if (!isEstablished) {
-      if (data.masterToken) {
-        reestablishToken = undefined;
-        masterToken = data.masterToken;
-        runCallbacks(masterToken === token);
-
-        if (!isEstablished) {
-          channel.postMessage({
-            collectedTokens,
-            masterToken,
-            reestablishToken,
-          });
-        }
-        initialEstablishment.resolve();
-        isEstablished = true;
-      } else if (prevLength !== collectedTokens.size) {
-        channel.postMessage({
-          collectedTokens,
-          masterToken,
-          reestablishToken,
-        });
-      } else {
-        reestablishToken = undefined;
-        masterToken = Math.max(...Array.from(collectedTokens));
-        runCallbacks(masterToken === token);
-
-        if (!isEstablished) {
-          channel.postMessage({
-            collectedTokens,
-            masterToken,
-            reestablishToken,
-          });
-        }
-        initialEstablishment.resolve();
-        isEstablished = true;
-      }
-    } else if (!data.masterToken) {
-      channel.postMessage({
-        collectedTokens,
-        masterToken,
-        reestablishToken,
-      });
-    }
+  if (data?.collectedTokens) {
+    const isSenderMissingTokens = Array.from(collectedTokens).some((t) => !data.collectedTokens!.has(t));
+    data.collectedTokens.forEach((t) => collectedTokens.add(t));
+    if (isSenderMissingTokens) channel.postMessage({ collectedTokens });
   }
 };
 
-export function establishMultitabRole(isFirstTab: boolean, shouldReestablishMasterToSelf?: boolean) {
+function updateRole() {
+  if (!isEstablished || isMaster === hasLock) return;
+  isMaster = hasLock;
+  runCallbacks(isMaster);
+}
+
+// The holder of the account lock is the master tab. A closed tab passes the lock to the next one in the queue.
+function requestLock(shouldSteal = false) {
+  queuedLockRequest?.abort();
+  // Answers to older requests of this tab can come after those to the newest one
+  const requestId = ++lockRequestId;
+  const controller = shouldSteal ? undefined : new AbortController();
+  queuedLockRequest = controller;
+
+  const options: LockOptions = controller ? { signal: controller.signal } : { steal: true };
+  navigator.locks.request(DATA_BROADCAST_CHANNEL_NAME, options, () => {
+    if (requestId !== lockRequestId) return undefined;
+    hasLock = true;
+    queuedLockRequest = undefined;
+    firstLockGrant.resolve();
+    updateRole();
+    return tabClosed.promise;
+  }).catch((err: unknown) => {
+    // This tab has replaced the request itself, to steal the lock or to close
+    if (requestId !== lockRequestId || isChannelClosed) return;
+    // Other errors, such as `SecurityError`, would come back on every new request
+    if ((err as Error)?.name !== 'AbortError') return;
+
+    // Another tab has stolen the lock
+    hasLock = false;
+    updateRole();
+    if (!isChannelClosed) requestLock();
+  });
+}
+
+export function requestMasterLock() {
+  requestLock();
+  onBeforeUnload(tabClosed.resolve);
+  return firstLockGrant.promise;
+}
+
+export function establishMultitabRole(shouldReestablishMasterToSelf?: boolean) {
   if (isChannelClosed) return;
   channel.onmessage = handleMessage;
-
-  function finishEstablishment() {
-    if (masterToken === undefined) {
-      masterToken = token;
-      initialEstablishment.resolve();
-      runCallbacks(true, true);
-    } else if (shouldReestablishMasterToSelf) {
-      reestablishMasterToSelf();
-    }
-  }
-
-  // Older tabs can already own the session without holding the Web Lock
   channel.postMessage({ collectedTokens });
-  if (isFirstTab && !hasPendingElection) {
-    finishEstablishment();
-  } else {
-    setTimeout(finishEstablishment, ESTABLISH_TIMEOUT);
-  }
+
+  if (shouldReestablishMasterToSelf) reestablishMasterToSelf();
+  isEstablished = true;
+  isMaster = hasLock;
+  runCallbacks(isMaster);
+  initialEstablishment.resolve();
 
   window.addEventListener('beforeunload', signalTokenDead);
   if (IS_TAURI) window.addEventListener('unload', signalTokenDead);
@@ -169,6 +103,8 @@ export function signalTokenDead() {
   channel.postMessage({ tokenDied: token });
   channel.close();
   isChannelClosed = true;
+  queuedLockRequest?.abort();
+  tabClosed.resolve();
 }
 
 export function getCurrentTabId() {
@@ -180,10 +116,8 @@ export function getAllMultitabTokens() {
 }
 
 export function reestablishMasterToSelf() {
-  isWaitingForMaster = true;
-  channel.postMessage({
-    collectedTokens, masterToken: token, shouldGiveUpMaster: true,
-  });
+  if (hasLock || isChannelClosed) return;
+  requestLock(true);
 }
 
 export const subscribeToTokenDied = addCallbackTokenDied;
@@ -192,5 +126,5 @@ export const subscribeToMasterChange = addCallback;
 export const initialEstablishmentPromise = initialEstablishment.promise;
 
 export function isCurrentTabMaster() {
-  return masterToken === token;
+  return isMaster;
 }

@@ -21,11 +21,12 @@ import {
 import { deepDiff } from '../deepDiff';
 import { deepMerge } from '../deepMerge';
 import {
-  getCurrentTabId, initialEstablishmentPromise, isCurrentTabMaster, subscribeToMasterChange, subscribeToTokenDied,
+  getCurrentTabId, initialEstablishmentPromise, isCurrentTabMaster, requestMasterLock, subscribeToMasterChange,
+  subscribeToTokenDied,
 } from '../establishMultitabRole';
 import { omit } from '../iteratees';
 import { DATA_BROADCAST_CHANNEL_NAME, LOCAL_DB_BROADCAST_CHANNEL_NAME } from '../multiaccount';
-import { onBeforeUnload, pause } from '../schedulers';
+import { pause } from '../schedulers';
 
 import Deferred from '../Deferred';
 
@@ -95,6 +96,10 @@ type BroadcastChannelInitApi = {
   initialArgs: ApiInitialArgs;
 };
 
+type BroadcastChannelMasterChange = {
+  type: 'masterChange';
+};
+
 const MULTITAB_ESTABLISH_TIMEOUT = 800;
 const BROADCAST_DIFF_FALLBACK_TIMEOUT = 500;
 
@@ -108,7 +113,7 @@ type BroadcastChannelMessage = (
   BroadcastChannelRequestGlobal | BroadcastChannelGlobalUpdate | BroadcastChannelCallApi |
   BroadcastChannelMessageResponse | BroadcastChannelRefreshLangpack |
   BroadcastChannelMessageCallback | BroadcastChannelCancelApiProgress |
-  BroadcastChannelGlobalDiff | BroadcastChannelInitApi
+  BroadcastChannelGlobalDiff | BroadcastChannelInitApi | BroadcastChannelMasterChange
 );
 
 type LocalDbBroadcastChannelMessage = BroadcastChannelLocalDbUpdate | BroadcastChannelLocalDbUpdateFull;
@@ -168,6 +173,8 @@ export function subscribeToMultitabBroadcastChannel() {
   subscribeToMasterChange((isMasterTab) => {
     isRefreshingGlobal = !isMasterTab && !hasReceivedGlobal;
     if (isRefreshingGlobal) channel.postMessage({ type: 'requestGlobal', appVersion: APP_VERSION });
+    // Tabs can still wait for the snapshot they requested from a master tab that failed to answer
+    if (isMasterTab) channel.postMessage({ type: 'masterChange' });
   });
 
   subscribeToTokenDied((token) => {
@@ -259,6 +266,12 @@ export function handleMessage({ data }: { data: BroadcastChannelMessage }) {
       break;
     }
 
+    case 'masterChange': {
+      // The request carries the app version, which the new master tab checks before it answers
+      if (isRefreshingGlobal) channel.postMessage({ type: 'requestGlobal', appVersion: APP_VERSION });
+      break;
+    }
+
     case 'requestGlobal': {
       const { appVersion } = data;
       if (appVersion !== APP_VERSION) {
@@ -310,7 +323,8 @@ export function handleMessage({ data }: { data: BroadcastChannelMessage }) {
         name, messageId, token, args, withCallback,
       } = data;
 
-      const argsWithCallback = (withCallback ? [...args, (...callbackArgs: any[]) => {
+      // Appending to the union of all argument lists of all methods is too complex for incremental type checks
+      const argsWithCallback = (withCallback ? [...args as unknown[], (...callbackArgs: any[]) => {
         channel.postMessage({
           type: 'messageCallback',
           token,
@@ -377,13 +391,8 @@ function handleLocalDbMessage(e: MessageEvent<LocalDbBroadcastChannelMessage>) {
 }
 
 export async function requestGlobal(appVersion: string) {
-  // The oldest live tab holds the account lock. Later tabs wait for the master's snapshot or for their turn.
-  const tabClosed = new Deferred();
-  onBeforeUnload(tabClosed.resolve);
-  void navigator.locks.request(DATA_BROADCAST_CHANNEL_NAME, () => {
-    firstTab.resolve(true);
-    return tabClosed.promise;
-  });
+  // The master tab holds the account lock. Later tabs wait for the master's snapshot or for their turn.
+  void requestMasterLock().then(() => firstTab.resolve(true));
 
   channel.postMessage({
     type: 'requestGlobal',

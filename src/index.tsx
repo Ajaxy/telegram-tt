@@ -20,7 +20,7 @@ import { betterView } from './util/betterView';
 import { IS_TAURI } from './util/browser/globalEnvironment';
 import listenOtherClients from './util/browser/listenOtherClients';
 import { requestGlobal, subscribeToMultitabBroadcastChannel } from './util/browser/multitab';
-import { establishMultitabRole, subscribeToMasterChange } from './util/establishMultitabRole';
+import { establishMultitabRole, signalTokenDead, subscribeToMasterChange } from './util/establishMultitabRole';
 import { initGlobal } from './util/init';
 import { initLocalization, loadFallbackPack } from './util/localization';
 import { Bundles, loadBundle } from './util/moduleLoader';
@@ -50,7 +50,11 @@ if (IS_TAURI) {
   setupTauriListeners();
 }
 
-const initializationPromise = init();
+const initializationPromise = init().catch((err: unknown) => {
+  // A tab that failed to start would otherwise keep the master lock from the other tabs
+  signalTokenDead();
+  throw err;
+});
 
 async function init() {
   await webLoginHandoffPromise;
@@ -88,12 +92,12 @@ async function init() {
   if (isAuthorized) void loadBundle(Bundles.Main);
   initLocalization(selectSharedSettings(global).language, true);
 
-  subscribeToMasterChange((isMasterTab, isProvisional) => {
+  subscribeToMasterChange((isMasterTab) => {
     getActions()
-      .switchMultitabRole({ isMasterTab, isProvisional }, { forceSyncOnIOs: true });
+      .switchMultitabRole({ isMasterTab }, { forceSyncOnIOs: true });
   });
   const shouldReestablishMasterToSelf = Boolean(getPendingWebLogin()) || !isAuthorized;
-  establishMultitabRole(isFirstTab, shouldReestablishMasterToSelf);
+  establishMultitabRole(shouldReestablishMasterToSelf);
 
   if (DEBUG) {
     // eslint-disable-next-line no-console

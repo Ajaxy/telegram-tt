@@ -122,7 +122,7 @@ export function checkOrphanedPhoneCalls(global: GlobalState) {
 addCallback(checkOrphanedPhoneCalls);
 
 addActionHandler('switchMultitabRole', (global, actions, payload): ActionReturnType => {
-  const { isMasterTab, isProvisional, tabId = getCurrentTabId() } = payload;
+  const { isMasterTab, tabId = getCurrentTabId() } = payload;
 
   if (isMasterTab === selectTabState(global, tabId).isMasterTab) {
     callApi('broadcastLocalDbUpdateFull');
@@ -160,8 +160,7 @@ addActionHandler('switchMultitabRole', (global, actions, payload): ActionReturnT
       actions.initApi();
     }
 
-    // A tab that has only claimed the role by timeout may still hear from a slower master tab that runs the call
-    if (!isProvisional) actions.takeOverPhoneCall({ hasLostMasterRole: true, tabId });
+    actions.takeOverPhoneCall({ hasLostMasterRole: true, tabId });
 
     startWebsync();
     if (IS_MULTIACCOUNT_SUPPORTED) {
