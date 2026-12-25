@@ -1352,6 +1352,12 @@ addActionHandler('requestBotUrlAuth', async (global, actions, payload): Promise<
   });
 
   if (!result) return;
+  // The button label may not match its URL, so it is confirmed like any hidden link, as in other clients
+  if (result.type === 'default') {
+    actions.openUrl({ url, tabId });
+    return;
+  }
+
   global = getGlobal();
   if (result.type !== 'request') {
     handleUrlAuthResult(global, { url, result }, tabId);
