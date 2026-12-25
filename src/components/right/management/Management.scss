@@ -67,11 +67,6 @@
     padding: 0;
   }
 
-  .input-admin-title {
-    margin-top: 0.875rem;
-    margin-inline: 1rem;
-  }
-
   textarea.form-control {
     height: auto;
   }
@@ -293,10 +288,4 @@
   .section, .part {
     position: relative;
   }
-}
-
-.settings-edit {
-  // A floated label stands out of its field, so the first one keeps clear of the island edge
-  padding: 0.5rem 0.125rem;
-  padding-bottom: 0 !important;
 }

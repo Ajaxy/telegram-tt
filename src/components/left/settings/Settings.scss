@@ -124,14 +124,9 @@
     text-transform: uppercase;
   }
 
-  // `.settings-input > :last-child` zeroes `--input-group-margin` on the wrapping `<form>`,
-  // which cascades into the inner input and collapses the gap before the submit button
-  &.password-form .settings-input .input-group {
-    --input-group-margin: 1.125rem;
-  }
-
   &.password-form .description {
-    margin: 0 1rem 1rem;
+    margin-bottom: 1rem;
+    margin-inline: 1rem;
     font-size: 0.875rem;
   }
 
@@ -343,15 +338,6 @@
   @include mixins.without-glass {
     background-color: var(--color-background-secondary);
   }
-}
-
-.settings-input {
-  // Floated labels and length counters stand out of their fields, so they keep clear of the island edges
-  padding: 0.5rem 0.125rem;
-}
-
-.settings-input > :last-child {
-  --input-group-margin: 0;
 }
 
 .settings-group {

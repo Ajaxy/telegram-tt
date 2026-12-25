@@ -104,6 +104,7 @@ export interface ApiReceiptRegular {
   info?: {
     shippingAddress?: ApiShippingAddress;
     phone?: string;
+    email?: string;
     name?: string;
   };
   tipAmount: number;

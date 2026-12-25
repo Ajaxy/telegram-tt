@@ -241,26 +241,24 @@ const ManageChannel = ({
           isLoading={isLoading}
         />
         <Island>
-          <div className="settings-edit">
-            <InputText
-              id="channel-title"
-              label={lang('EnterChannelName')}
-              onChange={handleTitleChange}
-              value={title}
-              error={error === CHANNEL_TITLE_EMPTY ? lang(CHANNEL_TITLE_EMPTY) : undefined}
-              disabled={!canChangeInfo}
-            />
-            <TextArea
-              id="channel-about"
-              label={lang('DescriptionPlaceholder')}
-              onChange={handleAboutChange}
-              value={about}
-              maxLength={CHANNEL_MAX_DESCRIPTION}
-              maxLengthIndicator={(CHANNEL_MAX_DESCRIPTION - about.length).toString()}
-              disabled={!canChangeInfo}
-              noReplaceNewlines
-            />
-          </div>
+          <InputText
+            id="channel-title"
+            label={lang('EnterChannelName')}
+            onChange={handleTitleChange}
+            value={title}
+            error={error === CHANNEL_TITLE_EMPTY ? lang(CHANNEL_TITLE_EMPTY) : undefined}
+            disabled={!canChangeInfo}
+          />
+          <TextArea
+            id="channel-about"
+            label={lang('DescriptionPlaceholder')}
+            onChange={handleAboutChange}
+            value={about}
+            maxLength={CHANNEL_MAX_DESCRIPTION}
+            maxLengthIndicator={(CHANNEL_MAX_DESCRIPTION - about.length).toString()}
+            disabled={!canChangeInfo}
+            noReplaceNewlines
+          />
           {chat.isOwner && (
             <Row
               before={<RowIcon name="lock" />}

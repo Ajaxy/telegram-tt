@@ -36,6 +36,7 @@ import type {
   ApiNotification,
   ApiPaymentFormRegular,
   ApiPaymentFormStars,
+  ApiPaymentSavedInfo,
   ApiPaymentStatus,
   ApiPhoneCall,
   ApiPostStatistics,
@@ -626,6 +627,7 @@ export type TabState = {
     status?: ApiPaymentStatus;
     shippingOptions?: ShippingOption[];
     requestId?: string;
+    validatedInfo?: ApiPaymentSavedInfo;
     form?: ApiPaymentFormRegular;
     stripeCredentials?: {
       type: string;
@@ -635,6 +637,7 @@ export type TabState = {
       type: string;
       token: string;
     };
+    newCardTitle?: string;
     webFormCredentials?: AnyLiteral;
     receipt?: ApiReceiptRegular;
     error?: {

@@ -107,7 +107,7 @@ const SettingsTwoFaSkippableForm = ({
       </div>
 
       <Island>
-        <form className="settings-input" action="" onSubmit={handleSubmit}>
+        <form action="" onSubmit={handleSubmit}>
           <InputText
             ref={inputRef}
             value={value}

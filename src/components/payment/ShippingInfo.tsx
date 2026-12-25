@@ -12,11 +12,10 @@ import focusNoScroll from '../../util/focusNoScroll';
 
 import useLang from '../../hooks/useLang';
 
-import Checkbox from '../ui/Checkbox';
+import Island, { IslandTitle } from '../gili/layout/Island';
+import CheckboxField from '../gili/templates/CheckboxField';
 import InputText from '../ui/InputText';
 import Select from '../ui/Select';
-
-import './ShippingInfo.scss';
 
 export type OwnProps = {
   state: FormState;
@@ -101,17 +100,17 @@ const ShippingInfo = ({
     dispatch({ type: 'changePhone', payload: value });
   }, [dispatch]);
 
-  const handleSaveInfoChange = useCallback((e) => {
-    dispatch({ type: 'changeSaveInfo', payload: e.target.value });
+  const handleSaveInfoChange = useCallback((isChecked: boolean) => {
+    dispatch({ type: 'changeSaveInfo', payload: isChecked });
   }, [dispatch]);
 
   const { formErrors } = state;
   return (
-    <div className="ShippingInfo">
-      <form>
-        {needAddress ? (
-          <div>
-            <h5>{lang('PaymentShippingAddress')}</h5>
+    <form>
+      {needAddress && (
+        <>
+          <IslandTitle>{lang('PaymentShippingAddress')}</IslandTitle>
+          <Island>
             <InputText
               ref={inputRef}
               label={lang('PaymentShippingAddress1Placeholder')}
@@ -164,7 +163,6 @@ const ShippingInfo = ({
                 </option>
               ))}
             </Select>
-
             <InputText
               label={lang('PaymentShippingZipPlaceholder')}
               onChange={handlePostCodeChange}
@@ -173,51 +171,56 @@ const ShippingInfo = ({
               tabIndex={0}
               error={formErrors.postCode && lang.withRegular(formErrors.postCode)}
             />
-          </div>
-        ) : undefined}
-        {needName || needEmail || needPhone ? (
-          <h5>{lang('PaymentShippingReceiver')}</h5>
-        ) : undefined}
-        {needName && (
-          <InputText
-            label={lang('PaymentShippingName')}
-            onChange={handleFullNameChange}
-            value={state.fullName}
-            inputMode="text"
-            tabIndex={0}
-            error={formErrors.fullName && lang.withRegular(formErrors.fullName)}
-          />
-        )}
-        {needEmail && (
-          <InputText
-            label={lang('PaymentShippingEmailPlaceholder')}
-            onChange={handleEmailChange}
-            value={state.email}
-            inputMode="email"
-            tabIndex={0}
-            error={formErrors.email && lang.withRegular(formErrors.email)}
-          />
-        )}
-        {needPhone && (
-          <InputText
-            label={lang('PaymentShippingPhoneNumber')}
-            onChange={handlePhoneChange}
-            value={state.phone}
-            inputMode="tel"
-            tabIndex={0}
-            error={formErrors.phone && lang.withRegular(formErrors.phone)}
-            ref={phoneRef}
-          />
-        )}
-        <Checkbox
+          </Island>
+        </>
+      )}
+      {(needName || needEmail || needPhone) && (
+        <>
+          <IslandTitle>{lang('PaymentShippingReceiver')}</IslandTitle>
+          <Island>
+            {needName && (
+              <InputText
+                label={lang('PaymentShippingName')}
+                onChange={handleFullNameChange}
+                value={state.fullName}
+                inputMode="text"
+                tabIndex={0}
+                error={formErrors.fullName && lang.withRegular(formErrors.fullName)}
+              />
+            )}
+            {needEmail && (
+              <InputText
+                label={lang('PaymentShippingEmailPlaceholder')}
+                onChange={handleEmailChange}
+                value={state.email}
+                inputMode="email"
+                tabIndex={0}
+                error={formErrors.email && lang.withRegular(formErrors.email)}
+              />
+            )}
+            {needPhone && (
+              <InputText
+                label={lang('PaymentShippingPhoneNumber')}
+                onChange={handlePhoneChange}
+                value={state.phone}
+                inputMode="tel"
+                tabIndex={0}
+                error={formErrors.phone && lang.withRegular(formErrors.phone)}
+                ref={phoneRef}
+              />
+            )}
+          </Island>
+        </>
+      )}
+      <Island>
+        <CheckboxField
           label={lang('PaymentShippingSave')}
-          subLabel={lang('PaymentShippingSaveInfo')}
+          description={lang('PaymentShippingSaveInfo')}
           checked={Boolean(state.saveInfo)}
-          tabIndex={0}
           onChange={handleSaveInfoChange}
         />
-      </form>
-    </div>
+      </Island>
+    </form>
   );
 };
 

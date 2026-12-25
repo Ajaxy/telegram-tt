@@ -352,31 +352,29 @@ const SettingsEditProfile = ({
           />
         </IslandOutside>
         <Island>
-          <div className="settings-input">
-            <InputText
-              value={firstName}
-              onChange={handleFirstNameChange}
-              onKeyDown={handleNameKeyDown}
-              label={lang('FirstName')}
-              disabled={isLoading}
-              error={error === ERROR_FIRST_NAME_MISSING ? lang(ERROR_FIRST_NAME_MISSING) : undefined}
-            />
-            <InputText
-              value={lastName}
-              onChange={handleLastNameChange}
-              onKeyDown={handleNameKeyDown}
-              label={lang('LastName')}
-              disabled={isLoading}
-            />
-            <TextArea
-              value={bio}
-              onChange={handleBioChange}
-              label={lang('UserBio')}
-              disabled={isLoading}
-              maxLength={maxBioLength}
-              maxLengthIndicator={maxBioLength ? (maxBioLength - bio.length).toString() : undefined}
-            />
-          </div>
+          <InputText
+            value={firstName}
+            onChange={handleFirstNameChange}
+            onKeyDown={handleNameKeyDown}
+            label={lang('FirstName')}
+            disabled={isLoading}
+            error={error === ERROR_FIRST_NAME_MISSING ? lang(ERROR_FIRST_NAME_MISSING) : undefined}
+          />
+          <InputText
+            value={lastName}
+            onChange={handleLastNameChange}
+            onKeyDown={handleNameKeyDown}
+            label={lang('LastName')}
+            disabled={isLoading}
+          />
+          <TextArea
+            value={bio}
+            onChange={handleBioChange}
+            label={lang('UserBio')}
+            disabled={isLoading}
+            maxLength={maxBioLength}
+            maxLengthIndicator={maxBioLength ? (maxBioLength - bio.length).toString() : undefined}
+          />
         </Island>
         <IslandDescription dir={lang.isRtl ? 'rtl' : undefined}>
           {renderText(lang('SettingsAboutBio'), ['br', 'simple_markdown'])}
@@ -406,15 +404,13 @@ const SettingsEditProfile = ({
 
         <IslandTitle dir={lang.isRtl ? 'rtl' : undefined}>{lang('Username')}</IslandTitle>
         <Island>
-          <div className="settings-input">
-            <UsernameInput
-              currentUsername={currentUsername}
-              isLoading={isLoading}
-              isUsernameAvailable={isUsernameAvailable}
-              checkedUsername={checkedUsername}
-              onChange={handleUsernameChange}
-            />
-          </div>
+          <UsernameInput
+            currentUsername={currentUsername}
+            isLoading={isLoading}
+            isUsernameAvailable={isUsernameAvailable}
+            checkedUsername={checkedUsername}
+            onChange={handleUsernameChange}
+          />
         </Island>
         {editUsernameError === USERNAME_PURCHASE_ERROR && renderPurchaseLink()}
         <IslandDescription dir={lang.isRtl ? 'rtl' : undefined}>

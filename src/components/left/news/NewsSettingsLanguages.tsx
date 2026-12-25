@@ -45,7 +45,6 @@ const NewsSettingsLanguages = ({ selectedLanguages, isMultiple, onChange }: OwnP
         <InputText
           value={searchQuery}
           placeholder={lang('Search')}
-          noMargin
           onChange={(e) => setSearchQuery(e.currentTarget.value)}
         />
       </Island>

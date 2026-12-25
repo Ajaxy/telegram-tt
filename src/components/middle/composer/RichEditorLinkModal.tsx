@@ -80,7 +80,6 @@ const RichEditorLinkModal = ({ isOpen, onClose, onSubmit }: OwnProps) => {
             value={url}
             label={lang('FormattingLinkUrl')}
             inputMode="url"
-            noMargin
             teactExperimentControlled
             onChange={handleUrlChange}
           />

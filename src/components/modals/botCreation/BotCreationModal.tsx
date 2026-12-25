@@ -231,7 +231,6 @@ const BotCreationModal = ({
             value={username}
             label={lang('CreateBotUsername')}
             maxLength={MAX_USERNAME_LENGTH}
-            noMargin
             teactExperimentControlled
             onChange={handleUsernameChange}
           />

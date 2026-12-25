@@ -53,6 +53,7 @@ export type ModalProps = {
   width?: ModalWidth;
   height?: ModalHeight;
   noBackdrop?: boolean;
+  noBackdropClose?: boolean;
   noLightDismiss?: boolean;
   noScrollable?: boolean;
   noContentInlinePadding?: boolean;
@@ -156,6 +157,7 @@ const Modal = ({
   width = 'regular',
   height = 'regular',
   noBackdrop,
+  noBackdropClose,
   noLightDismiss,
   noScrollable,
   noContentInlinePadding,
@@ -501,6 +503,7 @@ const Modal = ({
     if (
       event.target !== event.currentTarget
       || !isPressOutsideRef.current
+      || noBackdropClose
       || noLightDismiss
       || !isOpen
       || isClosing

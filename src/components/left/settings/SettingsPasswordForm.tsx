@@ -94,28 +94,26 @@ const SettingsPasswordForm = ({
       </div>
 
       <Island>
-        <div className="settings-input">
-          <PasswordForm
-            shouldShowSubmit
-            error={validationError || error}
-            hint={hint}
-            description={strength && (
-              <span className={buildClassName('passcode-strength', strength)}>
-                {lang(STRENGTH_LANG_KEYS[strength])}
-              </span>
-            )}
-            placeholder={placeholder || lang('CurrentPasswordPlaceholder')}
-            shouldDisablePasswordManager={shouldDisablePasswordManager}
-            submitLabel={submitLabel}
-            onClearError={handleClearError}
-            isLoading={isLoading}
-            isPasswordVisible={shouldShowPassword}
-            shouldResetValue={isActive}
-            onChangePasswordVisibility={setShouldShowPassword}
-            onInputChange={shouldShowStrength ? handleInputChange : undefined}
-            onSubmit={handleSubmit}
-          />
-        </div>
+        <PasswordForm
+          shouldShowSubmit
+          error={validationError || error}
+          hint={hint}
+          description={strength && (
+            <span className={buildClassName('passcode-strength', strength)}>
+              {lang(STRENGTH_LANG_KEYS[strength])}
+            </span>
+          )}
+          placeholder={placeholder || lang('CurrentPasswordPlaceholder')}
+          shouldDisablePasswordManager={shouldDisablePasswordManager}
+          submitLabel={submitLabel}
+          onClearError={handleClearError}
+          isLoading={isLoading}
+          isPasswordVisible={shouldShowPassword}
+          shouldResetValue={isActive}
+          onChangePasswordVisibility={setShouldShowPassword}
+          onInputChange={shouldShowStrength ? handleInputChange : undefined}
+          onSubmit={handleSubmit}
+        />
       </Island>
     </div>
   );

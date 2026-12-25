@@ -17,6 +17,7 @@ type OwnProps = {
   className?: string;
   children?: TeactNode;
   isRtl?: boolean;
+  isNestedControl?: boolean;
   shouldSkipModal?: boolean;
   tryInstantView?: boolean;
   previewId?: string;
@@ -33,6 +34,7 @@ const SafeLink = ({
   className,
   children,
   isRtl,
+  isNestedControl,
   shouldSkipModal,
   tryInstantView,
   previewId,
@@ -90,6 +92,7 @@ const SafeLink = ({
       onAuxClick={handleClick}
       dir={isRtl ? 'rtl' : 'auto'}
       data-entity-type={entityType}
+      data-nested-control={isNestedControl || undefined}
     >
       {content}
     </a>

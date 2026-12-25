@@ -195,7 +195,6 @@ const ManageGroupMembers = ({
           value={searchQuery}
           onChange={handleFilterChange}
           placeholder={lang('Search')}
-          noMargin
         />
       </Island>
     );

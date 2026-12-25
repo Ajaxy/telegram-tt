@@ -298,7 +298,6 @@ const ManageInvites = ({
             </IslandTitle>
             <Island>
               <LinkField
-                className="settings-input"
                 link={primaryInviteLink}
                 noTitle
                 withShare

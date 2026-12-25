@@ -9,11 +9,8 @@ import useFlag from '../../hooks/useFlag';
 import useLang from '../../hooks/useLang';
 import usePrevious from '../../hooks/usePrevious';
 
-import Button from '../ui/Button';
-import Modal from '../ui/Modal';
+import Modal, { ModalCloseButton, ModalHeader, ModalTitle } from '../gili/modal/Modal';
 import Checkout from './Checkout';
-
-import './PaymentModal.scss';
 
 export type OwnProps = {
   isOpen?: boolean;
@@ -47,44 +44,33 @@ const ReceiptModal = ({
     return getCheckoutInfo(renderingReceipt.credentialsTitle, renderingReceipt.info, renderingReceipt.shippingMethod);
   }, [renderingReceipt]);
 
+  const header = (
+    <ModalHeader>
+      <ModalCloseButton />
+      <ModalTitle>{lang('PaymentReceipt')}</ModalTitle>
+    </ModalHeader>
+  );
+
   return (
     <Modal
-      className="PaymentModal PaymentModal-receipt"
       isOpen={isModalOpen}
+      header={header}
+      width="slim"
+      height="auto"
       onClose={closeModal}
       onCloseAnimationEnd={onClose}
     >
       {renderingReceipt && (
-        <>
-          <div className="header" dir={lang.isRtl ? 'rtl' : undefined}>
-            <Button
-              className="close-button"
-              color="translucent"
-              round
-              size="smaller"
-              onClick={closeModal}
-              ariaLabel={lang('Close')}
-              iconName="close"
-            />
-            <h3>
-              {' '}
-              {lang('PaymentReceipt')}
-              {' '}
-            </h3>
-          </div>
-          <div className="receipt-content custom-scroll">
-            <Checkout
-              shippingPrices={renderingReceipt.shippingPrices}
-              totalPrice={renderingReceipt.totalAmount}
-              tipAmount={renderingReceipt.tipAmount}
-              invoice={renderingReceipt.invoice}
-              checkoutInfo={checkoutInfo}
-              title={renderingReceipt.title}
-              description={renderingReceipt.description}
-              photo={renderingReceipt.photo}
-            />
-          </div>
-        </>
+        <Checkout
+          shippingPrices={renderingReceipt.shippingPrices}
+          totalPrice={renderingReceipt.totalAmount}
+          tipAmount={renderingReceipt.tipAmount}
+          invoice={renderingReceipt.invoice}
+          checkoutInfo={checkoutInfo}
+          title={renderingReceipt.title}
+          description={renderingReceipt.description}
+          photo={renderingReceipt.photo}
+        />
       )}
     </Modal>
   );
@@ -103,6 +89,7 @@ export default memo(withGlobal<OwnProps>(
 function getCheckoutInfo(paymentMethod?: string,
   info?: {
     phone?: string;
+    email?: string;
     name?: string;
     shippingAddress?: ApiShippingAddress;
   },
@@ -114,11 +101,12 @@ function getCheckoutInfo(paymentMethod?: string,
   const fullAddress = shippingAddress?.streetLine1
     ? `${shippingAddress.streetLine1}, ${shippingAddress.city}, ${shippingAddress.countryIso2}`
     : undefined;
-  const { phone, name } = info;
+  const { phone, email, name } = info;
   return {
     paymentMethod,
     shippingAddress: fullAddress,
     name,
+    email,
     phone,
     shippingMethod,
   };

@@ -1,3 +1,4 @@
+import type { TeactNode } from '../../../lib/teact/teact';
 import { memo } from '../../../lib/teact/teact';
 
 import buildClassName from '../../../util/buildClassName';
@@ -12,7 +13,7 @@ import Checkbox from '../primitives/Checkbox';
 import styles from './CheckboxField.module.scss';
 
 type Props = Omit<React.ComponentProps<typeof Checkbox>, 'className' | 'disabled'> & {
-  label: string;
+  label: TeactNode;
   description?: string;
   disabled?: boolean;
   loading?: boolean;

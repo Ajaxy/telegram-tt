@@ -22,8 +22,9 @@ import useMedia from '../../hooks/useMedia';
 import useMediaTransition from '../../hooks/useMediaTransition';
 
 import SafeLink from '../common/SafeLink';
-import Checkbox from '../ui/Checkbox';
-import ListItem from '../ui/ListItem';
+import Island from '../gili/layout/Island';
+import Row, { RowDividerInset, RowIcon } from '../gili/layout/Row';
+import CheckboxField from '../gili/templates/CheckboxField';
 import Skeleton from '../ui/placeholder/Skeleton';
 
 import styles from './Checkout.module.scss';
@@ -38,6 +39,7 @@ export type OwnProps = {
     paymentProvider?: string;
     shippingAddress?: string;
     name?: string;
+    email?: string;
     phone?: string;
     shippingMethod?: string;
   };
@@ -85,6 +87,7 @@ const Checkout = ({
     paymentProvider,
     shippingAddress,
     name,
+    email,
     phone,
     shippingMethod,
   } = (checkoutInfo || {});
@@ -103,7 +106,7 @@ const Checkout = ({
     setPaymentStep({ step: savedCredentials?.length ? PaymentStep.SavedPayments : PaymentStep.PaymentInfo });
   }, [savedCredentials?.length, setPaymentStep]);
 
-  const handleShippingAddressClick = useCallback(() => {
+  const handleInfoClick = useCallback(() => {
     setPaymentStep({ step: PaymentStep.ShippingInfo });
   }, [setPaymentStep]);
 
@@ -114,14 +117,9 @@ const Checkout = ({
   function renderTips() {
     return (
       <>
-        <div className={styles.priceInfoItem}>
-          <div className={styles.priceInfoItemTitle}>
-            {title}
-          </div>
-          <div>
-            {formatCurrency(lang, tipAmount!, invoice.currency)}
-          </div>
-        </div>
+        {renderPaymentItem(
+          lang, lang(isInteractive ? 'PaymentTipOptional' : 'PaymentTip'), tipAmount!, invoice.currency,
+        )}
         <div className={styles.tipsList}>
           {suggestedTipAmounts!.map((tip) => (
             <div
@@ -139,27 +137,34 @@ const Checkout = ({
 
   function renderTos(url: string) {
     return (
-      <Checkbox
-        label={lang('PaymentCheckoutAcceptTerms', {
-          bot: botName,
-          link: <SafeLink url={url} text={lang('PaymentCheckoutAcceptTermsLink')} isRtl={lang.isRtl} />,
-        }, { withNodes: true })}
-        name="checkout_tos"
-        checked={Boolean(isTosAccepted)}
-        className={styles.tosCheckbox}
-        tabIndex={0}
-        onCheck={onAcceptTos}
-      />
+      <Island>
+        <CheckboxField
+          label={lang('PaymentCheckoutAcceptTerms', {
+            bot: botName,
+            link: (
+              <SafeLink
+                url={url}
+                text={lang('PaymentCheckoutAcceptTermsLink')}
+                isRtl={lang.isRtl}
+                isNestedControl
+              />
+            ),
+          }, { withNodes: true })}
+          name="checkout_tos"
+          checked={Boolean(isTosAccepted)}
+          onChange={onAcceptTos}
+        />
+      </Island>
     );
   }
 
   return (
-    <div className={styles.root}>
-      <div className={styles.description}>
+    <>
+      <Island className={styles.product}>
         {photoUrl && (
           <img
             ref={ref}
-            className={styles.checkoutPicture}
+            className={styles.picture}
             src={photoUrl}
             draggable={false}
             width={photo!.dimensions?.width}
@@ -171,21 +176,21 @@ const Checkout = ({
           <Skeleton
             width={photo.dimensions?.width}
             height={photo.dimensions?.height}
-            className={styles.checkoutPicture}
+            className={styles.picture}
             animation="pulse"
             forceAspectRatio
           />
         )}
         <div className={styles.text}>
-          <h5 className={styles.checkoutTitle}>{title}</h5>
+          <h5 className={styles.title}>{title}</h5>
           {description && (
-            <div className={styles.checkoutDescription}>
+            <div className={styles.description}>
               {renderText(description, ['br', 'links', 'emoji'])}
             </div>
           )}
         </div>
-      </div>
-      <div className={styles.priceInfo}>
+      </Island>
+      <Island>
         {invoice.prices.map((item) => (
           renderPaymentItem(lang, item.label, item.amount, invoice.currency)
         ))}
@@ -196,55 +201,72 @@ const Checkout = ({
         {totalPrice !== undefined && (
           renderPaymentItem(lang, lang('CheckoutTotalAmount'), totalPrice, invoice.currency, true)
         )}
-      </div>
-      <div className={styles.invoiceInfo}>
-        {!isPaymentFormUrl && renderCheckoutItem({
-          title: paymentMethod || savedCredentials?.[0].title,
+      </Island>
+      <Island>
+        {!isPaymentFormUrl && renderInfoRow({
+          title: paymentMethod,
           label: lang('PaymentCheckoutMethod'),
           icon: 'card',
           onClick: isInteractive ? handlePaymentMethodClick : undefined,
         })}
-        {paymentProvider && renderCheckoutItem({
-          title: paymentProvider,
-          label: lang('PaymentCheckoutProvider'),
-          customIcon: buildClassName(styles.provider, styles[paymentProvider.toLowerCase()]),
-        })}
-        {(needAddress || (!isInteractive && shippingAddress)) && renderCheckoutItem({
+        {paymentProvider && (
+          <Row
+            before={(
+              <RowIcon>
+                <i className={buildClassName(styles.provider, styles[paymentProvider.toLowerCase()])} />
+              </RowIcon>
+            )}
+            title={paymentProvider}
+            titleClassName={styles.providerTitle}
+            subtitle={lang('PaymentCheckoutProvider')}
+            dividerInset={RowDividerInset.IconCompact}
+            isStatic
+          />
+        )}
+        {(needAddress || (!isInteractive && shippingAddress)) && renderInfoRow({
           title: shippingAddress,
           label: lang('PaymentShippingAddress'),
           icon: 'location',
-          onClick: isInteractive ? handleShippingAddressClick : undefined,
+          onClick: isInteractive ? handleInfoClick : undefined,
         })}
-        {name && renderCheckoutItem({
-          title: name,
-          label: lang('PaymentCheckoutName'),
-          icon: 'user',
-        })}
-        {phone && renderCheckoutItem({
-          title: phone,
-          label: lang('PaymentCheckoutPhoneNumber'),
-          icon: 'phone',
-        })}
-        {(hasShippingOptions || (!isInteractive && shippingMethod)) && renderCheckoutItem({
+        {(hasShippingOptions || (!isInteractive && shippingMethod)) && renderInfoRow({
           title: shippingMethod,
           label: lang('PaymentCheckoutShippingMethod'),
           icon: 'truck',
           onClick: isInteractive ? handleShippingMethodClick : undefined,
         })}
-        {termsUrl && renderTos(termsUrl)}
-      </div>
-    </div>
+        {name && renderInfoRow({
+          title: name,
+          label: lang('PaymentCheckoutName'),
+          icon: 'user',
+          onClick: isInteractive ? handleInfoClick : undefined,
+        })}
+        {email && renderInfoRow({
+          title: email,
+          label: lang('PaymentShippingEmailPlaceholder'),
+          icon: 'mention',
+          onClick: isInteractive ? handleInfoClick : undefined,
+        })}
+        {phone && renderInfoRow({
+          title: phone,
+          label: lang('PaymentCheckoutPhoneNumber'),
+          icon: 'phone',
+          onClick: isInteractive ? handleInfoClick : undefined,
+        })}
+      </Island>
+      {termsUrl && renderTos(termsUrl)}
+    </>
   );
 };
 
 export default memo(Checkout);
 
 function renderPaymentItem(
-  lang: LangFn, title: string, value: number, currency: string, main = false,
+  lang: LangFn, title: string, value: number, currency: string, isTotal?: boolean,
 ) {
   return (
-    <div className={buildClassName(styles.priceInfoItem, main && styles.priceInfoItemMain)}>
-      <div className={styles.priceInfoItemTitle}>
+    <div className={buildClassName(styles.priceItem, isTotal && styles.total)}>
+      <div className={styles.priceLabel}>
         {title}
       </div>
       <div>
@@ -254,39 +276,26 @@ function renderPaymentItem(
   );
 }
 
-function renderCheckoutItem({
+function renderInfoRow({
   title,
   label,
   icon,
-  customIcon,
   onClick,
 }: {
   title: string | undefined;
-  label: string | undefined;
-  icon?: IconName;
+  label: string;
+  icon: IconName;
   onClick?: NoneToVoidFunction;
-  customIcon?: string;
 }) {
-  const isMultiline = Boolean(title && label !== title);
-
   return (
-    <ListItem
-      className={styles.list}
-      narrow
-      multiline={isMultiline}
-      icon={icon}
-      inactive={!onClick}
+    <Row
+      before={<RowIcon name={icon} />}
+      title={title || label}
+      titleClassName={styles.infoTitle}
+      subtitle={title ? label : undefined}
+      dividerInset={RowDividerInset.IconCompact}
+      isStatic={!onClick}
       onClick={onClick}
-      leftElement={customIcon && <i className={buildClassName('icon', customIcon)} />}
-    >
-      <div className={styles.checkoutInfoItemInfoTitle}>
-        {title || label}
-      </div>
-      {title && label !== title && (
-        <p className={styles.checkoutInfoItemInfoData}>
-          {label}
-        </p>
-      )}
-    </ListItem>
+    />
   );
 }

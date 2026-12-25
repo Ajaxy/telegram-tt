@@ -10,9 +10,8 @@ import { formatCurrency } from '../../util/formatCurrency';
 
 import useLang from '../../hooks/useLang';
 
+import Island from '../gili/layout/Island';
 import RadioGroup from '../ui/RadioGroup';
-
-import './Shipping.scss';
 
 export type OwnProps = {
   state: FormState;
@@ -30,7 +29,8 @@ const Shipping = ({
   const lang = useLang();
 
   useEffect(() => {
-    if (!shippingOptions || !shippingOptions.length || state.shipping) {
+    // Options depend on the address, so the previous choice can be gone after it changes
+    if (!shippingOptions?.length || shippingOptions.some(({ id }) => id === state.shipping)) {
       return;
     }
     dispatch({ type: 'changeShipping', payload: shippingOptions[0].id });
@@ -47,17 +47,14 @@ const Shipping = ({
   }))), [shippingOptions, currency, lang]);
 
   return (
-    <div className="Shipping">
-      <form>
-        <p>{lang('PaymentShippingMethod')}</p>
-        <RadioGroup
-          name="shipping-options"
-          options={options}
-          onChange={handleShippingSelect}
-          selected={state.shipping}
-        />
-      </form>
-    </div>
+    <Island>
+      <RadioGroup
+        name="shipping-options"
+        options={options}
+        onChange={handleShippingSelect}
+        selected={state.shipping}
+      />
+    </Island>
   );
 };
 

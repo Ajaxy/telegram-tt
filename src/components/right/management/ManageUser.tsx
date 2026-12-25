@@ -266,25 +266,23 @@ const ManageUser = ({
           withFullInfo
         />
         <Island>
-          <div className="settings-edit">
-            <InputText
-              ref={firstNameRef}
-              id="user-first-name"
-              label={lang('UserInfoFirstNamePlaceholder')}
-              onChange={handleFirstNameChange}
-              onKeyDown={handleNameKeyDown}
-              value={firstName}
-              error={error === ERROR_FIRST_NAME_MISSING ? lang(ERROR_FIRST_NAME_MISSING) : undefined}
-            />
-            <InputText
-              ref={lastNameRef}
-              id="user-last-name"
-              label={lang('UserInfoLastNamePlaceholder')}
-              onChange={handleLastNameChange}
-              onKeyDown={handleNameKeyDown}
-              value={lastName}
-            />
-          </div>
+          <InputText
+            ref={firstNameRef}
+            id="user-first-name"
+            label={lang('UserInfoFirstNamePlaceholder')}
+            onChange={handleFirstNameChange}
+            onKeyDown={handleNameKeyDown}
+            value={firstName}
+            error={error === ERROR_FIRST_NAME_MISSING ? lang(ERROR_FIRST_NAME_MISSING) : undefined}
+          />
+          <InputText
+            ref={lastNameRef}
+            id="user-last-name"
+            label={lang('UserInfoLastNamePlaceholder')}
+            onChange={handleLastNameChange}
+            onKeyDown={handleNameKeyDown}
+            value={lastName}
+          />
         </Island>
         <Island>
           <FormattedTextInput

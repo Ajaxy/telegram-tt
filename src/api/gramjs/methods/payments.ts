@@ -3,6 +3,7 @@ import { RPCError } from '../../../lib/gramjs/errors';
 
 import type {
   ApiChat,
+  ApiError,
   ApiInputStorePaymentPurpose,
   ApiPeer,
   ApiRequestInputInvoice,
@@ -33,6 +34,7 @@ import {
   DEFAULT_PRIMITIVES,
 } from '../gramjsBuilders';
 import {
+  buildApiError,
   deserializeBytes,
   serializeBytes,
 } from '../helpers/misc';
@@ -57,25 +59,33 @@ export async function validateRequestedInfo({
 }): Promise<{
   id: string;
   shippingOptions: any;
+} | {
+  error: ApiError;
 } | undefined> {
-  const result = await invokeRequest(new GramJs.payments.ValidateRequestedInfo({
-    invoice: buildInputInvoice(inputInvoice),
-    save: shouldSave || undefined,
-    info: buildShippingInfo(requestInfo),
-  }));
-  if (!result) {
-    return undefined;
-  }
+  try {
+    const result = await invokeRequest(new GramJs.payments.ValidateRequestedInfo({
+      invoice: buildInputInvoice(inputInvoice),
+      save: shouldSave || undefined,
+      info: buildShippingInfo(requestInfo),
+    }), {
+      shouldThrow: true,
+    });
+    if (!result) {
+      return undefined;
+    }
 
-  const { id, shippingOptions } = result;
-  if (!id) {
-    return undefined;
-  }
+    const { id, shippingOptions } = result;
+    if (!id) {
+      return undefined;
+    }
 
-  return {
-    id,
-    shippingOptions: buildShippingOptions(shippingOptions),
-  };
+    return {
+      id,
+      shippingOptions: buildShippingOptions(shippingOptions),
+    };
+  } catch (err: any) {
+    return { error: buildApiError(err) };
+  }
 }
 
 export async function sendPaymentForm({

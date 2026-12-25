@@ -1,0 +1,75 @@
+@use "../../styles/mixins";
+
+.dialog {
+  --modal-content-block-padding: 0rem;
+  --payment-height: 35rem;
+  --payment-footer-height: 4.5rem;
+}
+
+.recurring {
+  --payment-height: 41rem;
+}
+
+.noFooter {
+  --payment-footer-height: 0rem;
+}
+
+// The negative margin takes back the room the modal leaves for the header, and `.slide` pads it instead, so the steps
+// scroll under the header
+.content {
+  // The fade size is set on the modal panel, so this can't be resolved on `.dialog`
+  --payment-header-offset: calc(var(--modal-header-height) + var(--modal-scroll-fade-size));
+
+  height: calc(min(var(--payment-height), 92dvh) - var(--payment-footer-height));
+  margin-top: calc(-1 * var(--payment-header-offset));
+}
+
+.slide {
+  height: 100%;
+  padding-block: var(--payment-header-offset) 1rem;
+  background-color: transparent;
+
+  // Same size as the bottom padding, so the last row is clear when scrolled to the end
+  @include mixins.gradient-border-bottom(1rem);
+}
+
+.frameSlide {
+  padding-bottom: 0;
+  mask-image: none;
+}
+
+.loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.footer {
+  box-sizing: border-box;
+  height: var(--payment-footer-height);
+  padding: 0.5rem 1rem 1rem;
+}
+
+.buttonContent {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: center;
+}
+
+.buttonSpinner {
+  --spinner-size: 1.8125rem;
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.inlineFields {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 0.5rem;
+}

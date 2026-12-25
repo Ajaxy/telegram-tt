@@ -268,7 +268,6 @@ const WalletSendRecipientScreen = (props: OwnProps & StateProps) => {
         <Island className={styles.recipientField}>
           {/* An address is too long for one line, so it wraps instead of scrolling out of sight */}
           <TextArea
-            className="no-margin"
             label={lang('WalletSendRecipient')}
             value={recipient}
             error={domainLookup?.address === false ? lang('WalletSendDomainNotFound')

@@ -1,6 +1,7 @@
 import type { ApiSavedGifts } from '../../../api/types';
 import type { RequiredGlobalActions } from '../../index';
 import type { ActionReturnType, GlobalState, PaidMessageAction } from '../../types';
+import { PaymentStep } from '../../../types';
 
 import { DEFAULT_GIFT_PROFILE_FILTER_OPTIONS } from '../../../config';
 import { getCurrentTabId } from '../../../util/establishMultitabRole';
@@ -38,13 +39,13 @@ addActionHandler('closePaymentModal', (global, actions, payload): ActionReturnTy
 
 addActionHandler('addPaymentError', (global, actions, payload): ActionReturnType => {
   const { error, tabId = getCurrentTabId() } = payload;
+  const { step } = selectTabState(global, tabId).payment;
 
-  return updateTabState(global, {
-    payment: {
-      ...selectTabState(global, tabId).payment,
-      status: 'failed',
-      error,
-    },
+  return updatePayment(global, {
+    // Shared constants are copied, so that a repeated error is noticed
+    error: error && { ...error },
+    // Checkout can't display field errors
+    step: error?.field && step === PaymentStep.Checkout ? PaymentStep.ShippingInfo : step,
   }, tabId);
 });
 

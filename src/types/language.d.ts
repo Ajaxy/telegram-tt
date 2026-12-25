@@ -907,6 +907,8 @@ export interface LangPair {
   'ChatListMarkAllAsRead': undefined;
   'PaymentCardNumber': undefined;
   'CheckoutTotalAmount': undefined;
+  'PaymentTip': undefined;
+  'PaymentTipOptional': undefined;
   'PaymentCheckoutMethod': undefined;
   'PaymentCheckoutProvider': undefined;
   'PaymentShippingAddress': undefined;

@@ -1136,6 +1136,8 @@
 "ChatListMarkAllAsRead" = "Mark All as Read";
 "PaymentCardNumber" = "Card Number";
 "CheckoutTotalAmount" = "Total";
+"PaymentTip" = "Tip";
+"PaymentTipOptional" = "Tip (Optional)";
 "PaymentCheckoutMethod" = "Payment method";
 "PaymentCheckoutProvider" = "Payment provider";
 "PaymentShippingAddress" = "Shipping address";

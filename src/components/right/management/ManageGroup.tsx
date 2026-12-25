@@ -330,26 +330,24 @@ const ManageGroup = ({
           isLoading={isLoading}
         />
         <Island>
-          <div className="settings-edit">
-            <InputText
-              id="group-title"
-              label={lang('GroupName')}
-              onChange={handleTitleChange}
-              value={title}
-              error={error === GROUP_TITLE_EMPTY ? lang(GROUP_TITLE_EMPTY) : undefined}
-              disabled={!canChangeInfo}
-            />
-            <TextArea
-              id="group-about"
-              label={lang('DescriptionPlaceholder')}
-              maxLength={GROUP_MAX_DESCRIPTION}
-              maxLengthIndicator={(GROUP_MAX_DESCRIPTION - about.length).toString()}
-              onChange={handleAboutChange}
-              value={about}
-              disabled={!canChangeInfo}
-              noReplaceNewlines
-            />
-          </div>
+          <InputText
+            id="group-title"
+            label={lang('GroupName')}
+            onChange={handleTitleChange}
+            value={title}
+            error={error === GROUP_TITLE_EMPTY ? lang(GROUP_TITLE_EMPTY) : undefined}
+            disabled={!canChangeInfo}
+          />
+          <TextArea
+            id="group-about"
+            label={lang('DescriptionPlaceholder')}
+            maxLength={GROUP_MAX_DESCRIPTION}
+            maxLengthIndicator={(GROUP_MAX_DESCRIPTION - about.length).toString()}
+            onChange={handleAboutChange}
+            value={about}
+            disabled={!canChangeInfo}
+            noReplaceNewlines
+          />
           {chat.isOwner && (
             <Row
               before={<RowIcon name="lock" />}

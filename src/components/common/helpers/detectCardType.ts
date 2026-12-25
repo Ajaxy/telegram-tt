@@ -12,9 +12,9 @@ export enum CardType {
 
 const cards: Record<number, string> = {
   [CardType.Default]: '',
-  [CardType.Visa]: 'visa',
-  [CardType.Mastercard]: 'mastercard',
-  [CardType.Mir]: 'mir',
+  [CardType.Visa]: 'Visa',
+  [CardType.Mastercard]: 'Mastercard',
+  [CardType.Mir]: 'Mir',
 };
 
 export function detectCardType(cardNumber: string): number {
@@ -34,4 +34,8 @@ export function detectCardType(cardNumber: string): number {
 export function detectCardTypeText(cardNumber: string): string {
   const cardType = detectCardType(cardNumber);
   return cards[cardType] || '';
+}
+
+export function getCardTitle(cardNumber: string): string {
+  return `${detectCardTypeText(cardNumber)} *${cardNumber.replace(/\s/g, '').slice(-4)}`.trim();
 }

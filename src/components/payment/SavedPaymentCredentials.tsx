@@ -1,26 +1,26 @@
-import { memo, useCallback, useMemo } from '../../lib/teact/teact';
+import { memo, useMemo } from '../../lib/teact/teact';
 
 import type { ApiPaymentCredentials } from '../../api/types';
-import type { FormEditDispatch, FormState } from '../../hooks/reducers/usePaymentReducer';
 
 import { MEMO_EMPTY_ARRAY } from '../../util/memo';
 
 import useLang from '../../hooks/useLang';
 
-import Button from '../ui/Button';
+import Island, { IslandTitle } from '../gili/layout/Island';
+import Row, { RowDividerInset, RowIcon } from '../gili/layout/Row';
 import RadioGroup from '../ui/RadioGroup';
 
 interface OwnProps {
-  state: FormState;
+  selectedId: string;
   savedCredentials?: ApiPaymentCredentials[];
-  dispatch: FormEditDispatch;
+  onSelect: (id: string) => void;
   onNewCardClick: NoneToVoidFunction;
 }
 
 const SavedPaymentCredentials = ({
-  state,
+  selectedId,
   savedCredentials,
-  dispatch,
+  onSelect,
   onNewCardClick,
 }: OwnProps) => {
   const lang = useLang();
@@ -31,27 +31,25 @@ const SavedPaymentCredentials = ({
       : MEMO_EMPTY_ARRAY;
   }, [savedCredentials]);
 
-  const onChange = useCallback((value) => {
-    dispatch({ type: 'changeSavedCredentialId', payload: value });
-  }, [dispatch]);
-
   return (
-    <div className="PaymentInfo">
-      <form>
-        <h5>{lang('PaymentCardTitle')}</h5>
-
+    <>
+      <IslandTitle>{lang('PaymentCardTitle')}</IslandTitle>
+      <Island>
         <RadioGroup
           name="saved-credentials"
           options={options}
-          selected={state.savedCredentialId}
-          onChange={onChange}
+          selected={selectedId}
+          onChange={onSelect}
         />
-
-        <Button isText onClick={onNewCardClick}>
-          {lang('PaymentCheckoutMethodNewCard')}
-        </Button>
-      </form>
-    </div>
+        <Row
+          before={<RowIcon name="add" />}
+          title={lang('PaymentCheckoutMethodNewCard')}
+          dividerInset={RowDividerInset.IconCompact}
+          tone="primary"
+          onClick={onNewCardClick}
+        />
+      </Island>
+    </>
   );
 };
 

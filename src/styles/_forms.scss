@@ -30,7 +30,7 @@
     cursor: var(--custom-cursor, text);
 
     position: absolute;
-    top: 0.6875rem;
+    top: 0.875rem;
     left: 1rem;
     transform-origin: left center;
 
@@ -41,6 +41,8 @@
 
     font-size: 1rem;
     font-weight: var(--font-weight-normal);
+    // Low enough for the floated label to stay within the island padding
+    line-height: 1.125rem;
     color: var(--color-placeholders);
     white-space: nowrap;
 
@@ -120,7 +122,7 @@
     &.success label,
     .form-control:focus + label,
     .form-control.focus + label {
-      transform: scale(0.75) translate(1.5rem, -2.25rem);
+      transform: scale(0.75) translate(1.5rem, -2rem);
     }
   }
 }

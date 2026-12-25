@@ -52,24 +52,10 @@
 
   .tools {
     display: flex;
-    margin-bottom: 0.625rem;
+    gap: 1rem;
 
-    .input-group {
-      margin-bottom: 0;
-
-      &[dir="rtl"] {
-        label {
-          transform: scale(0.75) translate(1.25rem, -2.25rem);
-        }
-      }
-    }
-
-    .input-group:first-child {
-      margin-right: 0.5rem;
-    }
-
-    .input-group:last-child {
-      margin-left: 0.5rem;
+    .input-group[dir="rtl"] label {
+      transform: scale(0.75) translate(1.25rem, -2rem);
     }
   }
 

@@ -557,7 +557,6 @@ const ManageGroupAdminRights = ({
               <InputText
                 id="admin-title"
                 label={lang('EditAdminRank')}
-                className="input-admin-title"
                 onChange={handleRankChange}
                 value={rank}
                 disabled={isFormFullyDisabled || !canEditRank}

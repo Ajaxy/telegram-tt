@@ -13,9 +13,11 @@ import { PaymentStep } from '../../../types';
 
 import { GIFT_PASSWORD_ERRORS, TON_CURRENCY_CODE, USD_CURRENCY_CODE } from '../../../config';
 import { getCurrentTabId } from '../../../util/establishMultitabRole';
+import { getReadableErrorKey, getShippingError } from '../../../util/getReadableErrorText';
 import { getStripeError } from '../../../util/payments/stripe';
 import { extractCurrentThemeParams } from '../../../util/themeStyle';
 import { callApi } from '../../../api/gramjs';
+import { getCardTitle } from '../../../components/common/helpers/detectCardType';
 import { getStickerFromGift } from '../../../components/common/helpers/gifts';
 import { isChatChannel, isChatSuperGroup } from '../../helpers';
 import {
@@ -97,7 +99,7 @@ addActionHandler('validateRequestedInfo', (global, actions, payload): ActionRetu
     return;
   }
 
-  validateRequestedInfo(global, requestInputInvoice, requestInfo, saveInfo, tabId);
+  validateRequestedInfo(global, actions, requestInputInvoice, requestInfo, saveInfo, tabId);
 });
 
 export function notifyWebAppInvoiceClosed(
@@ -338,6 +340,8 @@ addActionHandler('sendPaymentForm', async (global, actions, payload): Promise<vo
   }
 
   if (!result) {
+    global = updatePayment(global, { status: 'failed' }, tabId);
+    setGlobal(global);
     return;
   }
 
@@ -455,6 +459,7 @@ async function sendStripeCredentials<T extends GlobalState>(
     type: result.type,
     id: result.id,
   }, tabId);
+  global = updatePayment(global, { newCardTitle: getCardTitle(data.cardNumber) }, tabId);
   global = setPaymentStep(global, PaymentStep.Checkout, tabId);
   setGlobal(global);
 }
@@ -521,6 +526,7 @@ async function sendSmartGlocalCredentials<T extends GlobalState>(
     type: 'card',
     token: result.data.token,
   }, tabId);
+  global = updatePayment(global, { newCardTitle: getCardTitle(data.cardNumber) }, tabId);
   global = setPaymentStep(global, PaymentStep.Checkout, tabId);
   setGlobal(global);
 }
@@ -713,19 +719,38 @@ addActionHandler('validatePaymentPassword', async (global, actions, payload): Pr
 });
 
 async function validateRequestedInfo<T extends GlobalState>(
-  global: T, inputInvoice: ApiRequestInputInvoice, requestInfo: any, shouldSave?: boolean,
+  global: T,
+  actions: RequiredGlobalActions,
+  inputInvoice: ApiRequestInputInvoice,
+  requestInfo: any,
+  shouldSave?: boolean,
   ...[tabId = getCurrentTabId()]: TabArgs<T>
 ) {
+  const formId = selectTabState(global, tabId).payment.form?.formId;
+
   const result = await callApi('validateRequestedInfo', {
     inputInvoice, requestInfo, shouldSave,
   });
-  if (!result) {
+
+  global = getGlobal();
+  if (!formId || selectTabState(global, tabId).payment.form?.formId !== formId) {
+    return;
+  }
+
+  if (!result || 'error' in result) {
+    const descriptionKey = result && getReadableErrorKey(result.error.message);
+    actions.addPaymentError({
+      error: (result && getShippingError(result.error)) || {
+        descriptionKey: { key: descriptionKey || 'ErrorUnexpected' },
+      },
+      tabId,
+    });
     return;
   }
 
   const { id, shippingOptions } = result;
-  global = getGlobal();
 
+  global = updatePayment(global, { error: undefined, validatedInfo: requestInfo }, tabId);
   global = setRequestInfoId(global, id, tabId);
   if (shippingOptions?.length) {
     global = updateShippingOptions(global, shippingOptions, tabId);

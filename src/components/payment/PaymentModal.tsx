@@ -4,7 +4,7 @@ import {
 import { getActions, withGlobal } from '../../global';
 
 import type {
-  ApiChat, ApiCountry, ApiInvoice, ApiLabeledPrice, ApiPaymentFormRegular, ApiUser,
+  ApiChat, ApiCountry, ApiInvoice, ApiLabeledPrice, ApiPaymentFormRegular, ApiPaymentSavedInfo, ApiUser,
 } from '../../api/types';
 import type { TabState } from '../../global/types';
 import type { FormState } from '../../hooks/reducers/usePaymentReducer';
@@ -14,10 +14,10 @@ import { PaymentStep } from '../../types';
 
 import { getUserFullName } from '../../global/helpers';
 import { selectChat, selectTabState, selectUser } from '../../global/selectors';
+import { areDeepEqual } from '../../util/areDeepEqual';
 import buildClassName from '../../util/buildClassName';
 import captureKeyboardListeners from '../../util/captureKeyboardListeners';
 import { formatCurrencyAsString } from '../../util/formatCurrency';
-import { detectCardTypeText } from '../common/helpers/detectCardType';
 
 import usePaymentReducer from '../../hooks/reducers/usePaymentReducer';
 import useFlag from '../../hooks/useFlag';
@@ -25,8 +25,10 @@ import useLang from '../../hooks/useLang';
 import useLastCallback from '../../hooks/useLastCallback';
 import usePreviousDeprecated from '../../hooks/usePreviousDeprecated';
 
+import Surface from '../gili/layout/Surface';
+import Modal, { ModalCloseButton, ModalHeader, ModalTitle } from '../gili/modal/Modal';
 import Button from '../ui/Button';
-import Modal from '../ui/Modal';
+import ConfirmDialog from '../ui/ConfirmDialog';
 import Spinner from '../ui/Spinner';
 import Transition from '../ui/Transition';
 import Checkout from './Checkout';
@@ -37,7 +39,7 @@ import SavedPaymentCredentials from './SavedPaymentCredentials';
 import Shipping from './Shipping';
 import ShippingInfo from './ShippingInfo';
 
-import './PaymentModal.scss';
+import styles from './PaymentModal.module.scss';
 
 const DEFAULT_PROVIDER = 'stripe';
 const DONATE_PROVIDER = 'smartglocal';
@@ -55,6 +57,7 @@ type StateProps = {
   invoice?: ApiInvoice;
   form?: ApiPaymentFormRegular;
   error?: TabState['payment']['error'];
+  status?: TabState['payment']['status'];
   isProviderError?: boolean;
   needCardholderName?: boolean;
   needCountry?: boolean;
@@ -64,8 +67,10 @@ type StateProps = {
   hasShippingOptions?: boolean;
   shippingOptions?: ShippingOption[];
   requestId?: string;
+  validatedInfo?: ApiPaymentSavedInfo;
   smartGlocalToken?: string;
   stripeId?: string;
+  newCardTitle?: string;
   passwordValidUntil?: number;
   isExtendedMedia?: boolean;
   isPaymentFormUrl?: boolean;
@@ -88,11 +93,14 @@ const PaymentModal = ({
   needZip,
   confirmPaymentUrl,
   error,
+  status,
   countryList,
   hasShippingOptions,
   requestId,
+  validatedInfo,
   smartGlocalToken,
   stripeId,
+  newCardTitle,
   passwordValidUntil,
   isExtendedMedia,
   isPaymentFormUrl,
@@ -113,9 +121,17 @@ const PaymentModal = ({
 
   const [isModalOpen, openModal, closeModal] = useFlag();
   const [paymentState, paymentDispatch] = usePaymentReducer();
-  const [isLoading, setIsLoading] = useState(false);
+  // Bound to the step, so that the next one never slides in with the loading state
+  const [loadingStep, setLoadingStep] = useState<PaymentStep | undefined>();
+  const isLoading = step !== undefined && loadingStep === step;
+  const setIsLoading = useLastCallback((newIsLoading: boolean) => {
+    setLoadingStep(newIsLoading ? step : undefined);
+  });
   const [isTosAccepted, setIsTosAccepted] = useState(false);
   const [twoFaPassword, setTwoFaPassword] = useState('');
+  // Applied only by the submit button, so that leaving the list keeps the previous card
+  const [draftCredentialId, setDraftCredentialId] = useState<string | undefined>();
+  const selectedCredentialId = draftCredentialId ?? paymentState.savedCredentialId;
   const prevStep = usePreviousDeprecated(step, true);
   const prevRequestId = usePreviousDeprecated(requestId);
   const canRenderFooter = step !== PaymentStep.ConfirmPayment;
@@ -143,7 +159,17 @@ const PaymentModal = ({
     if (step !== undefined || error) {
       setIsLoading(false);
     }
-  }, [step, error, requestId]);
+  }, [step, error, requestId, validatedInfo]);
+
+  useEffect(() => {
+    setDraftCredentialId(undefined);
+  }, [step]);
+
+  useEffect(() => {
+    if (status === 'failed') {
+      setIsLoading(false);
+    }
+  }, [status]);
 
   // When payment verification occurs and the `step` does not change, the card details must be requested
   useEffect(() => {
@@ -225,8 +251,11 @@ const PaymentModal = ({
     if (step !== PaymentStep.Checkout) {
       return undefined;
     }
-    return getCheckoutInfo(paymentState, shippingOptions, nativeProvider || '');
-  }, [step, paymentState, shippingOptions, nativeProvider]);
+    const savedCard = form?.savedCredentials?.find(({ id }) => id === paymentState.savedCredentialId);
+    return getCheckoutInfo(
+      paymentState, invoice, shippingOptions, nativeProvider || '', savedCard ? savedCard.title : newCardTitle,
+    );
+  }, [step, paymentState, invoice, shippingOptions, nativeProvider, form?.savedCredentials, newCardTitle]);
 
   const handleNewCardClick = useCallback(() => {
     setStep(PaymentStep.PaymentInfo);
@@ -241,25 +270,16 @@ const PaymentModal = ({
       return undefined;
     }
     return (
-      <Modal
-        className="error"
+      <ConfirmDialog
         isOpen={Boolean(error)}
-        isNativeDialog
+        noDefaultTitle
+        text={error.descriptionKey
+          ? lang.withRegular(error.descriptionKey) : error.description || lang('ErrorUnspecified')}
+        confirmLabel={lang('OK')}
+        isOnlyConfirm
+        confirmHandler={handleClearPaymentError}
         onClose={handleErrorModalClose}
-      >
-        <h4>
-          {error.descriptionKey
-            ? lang.withRegular(error.descriptionKey) : error.description || lang('ErrorUnspecified')}
-        </h4>
-        <div className="dialog-buttons mt-2">
-          <Button
-            isText
-            onClick={handleClearPaymentError}
-          >
-            {lang('OK')}
-          </Button>
-        </div>
-      </Modal>
+      />
     );
   }
 
@@ -312,9 +332,9 @@ const PaymentModal = ({
       case PaymentStep.SavedPayments:
         return (
           <SavedPaymentCredentials
-            state={paymentState}
+            selectedId={selectedCredentialId}
             savedCredentials={form!.savedCredentials}
-            dispatch={paymentDispatch}
+            onSelect={setDraftCredentialId}
             onNewCardClick={handleNewCardClick}
           />
         );
@@ -346,8 +366,8 @@ const PaymentModal = ({
             state={paymentState}
             dispatch={paymentDispatch}
             needAddress={Boolean(invoice?.isShippingAddressRequested)}
-            needEmail={Boolean(invoice?.isEmailRequested || invoice?.isEmailSentToProvider)}
-            needPhone={Boolean(invoice?.isPhoneRequested || invoice?.isPhoneSentToProvider)}
+            needEmail={Boolean(invoice?.isEmailRequested)}
+            needPhone={Boolean(invoice?.isPhoneRequested)}
             needName={Boolean(invoice?.isNameRequested)}
             countryList={countryList}
           />
@@ -375,24 +395,23 @@ const PaymentModal = ({
     }
   }
 
-  const validateRequest = useCallback(() => {
-    const { saveInfo } = paymentState;
-    const requestInfo = getRequestInfo(paymentState);
+  const validateRequest = useCallback((saveInfo?: boolean) => {
+    const requestInfo = getRequestInfo(paymentState, invoice);
     validateRequestedInfo({ requestInfo, saveInfo });
-  }, [validateRequestedInfo, paymentState]);
+  }, [validateRequestedInfo, paymentState, invoice]);
 
   const sendCredentials = useCallback(() => {
-    const credentials = getCredentials(paymentState);
+    const credentials = getCredentials(paymentState, needCountry);
     sendCredentialsInfo({
       credentials,
     });
-  }, [sendCredentialsInfo, paymentState]);
+  }, [sendCredentialsInfo, paymentState, needCountry]);
 
   const handleButtonClick = useLastCallback(() => {
     switch (step) {
       case PaymentStep.ShippingInfo:
         setIsLoading(true);
-        validateRequest();
+        validateRequest(paymentState.saveInfo);
         break;
 
       case PaymentStep.Shipping:
@@ -400,6 +419,7 @@ const PaymentModal = ({
         break;
 
       case PaymentStep.SavedPayments:
+        paymentDispatch({ type: 'changeSavedCredentialId', payload: selectedCredentialId });
         setStep(PaymentStep.ConfirmPassword);
         break;
 
@@ -419,23 +439,30 @@ const PaymentModal = ({
         break;
 
       case PaymentStep.Checkout: {
-        if (form?.savedInfo && !requestId && !paymentState.shipping) {
+        const isInfoRequested = invoice?.isShippingAddressRequested || invoice?.isEmailRequested
+          || invoice?.isPhoneRequested || invoice?.isNameRequested;
+        const {
+          phone, email, fullName, streetLine1,
+        } = paymentState;
+        const isInfoMissing = (invoice?.isShippingAddressRequested && !streetLine1)
+          || (invoice?.isEmailRequested && !email)
+          || (invoice?.isPhoneRequested && !phone)
+          || (invoice?.isNameRequested && !fullName);
+
+        if (isInfoMissing || (isInfoRequested && !requestId && !form?.savedInfo)) {
+          setStep(PaymentStep.ShippingInfo);
+          return;
+        }
+
+        // The info could be edited without submitting the form, while `requestId` still refers to the previous one
+        if (isInfoRequested && !areDeepEqual(validatedInfo, getRequestInfo(paymentState, invoice))) {
           setIsLoading(true);
+          // Not confirmed in the form, so the saved info is left as is
           validateRequest();
           return;
         }
 
-        const { phone, email, fullName } = paymentState;
-        const shouldFillRequestedData = (invoice?.isEmailRequested && !email)
-          || (invoice?.isPhoneRequested && !phone)
-          || (invoice?.isNameRequested && !fullName);
-
         if (isPaymentFormUrl) {
-          if ((invoice?.isShippingAddressRequested && !requestId) || shouldFillRequestedData) {
-            setStep(PaymentStep.ShippingInfo);
-            return;
-          }
-
           if (invoice?.isShippingAddressRequested && !paymentState.shipping && shippingOptions?.length) {
             setStep(PaymentStep.Shipping);
             return;
@@ -462,11 +489,6 @@ const PaymentModal = ({
           )
         ) {
           setStep(PaymentStep.PaymentInfo);
-          return;
-        }
-
-        if ((invoice?.isShippingAddressRequested && !requestId) || shouldFillRequestedData) {
-          setStep(PaymentStep.ShippingInfo);
           return;
         }
 
@@ -535,6 +557,9 @@ const PaymentModal = ({
       case PaymentStep.Checkout:
         return Boolean(invoice?.termsUrl) && !isTosAccepted;
 
+      case PaymentStep.SavedPayments:
+        return !selectedCredentialId;
+
       case PaymentStep.PaymentInfo:
         return Boolean(
           paymentState.cardNumber === ''
@@ -550,80 +575,94 @@ const PaymentModal = ({
 
   if (isProviderError) {
     return (
-      <Modal
-        className="error"
+      <ConfirmDialog
         isOpen={isModalOpen}
-        isNativeDialog
+        noDefaultTitle
+        textParts={lang('PaymentsProvidesNotSupported', undefined, { withNodes: true, renderTextFilters: ['br'] })}
+        confirmLabel={lang('OK')}
+        isOnlyConfirm
+        confirmHandler={closeModal}
         onClose={closeModal}
         onCloseAnimationEnd={handleModalClose}
-      >
-        <p>
-          {lang('PaymentsProvidesNotSupported', undefined, { withNodes: true, renderTextFilters: ['br'] })}
-        </p>
-        <div className="dialog-buttons mt-2">
-          <Button
-            isText
-            onClick={closeModal}
-          >
-            {lang('OK')}
-          </Button>
-        </div>
-      </Modal>
+      />
     );
   }
 
   const isSubmitDisabled = getIsSubmitDisabled();
 
+  const header = (
+    <ModalHeader>
+      <ModalCloseButton onBack={step ? handleBackClick : undefined} />
+      <ModalTitle>{modalHeader}</ModalTitle>
+    </ModalHeader>
+  );
+
+  const footer = canRenderFooter && (
+    <div className={styles.footer}>
+      <Button
+        type="submit"
+        onClick={handleButtonClick}
+        disabled={isSubmitDisabled}
+        testId="payment-submit"
+      >
+        <Transition name="slide" activeKey={step ? 1 : 0} shouldCleanup>
+          <Transition
+            name="fade"
+            activeKey={isLoading ? 1 : 0}
+            slideClassName={styles.buttonContent}
+            shouldCleanup
+          >
+            {isLoading ? (
+              <>
+                {lang('PleaseWait')}
+                <Spinner color="white" className={styles.buttonSpinner} />
+              </>
+            ) : buttonText}
+          </Transition>
+        </Transition>
+      </Button>
+    </div>
+  );
+
   return (
     <Modal
-      className={buildClassName('PaymentModal', invoice?.isRecurring && 'recurring')}
       isOpen={isModalOpen}
-      isNativeDialog
+      header={header}
+      stickyFooter={footer}
+      width="slim"
+      height="auto"
+      dialogClassName={buildClassName(
+        styles.dialog,
+        invoice?.isRecurring && styles.recurring,
+        !canRenderFooter && styles.noFooter,
+      )}
+      noBackdropClose
+      noScrollable
+      noContentInlinePadding
       onClose={closeModal}
       onCloseAnimationEnd={handleModalClose}
     >
-      <div className="header" dir={lang.isRtl ? 'rtl' : undefined}>
-        <Button
-          className="close-button"
-          color="translucent"
-          round
-          size="smaller"
-          iconName={step === PaymentStep.Checkout ? 'close' : 'arrow-left'}
-          onClick={step === PaymentStep.Checkout ? closeModal : handleBackClick}
-          ariaLabel={lang('Close')}
-        />
-        <h3>{modalHeader}</h3>
-      </div>
       {step !== undefined ? (
         <Transition
+          className={styles.content}
           name="slide"
           activeKey={step}
           shouldCleanup
           cleanupOnlyKey={PaymentStep.ConfirmPayment}
         >
           {(isActive) => (
-            <div className="content custom-scroll">
+            <Surface
+              className={buildClassName(styles.slide, step === PaymentStep.ConfirmPayment && styles.frameSlide)}
+              scrollable={step !== PaymentStep.ConfirmPayment}
+              noPadding={step === PaymentStep.ConfirmPayment}
+            >
               {renderModalContent(step, isActive)}
-            </div>
+            </Surface>
           )}
         </Transition>
       ) : (
-        <div className="empty-content">
+        <div className={buildClassName(styles.content, styles.loading)}>
           <Spinner color="gray" />
-        </div>
-      )}
-      {canRenderFooter && (
-        <div className="footer">
-          <Button
-            className="button-text"
-            type="submit"
-            onClick={handleButtonClick}
-            disabled={isSubmitDisabled}
-            isLoading={isLoading}
-            testId="payment-submit"
-          >
-            {buttonText}
-          </Button>
         </div>
       )}
       {error && !error.field && renderError()}
@@ -638,11 +677,14 @@ export default memo(withGlobal<OwnProps>(
       step,
       shippingOptions,
       error,
+      status,
       confirmPaymentUrl,
       inputInvoice,
       requestId,
+      validatedInfo,
       stripeCredentials,
       smartGlocalCredentials,
+      newCardTitle,
       temporaryPassword,
       isExtendedMedia,
     } = selectTabState(global).payment;
@@ -671,13 +713,16 @@ export default memo(withGlobal<OwnProps>(
       needCountry,
       needZip,
       error,
+      status,
       confirmPaymentUrl: confirmPaymentUrl ?? url,
       isPaymentFormUrl,
       countryList,
       requestId,
+      validatedInfo,
       hasShippingOptions: Boolean(shippingOptions?.length),
       smartGlocalToken: smartGlocalCredentials?.token,
       stripeId: stripeCredentials?.id,
+      newCardTitle,
       passwordValidUntil: temporaryPassword?.validUntil,
       isExtendedMedia,
       bot,
@@ -711,13 +756,17 @@ function getTotalPrice(
   return total;
 }
 
-function getCheckoutInfo(state: FormState, shippingOptions: ShippingOption[] | undefined, paymentProvider: string) {
-  const cardTypeText = detectCardTypeText(state.cardNumber);
-  const paymentMethod = cardTypeText && state.cardNumber ? `${cardTypeText} *${state.cardNumber.slice(-4)}` : undefined;
+function getCheckoutInfo(
+  state: FormState,
+  invoice: ApiInvoice | undefined,
+  shippingOptions: ShippingOption[] | undefined,
+  paymentProvider: string,
+  paymentMethod: string | undefined,
+) {
   const shippingAddress = state.streetLine1
     ? `${state.streetLine1}, ${state.city}, ${state.countryIso2}`
     : undefined;
-  const { phone, fullName: name } = state;
+  const { name, phone, email } = getRequestInfo(state, invoice);
   const shippingOption = shippingOptions ? findShippingOption(shippingOptions, state.shipping) : undefined;
   const shippingMethod = shippingOption?.title;
   return {
@@ -725,12 +774,13 @@ function getCheckoutInfo(state: FormState, shippingOptions: ShippingOption[] | u
     paymentProvider,
     shippingAddress,
     name,
+    email,
     phone,
     shippingMethod,
   };
 }
 
-function getRequestInfo(paymentState: FormState) {
+function getRequestInfo(paymentState: FormState, invoice?: ApiInvoice) {
   const {
     streetLine1,
     streetLine2,
@@ -753,10 +803,10 @@ function getRequestInfo(paymentState: FormState) {
   };
 
   return {
-    name,
-    phone,
-    email,
-    shippingAddress,
+    name: invoice?.isNameRequested ? name : undefined,
+    phone: invoice?.isPhoneRequested ? phone : undefined,
+    email: invoice?.isEmailRequested ? email : undefined,
+    shippingAddress: invoice?.isShippingAddressRequested ? shippingAddress : undefined,
   };
 }
 
@@ -772,7 +822,7 @@ export type ApiCredentials = {
   };
 };
 
-function getCredentials(paymentState: FormState): ApiCredentials {
+function getCredentials(paymentState: FormState, needCountry?: boolean): ApiCredentials {
   const {
     cardNumber, cardholder, expiry, cvv, billingCountry, billingZip,
   } = paymentState;
@@ -783,7 +833,8 @@ function getCredentials(paymentState: FormState): ApiCredentials {
     expiryMonth,
     expiryYear,
     cvv,
-    country: billingCountry,
+    // Prefilled from the shipping address, even when the card form doesn't show it
+    country: needCountry ? billingCountry : '',
     zip: billingZip,
   };
 

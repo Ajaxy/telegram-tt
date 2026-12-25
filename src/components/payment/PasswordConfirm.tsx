@@ -11,6 +11,7 @@ import useLang from '../../hooks/useLang';
 
 import PasswordForm from '../common/PasswordForm';
 import PasswordMonkey from '../common/PasswordMonkey';
+import Island, { IslandDescription } from '../gili/layout/Island';
 
 interface OwnProps {
   isActive?: boolean;
@@ -45,22 +46,23 @@ const PasswordConfirm = ({
   }, [savedCredentials, state.savedCredentialId]);
 
   return (
-    <div className="PaymentInfo">
+    <>
       <PasswordMonkey isBig isPasswordVisible={shouldShowPassword} />
-
-      <PasswordForm
-        error={errorKey && lang.withRegular(errorKey)}
-        hint={passwordHint}
-        description={lang('PaymentConfirmationMessage', { cardName })}
-        placeholder={lang('PasswordFormPlaceholder')}
-        onClearError={clearPaymentError}
-        shouldShowSubmit={false}
-        shouldResetValue={isActive}
-        isPasswordVisible={shouldShowPassword}
-        onChangePasswordVisibility={setShouldShowPassword}
-        onInputChange={onPasswordChange}
-      />
-    </div>
+      <Island>
+        <PasswordForm
+          error={errorKey && lang.withRegular(errorKey)}
+          hint={passwordHint}
+          placeholder={lang('PasswordFormPlaceholder')}
+          onClearError={clearPaymentError}
+          shouldShowSubmit={false}
+          shouldResetValue={isActive}
+          isPasswordVisible={shouldShowPassword}
+          onChangePasswordVisibility={setShouldShowPassword}
+          onInputChange={onPasswordChange}
+        />
+      </Island>
+      <IslandDescription>{lang('PaymentConfirmationMessage', { cardName })}</IslandDescription>
+    </>
   );
 };
 

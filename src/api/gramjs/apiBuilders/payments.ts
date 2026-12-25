@@ -103,7 +103,9 @@ export function buildApiReceipt(receipt: GramJs.payments.TypePaymentReceipt): Ap
     providerId,
   } = receipt;
 
-  const { shippingAddress, phone, name } = (info || {});
+  const {
+    shippingAddress, phone, email, name,
+  } = (info || {});
 
   let shippingPrices: ApiLabeledPrice[] | undefined;
   let shippingMethod: string | undefined;
@@ -120,7 +122,9 @@ export function buildApiReceipt(receipt: GramJs.payments.TypePaymentReceipt): Ap
 
   return {
     type: 'regular',
-    info: { shippingAddress, phone, name },
+    info: {
+      shippingAddress, phone, email, name,
+    },
     totalAmount: toJSNumber(totalAmount),
     currency,
     date,

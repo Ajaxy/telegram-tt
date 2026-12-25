@@ -1,5 +1,8 @@
 @layer ui.layout {
   .island {
+    // Legacy fields bring no margins here either
+    --input-group-margin: 0;
+
     padding: 0.5rem;
     border-radius: var(--border-radius-island);
 
@@ -8,18 +11,16 @@
 
     corner-shape: squircle;
 
-    // A floated label stands out of its field, so a labeled field opening the island keeps clear of its edge
-    > :global(.input-group):has(> label):first-child {
-      margin-top: 0.5rem;
-    }
-
-    // Gili text fields bring no margins, so they are spaced here: a following field leaves room for its floated label
-    > [data-text-field] + [data-text-field] {
+    // Text fields bring no margins, so they are spaced here: a following field leaves room for its floated label
+    > [data-text-field] + [data-text-field],
+    > :global(.input-group) + *,
+    > form > :global(.input-group) + * {
       margin-top: 1rem;
     }
 
     // A counter stands out of its field's bottom edge, so a field closing the island keeps clear of it
-    &:has(> [data-text-field][data-with-counter]:last-child) {
+    &:has(> [data-text-field][data-with-counter]:last-child),
+    &:has(> :global(.input-group):last-child > :global(.max-length-indicator)) {
       padding-bottom: 1rem;
     }
   }

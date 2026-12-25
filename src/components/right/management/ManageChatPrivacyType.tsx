@@ -305,17 +305,15 @@ const ManageChatPrivacyType = ({
         ) : (
           <>
             <Island>
-              <div className="settings-input">
-                <UsernameInput
-                  asLink
-                  chatId={chat.id}
-                  currentUsername={currentUsername}
-                  isLoading={isLoading}
-                  isUsernameAvailable={isUsernameAvailable}
-                  checkedUsername={checkedUsername}
-                  onChange={handleUsernameChange}
-                />
-              </div>
+              <UsernameInput
+                asLink
+                chatId={chat.id}
+                currentUsername={currentUsername}
+                isLoading={isLoading}
+                isUsernameAvailable={isUsernameAvailable}
+                checkedUsername={checkedUsername}
+                onChange={handleUsernameChange}
+              />
             </Island>
             {error === USERNAME_PURCHASE_ERROR && renderPurchaseLink()}
             <IslandDescription dir="auto">

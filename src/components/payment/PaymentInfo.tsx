@@ -6,15 +6,18 @@ import {
 import type { ApiCountry } from '../../api/types';
 import type { FormEditDispatch, FormState } from '../../hooks/reducers/usePaymentReducer';
 
+import buildClassName from '../../util/buildClassName';
+
 import useLang from '../../hooks/useLang';
 
-import Checkbox from '../ui/Checkbox';
+import Island, { IslandTitle } from '../gili/layout/Island';
+import CheckboxField from '../gili/templates/CheckboxField';
 import InputText from '../ui/InputText';
 import Select from '../ui/Select';
 import CardInput from './CardInput';
 import ExpiryInput from './ExpiryInput';
 
-import './PaymentInfo.scss';
+import styles from './PaymentModal.module.scss';
 
 export type OwnProps = {
   state: FormState;
@@ -71,8 +74,8 @@ const PaymentInfo = ({
     dispatch({ type: 'changeBillingZip', payload: e.target.value });
   }, [dispatch]);
 
-  const handleChangeSaveCredentials = useCallback((e) => {
-    dispatch({ type: 'changeSaveCredentials', payload: e.target.value });
+  const handleChangeSaveCredentials = useCallback((isChecked: boolean) => {
+    dispatch({ type: 'changeSaveCredentials', payload: isChecked });
   }, [dispatch]);
 
   const lang = useLang();
@@ -80,97 +83,102 @@ const PaymentInfo = ({
   const { formErrors = {} } = state;
 
   return (
-    <div className="PaymentInfo">
-      <form>
-        <h5>{lang('PaymentCardTitle')}</h5>
-        <CardInput
-          onChange={handleCardNumberChange}
-          value={state.cardNumber}
-          error={formErrors.cardNumber && lang.withRegular(formErrors.cardNumber)}
-          isActive={isActive}
-        />
-        {needCardholderName && (
-          <InputText
-            label={lang('CheckoutNewCardCardholderNamePlaceholder')}
-            onChange={handleCardholderChange}
-            value={state.cardholder}
-            inputMode="text"
-            tabIndex={0}
-            error={formErrors.cardholder && lang.withRegular(formErrors.cardholder)}
-            testId="payment-cardholder"
+    <form>
+      <IslandTitle>{lang('PaymentCardTitle')}</IslandTitle>
+      <Island>
+        <div className={styles.fields}>
+          <CardInput
+            onChange={handleCardNumberChange}
+            value={state.cardNumber}
+            error={formErrors.cardNumber && lang.withRegular(formErrors.cardNumber)}
+            isActive={isActive}
           />
-        )}
-        <section className="inline-inputs">
-          <ExpiryInput
-            value={state.expiry}
-            onChange={handleExpiryChange}
-            error={formErrors.expiry && lang.withRegular(formErrors.expiry)}
-          />
-          <InputText
-            label={lang('PaymentsCardCvc')}
-            onChange={handleCvvChange}
-            value={state.cvv}
-            inputMode="numeric"
-            maxLength={3}
-            tabIndex={0}
-            error={formErrors.cvv && lang.withRegular(formErrors.cvv)}
-            teactExperimentControlled
-            testId="payment-card-cvc"
-          />
-        </section>
-        {needCountry || needZip ? (
-          <h5>{lang('PaymentBillingAddress')}</h5>
-        ) : undefined}
-        <section className="inline-inputs">
-          {needCountry && (
-            <Select
-              label={lang('PaymentShippingCountry')}
-              onChange={handleCountryChange}
-              value={state.billingCountry}
-              hasArrow={Boolean(true)}
-              id="billing-country"
-              error={formErrors.billingCountry && lang.withRegular(formErrors.billingCountry)}
-              tabIndex={0}
-              ref={selectCountryRef}
-            >
-              {
-                countryList.map(({ defaultName, name }) => (
-                  <option
-                    value={defaultName}
-                    className="county-item"
-                    selected={defaultName === state.billingCountry}
-                  >
-                    {defaultName || name}
-                  </option>
-                ))
-              }
-            </Select>
-          )}
-          {needZip && (
+          {needCardholderName && (
             <InputText
-              label={lang('PaymentShippingZipPlaceholder')}
-              onChange={handleBillingPostCodeChange}
-              value={state.billingZip}
+              label={lang('CheckoutNewCardCardholderNamePlaceholder')}
+              onChange={handleCardholderChange}
+              value={state.cardholder}
               inputMode="text"
               tabIndex={0}
-              maxLength={12}
-              error={formErrors.billingZip && lang.withRegular(formErrors.billingZip)}
-              testId="payment-billing-zip"
+              error={formErrors.cardholder && lang.withRegular(formErrors.cardholder)}
+              testId="payment-cardholder"
             />
           )}
-        </section>
-        <div className="checkbox">
-          <Checkbox
-            label={lang('PaymentCardSavePaymentInformation')}
-            checked={canSaveCredentials ? state.saveCredentials : false}
-            tabIndex={0}
-            subLabel={lang(canSaveCredentials ? 'CheckoutNewCardSaveInfoHelp' : 'Checkout2FAText')}
-            onChange={handleChangeSaveCredentials}
-            disabled={!canSaveCredentials}
-          />
+          <div className={styles.inlineFields}>
+            <ExpiryInput
+              value={state.expiry}
+              onChange={handleExpiryChange}
+              error={formErrors.expiry && lang.withRegular(formErrors.expiry)}
+            />
+            <InputText
+              label={lang('PaymentsCardCvc')}
+              onChange={handleCvvChange}
+              value={state.cvv}
+              inputMode="numeric"
+              maxLength={3}
+              tabIndex={0}
+              error={formErrors.cvv && lang.withRegular(formErrors.cvv)}
+              teactExperimentControlled
+              testId="payment-card-cvc"
+            />
+          </div>
         </div>
-      </form>
-    </div>
+      </Island>
+      {(needCountry || needZip) && (
+        <>
+          <IslandTitle>{lang('PaymentBillingAddress')}</IslandTitle>
+          <Island>
+            <div className={buildClassName(styles.fields, styles.inlineFields)}>
+              {needCountry && (
+                <Select
+                  label={lang('PaymentShippingCountry')}
+                  onChange={handleCountryChange}
+                  value={state.billingCountry}
+                  hasArrow={Boolean(true)}
+                  id="billing-country"
+                  error={formErrors.billingCountry && lang.withRegular(formErrors.billingCountry)}
+                  tabIndex={0}
+                  ref={selectCountryRef}
+                >
+                  {
+                    countryList.map(({ defaultName, name }) => (
+                      <option
+                        value={defaultName}
+                        className="county-item"
+                        selected={defaultName === state.billingCountry}
+                      >
+                        {defaultName || name}
+                      </option>
+                    ))
+                  }
+                </Select>
+              )}
+              {needZip && (
+                <InputText
+                  label={lang('PaymentShippingZipPlaceholder')}
+                  onChange={handleBillingPostCodeChange}
+                  value={state.billingZip}
+                  inputMode="text"
+                  tabIndex={0}
+                  maxLength={12}
+                  error={formErrors.billingZip && lang.withRegular(formErrors.billingZip)}
+                  testId="payment-billing-zip"
+                />
+              )}
+            </div>
+          </Island>
+        </>
+      )}
+      <Island>
+        <CheckboxField
+          label={lang('PaymentCardSavePaymentInformation')}
+          checked={canSaveCredentials ? state.saveCredentials : false}
+          description={lang(canSaveCredentials ? 'CheckoutNewCardSaveInfoHelp' : 'Checkout2FAText')}
+          onChange={handleChangeSaveCredentials}
+          disabled={!canSaveCredentials}
+        />
+      </Island>
+    </form>
   );
 };
 

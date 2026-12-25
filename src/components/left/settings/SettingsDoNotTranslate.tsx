@@ -87,7 +87,6 @@ const SettingsDoNotTranslate = ({
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.currentTarget.value)}
           placeholder={lang('Search')}
-          noMargin
         />
       </Island>
       <Island className={styles.item}>
