@@ -8,6 +8,7 @@
   "main": "index.js",
   "scripts": {
     "dev": "cross-env APP_ENV=development vite --mode development",
+    "dev:hmr": "cross-env APP_HMR=1 APP_ENV=development vite --mode development",
     "build:dev": "vite build --mode development",
     "build:staging": "cross-env APP_ENV=staging npm run build:dev",
     "build:production": "cross-env APP_ENV=production vite build",
@@ -32,6 +33,7 @@
     "icons:build": "tsx ./dev/buildIcons.ts",
     "tgs:avif": "tsx ./dev/tgsToAvif.ts",
     "test": "cross-env APP_ENV=test vitest run --silent=true",
+    "test:refresh": "vitest run --config vitest.refresh.config.ts",
     "postinstall": "node -e \"require('fs').rmSync('.cache', { recursive: true, force: true })\"",
     "postversion": "echo $(node -p \"require('./package.json').version\") > public/version.txt && git commit --amend --no-verify --no-edit public/version.txt",
     "session:create": "tsx ./dev/createSession.ts",

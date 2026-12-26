@@ -10,6 +10,8 @@ import { watchAndRun } from 'vite-plugin-watch-and-run';
 
 import browserslistToEsbuild from './plugins/browserslistToEsbuild.ts';
 import buildGitInfoPlugin from './plugins/gitInfo.ts';
+import buildTeactRefreshPlugin from './plugins/teactRefresh.ts';
+import buildTeactScanSourcesPlugin from './plugins/teactScanSources.ts';
 import buildWebManifestPlugin from './plugins/webManifest.ts';
 import { createWidgetSandbox } from './src/lib/widget-sandbox/vite.ts';
 import packageJson from './package.json' with { type: 'json' };
@@ -94,11 +96,14 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
     'Service-Worker-Allowed': '/',
   };
   const isDevelopmentMode = mode === 'development';
+  const isHmrEnabled = env.APP_HMR !== '0';
   const telegramApiId = env.TELEGRAM_API_ID || '';
   const telegramApiHash = env.TELEGRAM_API_HASH || '';
   const workerReportBundles: OutputBundle[] = [];
   const plugins: PluginOption[] = [
     widgetSandbox.plugin,
+    isDevelopmentMode && buildTeactScanSourcesPlugin(DIR_NAME),
+    isDevelopmentMode && isHmrEnabled && buildTeactRefreshPlugin(DIR_NAME),
     buildGitInfoPlugin({
       appEnv,
       head: HEAD,
