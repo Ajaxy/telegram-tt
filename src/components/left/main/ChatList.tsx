@@ -15,11 +15,13 @@ import {
   CHAT_LIST_SLICE,
   SAVED_FOLDER_ID,
 } from '../../../config';
+import { selectCurrentMessageList } from '../../../global/selectors';
 import buildClassName from '../../../util/buildClassName';
 import { getOrderKey, getPinnedChatsCount } from '../../../util/folderManager';
 import resetScroll from '../../../util/resetScroll';
 import { ARCHIVE_ANIMATION_ID } from './hooks';
 
+import useSelector from '../../../hooks/data/useSelector';
 import usePeerStoriesPolling from '../../../hooks/polling/usePeerStoriesPolling';
 import useTopOverscroll from '../../../hooks/scroll/useTopOverscroll';
 import {
@@ -107,7 +109,14 @@ const ChatList = ({
 
   const folderOrderedIds = useFolderManagerForOrderedIds(resolvedFolderId);
   const unreadOrderedIds = useFolderManagerForUnreadOrderedIds(resolvedFolderId, !isUnreadOnly);
-  const orderedIds = isUnreadOnly ? unreadOrderedIds : folderOrderedIds;
+  const currentChatId = useSelector(isUnreadOnly ? selectCurrentChatId : selectNoChatId);
+  // The open chat stays listed after it is read, so its row does not vanish and next chat shortcuts can move on
+  const unreadWithCurrentIds = useMemo(() => {
+    if (!currentChatId || !folderOrderedIds || !unreadOrderedIds) return unreadOrderedIds;
+
+    return keepChatInUnreadIds(folderOrderedIds, unreadOrderedIds, currentChatId);
+  }, [folderOrderedIds, unreadOrderedIds, currentChatId]);
+  const orderedIds = isUnreadOnly ? unreadWithCurrentIds : folderOrderedIds;
   usePeerStoriesPolling(orderedIds);
 
   const chatsHeight = (orderedIds?.length || 0) * CHAT_HEIGHT_PX;
@@ -279,5 +288,20 @@ const ChatList = ({
     </InfiniteScroll>
   );
 };
+
+function selectCurrentChatId(global: GlobalState) {
+  return selectCurrentMessageList(global)?.chatId;
+}
+
+function selectNoChatId() {
+  return undefined;
+}
+
+function keepChatInUnreadIds(folderIds: string[], unreadIds: string[], chatId: string) {
+  if (unreadIds.includes(chatId) || !folderIds.includes(chatId)) return unreadIds;
+
+  const keptIds = new Set(unreadIds).add(chatId);
+  return folderIds.filter((id) => keptIds.has(id));
+}
 
 export default memo(ChatList);
