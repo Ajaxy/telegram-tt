@@ -1,0 +1,2 @@
+import{Sk as e,iw as t}from"./index-Cl-bBys7.js";function n(n,r){let i=t(n);e(()=>{if(typeof r!=`number`)return;let e=setTimeout(()=>i(),r);return()=>clearTimeout(e)},[r])}export{n as t};
+//# sourceMappingURL=useTimeout-CI8gdwpb.js.map

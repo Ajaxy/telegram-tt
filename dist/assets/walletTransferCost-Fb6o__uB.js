@@ -1,0 +1,2 @@
+import{AD as e,AM as t}from"./index-Cl-bBys7.js";function n(e){return e.reduce((e,{amount:t})=>e+BigInt(t),0n)}function r(r,i){return n(r)+e(i??0n,t*BigInt(r.length))}function i({messages:e,gaslessMessages:t,isGaslessAvailable:i},a,o){return o&&(t||i)?n(t??e):r(e,a)}export{n,i as r,r as t};
+//# sourceMappingURL=walletTransferCost-Fb6o__uB.js.map

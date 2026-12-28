@@ -1,0 +1,2 @@
+import{_i as e,kw as t,uk as n}from"./index-Cl-bBys7.js";var r=r=>{let i=e(t.Extra,`MediaEditor`,!r.isOpen);return i?n(i,{...r}):void 0};export{r as t};
+//# sourceMappingURL=MediaEditor.async-D7l5hQVA.js.map
