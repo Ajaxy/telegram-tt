@@ -10,6 +10,10 @@ import { throttleWith } from '../../util/schedulers';
 import { createSignal, isSignal, type Signal } from '../../util/signals';
 import { requestMeasure, requestMutation } from '../fasterdom/fasterdom';
 import { getIsBlockingAnimating } from './heavyAnimation';
+import { logHotUpdate } from './teactHmrDiagnostics';
+import {
+  endScanOperation, getIsScanRecording, markScanReason, recordScanRender, startScanOperation,
+} from './teactScan';
 
 export { getIsHeavyAnimating, beginHeavyAnimation, onFullyIdle } from './heavyAnimation';
 
@@ -127,7 +131,37 @@ interface ComponentInstance {
   };
   prepareForFrame?: () => void;
   forceUpdate?: () => void;
-  onUpdate?: () => void;
+  onUpdate?: (replacement?: VirtualElementComponent) => void;
+  isRefreshing?: boolean;
+  shouldRemount?: boolean;
+  hotDependencies?: Set<string>;
+  persistentHotDependencies?: Set<string>;
+}
+
+interface HotComponentFamily {
+  id: string;
+  Component: FC;
+  signature: string;
+  generation: number;
+  instances: Set<ComponentInstance>;
+}
+
+interface HotComponentVersion {
+  generation: number;
+  family: HotComponentFamily;
+}
+
+const hotFamilies = import.meta.hot && new Map<string, HotComponentFamily>();
+const hotVersions = import.meta.hot && new WeakMap<FC, HotComponentVersion>();
+const hotDependencyInstances = import.meta.hot && new Map<string, Set<ComponentInstance>>();
+const failedHotInstances = import.meta.hot && new Set<ComponentInstance>();
+let isRenderingHotComponent = false;
+
+if (import.meta.hot) {
+  Object.assign(globalThis, {
+    __teactTrackDependency: trackHotDependency,
+    __teactRefreshDependency: refreshHotDependency,
+  });
 }
 
 export type VirtualElement =
@@ -246,6 +280,10 @@ function buildFragmentElement(children: any[]): VirtualElementFragment {
 function createComponentInstance(Component: FC, props: Props, children: any[]): VirtualElementComponent {
   if (children?.length) {
     props.children = children.length === 1 ? children[0] : children;
+  }
+
+  if (import.meta.hot) {
+    Component = hotVersions!.get(Component)?.family.Component ?? Component;
   }
 
   const componentInstance: ComponentInstance = {
@@ -440,18 +478,23 @@ const runUpdatePassOnRaf = throttleWith(requestMeasure, () => {
   runEffectsMap(currentEffects);
 
   requestMutation(() => {
-    instancesToUpdate.forEach(prepareComponentForFrame);
-    instancesToUpdate.forEach((instance) => {
-      // Skip instances already rendered since this pass started
-      if (instance.renderPassId === updatePassId) {
-        return;
-      }
+    const scanToken = import.meta.env.DEV ? startScanOperation('Scheduler', 'Update pass') : undefined;
+    try {
+      instancesToUpdate.forEach(prepareComponentForFrame);
+      instancesToUpdate.forEach((instance) => {
+        // Skip instances already rendered since this pass started
+        if (instance.renderPassId === updatePassId) {
+          return;
+        }
 
-      forceUpdateComponent(instance);
-    });
+        forceUpdateComponent(instance);
+      });
 
-    runImmediateEffects?.();
-    currentRenderCallbacks.forEach((cb) => safeExec(cb));
+      runImmediateEffects?.();
+      currentRenderCallbacks.forEach((cb) => safeExec(cb));
+    } finally {
+      if (import.meta.env.DEV) endScanOperation(scanToken);
+    }
   });
 });
 
@@ -485,6 +528,18 @@ export function renderComponent(componentInstance: ComponentInstance) {
   // Apply queued state before a prop-driven render suppresses the scheduled state pass
   prepareComponentForFrame(componentInstance);
   componentInstance.renderPassId = updatePassId;
+
+  if (import.meta.hot) {
+    releaseHotDependencies(componentInstance);
+    const version = hotVersions!.get(componentInstance.Component);
+    if (
+      version && version.family.Component !== componentInstance.Component
+      && version.generation === version.family.generation
+    ) {
+      componentInstance.Component = version.family.Component;
+      componentInstance.isRefreshing = true;
+    }
+  }
 
   const { Component, props } = componentInstance;
   let newRenderedValue: unknown;
@@ -527,7 +582,32 @@ export function renderComponent(componentInstance: ComponentInstance) {
       DEBUG_startAt = performance.now();
     }
 
-    newRenderedValue = Component(props);
+    const scanToken = import.meta.env.DEV && getIsScanRecording()
+      ? startScanOperation('Render', DEBUG_resolveComponentName(Component)) : undefined;
+    if (scanToken) {
+      recordScanRender(
+        scanToken, componentInstance, componentInstance.id, () => getScanElements(componentInstance.$element),
+      );
+    }
+    try {
+      if (import.meta.hot) {
+        isRenderingHotComponent = true;
+        try {
+          newRenderedValue = Component(props);
+          failedHotInstances!.delete(componentInstance);
+        } catch (error) {
+          failedHotInstances!.add(componentInstance);
+          logHotUpdate(`Render error in ${DEBUG_resolveComponentName(Component)}`, error);
+          throw error;
+        } finally {
+          isRenderingHotComponent = false;
+        }
+      } else {
+        newRenderedValue = Component(props);
+      }
+    } finally {
+      if (import.meta.env.DEV) endScanOperation(scanToken);
+    }
 
     if (DEBUG) {
       const duration = performance.now() - DEBUG_startAt!;
@@ -557,6 +637,8 @@ export function renderComponent(componentInstance: ComponentInstance) {
     },
   });
 
+  if (import.meta.hot) componentInstance.isRefreshing = undefined;
+
   if (componentInstance.mountState === MountState.Mounted && newRenderedValue === componentInstance.renderedValue) {
     return componentInstance.$element;
   }
@@ -566,6 +648,14 @@ export function renderComponent(componentInstance: ComponentInstance) {
   componentInstance.$element = buildComponentElement(componentInstance, children);
 
   return componentInstance.$element;
+}
+
+function getScanElements($element: VirtualElement): Element[] {
+  if ($element.type === VirtualType.Tag) return $element.target ? [$element.target] : [];
+  if ($element.type === VirtualType.Component || $element.type === VirtualType.Fragment) {
+    return $element.children.flatMap(getScanElements);
+  }
+  return [];
 }
 
 export function hasElementChanged($old: VirtualElement, $new: VirtualElement) {
@@ -579,7 +669,8 @@ export function hasElementChanged($old: VirtualElement, $new: VirtualElement) {
     return ($old.tag !== $new.tag) || ($old.props.key !== $new.props.key);
   } else if ($old.type === VirtualType.Component && $new.type === VirtualType.Component) {
     return (
-      $old.componentInstance.Component !== $new.componentInstance.Component
+      (import.meta.hot && $old.componentInstance.shouldRemount)
+      || !getIsSameComponent($old.componentInstance.Component, $new.componentInstance.Component)
     ) || (
       $old.props.key !== $new.props.key
     );
@@ -588,8 +679,122 @@ export function hasElementChanged($old: VirtualElement, $new: VirtualElement) {
   return false;
 }
 
+function getIsSameComponent(current: FC, next: FC) {
+  if (import.meta.hot) {
+    const currentVersion = hotVersions!.get(current);
+    const nextVersion = hotVersions!.get(next);
+    if (currentVersion && nextVersion && currentVersion.family === nextVersion.family) {
+      return currentVersion.generation === currentVersion.family.generation;
+    }
+  }
+  return current === next;
+}
+
+export function registerHotComponents(
+  moduleId: string, components: readonly (readonly [string, FC, string])[], reset = false,
+) {
+  if (!import.meta.hot) return;
+
+  for (const [name, Component, signature] of components) {
+    const id = `${moduleId}#${name}`;
+    let family = hotFamilies!.get(id);
+    if (family) {
+      const shouldRemount = reset || family.signature !== signature;
+      if (shouldRemount) family.generation++;
+      if (family.instances.size) {
+        logHotUpdate(`${id} — ${shouldRemount ? 'remount' : 'preserve state'}`, {
+          instances: family.instances.size,
+          reason: reset ? '@refresh reset' : shouldRemount ? 'Hook signature changed' : undefined,
+          generation: family.generation,
+        });
+      }
+      family.Component = Component;
+      family.signature = signature;
+      const reason = reset ? '@refresh reset' : shouldRemount ? 'Hook signature changed' : undefined;
+      refreshHotDependency(id, shouldRemount, reason);
+    } else {
+      family = {
+        id, Component, signature, generation: 0, instances: new Set(),
+      };
+      hotFamilies!.set(id, family);
+    }
+    hotVersions!.set(Component, { family, generation: family.generation });
+
+    family.instances.forEach((instance) => {
+      if (failedHotInstances!.has(instance)) instance.shouldRemount = true;
+      instancesPendingUpdate.add(instance);
+    });
+    if (family.instances.size) runUpdatePassOnRaf();
+  }
+}
+
+export function getIsHotComponent(value: unknown) {
+  return Boolean(import.meta.hot && typeof value === 'function' && hotVersions!.has(value as FC));
+}
+
+export function getIsRefreshing() {
+  return Boolean(import.meta.hot && renderingInstance.isRefreshing);
+}
+
+export function trackHotDependency(id: string, persistent = false) {
+  if (!import.meta.hot || !isRenderingHotComponent) return;
+
+  let instances = hotDependencyInstances!.get(id);
+  if (!instances) {
+    instances = new Set();
+    hotDependencyInstances!.set(id, instances);
+  }
+  instances.add(renderingInstance);
+  if (persistent) {
+    (renderingInstance.persistentHotDependencies ||= new Set()).add(id);
+  } else {
+    (renderingInstance.hotDependencies ||= new Set()).add(id);
+  }
+}
+
+function releaseHotDependencies(instance: ComponentInstance, includePersistent = false) {
+  function release(id: string) {
+    const instances = hotDependencyInstances!.get(id);
+    instances?.delete(instance);
+    if (!instances?.size) hotDependencyInstances!.delete(id);
+  }
+  instance.hotDependencies?.forEach((id) => {
+    if (includePersistent || !instance.persistentHotDependencies?.has(id)) release(id);
+  });
+  instance.hotDependencies?.clear();
+  if (includePersistent) {
+    instance.persistentHotDependencies?.forEach(release);
+    instance.persistentHotDependencies?.clear();
+  }
+}
+
+export function refreshHotDependency(id: string, reset: boolean, reason?: string) {
+  if (!import.meta.hot) return;
+
+  const instances = hotDependencyInstances!.get(id);
+  if (!instances?.size) return;
+  logHotUpdate(`${id} — ${reset ? 'remount' : 'preserve state'}`, { instances: instances.size, reason });
+  instances.forEach((instance) => {
+    if (reset || failedHotInstances!.has(instance)) {
+      instance.shouldRemount = true;
+    } else {
+      instance.isRefreshing = true;
+    }
+    instancesPendingUpdate.add(instance);
+  });
+  runUpdatePassOnRaf();
+}
+
 export function mountComponent(componentInstance: ComponentInstance) {
+  if (import.meta.hot) {
+    const family = hotVersions!.get(componentInstance.Component)?.family;
+    if (family) {
+      componentInstance.Component = family.Component;
+      family.instances.add(componentInstance);
+    }
+  }
   componentInstance.id = ++lastComponentId;
+  if (import.meta.env.DEV) markScanReason(componentInstance, 'Mount');
   componentInstance.mountState = MountState.Mounting;
   renderComponent(componentInstance);
   componentInstance.mountState = MountState.Mounted;
@@ -599,6 +804,12 @@ export function mountComponent(componentInstance: ComponentInstance) {
 export function unmountComponent(componentInstance: ComponentInstance) {
   if (componentInstance.mountState === MountState.Unmounted) {
     return;
+  }
+
+  if (import.meta.hot) {
+    hotVersions!.get(componentInstance.Component)?.family.instances.delete(componentInstance);
+    failedHotInstances!.delete(componentInstance);
+    releaseHotDependencies(componentInstance, true);
   }
 
   if (componentInstance.hooks?.effects) {
@@ -680,6 +891,15 @@ function forceUpdateComponent(componentInstance: ComponentInstance) {
     return;
   }
 
+  if (import.meta.hot) {
+    const version = hotVersions!.get(componentInstance.Component);
+    if (componentInstance.shouldRemount || (version && version.generation !== version.family.generation)) {
+      const Component = version?.family.Component || componentInstance.Component;
+      componentInstance.onUpdate(createComponentInstance(Component, componentInstance.props, []));
+      return;
+    }
+  }
+
   const currentElement = componentInstance.$element;
 
   renderComponent(componentInstance);
@@ -721,6 +941,7 @@ export function useState<T>(initial?: T | (() => T), debugKey?: string): [T, Sta
         }
 
         byCursor[cursor].nextValue = newValue;
+        if (import.meta.env.DEV) markScanReason(componentInstance, `State hook #${cursor}`);
 
         instancesPendingUpdate.add(componentInstance);
         runUpdatePassOnRaf();
@@ -768,7 +989,11 @@ function useEffectBase(
     scheduleEffect(componentInstance, cursor, effect, isLayout);
   }
 
-  if (dependencies && effectConfig?.dependencies) {
+  const isRefreshing = import.meta.hot && componentInstance.isRefreshing;
+  if (isRefreshing) {
+    effectConfig?.releaseSignals?.();
+    schedule();
+  } else if (dependencies && effectConfig?.dependencies) {
     if (dependencies.some((dependency, i) => dependency !== effectConfig.dependencies![i])) {
       if (DEBUG && debugKey) {
         const causedBy = dependencies.reduce<string[]>((res, newValue, i) => {
@@ -824,7 +1049,7 @@ function useEffectBase(
     schedule,
   };
 
-  if (!effectConfig) {
+  if (!effectConfig || isRefreshing) {
     byCursor[cursor].releaseSignals = setupSignals();
   }
 
@@ -969,6 +1194,7 @@ export function useMemo<T>(
 
   if (
     byCursor[cursor] === undefined
+    || (import.meta.hot && renderingInstance.isRefreshing)
     || dependencies.length !== byCursor[cursor].dependencies.length
     || dependencies.some((dependency, i) => dependency !== byCursor[cursor].dependencies[i])
   ) {
@@ -1062,6 +1288,13 @@ export function useSignal<T>(initial?: T) {
 export function memo<T extends FC_withDebug>(Component: T, debugKey?: string) {
   // Renders on the memo element's own instance; `updateComponent` skips parent renders with equal props
   function TeactMemoWrapper(props: Props) {
+    if (import.meta.hot) {
+      const family = hotVersions!.get(Component)?.family;
+      if (family && family.Component !== TeactMemoWrapper && family.Component !== renderingInstance?.Component) {
+        trackHotDependency(family.id);
+        return family.Component(props);
+      }
+    }
     return Component(props);
   }
 
@@ -1078,8 +1311,19 @@ export function memo<T extends FC_withDebug>(Component: T, debugKey?: string) {
 export function getIsMemoHit(componentInstance: ComponentInstance, newProps: Props) {
   const Component: MemoComponent = componentInstance.Component;
   if (!Component[MEMO_BRAND]) return false;
+  if (import.meta.hot) {
+    if (componentInstance.isRefreshing) return false;
+    const version = hotVersions!.get(Component);
+    if (version && Component !== version.family.Component) return false;
+  }
 
+  const scanToken = import.meta.env.DEV && getIsScanRecording()
+    ? startScanOperation('Memo', DEBUG_resolveComponentName(Component)) : undefined;
   const isHit = areRecordsShallowEqual(componentInstance.props, newProps);
+  if (scanToken) {
+    scanToken.name += isHit ? ' · hit' : ' · miss';
+    endScanOperation(scanToken);
+  }
 
   if (DEBUG && (DEBUG_MORE || Component.DEBUG_memoKey)) {
     DEBUG_trackMemoCheck(componentInstance, newProps, isHit);

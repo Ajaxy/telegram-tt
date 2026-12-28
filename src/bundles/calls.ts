@@ -6,6 +6,7 @@ export { default as ActiveCallHeader } from '../components/calls/ActiveCallHeade
 export { default as PhoneCall } from '../components/calls/phone/PhoneCall';
 export { default as RatePhoneCallModal } from '../components/calls/phone/RatePhoneCallModal';
 
-if (IS_SAFARI || IS_IOS) {
+if ((IS_SAFARI || IS_IOS) && !import.meta.hot?.data.didInitializeSounds) {
   document.addEventListener('click', initializeSoundsForSafari, { once: true });
+  if (import.meta.hot) import.meta.hot.data.didInitializeSounds = true;
 }

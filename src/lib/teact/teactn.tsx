@@ -6,7 +6,12 @@ import Deferred from '../../util/Deferred';
 import { handleError } from '../../util/handleError';
 import { orderBy } from '../../util/iteratees';
 import { throttleWithTickEnd } from '../../util/schedulers';
-import React, { DEBUG_resolveComponentName, getIsHeavyAnimating, useUnmountCleanup } from './teact';
+import React, {
+  DEBUG_resolveComponentName, getIsHeavyAnimating, getIsRefreshing, useUnmountCleanup,
+} from './teact';
+import {
+  endScanOperation, queueScanActions, startScanOperation, takeScanActions, withScanActions,
+} from './teactScan';
 
 import useForceUpdate from '../../hooks/useForceUpdate';
 import useUniqueId from '../../hooks/useUniqueId';
@@ -64,6 +69,56 @@ const DEBUG_invalidateGlobalOnTickEnd = throttleWithTickEnd(() => {
 });
 
 const actionHandlers: Record<string, ActionHandler[]> = {};
+type HotActionRegistration = { name: ActionNames; handler: ActionHandler };
+type HotActionSlots = Map<string, { signature: string; registrations: HotActionRegistration[] }>;
+let hotActionContext: { registrations: HotActionRegistration[]; index: number } | undefined;
+
+export function createHotActions(slots: HotActionSlots, refreshAll: boolean, sharedSignature: string) {
+  return {
+    run(site: string, signature: string, callback: () => void, force = false) {
+      if (hotActionContext) {
+        callback();
+        return;
+      }
+
+      const previous = slots.get(site);
+      const currentSignature = `${sharedSignature}:${signature}`;
+      if (!force && !refreshAll && previous?.signature === currentSignature) return;
+      const registrations = previous?.registrations || [];
+      slots.set(site, { signature: currentSignature, registrations });
+      const context = { registrations, index: 0 };
+      hotActionContext = context;
+      try {
+        callback();
+      } finally {
+        hotActionContext = undefined;
+        registrations.splice(context.index).forEach(removeHotAction);
+      }
+    },
+    set(site: string, name: ActionNames, handler: ActionHandler) {
+      this.run(site, '', () => addUntypedActionHandler(name, handler), true);
+    },
+    refresh(site: string, signature: string, name: ActionNames, handler: ActionHandler) {
+      if (!slots.has(site)) return;
+      this.run(site, signature, () => addUntypedActionHandler(name, handler));
+    },
+    finish(sites: string[]) {
+      const currentSites = new Set(sites);
+      slots.forEach(({ registrations }, site) => {
+        if (currentSites.has(site)) return;
+        registrations.forEach(removeHotAction);
+        slots.delete(site);
+      });
+    },
+  };
+}
+
+function removeHotAction({ name, handler }: HotActionRegistration) {
+  const handlers = actionHandlers[name];
+  const index = handlers.indexOf(handler);
+  if (index !== -1) handlers.splice(index, 1);
+}
+
 const callbacks: GlobalCallback[] = [updateContainers];
 const actions = {} as Actions;
 const containers = new Map<string, Container>();
@@ -97,6 +152,7 @@ export function setUntypedGlobal(newGlobal?: GlobalState, options?: ActionOption
     }
 
     currentGlobal = newGlobal;
+    if (import.meta.env.DEV) queueScanActions();
 
     if (options?.forceSyncOnIOs) {
       forceOnHeavyAnimation = true;
@@ -144,21 +200,26 @@ function handleAction(name: string, payload?: ActionPayload, options?: ActionOpt
   const runAction = () => {
     const results: Promise<unknown>[] = [];
 
-    actionHandlers[name]?.forEach((handler) => {
-      try {
-        const result = handler(DEBUG ? getUntypedGlobal() : currentGlobal, actions, payload);
-        if (!result) return;
+    const scanToken = import.meta.env.DEV ? startScanOperation('Action', name) : undefined;
+    try {
+      actionHandlers[name]?.forEach((handler) => {
+        try {
+          const result = handler(DEBUG ? getUntypedGlobal() : currentGlobal, actions, payload);
+          if (!result) return;
 
-        if (typeof result.then === 'function') {
-          results.push(result as Promise<void>);
-          return;
+          if (typeof result.then === 'function') {
+            results.push(result as Promise<void>);
+            return;
+          }
+
+          setUntypedGlobal(result, options);
+        } catch (err) {
+          results.push(Promise.reject(err));
         }
-
-        setUntypedGlobal(result, options);
-      } catch (err) {
-        results.push(Promise.reject(err));
-      }
-    });
+      });
+    } finally {
+      if (import.meta.env.DEV) endScanOperation(scanToken);
+    }
 
     void Promise.allSettled(results).then((outcomes) => {
       const failures = outcomes.filter((outcome) => outcome.status === 'rejected');
@@ -221,66 +282,80 @@ export function execAfterActions(fn: NoneToVoidFunction) {
 }
 
 function updateContainers() {
-  let DEBUG_startAt: number | undefined;
-  if (DEBUG) {
-    DEBUG_startAt = performance.now();
-  }
-
-  for (const container of containers.values()) {
-    const {
-      mapStateToProps, ownProps, mappedProps, forceUpdate,
-    } = container;
-
-    if (!activateContainer(container, currentGlobal, ownProps)) {
-      continue;
+  const scanToken = import.meta.env.DEV ? startScanOperation('Containers', 'updateContainers') : undefined;
+  const actionIds = import.meta.env.DEV ? takeScanActions() : [];
+  try {
+    let DEBUG_startAt: number | undefined;
+    if (DEBUG) {
+      DEBUG_startAt = performance.now();
     }
 
-    let newMappedProps;
+    for (const container of containers.values()) {
+      const {
+        mapStateToProps, ownProps, mappedProps, forceUpdate,
+      } = container;
 
-    try {
-      newMappedProps = mapStateToProps(currentGlobal, ownProps);
-    } catch (err: any) {
-      handleError(err);
+      if (!activateContainer(container, currentGlobal, ownProps)) {
+        continue;
+      }
 
-      return;
+      let newMappedProps;
+
+      const selectorToken = import.meta.env.DEV
+        ? startScanOperation('Selector', container.DEBUG_componentName) : undefined;
+      try {
+        newMappedProps = mapStateToProps(currentGlobal, ownProps);
+      } catch (err: any) {
+        handleError(err);
+
+        return;
+      } finally {
+        if (import.meta.env.DEV) endScanOperation(selectorToken);
+      }
+
+      if (DEBUG) {
+        if (Object.values(newMappedProps).some(Number.isNaN)) {
+          // eslint-disable-next-line no-console
+          console.warn(
+            // eslint-disable-next-line @stylistic/max-len
+            `[TeactN] Some of \`${container.DEBUG_componentName}\` mappers contain NaN values. This may cause redundant updates because of incorrect equality check.`,
+          );
+        }
+      }
+
+      // An empty map keeps the previous props
+      if (
+        (!mappedProps || !areRecordsShallowEqual(mappedProps, newMappedProps))
+        && Object.keys(newMappedProps).length
+      ) {
+        if (DEBUG_MORE && mappedProps) {
+          logUnequalProps(
+            mappedProps,
+            newMappedProps,
+            `[TeactN] Will update ${container.DEBUG_componentName} caused by:`,
+          );
+        }
+
+        container.mappedProps = newMappedProps;
+        container.DEBUG_updates++;
+
+        if (import.meta.env.DEV && actionIds.length) {
+          withScanActions(actionIds, forceUpdate);
+        } else {
+          forceUpdate();
+        }
+      }
     }
 
     if (DEBUG) {
-      if (Object.values(newMappedProps).some(Number.isNaN)) {
+      const updateTime = performance.now() - DEBUG_startAt!;
+      if (updateTime > 7) {
         // eslint-disable-next-line no-console
-        console.warn(
-          // eslint-disable-next-line @stylistic/max-len
-          `[TeactN] Some of \`${container.DEBUG_componentName}\` mappers contain NaN values. This may cause redundant updates because of incorrect equality check.`,
-        );
+        console.warn(`[TeactN] Slow containers update: ${Math.round(updateTime)} ms`);
       }
     }
-
-    // An empty map keeps the previous props
-    if (
-      (!mappedProps || !areRecordsShallowEqual(mappedProps, newMappedProps))
-      && Object.keys(newMappedProps).length
-    ) {
-      if (DEBUG_MORE && mappedProps) {
-        logUnequalProps(
-          mappedProps,
-          newMappedProps,
-          `[TeactN] Will update ${container.DEBUG_componentName} caused by:`,
-        );
-      }
-
-      container.mappedProps = newMappedProps;
-      container.DEBUG_updates++;
-
-      forceUpdate();
-    }
-  }
-
-  if (DEBUG) {
-    const updateTime = performance.now() - DEBUG_startAt!;
-    if (updateTime > 7) {
-      // eslint-disable-next-line no-console
-      console.warn(`[TeactN] Slow containers update: ${Math.round(updateTime)} ms`);
-    }
+  } finally {
+    if (import.meta.env.DEV) endScanOperation(scanToken);
   }
 }
 
@@ -291,6 +366,23 @@ export function addUntypedActionHandler(name: ActionNames, handler: ActionHandle
     actions[name] = (payload?: ActionPayload, options?: ActionOptions) => {
       return handleAction(name, payload, options);
     };
+  }
+
+  if (hotActionContext) {
+    const { registrations } = hotActionContext;
+    const index = hotActionContext.index++;
+    const previous = registrations[index];
+    if (previous?.name === name) {
+      const handlers = actionHandlers[name];
+      const position = handlers.indexOf(previous.handler);
+      if (position !== -1) handlers[position] = handler;
+      else handlers.push(handler);
+    } else {
+      if (previous) removeHotAction(previous);
+      actionHandlers[name].push(handler);
+    }
+    registrations[index] = { name, handler };
+    return;
   }
 
   actionHandlers[name].push(handler);
@@ -334,8 +426,14 @@ export function withUntypedGlobal<OwnProps extends AnyLiteral>(
         containers.set(id, container);
       }
 
+      const isRefreshing = import.meta.hot && getIsRefreshing();
+      if (isRefreshing) {
+        container.mapStateToProps = mapStateToProps;
+        container.activationFn = activationFn;
+      }
+
       if (
-        (!container.mappedProps || !areRecordsShallowEqual(container.ownProps, props))
+        (isRefreshing || !container.mappedProps || !areRecordsShallowEqual(container.ownProps, props))
         && activateContainer(container, currentGlobal, props)
       ) {
         try {

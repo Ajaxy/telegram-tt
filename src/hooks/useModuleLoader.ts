@@ -3,7 +3,9 @@ import { useEffect } from '../lib/teact/teact';
 import type { BundleModules, Bundles } from '../util/moduleLoader';
 
 import { DEBUG } from '../config';
-import { addLoadListener, getModuleFromMemory, loadModule } from '../util/moduleLoader';
+import {
+  addHotBundleListener, addLoadListener, getModuleFromMemory, loadModule,
+} from '../util/moduleLoader';
 import useForceUpdate from './useForceUpdate';
 
 const useModuleLoader = <B extends Bundles, M extends BundleModules<B>>(
@@ -13,12 +15,18 @@ const useModuleLoader = <B extends Bundles, M extends BundleModules<B>>(
   const forceUpdate = useForceUpdate();
 
   useEffect(() => {
-    if (!autoUpdate) {
-      return undefined;
+    const removeLoadListener = autoUpdate ? addLoadListener(forceUpdate) : undefined;
+    if (import.meta.hot) {
+      const removeHotListener = addHotBundleListener!((updatedBundleName) => {
+        if (updatedBundleName === bundleName) forceUpdate();
+      });
+      return () => {
+        removeHotListener();
+        removeLoadListener?.();
+      };
     }
-
-    return addLoadListener(forceUpdate);
-  }, [autoUpdate, forceUpdate]);
+    return removeLoadListener;
+  }, [autoUpdate, bundleName, forceUpdate]);
 
   useEffect(() => {
     if (!noLoad && !module) {
