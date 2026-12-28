@@ -1,13 +1,14 @@
 import {
-  memo, useLayoutEffect, useMemo, useRef, useState,
+  memo, useLayoutEffect, useRef, useState,
 } from '../../../lib/teact/teact';
 import { withGlobal } from '../../../global';
 
 import type { ApiDimensions } from '../../../api/types';
+import type { SnowfallMessage } from './helpers/snowfall.worker';
 
 import { selectCanAnimateInterface, selectTabState } from '../../../global/selectors';
 import { selectSharedSettings } from '../../../global/selectors/sharedState';
-import { buildFlakes, startSnowfall } from './helpers/snowfall';
+import { REM } from '../../common/helpers/mediaDimensions';
 
 import useAppLayout from '../../../hooks/useAppLayout';
 import useLastCallback from '../../../hooks/useLastCallback';
@@ -31,13 +32,15 @@ type StateProps = {
 
 const FLAKE_COUNT = 45;
 const FLAKE_COUNT_MOBILE = 25;
+const MAX_PIXEL_RATIO = 1.5;
 
 const Snow = ({
   isCovered, canAnimate, isCelebrating, areHolidayEffectsDisabled, shouldForceSnow,
 }: OwnProps & StateProps) => {
   const canvasRef = useRef<HTMLCanvasElement>();
+  const workerRef = useRef<Worker>();
   const { isMobile } = useAppLayout();
-  const dpr = useDevicePixelRatio();
+  const dpr = Math.min(useDevicePixelRatio(), MAX_PIXEL_RATIO);
   const isHolidaySeason = useIsHolidaySeason();
   const [isInBackground, setIsInBackground] = useState(() => getIsInBackground());
   const [size, setSize] = useState<ApiDimensions | undefined>();
@@ -54,26 +57,36 @@ const Snow = ({
   });
   useResizeObserver(canvasRef, handleResize, !isSnowing);
 
-  const flakes = useMemo(() => (
-    isSnowing ? buildFlakes(isMobile ? FLAKE_COUNT_MOBILE : FLAKE_COUNT, dpr) : undefined
-  ), [dpr, isMobile, isSnowing]);
+  useLayoutEffect(() => {
+    if (!isSnowing) return undefined;
+
+    const worker = new Worker(new URL('./helpers/snowfall.worker.ts', import.meta.url), { type: 'module' });
+    const canvas = canvasRef.current!.transferControlToOffscreen();
+    worker.postMessage({ type: 'init', canvas } satisfies SnowfallMessage, [canvas]);
+    workerRef.current = worker;
+
+    return () => {
+      worker.terminate();
+      workerRef.current = undefined;
+    };
+  }, [isSnowing]);
 
   useLayoutEffect(() => {
-    if (!flakes || !size) return undefined;
+    if (!isSnowing || !size) return;
 
-    return startSnowfall(canvasRef.current!, flakes, dpr, isPaused);
-  }, [dpr, flakes, isPaused, size]);
+    workerRef.current!.postMessage({
+      type: 'update',
+      options: {
+        ...size, dpr, rem: REM, count: isMobile ? FLAKE_COUNT_MOBILE : FLAKE_COUNT, isPaused,
+      },
+    } satisfies SnowfallMessage);
+  }, [dpr, isMobile, isPaused, isSnowing, size]);
 
   if (!isSnowing) return undefined;
 
   return (
-    <canvas
-      ref={canvasRef}
-      className={styles.root}
-      width={size && Math.round(size.width * dpr)}
-      height={size && Math.round(size.height * dpr)}
-      aria-hidden
-    />
+    // The browser mirrors the offscreen canvas size into the attributes of this element
+    <canvas ref={canvasRef} className={styles.root} aria-hidden data-stricterdom-ignore />
   );
 };
 

@@ -44,15 +44,23 @@ const MIN_TIP_LENGTH = 3;
 const MAX_TIP_LENGTH = 4.5;
 const TIP_WIDTH_RATIO = 0.45;
 
-export function buildSnowflakeSprite(size: number, dpr: number) {
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.ceil(size * dpr * SPRITE_SCALE);
-  canvas.height = canvas.width;
+export function getSnowflakeSpriteSize(size: number, dpr: number) {
+  return Math.ceil(size * dpr * SPRITE_SCALE);
+}
 
-  const ctx = canvas.getContext('2d');
-  if (ctx) drawSnowflake(ctx, buildSnowflakeShape(size), canvas.width);
+export function drawSnowflakeSprite(
+  ctx: OffscreenCanvasRenderingContext2D, x: number, y: number, size: number, dpr: number,
+) {
+  const spriteSize = getSnowflakeSpriteSize(size, dpr);
 
-  return canvas;
+  ctx.save();
+  // Round line caps of a small flake reach past its sprite, into the neighbors in a shared canvas
+  ctx.beginPath();
+  ctx.rect(x, y, spriteSize, spriteSize);
+  ctx.clip();
+  ctx.translate(x, y);
+  drawSnowflake(ctx, buildSnowflakeShape(size), spriteSize);
+  ctx.restore();
 }
 
 function buildSnowflakeShape(size: number): SnowflakeShape {
@@ -90,7 +98,7 @@ function buildBranches(start: number, end: number, lineWidth: number): Branch[] 
   });
 }
 
-function drawSnowflake(ctx: CanvasRenderingContext2D, shape: SnowflakeShape, size: number) {
+function drawSnowflake(ctx: OffscreenCanvasRenderingContext2D, shape: SnowflakeShape, size: number) {
   const {
     branches, branchAngle, coreRadius, tipLength, lineWidth,
   } = shape;
