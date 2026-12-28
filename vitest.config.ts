@@ -12,7 +12,8 @@ export default defineConfig(async (configEnv) => mergeConfig(
     },
     test: {
       environment: 'jsdom',
-      setupFiles: ['./tests/init.ts'],
+      // `tests/` is gitignored, so the setup file lives at the repo root to keep `npm test` working on fresh clones
+      setupFiles: ['./vitest.setup.ts'],
       // Agent worktrees under `.claude/` hold stale copies of the tests
       exclude: [...configDefaults.exclude, '.claude/**'],
     },
