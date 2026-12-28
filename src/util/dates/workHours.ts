@@ -22,22 +22,21 @@ export function getUtcOffset() {
 }
 
 export function shiftTimeRanges(ranges: ApiBusinessTimetableSegment[], shift: number): ApiBusinessTimetableSegment[] {
-  if (shift === 0) return ranges;
-
   const shiftedRanges: ApiBusinessTimetableSegment[] = [];
 
   for (const range of ranges) {
+    const duration = range.endMinute - range.startMinute;
+    if (duration >= WEEK_MINUTES) {
+      return [{ startMinute: 0, endMinute: WEEK_MINUTES }];
+    }
+
     let start = (range.startMinute + shift) % WEEK_MINUTES;
-    let end = (range.endMinute + shift) % WEEK_MINUTES;
-
     if (start < 0) start += WEEK_MINUTES;
-    if (end <= 0) end += WEEK_MINUTES;
 
-    if (start > end) {
-      shiftedRanges.push({ startMinute: start, endMinute: WEEK_MINUTES - 1 });
-      shiftedRanges.push({ startMinute: 0, endMinute: end });
-    } else {
-      shiftedRanges.push({ startMinute: start, endMinute: end });
+    const end = start + duration;
+    shiftedRanges.push({ startMinute: start, endMinute: Math.min(end, WEEK_MINUTES) });
+    if (end > WEEK_MINUTES) {
+      shiftedRanges.push({ startMinute: 0, endMinute: end - WEEK_MINUTES });
     }
   }
 
