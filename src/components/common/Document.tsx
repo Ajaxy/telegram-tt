@@ -142,6 +142,9 @@ const Document = ({
     && !document.mediaSize.fromDocumentAttribute && !document.mediaSize.fromPreload;
 
   const withMediaViewer = onMediaClick && document.innerMediaType && !shouldForceDownload;
+  const actionLabel = isDownloading || isTransferring
+    ? lang('ContextCancelDownload')
+    : withMediaViewer ? lang('Open') : undefined;
 
   useEffect(() => {
     const fileEl = ref.current;
@@ -249,6 +252,7 @@ const Document = ({
       isSelectable={isSelectable}
       isSelected={isSelected}
       actionIcon={withMediaViewer ? (isDocumentVideo(document) ? 'play' : 'eye') : 'download'}
+      actionLabel={actionLabel}
       contextActions={contextActions}
       onClick={!noDownload || withMediaViewer || (isUploading && onCancelUpload) ? handleClick : undefined}
       onDateClick={onDateClick ? handleDateClick : undefined}

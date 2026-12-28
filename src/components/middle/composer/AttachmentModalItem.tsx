@@ -214,6 +214,7 @@ const AttachmentModalItem = ({
               previewSize="large"
               onClick={canEdit ? handleEditClick : undefined}
               actionIcon={canEdit ? 'edit' : undefined}
+              actionLabel={canEdit ? lang('EditMedia') : undefined}
             />
             {onDelete && (
               <Icon

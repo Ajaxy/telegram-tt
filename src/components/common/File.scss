@@ -23,6 +23,24 @@
     margin-inline-end: 0.75rem;
   }
 
+  .file-action-button {
+    cursor: inherit;
+
+    position: absolute;
+    inset: 0;
+
+    padding: 0;
+    border: 0;
+    border-radius: var(--border-radius-messages-small);
+
+    background: transparent;
+
+    &:focus-visible {
+      outline: 2px solid var(--color-primary);
+      outline-offset: 2px;
+    }
+  }
+
   .file-progress,
   .file-icon,
   .file-preview {
@@ -123,7 +141,8 @@
     cursor: var(--custom-cursor, pointer);
     margin-inline-end: 0.75rem;
 
-    &:hover {
+    &:hover,
+    &:has(> .file-action-button:focus-visible) {
       .file-icon::after {
         border-width: 0;
       }
