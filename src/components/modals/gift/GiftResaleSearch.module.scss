@@ -21,6 +21,10 @@
   font-size: 1.25rem;
 }
 
+.input :global(.Loading .Spinner) {
+  --spinner-size: 1.25rem;
+}
+
 .recent {
   position: absolute;
   z-index: 1;

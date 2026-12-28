@@ -26,6 +26,7 @@ type OwnProps = {
 
 type StateProps = {
   query?: string;
+  isFirstPageLoading?: boolean;
   recentSearches?: ResaleGiftsRecentSearch[];
   starGiftsById?: Record<string, ApiStarGiftRegular>;
 };
@@ -36,6 +37,7 @@ const SEARCH_DEBOUNCE = 350;
 const GiftResaleSearch = ({
   generationRef,
   query,
+  isFirstPageLoading,
   recentSearches,
   starGiftsById,
 }: OwnProps & StateProps) => {
@@ -109,6 +111,8 @@ const GiftResaleSearch = ({
   const shownRecentSearches = recentSearches?.filter(
     (search) => search.type === 'query' || starGiftsById?.[search.giftId],
   );
+  const typedQuery = value.trim();
+  const isSearching = Boolean(typedQuery) && (typedQuery !== query || isFirstPageLoading);
   const isRecentShown = isFocused && !value && Boolean(shownRecentSearches?.length);
 
   return (
@@ -117,6 +121,7 @@ const GiftResaleSearch = ({
         ref={inputRef}
         className={styles.input}
         value={value}
+        isLoading={isSearching}
         placeholder={lang('GiftMarketSearch')}
         onChange={handleChange}
         onReset={handleReset}
@@ -160,6 +165,7 @@ export default memo(withGlobal<OwnProps>((global): Complete<StateProps> => {
 
   return {
     query: resaleGifts.filter.query,
+    isFirstPageLoading: resaleGifts.isLoading && !resaleGifts.nextOffset,
     recentSearches: global.recentResaleGiftSearches,
     starGiftsById: global.starGifts?.byId,
   };
