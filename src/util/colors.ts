@@ -179,17 +179,17 @@ function getAverageColorForOptions(
   options: ImageDataSettings,
 ) {
   const canvas = document.createElement('canvas');
-  const context = canvas.getContext('2d', {
-    colorSpace: options.colorSpace,
-    willReadFrequently: true,
-  });
-  if (!context) return undefined;
-
-  canvas.height = height;
-  canvas.width = width;
-  context.drawImage(image, 0, 0);
-
   try {
+    const context = canvas.getContext('2d', {
+      colorSpace: options.colorSpace,
+      willReadFrequently: true,
+    });
+    if (!context) return undefined;
+
+    canvas.height = height;
+    canvas.width = width;
+    context.drawImage(image, 0, 0);
+
     return buildAverageColor(context.getImageData(0, 0, width, height, options));
   } catch {
     return undefined;
@@ -202,9 +202,8 @@ function buildAverageColor(imageData: ImageData) {
   const channelMax = data instanceof Uint8ClampedArray ? RGB_CHANNEL_MAX : 1;
   const rgb = [0, 0, 0];
   let count = 0;
-  let i = -4;
 
-  while ((i += AVERAGE_COLOR_BLOCK_SIZE * 4) < data.length) {
+  for (let i = 0; i < data.length; i += AVERAGE_COLOR_BLOCK_SIZE * IMAGE_PIXEL_CHANNEL_COUNT) {
     if (data[i + 3] === 0) continue; // Ignore fully transparent pixels
     count += 1;
     rgb[0] += data[i] / channelMax;
