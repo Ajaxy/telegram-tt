@@ -30,21 +30,22 @@ export function parseCalendarDate(value: string) {
 }
 
 export function parseDateString(query = ''): string | undefined {
-  const matchStringDate = query.match(/\d{1,2}\s[a-zA-Z]{3,}/);
-  const matchEuropeStringDate = query.match(/[a-zA-Z]{3,}\s\d{1,2}/);
-  const matchNumberDate = query.match(/\d{1,2}[./-]\d{1,2}([./-]\d{2,4})?/);
+  const normalizedQuery = query.trim().replace(/\s+/g, ' ');
+  const matchStringDate = normalizedQuery.match(/\d{1,2}\s[a-zA-Z]{3,}/);
+  const matchEuropeStringDate = normalizedQuery.match(/[a-zA-Z]{3,}\s\d{1,2}/);
+  const matchNumberDate = normalizedQuery.match(/\d{1,2}[./-]\d{1,2}([./-]\d{2,4})?/);
   if (!matchStringDate && !matchNumberDate && !matchEuropeStringDate) {
     return undefined;
   }
 
   if (matchNumberDate) {
-    const [date, month, year] = query.split(/[./-]/).map(Number);
+    const [date, month, year] = normalizedQuery.split(/[./-]/).map(Number);
     return !(year && year < MIN_SEARCH_YEAR) && isValidDate(date, month - 1, year || undefined)
       ? `${year ? `${year}-` : ''}${String(month).padStart(2, '0')}-${String(date).padStart(2, '0')}`
       : undefined;
   }
 
-  const dateParts = query.split(' ');
+  const dateParts = normalizedQuery.split(' ');
   const date = matchStringDate ? dateParts[0] : dateParts[1];
   const month = (matchStringDate ? dateParts[1] : dateParts[0]).toLowerCase();
   const monthIndex = MONTHS.findIndex((item) => item.startsWith(month));
@@ -59,7 +60,7 @@ export function timestampPlusDay(timestamp: number) {
 }
 
 function isValidDate(day: number, month: number, year = 2021): boolean {
-  if (month > (MONTHS_IN_YEAR - 1) || day > MAX_DAY_IN_MONTH) {
+  if (month < 0 || month >= MONTHS_IN_YEAR || day < 1 || day > MAX_DAY_IN_MONTH) {
     return false;
   }
   const date = new Date(year, month, day);
