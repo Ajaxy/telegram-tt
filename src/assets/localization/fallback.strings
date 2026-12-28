@@ -2230,6 +2230,7 @@
 "StarsTransactionsAll" = "All Transactions";
 "StarsTransactionsIncoming" = "Incoming";
 "StarsTransactionsOutgoing" = "Outgoing";
+"StarsTransactionsEmpty" = "No transactions yet";
 "ProfileTabSavedDialogs" = "Chats";
 "ProfileTabStories" = "Posts";
 "ProfileTabStoriesArchive" = "Story Archive";

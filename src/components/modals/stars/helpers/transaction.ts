@@ -1,9 +1,9 @@
-import type { ApiStarsTransaction, ApiTypeCurrencyAmount } from '../../../../api/types';
+import type { ApiStarsTransaction } from '../../../../api/types';
 import type { LangFn } from '../../../../util/localization';
 
-import { STARS_CURRENCY_CODE, TON_CURRENCY_CODE } from '../../../../config';
+import { TON_CURRENCY_CODE } from '../../../../config';
 import {
-  buildStarsTransactionCustomPeer, getIsTonWithdrawal, shouldUseCustomPeer,
+  buildStarsTransactionCustomPeer, getIsTonWithdrawal, isNegativeAmount, shouldUseCustomPeer,
 } from '../../../../global/helpers/payments';
 import { formatPercent } from '../../../../util/text/textFormat';
 
@@ -71,12 +71,4 @@ export function getTransactionTitle(lang: LangFn, transaction: ApiStarsTransacti
   if (customPeer) return customPeer.title || lang(customPeer.titleKey!);
 
   return transaction.title;
-}
-
-export function isNegativeAmount(currencyAmount: ApiTypeCurrencyAmount) {
-  if (currencyAmount.currency === STARS_CURRENCY_CODE) {
-    if (currencyAmount.amount) return currencyAmount.amount < 0;
-    return currencyAmount.nanos < 0;
-  }
-  return currencyAmount.amount < 0;
 }

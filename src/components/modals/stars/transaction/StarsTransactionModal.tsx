@@ -15,6 +15,7 @@ import {
   formatStarsTransactionAmount,
   getIsLocalTonWithdrawal,
   getIsTonWithdrawal,
+  isNegativeAmount,
   shouldUseCustomPeer,
 } from '../../../../global/helpers/payments';
 import {
@@ -29,7 +30,7 @@ import { formatDateTime, secondsToDate } from '../../../../util/localization/dat
 import { formatStarsAsIcon } from '../../../../util/localization/format';
 import { formatPercent } from '../../../../util/text/textFormat';
 import { getGiftAttributes, getStickerFromGift } from '../../../common/helpers/gifts';
-import { getTransactionTitle, isNegativeAmount } from '../helpers/transaction';
+import { getTransactionTitle } from '../helpers/transaction';
 
 import useLang from '../../../../hooks/useLang';
 import useLastCallback from '../../../../hooks/useLastCallback';

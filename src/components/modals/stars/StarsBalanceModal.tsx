@@ -1,4 +1,5 @@
 import { memo, useEffect, useMemo, useRef, useState } from '@teact';
+import { setExtraStyles } from '@teact/teact-dom';
 import { getActions, getGlobal, withGlobal } from '../../../global';
 
 import type { ApiStarTopupOption } from '../../../api/types';
@@ -29,7 +30,6 @@ import GramIcon from '../../common/icons/GramIcon';
 import Icon from '../../common/icons/Icon';
 import SafeLink from '../../common/SafeLink';
 import Button from '../../ui/Button';
-import InfiniteScroll from '../../ui/InfiniteScroll';
 import Spinner from '../../ui/Spinner';
 import TabList, { type TabWithProperties } from '../../ui/TabList';
 import Transition from '../../ui/Transition';
@@ -37,7 +37,7 @@ import ParticlesHeader from '../common/ParticlesHeader.tsx';
 import BalanceBlock from './BalanceBlock';
 import StarTopupOptionList from './StarTopupOptionList';
 import StarsSubscriptionItem from './subscription/StarsSubscriptionItem';
-import StarsTransactionItem from './transaction/StarsTransactionItem';
+import StarsTransactionList from './transaction/StarsTransactionList';
 import Island, { IslandDescription, IslandTitle } from '@gili/layout/Island';
 import Modal, {
   ModalCloseButton, ModalHeader, ModalHeaderAction, ModalTitle,
@@ -52,7 +52,6 @@ const TRANSACTION_TABS_KEYS: RegularLangKey[] = [
   'StarsTransactionsIncoming',
   'StarsTransactionsOutgoing',
 ];
-const TRANSACTION_ITEM_CLASS = 'StarsTransactionItem';
 const SUBSCRIPTION_PURPOSE = 'subs';
 
 export type OwnProps = {
@@ -88,6 +87,7 @@ const StarsBalanceModal = ({
   const [areBuyOptionsShown, showBuyOptions, hideBuyOptions] = useFlag();
 
   const historyRef = useRef<HTMLDivElement>();
+  const transitionRef = useRef<HTMLDivElement>();
 
   const isOpen = Boolean(modal && (starsBalanceState || tonBalanceState));
   const isWithdrawalChecking = Boolean(modal?.isWithdrawalChecking);
@@ -169,6 +169,13 @@ const StarsBalanceModal = ({
 
     hideBuyOptions();
   }, [shouldOpenOnBuy]);
+
+  const unloadedType = shouldShowItems ? TRANSACTION_TYPES.find((type) => !history[type]) : undefined;
+  useEffect(() => {
+    if (!isOpen || !unloadedType) return;
+
+    loadStarsTransactions({ type: unloadedType, isTon });
+  }, [isOpen, isTon, unloadedType]);
 
   const tosText = useMemo(() => {
     if (!isOpen) return undefined;
@@ -288,6 +295,14 @@ const StarsBalanceModal = ({
     requestMutation(() => {
       historyElement.closest(`.${styles.main}`)!.scrollBy({ top: offset, behavior: 'smooth' });
     });
+  });
+
+  // `shouldRestoreHeight` of `Transition` waits for the slide to end and cuts off the rows until then
+  const handleListHeightChange = useLastCallback((height: number) => {
+    // A list that still loads its first rows has no height yet
+    if (!height || !transitionRef.current) return;
+
+    setExtraStyles(transitionRef.current, { height: `${height}px` });
   });
 
   const handleLoadMoreTransactions = useLastCallback(() => {
@@ -413,31 +428,23 @@ const StarsBalanceModal = ({
                 withFadeMask
                 onSwitchTab={handleSwitchTab}
               />
-              <Island className={styles.historyIsland}>
+              <Island>
                 <Transition
+                  ref={transitionRef}
                   name={resolveTransitionName('slideOptimized', animationLevel, undefined, lang.isRtl)}
                   activeKey={selectedTabIndex}
                   renderCount={TRANSACTION_TABS_KEYS.length}
-                  shouldRestoreHeight
                   className={styles.transition}
                 >
-                  <InfiniteScroll
-                    onLoadMore={handleLoadMoreTransactions}
-                    items={history?.[TRANSACTION_TYPES[selectedTabIndex]]?.transactions}
-                    scrollContainerClosest={`.${styles.main}`}
-                    itemSelector={`.${TRANSACTION_ITEM_CLASS}`}
-                    className={styles.transactions}
-                    noFastList
-                    noScrollRestore
-                  >
-                    {history?.[TRANSACTION_TYPES[selectedTabIndex]]?.transactions.map((transaction) => (
-                      <StarsTransactionItem
-                        key={`${transaction.id}-${transaction.isRefund}`}
-                        transaction={transaction}
-                        className={buildClassName(TRANSACTION_ITEM_CLASS, styles.transactionItem)}
-                      />
-                    ))}
-                  </InfiniteScroll>
+                  {(isActive) => (
+                    <StarsTransactionList
+                      history={history?.[TRANSACTION_TYPES[selectedTabIndex]]}
+                      isActive={isActive}
+                      scrollContainerClosest={`.${styles.main}`}
+                      onLoadMore={handleLoadMoreTransactions}
+                      onHeightChange={handleListHeightChange}
+                    />
+                  )}
                 </Transition>
               </Island>
             </div>

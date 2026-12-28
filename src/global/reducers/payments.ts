@@ -18,6 +18,7 @@ import type {
 
 import { STARS_CURRENCY_CODE, TON_CURRENCY_CODE } from '../../config';
 import { getCurrentTabId } from '../../util/establishMultitabRole';
+import { getStarsTransactionKey } from '../helpers/payments';
 import { selectStarsPayment, selectTabState } from '../selectors';
 import { updateTabState } from './tabs';
 
@@ -172,7 +173,7 @@ export function appendStarsTransactions<T extends GlobalState>(
     }
 
     const newTypeObject = {
-      transactions: (history[type]?.transactions || []).concat(transactions),
+      transactions: concatTransactions(history[type]?.transactions, transactions),
       nextOffset,
     };
 
@@ -194,7 +195,7 @@ export function appendStarsTransactions<T extends GlobalState>(
   }
 
   const newTypeObject = {
-    transactions: (history[type]?.transactions || []).concat(transactions),
+    transactions: concatTransactions(history[type]?.transactions, transactions),
     nextOffset,
   };
 
@@ -208,6 +209,12 @@ export function appendStarsTransactions<T extends GlobalState>(
       },
     },
   };
+}
+
+// A withdrawal added locally shifts the server's list, so the next page may repeat rows
+function concatTransactions(current: ApiStarsTransaction[] = [], page: ApiStarsTransaction[]) {
+  const currentKeys = new Set(current.map(getStarsTransactionKey));
+  return current.concat(page.filter((transaction) => !currentKeys.has(getStarsTransactionKey(transaction))));
 }
 
 export function replaceTonWithdrawal<T extends GlobalState>(

@@ -1,0 +1,10 @@
+.root {
+  display: flex;
+  flex-direction: column;
+}
+
+.empty {
+  padding: 1rem;
+  color: var(--color-text-secondary);
+  text-align: center;
+}

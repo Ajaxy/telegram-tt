@@ -30,9 +30,10 @@ import { pause } from '../../../util/schedulers';
 import { getServerTime } from '../../../util/serverTime';
 import { callApi } from '../../../api/gramjs';
 import { preloadGiftAttributeStickers } from '../../../components/common/helpers/gifts';
-import { RESALE_GIFTS_LIMIT } from '../../../limits';
+import { RESALE_GIFTS_LIMIT, STARS_TRANSACTIONS_LIMIT } from '../../../limits';
 import {
-  areInputSavedGiftsEqual, buildLocalTonWithdrawalId, getIsTonWithdrawal, getRequestInputSavedStarGift,
+  areInputSavedGiftsEqual, buildLocalTonWithdrawalId, buildStarsTransactionHistory, getIsTonWithdrawal,
+  getRequestInputSavedStarGift,
 } from '../../helpers/payments';
 import { getIsMergedResaleRequest } from '../../helpers/stars';
 import { addActionHandler, getGlobal, getPromiseActions, setGlobal } from '../../index';
@@ -115,18 +116,12 @@ addActionHandler('loadStarStatus', async (global): Promise<void> => {
         ...currentStarsStatus,
         balance: starsStatus.balance,
         topupOptions: topupOptions || currentStarsStatus!.topupOptions,
-        history: {
-          all: undefined,
-          inbound: undefined,
-          outbound: undefined,
-        },
+        history: buildStarsTransactionHistory(
+          global.stars?.history, starsStatus.history, starsStatus.nextHistoryOffset,
+        ),
         subscriptions: undefined,
       },
     };
-
-    if (starsStatus.history) {
-      global = appendStarsTransactions(global, 'all', starsStatus.history, starsStatus.nextHistoryOffset);
-    }
 
     if (starsStatus.subscriptions) {
       global = appendStarsSubscriptions(global, starsStatus.subscriptions, starsStatus.nextSubscriptionOffset);
@@ -139,19 +134,11 @@ addActionHandler('loadStarStatus', async (global): Promise<void> => {
       ton: {
         ...tonStatus,
         balance: tonStatus.balance,
-        history: {
-          all: undefined,
-          inbound: undefined,
-          outbound: undefined,
-        },
+        history: buildStarsTransactionHistory(global.ton?.history, tonStatus.history, tonStatus.nextHistoryOffset),
       },
     };
 
     global = updateStarsBalance(global, tonStatus.balance);
-
-    if (tonStatus.history) {
-      global = appendStarsTransactions(global, 'all', tonStatus.history, tonStatus.nextHistoryOffset, true);
-    }
   }
 
   setGlobal(global);
@@ -494,7 +481,8 @@ async function trackGramWithdrawal(
 addActionHandler('loadStarsTransactions', async (global, actions, payload): Promise<void> => {
   const { type, isTon } = payload;
 
-  const history = isTon ? global.ton?.history[type] : global.stars?.history[type];
+  const getHistory = () => (isTon ? global.ton : global.stars)?.history[type];
+  const history = getHistory();
   const offset = history?.nextOffset;
   if (history && !offset) return; // Already loaded all
 
@@ -502,6 +490,7 @@ addActionHandler('loadStarsTransactions', async (global, actions, payload): Prom
     isInbound: type === 'inbound',
     isOutbound: type === 'outbound',
     offset: offset || '',
+    limit: STARS_TRANSACTIONS_LIMIT,
     isTon,
   });
 
@@ -512,8 +501,9 @@ addActionHandler('loadStarsTransactions', async (global, actions, payload): Prom
   global = getGlobal();
 
   global = updateStarsBalance(global, result.balance);
-  if (result.history) {
-    global = appendStarsTransactions(global, type, result.history, result.nextOffset, isTon);
+  // The list may have been restarted by a new status or have received the same page from another request
+  if (getHistory() === history) {
+    global = appendStarsTransactions(global, type, result.history || [], result.nextOffset, isTon);
   }
   setGlobal(global);
 });

@@ -9,10 +9,14 @@
   padding: 0.5rem 0.75rem 0.4375rem 0.5rem;
   border-radius: 0.5rem;
 
-  transition: background-color 0.25s ease-out;
+  transition: background-color 0.25s ease-out, opacity 0.2s ease-out;
 
   &:hover {
     background-color: var(--color-chat-hover);
+  }
+
+  :global(body:not(.no-page-transitions)) &:global(.not-open) {
+    opacity: 0;
   }
 }
 

@@ -71,10 +71,6 @@ $withdraw-fade-in-delay: 0.3s;
   min-height: calc(var(--_height) - var(--modal-header-height) - $content-padding-bottom);
 }
 
-.historyIsland {
-  flex: 1;
-}
-
 .tabs {
   --fade-mask-color: var(--color-background-secondary);
   --fade-mask-height: calc(50% + 1rem);
@@ -109,6 +105,17 @@ $withdraw-fade-in-delay: 0.3s;
 
 .transition {
   overflow: hidden;
+  /* stylelint-disable-next-line plugin/no-low-performance-animation-properties */
+  transition: height var(--slide-transition);
+
+  :global(body.no-page-transitions) & {
+    transition: none;
+  }
+
+  // A slide fills the container by default, but here the container takes its height from the slide
+  > :global(.Transition_slide) {
+    height: auto;
+  }
 }
 
 .tonBalance {
@@ -307,26 +314,6 @@ $withdraw-fade-in-delay: 0.3s;
   display: flex;
   align-items: center;
   margin-top: 1rem;
-}
-
-.transactions {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-}
-
-.transactionItem {
-  animation: transaction-item-in 0.2s ease-out;
-}
-
-:global(body.no-page-transitions) .transactionItem {
-  animation: none;
-}
-
-@keyframes transaction-item-in {
-  from {
-    opacity: 0;
-  }
 }
 
 .disclaimer {

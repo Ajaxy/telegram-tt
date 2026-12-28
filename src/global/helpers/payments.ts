@@ -10,7 +10,7 @@ import type {
   ApiTonAmount,
   ApiTypeCurrencyAmount,
 } from '../../api/types';
-import type { CustomPeer } from '../../types';
+import type { CustomPeer, StarsTransactionHistory, StarsTransactionType } from '../../types';
 import type { LangFn } from '../../util/localization';
 import type { ActionPayloads, GlobalState } from '../types';
 
@@ -534,6 +534,66 @@ export function areInputSavedGiftsEqual(one: ApiInputSavedStarGift, two: ApiInpu
 
 export function buildStarsAmount(amount: number): ApiStarsAmount {
   return { currency: STARS_CURRENCY_CODE, amount, nanos: 0 };
+}
+
+export function isNegativeAmount(currencyAmount: ApiTypeCurrencyAmount) {
+  if (currencyAmount.currency === STARS_CURRENCY_CODE) {
+    if (currencyAmount.amount) return currencyAmount.amount < 0;
+    return currencyAmount.nanos < 0;
+  }
+  return currencyAmount.amount < 0;
+}
+
+export function getStarsTransactionKey({ id, isRefund }: ApiStarsTransaction) {
+  return `${id}-${isRefund}`;
+}
+
+export function buildStarsTransactionHistory(
+  currentHistory?: StarsTransactionHistory, transactions?: ApiStarsTransaction[], nextOffset?: string,
+): StarsTransactionHistory {
+  if (!transactions) return { all: undefined, inbound: undefined, outbound: undefined };
+
+  // The status comes with each opening of the balance, and the lists already loaded stay while nothing is new
+  const currentTransactions = currentHistory?.all?.transactions;
+  if (currentTransactions && transactions.every((transaction, i) => (
+    areStarsTransactionsEqual(transaction, currentTransactions[i])
+  ))) {
+    return {
+      all: refreshTransactions(currentHistory.all, transactions),
+      inbound: refreshTransactions(currentHistory.inbound, transactions),
+      outbound: refreshTransactions(currentHistory.outbound, transactions),
+    };
+  }
+
+  const all = { transactions, nextOffset };
+  // The server counts an offset within its own list, so the other lists cannot load on from this one
+  if (nextOffset) return { all, inbound: undefined, outbound: undefined };
+
+  return {
+    all,
+    inbound: { transactions: transactions.filter(({ amount }) => !isNegativeAmount(amount)) },
+    outbound: { transactions: transactions.filter(({ amount }) => isNegativeAmount(amount)) },
+  };
+}
+
+function refreshTransactions(
+  list: StarsTransactionHistory[StarsTransactionType], freshTransactions: ApiStarsTransaction[],
+) {
+  if (!list) return undefined;
+
+  const freshByKey = new Map(freshTransactions.map((fresh) => [getStarsTransactionKey(fresh), fresh]));
+  return {
+    ...list,
+    transactions: list.transactions.map((current) => freshByKey.get(getStarsTransactionKey(current)) || current),
+  };
+}
+
+// Gifts in transactions carry live counters, so a deep comparison would find changes in an unchanged list
+function areStarsTransactionsEqual(one: ApiStarsTransaction, two?: ApiStarsTransaction) {
+  if (!two) return false;
+
+  return getStarsTransactionKey(one) === getStarsTransactionKey(two)
+    && one.isPending === two.isPending && one.hasFailed === two.hasFailed;
 }
 
 export function areCurrencyAmountsEqual(one?: ApiTypeCurrencyAmount, two?: ApiTypeCurrencyAmount) {

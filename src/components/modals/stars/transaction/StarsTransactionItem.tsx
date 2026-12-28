@@ -12,6 +12,7 @@ import { NNBSP, STARS_CURRENCY_CODE, TON_CURRENCY_CODE } from '../../../../confi
 import { buildStarsTransactionCustomPeer,
   formatStarsTransactionAmount,
   getIsTonWithdrawal,
+  isNegativeAmount,
   shouldUseCustomPeer } from '../../../../global/helpers/payments';
 import { getPeerTitle } from '../../../../global/helpers/peers';
 import { selectPeer } from '../../../../global/selectors';
@@ -20,11 +21,12 @@ import { formatDateTime, secondsToDate } from '../../../../util/localization/dat
 import { CUSTOM_PEER_PREMIUM } from '../../../../util/objects/customPeer';
 import { getGiftAttributes, getStickerFromGift } from '../../../common/helpers/gifts';
 import renderText from '../../../common/helpers/renderText';
-import { getTransactionTitle, isNegativeAmount } from '../helpers/transaction';
+import { getTransactionTitle } from '../helpers/transaction';
 
 import useSelector from '../../../../hooks/data/useSelector';
 import useLang from '../../../../hooks/useLang';
 import useLastCallback from '../../../../hooks/useLastCallback';
+import useShowTransition from '../../../../hooks/useShowTransition';
 
 import AnimatedIconFromSticker from '../../../common/AnimatedIconFromSticker';
 import Avatar from '../../../common/Avatar';
@@ -39,12 +41,13 @@ import styles from './StarsTransactionItem.module.scss';
 type OwnProps = {
   transaction: ApiStarsTransaction;
   className?: string;
+  noFadeIn?: boolean;
 };
 
 const GIFT_STICKER_SIZE = 36;
 const AVATAR_SIZE = 42;
 
-const StarsTransactionItem = ({ transaction, className }: OwnProps) => {
+const StarsTransactionItem = ({ transaction, className, noFadeIn }: OwnProps) => {
   const { openStarsTransactionModal } = getActions();
   const {
     date,
@@ -55,6 +58,7 @@ const StarsTransactionItem = ({ transaction, className }: OwnProps) => {
     subscriptionPeriod,
   } = transaction;
   const lang = useLang();
+  const { ref } = useShowTransition({ isOpen: true, className: false, noMountTransition: noFadeIn });
 
   const peerId = transactionPeer.type === 'peer' ? transactionPeer.id : undefined;
 
@@ -182,7 +186,7 @@ const StarsTransactionItem = ({ transaction, className }: OwnProps) => {
   const amountColorClass = isNegativeAmount(amount) ? styles.negative : styles.positive;
 
   return (
-    <div className={buildClassName(styles.root, className)} onClick={handleClick}>
+    <div ref={ref} className={buildClassName(styles.root, className)} onClick={handleClick}>
       <div className={styles.preview}>
         {previewContent}
       </div>
