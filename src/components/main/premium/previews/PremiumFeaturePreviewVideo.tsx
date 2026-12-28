@@ -1,4 +1,3 @@
-import type { FC } from '../../../../lib/teact/teact';
 import { memo } from '../../../../lib/teact/teact';
 
 import type { ApiThumbnail } from '../../../../api/types';
@@ -13,7 +12,8 @@ import OptimizedVideo from '../../../ui/OptimizedVideo';
 
 import styles from './PremiumFeaturePreviewVideo.module.scss';
 
-import DeviceFrame from '../../../../assets/premium/DeviceFrame.svg';
+import DeviceFrameBottom from '../../../../assets/premium/DeviceFrameBottom.webp';
+import DeviceFrameTop from '../../../../assets/premium/DeviceFrameTop.webp';
 
 type OwnProps = {
   videoId?: string;
@@ -26,7 +26,7 @@ type OwnProps = {
   wrapperClassName?: string;
 };
 
-const PremiumFeaturePreviewVideo: FC<OwnProps> = ({
+const PremiumFeaturePreviewVideo = ({
   videoId,
   videoThumbnail,
   isActive,
@@ -35,7 +35,7 @@ const PremiumFeaturePreviewVideo: FC<OwnProps> = ({
   index,
   className,
   wrapperClassName,
-}) => {
+}: OwnProps) => {
   const mediaData = useMedia(videoId ? `document${videoId}` : undefined);
   const thumbnailRef = useCanvasBlur(videoThumbnail?.dataUri);
   const transitionClassNames = useMediaTransitionDeprecated(mediaData);
@@ -51,7 +51,7 @@ const PremiumFeaturePreviewVideo: FC<OwnProps> = ({
         )}
         id={index !== undefined ? `premium_feature_preview_video_${index}` : undefined}
       >
-        <img src={DeviceFrame} alt="" className={styles.frame} draggable={false} />
+        <img src={isDown ? DeviceFrameTop : DeviceFrameBottom} alt="" className={styles.frame} draggable={false} />
         {!videoId && <div className={styles.placeholder} />}
         {videoThumbnail && <canvas ref={thumbnailRef} className={styles.video} />}
         {videoId && (

@@ -1,42 +1,36 @@
 .root {
   position: relative;
-
   overflow: hidden;
-  display: flex;
-  justify-content: center;
-
   aspect-ratio: 1;
 }
 
 .wrapper {
-
-  --y-static: -40%;
-  --y-dynamic: -10%;
+  --y-dynamic: -14%;
   --scroll-progress-converted: var(--scroll-progress, 0);
   --abs-scroll-progress-converted: var(--abs-scroll-progress, 0);
 
   position: absolute;
+  inset: 0;
+  // The phone is cut at this edge, and turning around it keeps the cut out of sight
+  transform-origin: top;
   transform:
-    perspective(200px)
+    perspective(300px)
     translate3d(
-      calc(var(--scroll-progress-converted) * -30%),
-      calc(var(--y-static) + var(--abs-scroll-progress-converted) * var(--y-dynamic)),
+      calc(var(--scroll-progress-converted) * -21%),
+      calc(var(--abs-scroll-progress-converted) * var(--y-dynamic)),
       0
     )
     rotateY(calc(var(--scroll-progress-converted) * 40deg));
-
-  display: flex;
-  align-items: center;
-  justify-content: center;
-
-  width: 70%;
 
   opacity: calc(1 - var(--abs-scroll-progress-converted) * 0.4);
 }
 
 .down {
-  --y-static: 2%;
-  --y-dynamic: 10%;
+  --y-dynamic: 14%;
+
+  // Browsers round the size of a transformed element, which leaves a line under the cut at fractional sizes
+  inset-block: 1px -1px;
+  transform-origin: bottom;
 }
 
 .root :global(.reverse) {
@@ -52,31 +46,37 @@
   -webkit-user-drag: none;
 }
 
-.video {
+// The edges of the screen lie under the black edge of the phone, so that no gap is seen between them
+.video,
+.placeholder {
   position: absolute;
   z-index: 0;
-  bottom: 0;
+  inset-inline-start: 18%;
+  top: 0;
 
-  width: 100%;
-  padding: 4%;
-  border-radius: 0 0 10% 10%;
+  width: 64%;
+  height: 95%;
+  border-radius: 0 0 15% 15% / 0 0 10% 10%;
+}
+
+.down .video,
+.down .placeholder {
+  top: auto;
+  bottom: 0;
+  border-radius: 15% 15% 0 0 / 10% 10% 0 0;
+}
+
+.video {
+  object-fit: cover;
+  object-position: bottom;
 }
 
 .down .video {
-  top: 0;
-  bottom: initial;
-  border-radius: 10% 10% 0 0;
+  object-position: top;
 }
 
 .placeholder {
   --placeholder-background: #555555;
-
-  position: absolute;
-  z-index: 0;
-
-  width: 97%;
-  height: 97%;
-  border-radius: 10%;
 
   background-color: var(--placeholder-background);
 }
