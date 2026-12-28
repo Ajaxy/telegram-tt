@@ -1,8 +1,8 @@
 .root {
   display: flex;
+  flex: 1 0 auto;
   flex-direction: column;
-  gap: 4rem;
-  padding-block: 3.5rem;
+  justify-content: space-evenly;
 }
 
 .header {

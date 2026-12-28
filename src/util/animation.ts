@@ -49,7 +49,7 @@ export function animateInstantly(tick: TickFunction, schedulerFn: Scheduler) {
   }
 }
 
-type TimingFn = (t: number) => number;
+export type TimingFn = (t: number) => number;
 
 type AnimateNumberProps<T extends number | number[]> = {
   to: T;
@@ -77,6 +77,8 @@ export const timingFunctions = {
   easeInQuint: (t: number) => t ** 5,
   easeOutQuint: (t: number) => 1 + (--t) * t ** 4,
   easeInOutQuint: (t: number) => (t < 0.5 ? 16 * t ** 5 : 1 + 16 * (--t) * t ** 4),
+  // Android's `OvershootInterpolator` with its default tension
+  easeOvershoot: (t: number) => (t - 1) ** 2 * (3 * t - 1) + 1,
 };
 
 export function animateNumber<T extends number | number[]>({

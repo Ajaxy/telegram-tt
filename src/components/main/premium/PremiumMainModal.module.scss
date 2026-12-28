@@ -1,160 +1,66 @@
 @use '../../../styles/mixins';
 
-.root {
-  --premium-gradient: linear-gradient(88.39deg, #6C93FF -2.56%, #976FFF 51.27%, #DF69D1 107.39%);
+$footer-height: 5.5rem;
+// What a feature screen needs below its square preview
+$feature-text-height: 16rem;
+
+.dialog {
   --premium-feature-background: linear-gradient(65.85deg, #6C93FF -0.24%, #976FFF 53.99%, #DF69D1 110.53%);
+  --premium-modal-height: min(43.5rem, var(--modal-max-height));
 
-  user-select: none;
-}
-
-.root :global(.modal-content) {
-  padding: 0;
-}
-
-.root :global(.modal-dialog) {
   // The preview must always be a square
-  max-width: 55vh;
-}
-
-.root :global(.modal-dialog), .root :global(.modal-content) {
-  overflow: hidden;
+  --modal-max-width: clamp(17.5rem, var(--modal-max-height) - #{$feature-text-height}, 26.25rem);
+  --modal-content-block-padding: 0;
+  // The header and footer strips paint the panel color, so the panel stays opaque
+  --modal-glass-tint: 100%;
 }
 
 .transition {
-  // TODO Refactor to get rid of unobvious constants
-  height: min(calc(55vh + 41px + 193px), 90vh);
-}
-
-.button {
-  height: 3rem;
-  font-size: 1rem;
-  font-weight: var(--font-weight-semibold);
-}
-
-.main {
-  overflow-y: scroll;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-
-  height: 100%;
-  padding: 1rem 0.5rem;
-
-  @include mixins.adapt-padding-to-scrollbar(0.5rem);
-  @include mixins.scroll-header-mask('.with-header');
-}
-
-.status-emoji {
-  --custom-emoji-size: 8rem;
-
-  cursor: var(--custom-cursor, pointer);
-  margin: 1rem;
-}
-
-.sticker-wrapper {
-  position: relative;
-  margin: 1rem;
-}
-
-.header-text {
-  margin-inline: 0.5rem;
-  font-size: 1.5rem;
-  font-weight: var(--font-weight-medium);
-  text-align: center;
-}
-
-.description {
-  margin-bottom: 2rem;
-  margin-inline: 0.5rem;
-  text-align: center;
-}
-
-.list {
-  width: 100%;
-  margin-bottom: 5rem;
-}
-
-.no-button {
-  margin-bottom: 0;
+  overflow: hidden;
+  height: var(--premium-modal-height);
 }
 
 .header {
   position: absolute;
   z-index: 2;
+  inset-inline: 0;
   top: 0;
-  left: 0;
-
-  display: flex;
-  align-items: center;
-
-  width: 100%;
-  height: 3.5rem;
-  padding: 0.5rem;
-
-  @include mixins.without-glass {
-    border-bottom: 0.0625rem solid var(--color-borders);
-    background: var(--color-background);
-  }
-
-  transition: 0.25s ease-out transform;
 }
 
-.hidden-header {
-  transform: translateY(-100%);
+.main {
+  scrollbar-gutter: stable;
+  isolation: isolate;
+  overflow-y: auto;
+  height: 100%;
 }
 
-.close-button {
-  position: absolute;
-  z-index: 3;
-  top: 0.875rem;
-  left: 0.875rem;
+.content {
+  @include mixins.scrollable-padding(0, $bottom: 1rem);
 }
 
-.premium-header-text {
-  unicode-bidi: plaintext;
-  margin: 0 0 0 3rem;
+.withFooter {
+  padding-bottom: $footer-height;
+}
+
+.statusEmoji {
+  --custom-emoji-size: 8rem;
+
+  cursor: var(--custom-cursor, pointer);
+  display: block;
+  margin: 2.5rem auto 1rem;
+}
+
+.heroText {
   font-size: 1.25rem;
   font-weight: var(--font-weight-medium);
+  text-align: center;
 }
 
-.footer-text {
-  unicode-bidi: plaintext;
-  margin: 0.5rem;
-  font-size: 0.875rem;
-  color: var(--color-text-secondary);
-}
-
-.primary-footer-text {
-  color: var(--color-text);
-}
-
-.footer {
-  // The fade takes the color of the dialog glass
-  --_fade-color: color-mix(in srgb, var(--color-background) var(--modal-glass-tint), transparent);
-
-  position: absolute;
-  bottom: 0;
-  left: 0;
-
-  width: 100%;
-  padding: 1rem;
-
-  background:
-    linear-gradient(
-      to top,
-      var(--_fade-color) 0%,
-      var(--_fade-color) 70%,
-      transparent 100%
-    );
-
-  @include mixins.without-glass {
-    border-top: 0.0625rem solid var(--color-borders);
-    background: var(--color-background);
-  }
-}
-
-.stickerSetText {
-  font-size: 1.25rem;
+.description {
+  margin-bottom: 1rem;
+  line-height: 1.375;
+  text-align: center;
+  text-wrap: balance;
 }
 
 .stickerSetLink {
@@ -173,33 +79,22 @@
   vertical-align: middle;
 }
 
-@media (max-width: 600px) {
-  .root :global(.modal-content) {
-    max-height: 100%;
-  }
-
-  .root .transition {
-    height: 100%;
-  }
+.particlesHeader {
+  position: relative;
 }
 
-.subscriptionOptions {
-  width: 100%;
-}
+.footer {
+  position: absolute;
+  z-index: 1;
+  inset-inline: 0;
+  bottom: 0;
 
-.subscriptionOption {
-  margin: 0.8125rem;
-}
+  padding: 1.5rem 1rem 1rem;
 
-.starParticlesHeader,
-.giftParticlesHeader {
-  position: relative !important;
-}
-
-.starParticlesHeader {
-  padding-top: 10rem !important;
-}
-
-.giftParticlesHeader {
-  padding-top: 11rem !important;
+  background-image:
+    linear-gradient(
+      to top,
+      var(--modal-background-color) calc(100% - 1rem),
+      transparent 100%
+    );
 }

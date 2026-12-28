@@ -6,11 +6,13 @@ import type { ApiSticker } from '../../../api/types';
 import buildClassName from '../../../util/buildClassName';
 import { REM } from '../../common/helpers/mediaDimensions';
 
+import useFlag from '../../../hooks/useFlag';
 import useLastCallback from '../../../hooks/useLastCallback.ts';
 
 import InteractiveSparkles from '../../common/InteractiveSparkles';
 import StickerView from '../../common/StickerView';
 import WalletDiamond from '../wallet/WalletDiamond';
+import Star3d from './Star3d';
 import SwayingStar from './SwayingStar.tsx';
 
 import styles from './ParticlesHeader.module.scss';
@@ -18,7 +20,7 @@ import styles from './ParticlesHeader.module.scss';
 import Cocoon from '../../../assets/cocoon.avif';
 
 interface OwnProps {
-  model: 'swaying-star' | 'diamond-3d' | 'ai-egg' | 'sticker';
+  model: 'star-3d' | 'diamond-3d' | 'ai-egg' | 'sticker';
   sticker?: ApiSticker;
   color: 'purple' | 'gold' | 'blue';
   title: TeactNode;
@@ -37,7 +39,7 @@ const PARTICLE_PARAMS = {
 };
 
 function ParticlesHeader({
-  model,
+  model: requestedModel,
   sticker,
   color,
   title,
@@ -49,6 +51,9 @@ function ParticlesHeader({
 }: OwnProps) {
   const stickerRef = useRef<HTMLDivElement>();
   const triggerSparklesRef = useRef<(() => void) | undefined>();
+  const [isStar3dUnavailable, markStar3dUnavailable] = useFlag();
+
+  const model = requestedModel === 'star-3d' && isStar3dUnavailable ? 'swaying-star' : requestedModel;
 
   const handleMouseMove = useLastCallback(() => {
     triggerSparklesRef.current?.();
@@ -60,15 +65,23 @@ function ParticlesHeader({
 
   return (
     <div className={buildClassName(styles.root, styles[model], className)}>
-      <InteractiveSparkles
-        color={color}
-        centerShift={PARTICLE_PARAMS.centerShift}
-        isDisabled={isDisabled}
-        className={styles.particles}
-        onRequestAnimation={handleRequestAnimation}
-      />
+      {model !== 'star-3d' && (
+        <InteractiveSparkles
+          color={color}
+          centerShift={PARTICLE_PARAMS.centerShift}
+          isDisabled={isDisabled}
+          className={styles.particles}
+          onRequestAnimation={handleRequestAnimation}
+        />
+      )}
 
-      {model === 'swaying-star' ? (
+      {model === 'star-3d' ? (
+        <Star3d
+          color={color as 'purple' | 'gold'}
+          className={modelClassName}
+          onUnavailable={markStar3dUnavailable}
+        />
+      ) : model === 'swaying-star' ? (
         <SwayingStar
           className={modelClassName}
           color={color as 'purple' | 'gold'}

@@ -132,7 +132,7 @@ const PremiumFeaturePreviewStickers = ({
     const container = containerRef.current;
     if (!container) return;
 
-    setSize(container.closest('.modal-dialog')!.clientWidth);
+    setSize(container.clientWidth);
   }, []);
 
   return (

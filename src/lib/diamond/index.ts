@@ -1,7 +1,7 @@
 import type { DiamondDrawState, DiamondPalette, DiamondViewport } from './model';
 
 import { timingFunctions } from '../../util/animation';
-import { lerp } from '../../util/math';
+import { convertToRadians, lerp } from '../../util/math';
 import { getOpenModalCount } from '../../util/openModals';
 import { getIsHeavyAnimating, onFullyIdle } from '../teact/teact';
 import { createGpuCanvas, requestGpuRenderer } from './gpu';
@@ -39,7 +39,6 @@ const RELEASE_DURATION = 0.6;
 const TAP_DURATION = 0.22;
 
 const FULL_TURN = 360;
-const OVERSHOOT_TENSION = 2;
 const TAP_MAX_YAW = 10;
 const TAP_MIN_ANGLE = 40;
 const TAP_ANGLE_SPREAD = 30;
@@ -219,7 +218,7 @@ function startRendering(
       startTime: time,
       duration: RELEASE_DURATION,
       onUpdate: (progress) => {
-        const ratio = 1 - easeOvershoot(progress);
+        const ratio = 1 - timingFunctions.easeOvershoot(progress);
         yaw = fromYaw * ratio;
         pitch = fromPitch * ratio;
       },
@@ -347,14 +346,4 @@ function startRendering(
 
 function getTapAngle() {
   return Math.random() * TAP_ANGLE_SPREAD + TAP_MIN_ANGLE;
-}
-
-function easeOvershoot(t: number) {
-  const shifted = t - 1;
-
-  return shifted * shifted * ((OVERSHOOT_TENSION + 1) * shifted + OVERSHOOT_TENSION) + 1;
-}
-
-function convertToRadians(degrees: number) {
-  return (degrees * Math.PI) / 180;
 }

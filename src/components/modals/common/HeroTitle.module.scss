@@ -1,0 +1,60 @@
+$header-title-scale: 0.75;
+$fade-duration: 0.15s;
+
+.header {
+  isolation: isolate;
+  position: relative;
+  background-color: transparent;
+
+  &::before {
+    pointer-events: none;
+    content: "";
+
+    position: absolute;
+    z-index: var(--z-below);
+    inset: 0;
+
+    opacity: var(--header-strip-opacity, 0);
+    background-image:
+      linear-gradient(
+        to bottom,
+        var(--modal-background-color) calc(100% - 1rem),
+        transparent 100%
+      );
+  }
+}
+
+.heroTitle {
+  transform: scale(calc(1 - #{1 - $header-title-scale} * var(--hero-title-progress, 0)));
+}
+
+// For a hero title that differs from the header one
+.fadingHeroTitle {
+  transform: none;
+  transition: opacity $fade-duration ease;
+}
+
+.heroTitleHidden {
+  opacity: 0;
+}
+
+// Set at the size of the `ParticlesHeader` title and scaled down: the system font draws a smaller size with other
+// glyph metrics, which would jump when one title replaces the other
+.headerTitle {
+  transform: scale($header-title-scale);
+
+  display: inline-block;
+
+  font-size: 1.5rem;
+  font-weight: var(--font-weight-medium);
+
+  opacity: 0;
+}
+
+.fadingHeaderTitle {
+  transition: opacity $fade-duration ease;
+}
+
+.headerCollapsed .headerTitle {
+  opacity: 1;
+}

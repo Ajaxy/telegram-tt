@@ -1,6 +1,5 @@
 @use '../../../styles/mixins';
 
-$header-title-scale: 0.75;
 $content-padding-bottom: 1rem;
 $withdraw-fade-duration: 0.15s;
 $withdraw-fade-in-delay: 0.3s;
@@ -11,53 +10,8 @@ $withdraw-fade-in-delay: 0.3s;
   --modal-glass-tint: 100%;
 }
 
-.header {
-  isolation: isolate;
-  position: relative;
-  background-color: transparent;
-
-  &::before {
-    pointer-events: none;
-    content: "";
-
-    position: absolute;
-    z-index: -1;
-    inset: 0;
-
-    opacity: var(--header-strip-opacity, 0);
-    background-image:
-      linear-gradient(
-        to bottom,
-        var(--modal-background-color) calc(100% - 1rem),
-        transparent 100%
-      );
-  }
-}
-
-.heroTitle {
-  transform: scale(calc(1 - #{1 - $header-title-scale} * var(--hero-title-progress, 0)));
-}
-
-.heroTitleHidden,
 .withdrawHidden {
   opacity: 0;
-}
-
-// Set at the size of the `ParticlesHeader` title and scaled down: the system font draws a smaller size with other
-// glyph metrics, which would jump when one title replaces the other
-.headerTitle {
-  transform: scale($header-title-scale);
-
-  display: inline-block;
-
-  font-size: 1.5rem;
-  font-weight: var(--font-weight-medium);
-
-  opacity: 0;
-}
-
-.headerCollapsed .headerTitle {
-  opacity: 1;
 }
 
 .headerBalance {
@@ -99,6 +53,10 @@ $withdraw-fade-in-delay: 0.3s;
 .particlesHeader {
   position: relative;
   margin-top: -1rem;
+}
+
+.starHeader {
+  margin-top: calc(-1 * var(--modal-header-height));
 }
 
 .giftButton {

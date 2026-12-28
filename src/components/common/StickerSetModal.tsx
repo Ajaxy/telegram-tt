@@ -217,6 +217,7 @@ const StickerSetModal = ({
     <Modal
       className={buildClassName('StickerSetModal', isEmoji && 'custom-emoji')}
       isOpen={isOpen}
+      isNativeDialog
       onClose={onClose}
       header={renderHeader()}
     >

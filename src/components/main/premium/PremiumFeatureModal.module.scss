@@ -1,20 +1,10 @@
+$footer-height: 8.5625rem;
+$limits-header-height: 3.6875rem;
+
 .root {
   padding: 1rem;
-  // The previews, header and footer paint the panel color, so the screen covers the dialog glass with it
+  // The previews, header and footer paint the panel color, so the screen covers the dialog with it
   background: var(--color-background);
-}
-
-.button {
-  height: 3rem;
-  font-size: 1rem;
-  font-weight: var(--font-weight-semibold);
-}
-
-.button-content {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 100%;
 }
 
 .back-button {
@@ -52,7 +42,7 @@
   flex: none;
 
   width: 100%;
-  margin-bottom: 7.5rem;
+  margin-bottom: $footer-height;
 }
 
 .limits, .stories, .noForward {
@@ -61,20 +51,19 @@
 
 .limits-content {
   overflow: auto;
-  height: calc(var(--vh) * 55 + 41px);
-  margin-top: 3.6875rem;
+  height: calc(var(--premium-modal-height) - #{$limits-header-height} - #{$footer-height});
+  margin-top: $limits-header-height;
   padding: 1rem;
 }
 
-.stories {
-  height: calc(var(--vh) * 55 + 100px);
+.stories, .noForward {
+  height: calc(var(--premium-modal-height) - #{$footer-height});
 }
 
-.noForwardFooter {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  width: 100%;
+.noForward {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
 }
 
 .header {
@@ -105,8 +94,6 @@
   width: 100%;
   margin: 0 -1rem;
   margin-top: -1rem;
-  border-top-left-radius: var(--border-radius-default);
-  border-top-right-radius: var(--border-radius-default);
 
   background: var(--premium-feature-background);
 }
@@ -149,19 +136,7 @@
 }
 
 @media (max-width: 600px) {
-  .preview {
-    border-radius: 0;
-  }
-
   .description {
     padding: 0 2rem;
-  }
-
-  .limits-content {
-    height: calc(var(--vh) * 100 - 193px);
-  }
-
-  .stories {
-    height: calc(var(--vh) * 100 - 135px);
   }
 }

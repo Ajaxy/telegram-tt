@@ -142,24 +142,21 @@ export function setupParticles(
 ) {
   let manager = canvasManagers.get(canvas);
   if (!manager) {
-    manager = createParticleSystemManager(canvas);
+    const gl = canvas.getContext('webgl', {
+      alpha: true,
+      antialias: false,
+      preserveDrawingBuffer: false,
+    });
+    if (!gl) return undefined;
+
+    manager = createParticleSystemManager(canvas, gl);
     canvasManagers.set(canvas, manager);
   }
 
   return manager.addSystem(options);
 }
 
-function createParticleSystemManager(canvas: HTMLCanvasElement) {
-  const gl = canvas.getContext('webgl', {
-    alpha: true,
-    antialias: false,
-    preserveDrawingBuffer: false,
-  })!;
-
-  if (!gl) {
-    throw new Error('WebGL not supported');
-  }
-
+function createParticleSystemManager(canvas: HTMLCanvasElement, gl: WebGLRenderingContext) {
   const vertexShader = createShader(gl, gl.VERTEX_SHADER, VERTEX_SHADER_SOURCE);
   const fragmentShader = createShader(gl, gl.FRAGMENT_SHADER, FRAGMENT_SHADER_SOURCE);
 

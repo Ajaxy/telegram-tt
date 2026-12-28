@@ -146,19 +146,6 @@
           border-radius: 0;
         }
       }
-
-      // The full-screen premium dialog covers the app, so its glass stays opaque
-      @media (max-width: 600px) {
-        &.premium-main-modal-dialog {
-          --modal-glass-tint: 100%;
-
-          width: 100% !important;
-          max-width: 100% !important;
-          height: 100%;
-          margin: 0;
-          border-radius: 0;
-        }
-      }
     }
 
     &.open .modal-dialog {

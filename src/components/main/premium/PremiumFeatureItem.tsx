@@ -9,7 +9,7 @@ import renderText from '../../common/helpers/renderText';
 import useLastCallback from '../../../hooks/useLastCallback';
 
 import Icon from '../../common/icons/Icon';
-import ListItem from '../../ui/ListItem';
+import Row, { RowDividerInset, RowIcon } from '@gili/layout/Row';
 
 import styles from './PremiumFeatureItem.module.scss';
 
@@ -52,18 +52,26 @@ const PremiumFeatureItem = <T,>({
     onClick?.(section);
   });
 
+  const iconStyle = `--item-color: rgb(${r},${g},${b})`;
+
   return (
-    <ListItem buttonClassName={styles.root} onClick={handleClick} inactive={!onClick}>
-      {isFontIcon ? (
-        <Icon name={icon} className={styles.fontIcon} style={`--item-color: rgb(${r},${g},${b})`} />
-      ) : (
-        <img src={icon} className={styles.icon} alt="" style={`--item-color: rgb(${r},${g},${b})`} draggable={false} />
+    <Row
+      before={(
+        <RowIcon>
+          {isFontIcon ? (
+            <Icon name={icon} className={styles.fontIcon} style={iconStyle} />
+          ) : (
+            <img src={icon} className={styles.icon} alt="" style={iconStyle} draggable={false} />
+          )}
+        </RowIcon>
       )}
-      <div className={styles.text}>
-        <div className={styles.title}>{renderText(title, ['br'])}</div>
-        <div className={styles.description}>{text}</div>
-      </div>
-    </ListItem>
+      title={renderText(title, ['br'])}
+      subtitle={text}
+      subtitleClassName={styles.description}
+      dividerInset={RowDividerInset.IconRegular}
+      isStatic={!onClick}
+      onClick={handleClick}
+    />
   );
 };
 

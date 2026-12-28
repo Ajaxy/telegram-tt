@@ -136,6 +136,10 @@ declare module '*.wgsl?raw' {
   const content: string;
   export default content;
 }
+declare module '*.glsl?raw' {
+  const content: string;
+  export default content;
+}
 declare module '*.bin?url&no-inline' {
   const url: string;
   export default url;

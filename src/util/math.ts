@@ -17,3 +17,7 @@ export function getSmoothStep(value: number) {
 export function roundToNearestEven(value: number) {
   return Math.round(value / 2) * 2;
 }
+
+export function convertToRadians(degrees: number) {
+  return (degrees * Math.PI) / 180;
+}

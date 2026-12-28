@@ -3,6 +3,8 @@ import { memo, useEffect, useLayoutEffect, useRef } from '../../lib/teact/teact'
 import buildClassName from '../../util/buildClassName';
 import { PARTICLE_BURST_PARAMS, PARTICLE_COLORS, setupParticles } from '../../util/particles';
 
+import useFlag from '../../hooks/useFlag';
+
 import styles from './InteractiveSparkles.module.scss';
 
 interface OwnProps {
@@ -31,28 +33,42 @@ const InteractiveSparkles = ({
 }: OwnProps) => {
   const canvasRef = useRef<HTMLCanvasElement>();
   const lastBurstTimeRef = useRef<number>(0);
+  const [isUnavailable, markUnavailable] = useFlag();
 
   useLayoutEffect(() => {
-    if (isDisabled) return undefined;
+    if (isDisabled || isUnavailable) return undefined;
 
-    return setupParticles(canvasRef.current!, {
+    const canvas = canvasRef.current!;
+    const teardown = setupParticles(canvas, {
       color: PARTICLE_COLORS[`${color}Gradient`],
       centerShift,
     });
-  }, [centerShift, color, isDisabled]);
+    if (!teardown) {
+      markUnavailable();
+      return undefined;
+    }
+
+    canvas.addEventListener('webglcontextlost', markUnavailable);
+
+    return () => {
+      canvas.removeEventListener('webglcontextlost', markUnavailable);
+      teardown();
+    };
+  }, [centerShift, color, isDisabled, isUnavailable]);
 
   useEffect(() => {
     if (!onRequestAnimation) return;
 
     const animate = () => {
-      if (isDisabled) return;
+      const canvas = canvasRef.current;
+      if (isDisabled || !canvas) return;
 
       const now = Date.now();
       if (now - lastBurstTimeRef.current < MIN_BURST_INTERVAL) return;
 
       lastBurstTimeRef.current = now;
 
-      setupParticles(canvasRef.current!, {
+      setupParticles(canvas, {
         color: PARTICLE_COLORS[`${color}Gradient`],
         centerShift,
         ...PARTICLE_BURST_PARAMS,
@@ -61,6 +77,9 @@ const InteractiveSparkles = ({
 
     onRequestAnimation(animate);
   }, [centerShift, color, isDisabled, onRequestAnimation]);
+
+  // Without WebGL, Chrome draws a broken image icon on the canvas
+  if (isUnavailable) return undefined;
 
   return (
     <canvas

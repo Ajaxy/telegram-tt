@@ -297,9 +297,9 @@ const PremiumFeatureModal = ({
 
           if (section === 'pm_noforwards') {
             return (
-              <div className={buildClassName(styles.slide, styles.noForward)}>
+              <div className={buildClassName(styles.slide, styles.noForward, 'custom-scroll')}>
                 <PremiumFeaturePreviewNoForwards />
-                <div className={styles.noForwardFooter}>
+                <div>
                   <h1 className={styles.title}>
                     {lang(PREMIUM_FEATURE_TITLES.pm_noforwards)}
                   </h1>
@@ -349,7 +349,7 @@ const PremiumFeatureModal = ({
         />
         {Boolean(subscriptionButtonText) && (
           <Button
-            className={buildClassName(styles.button)}
+            pill
             isShiny={!isPremium}
             withPremiumGradient={!isPremium}
             onClick={isPremium ? onBack : handleClick}

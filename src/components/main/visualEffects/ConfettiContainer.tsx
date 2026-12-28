@@ -1,4 +1,4 @@
-import { memo, useRef } from '../../../lib/teact/teact';
+import { memo, useLayoutEffect, useRef } from '../../../lib/teact/teact';
 import { withGlobal } from '../../../global';
 
 import type { TabState } from '../../../global/types';
@@ -50,6 +50,7 @@ const STAR_PATH = new Path2D('M6.63869 12.1902L3.50621 14.1092C3.18049 14.3087 2
 const STAR_SIZE_MULTIPLIER = 1.5;
 
 const ConfettiContainer = ({ confetti }: StateProps) => {
+  const rootRef = useRef<HTMLDivElement>();
   const canvasRef = useRef<HTMLCanvasElement>();
   const confettiRef = useRef<Confetti[]>([]);
   const isRafStartedRef = useRef(false);
@@ -199,6 +200,15 @@ const ConfettiContainer = ({ confetti }: StateProps) => {
   // eslint-disable-next-line react-hooks-static-deps/exhaustive-deps -- Old timeout should be cleared only if new confetti is generated
   }, [lastConfettiTime, forceUpdate, updateCanvas]);
 
+  // Modal dialogs are in the top layer, where the last shown element is above the others
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+
+    if (root.matches(':popover-open')) root.hidePopover();
+    root.showPopover();
+  }, [lastConfettiTime]);
+
   // eslint-disable-next-line @eslint-react/purity
   if (!lastConfettiTime || Date.now() - lastConfettiTime > CONFETTI_FADEOUT_TIMEOUT) {
     return undefined;
@@ -212,7 +222,7 @@ const ConfettiContainer = ({ confetti }: StateProps) => {
   );
 
   return (
-    <div id="Confetti" className={styles.root} style={containerStyle}>
+    <div ref={rootRef} id="Confetti" popover="manual" className={styles.root} style={containerStyle}>
       <canvas
         ref={canvasRef}
         width={windowSize.width * pixelRatio}
