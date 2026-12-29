@@ -788,21 +788,24 @@ addActionHandler('loadCountryList', async (global, actions, payload): Promise<vo
 });
 
 addActionHandler('ensureTimeFormat', async (global, actions): Promise<void> => {
-  if (global.auth.nearestCountry) {
-    const timeFormat = COUNTRIES_WITH_12H_TIME_FORMAT
-      .has(global.auth.nearestCountry.toUpperCase()) ? '12h' : '24h';
-    actions.setSharedSettingOption({ timeFormat });
-  }
-
   if (selectSharedSettings(global).wasTimeFormatSetManually) {
     return;
   }
 
-  const nearestCountryCode = await callApi('fetchNearestCountry');
-  if (nearestCountryCode) {
-    const timeFormat = COUNTRIES_WITH_12H_TIME_FORMAT.has(nearestCountryCode.toUpperCase()) ? '12h' : '24h';
-    actions.setSharedSettingOption({ timeFormat });
+  const { hour12 } = new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions();
+  if (hour12 !== undefined) {
+    actions.setSharedSettingOption({ timeFormat: hour12 ? '12h' : '24h' });
+    return;
   }
+
+  const countryCode = global.auth.nearestCountry || await callApi('fetchNearestCountry');
+  global = getGlobal();
+  if (!countryCode || selectSharedSettings(global).wasTimeFormatSetManually) {
+    return;
+  }
+
+  const timeFormat = COUNTRIES_WITH_12H_TIME_FORMAT.has(countryCode.toUpperCase()) ? '12h' : '24h';
+  actions.setSharedSettingOption({ timeFormat });
 });
 
 addActionHandler('loadAppConfig', async (global, actions, payload): Promise<void> => {
