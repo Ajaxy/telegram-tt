@@ -55,6 +55,7 @@ import {
   addViewportId,
   clearMessageSummary,
   clearMessageTranslation,
+  deleteBotTopicsByMessageIds,
   deleteChatMessages,
   deleteChatScheduledMessages,
   deleteEphemeralMessages,
@@ -1768,6 +1769,8 @@ export function deleteMessages<T extends GlobalState>(
 
   // Common box update
 
+  const previousGlobal = global;
+  global = deleteBotTopicsByMessageIds(global, ids);
   const chatIdsToUpdate: string[] = [];
 
   ids.forEach((id) => {
@@ -1817,6 +1820,18 @@ export function deleteMessages<T extends GlobalState>(
   });
 
   setGlobal(global);
+
+  if (previousGlobal.chats.topicsInfoById !== global.chats.topicsInfoById) {
+    runForAllTabs(global, (tabId) => {
+      const current = selectCurrentMessageList(global, tabId);
+      if (!current) return;
+
+      const { chatId: currentChatId, threadId } = current;
+      if (selectTopic(previousGlobal, currentChatId, threadId) && !selectTopic(global, currentChatId, threadId)) {
+        actions.openChat({ id: currentChatId, shouldReplaceLast: true, tabId });
+      }
+    });
+  }
 
   unique(chatIdsToUpdate).forEach((id) => {
     actions.requestChatUpdate({ chatId: id });

@@ -2,6 +2,8 @@ import type { ApiChatTopicsState, ApiTopic, ApiTopicWithState } from '../../api/
 import type { TopicsInfo } from '../../types';
 import type { GlobalState } from '../types';
 
+import { GENERAL_TOPIC_ID } from '../../config';
+import { isUserId } from '../../util/entities/ids';
 import { omit, pick, unique } from '../../util/iteratees';
 import {
   selectChat, selectTopic, selectTopics,
@@ -110,6 +112,21 @@ export function updateTopicWithState<T extends GlobalState>(
   if (topicWithState.readState) {
     global = updateThreadReadState(global, chatId, topicId, topicWithState.readState);
   }
+
+  return global;
+}
+
+export function deleteBotTopicsByMessageIds<T extends GlobalState>(global: T, ids: number[]) {
+  // A private bot topic's root ID can outlive its message in the common box
+  Object.keys(global.chats.topicsInfoById).forEach((chatId) => {
+    if (!isUserId(chatId) || !selectChat(global, chatId)?.isBotForum) return;
+
+    ids.forEach((id) => {
+      if (id > GENERAL_TOPIC_ID && selectTopic(global, chatId, id)) {
+        global = deleteTopic(global, chatId, id);
+      }
+    });
+  });
 
   return global;
 }
