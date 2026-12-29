@@ -301,6 +301,7 @@ const PhoneCall = ({
           round
           size="smaller"
           color="translucent"
+          ariaLabel={lang('Close')}
           iconName="close"
           onClick={handleClose}
           className={styles.closeButton}
