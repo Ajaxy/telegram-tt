@@ -1,10 +1,10 @@
-let RE_NOT_LETTER: RegExp;
+let RE_WORD: RegExp;
 
 try {
-  RE_NOT_LETTER = /[^\p{L}\p{M}]+/ui;
+  RE_WORD = /[\p{L}\p{M}]+|\p{Nd}+/gu;
 } catch (e) {
   // Support for older versions of firefox
-  RE_NOT_LETTER = /[^\wа-яёґєії]+/i;
+  RE_WORD = /[a-z_а-яёґєії]+|\d+/gi;
 }
 
 export default function searchWords(haystack: string, needle: string | string[]) {
@@ -12,7 +12,7 @@ export default function searchWords(haystack: string, needle: string | string[])
     return false;
   }
 
-  const needleWords = typeof needle === 'string' ? needle.toLowerCase().split(RE_NOT_LETTER) : needle;
+  const needleWords = typeof needle === 'string' ? getSearchWords(needle.toLowerCase()) : needle;
   const haystackLower = haystack.toLowerCase();
 
   // @optimization
@@ -28,7 +28,7 @@ export default function searchWords(haystack: string, needle: string | string[])
     }
 
     if (!haystackWords) {
-      haystackWords = haystackLower.split(RE_NOT_LETTER);
+      haystackWords = getSearchWords(haystackLower);
     }
 
     return haystackWords.some((haystackWord) => haystackWord.startsWith(needleWord));
@@ -36,7 +36,11 @@ export default function searchWords(haystack: string, needle: string | string[])
 }
 
 export function prepareSearchWordsForNeedle(needle: string) {
-  const needleWords = needle.toLowerCase().split(RE_NOT_LETTER);
+  const needleWords = getSearchWords(needle.toLowerCase());
 
   return (haystack: string) => searchWords(haystack, needleWords);
+}
+
+function getSearchWords(text: string) {
+  return text.match(RE_WORD) || [];
 }
