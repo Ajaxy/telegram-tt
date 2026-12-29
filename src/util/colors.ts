@@ -92,10 +92,10 @@ export function mixAverageColor(hexColors: string[]) {
 }
 
 // Re-expresses a tint at another alpha, keeping its composite over the average backdrop color unchanged
-export function buildDenseTint(tintHex: string, backdropHexColors: string[], alpha: number) {
-  if (!backdropHexColors.length) return tintHex;
+export function buildDenseTint(tintColor: string, backdropHexColors: string[], alpha: number) {
+  if (!backdropHexColors.length) return tintColor;
 
-  const tint = buildColorFromHex(tintHex);
+  const tint = tintColor.includes('(') ? buildColor(tintColor) : buildColorFromHex(tintColor);
   const tintAlpha = tint.alpha ?? 1;
   const backdrop = mixAverageColor(backdropHexColors);
   // A ratio above 1 extrapolates away from the backdrop, so a lower alpha still reaches an opaque tint
