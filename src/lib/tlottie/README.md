@@ -34,3 +34,13 @@ RUSTFLAGS="-C target-feature=+simd128 -C strip=symbols" cargo build --profile re
 cp target/wasm32-unknown-unknown/release-nostd/tlottie.wasm \
   /path/to/telegram-t/src/lib/tlottie/tlottie.wasm
 ```
+
+## Checksums
+
+| Artifact | Size (bytes) | SHA-256 |
+| --- | ---: | --- |
+| `tlottie.wasm` | 603929 | `df3f0efceacc8193da2cd424d8d1cf82d88d1fc4a3bcf70b52778b17e7e5eed8` |
+| `tlottie-no-simd.wasm` | 589126 | `4d7efb8c4a9b051c64e1cd0919e93137b314cd83eef73e7c790149e38c8127d2` |
+
+`src/lib/tlottie/tlottieWasm.test.ts` checks these digests, zero WASM imports, stripped debug/name
+sections, invalid-JSON handling, and SIMD vs no-SIMD frame parity.
