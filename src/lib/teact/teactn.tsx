@@ -231,18 +231,18 @@ function updateContainers() {
       mapStateToProps, ownProps, mappedProps, forceUpdate,
     } = container;
 
-    if (!activateContainer(container, currentGlobal, ownProps)) {
-      continue;
-    }
-
     let newMappedProps;
 
     try {
+      if (!activateContainer(container, currentGlobal, ownProps)) {
+        continue;
+      }
+
       newMappedProps = mapStateToProps(currentGlobal, ownProps);
     } catch (err: any) {
       handleError(err);
 
-      return;
+      continue;
     }
 
     if (DEBUG) {
