@@ -124,11 +124,9 @@ const Video = <T,>({
   const shouldLoad = Boolean(isLoadAllowed && isIntersectingForLoading && !isPaidPreview);
   const cover = video.mediaType === 'video' ? video.cover : undefined;
   const hasCover = Boolean(cover);
-  const [isPlayAllowed, setIsPlayAllowed] = useState(Boolean(canAutoPlay && !isSpoilerShown));
+  const [isPlayingManually, playManually] = useFlag();
   const [isHovered, markHovered, unmarkHovered] = useFlag();
-  const canPlay = hasCover
-    ? Boolean(canAutoPlay ? isHovered && !isSpoilerShown : isPlayAllowed)
-    : isPlayAllowed;
+  const canPlay = !isSpoilerShown && (canAutoPlay ? !hasCover || isHovered : isPlayingManually);
 
   const fullMediaHash = !isPaidPreview ? getVideoMediaHash(video, 'inline') : undefined;
   const [isFullMediaPreloaded] = useState(Boolean(fullMediaHash && mediaLoader.getFromMemory(fullMediaHash)));
@@ -220,10 +218,6 @@ const Video = <T,>({
       return;
     }
 
-    if (fullMediaData && !isPlayAllowed) {
-      setIsPlayAllowed(true);
-    }
-
     // The spoiler hides loading controls, so the first click only reveals the media
     if (isSpoilerShown) {
       if (isMediaNsfw) {
@@ -255,7 +249,11 @@ const Video = <T,>({
       return;
     }
 
-    onClick?.(clickArg!, e);
+    if (onClick) {
+      onClick(clickArg!, e);
+    } else if (!canAutoPlay) {
+      playManually();
+    }
   });
 
   const handleClickOnSpinner = useLastCallback(
