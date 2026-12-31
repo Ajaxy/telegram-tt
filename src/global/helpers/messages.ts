@@ -283,20 +283,6 @@ export function getFirstLinkInMessage(message: ApiMessage) {
   };
 }
 
-export function matchLinkInMessageText(message: ApiMessage) {
-  const { text } = message.content;
-  const match = text && text.text.match(RE_LINK);
-
-  if (!match) {
-    return undefined;
-  }
-
-  return {
-    url: match[0],
-    domain: match[3],
-  };
-}
-
 export function isOwnMessage(message: ApiMessage) {
   return message.isOutgoing;
 }
