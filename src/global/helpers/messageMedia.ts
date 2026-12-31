@@ -35,7 +35,7 @@ import { buildCollectionByKey } from '../../util/iteratees';
 import { getDocumentHasPreview } from '../../components/common/helpers/documentInfo';
 import { getPageMediaBlockMedia } from '../../components/iv/helpers/pageMedia';
 import { getPageBlocksAudios, getPageBlocksWithMedia, type PageBlockWithMedia } from './buildPageAudioById';
-import { getAttachmentMediaType, matchLinkInMessageText } from './messages';
+import { getAttachmentMediaType, getFirstLinkInMessage } from './messages';
 import { WINDOWED_MEDIA_SEARCH_TYPES } from './middleSearch';
 
 export type MediaWithThumbs = ApiPhoto | ApiVideo | ApiDocument | ApiSticker | ApiMediaExtendedPreview;
@@ -719,7 +719,7 @@ function getMessageContentValidator(contentType: ApiMessageSearchType): ((messag
       };
 
     case 'links':
-      return (message: ApiMessage) => getMessageWebPage(message) || matchLinkInMessageText(message);
+      return (message: ApiMessage) => getMessageWebPage(message) || getFirstLinkInMessage(message);
 
     case 'audio':
       return getMessageAudio;
