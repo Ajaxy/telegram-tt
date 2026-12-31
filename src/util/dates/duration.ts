@@ -18,15 +18,15 @@ const DURATION_PARTS = [
 
 // Rounds up so the displayed duration covers all remaining time, including unit overflows
 export function formatCountdown(lang: LangFn, secondsLeft: number) {
-  const days = getDays(secondsLeft);
   if (secondsLeft < 0) {
     return 0;
   }
 
-  if (days < 1) {
+  if (secondsLeft < DAY) {
     return formatMediaDuration(secondsLeft);
   }
 
+  const days = getDays(secondsLeft);
   if (days < WEEK / DAY) {
     return lang('Days', { count: days }, { pluralValue: days });
   }
