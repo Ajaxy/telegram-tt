@@ -452,7 +452,10 @@ const ManageGroup = ({
             </CheckboxRow>
           )}
         </Island>
-        <Island>
+        <Island
+          className={isProfileFieldsTouched ? 'group-delete-with-save' : undefined}
+          dir={lang.isRtl ? 'rtl' : undefined}
+        >
           <Row
             before={<RowIcon name="delete" />}
             title={lang('DeleteMega')}
