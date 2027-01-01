@@ -17,6 +17,11 @@
     }
   }
 
+  .group-delete-with-save {
+    // Leave room for the 3rem floating button and a 1rem gap at any scroll position
+    margin-inline-end: 4rem;
+  }
+
   .personal-photo {
     transform: scale(1.25);
   }
