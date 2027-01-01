@@ -143,6 +143,11 @@
     }
   }
 
+  > :focus-visible + .Radio-main::before {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+
   input:checked ~ .Radio-main {
     &::before {
       border-color: var(--color-primary);
